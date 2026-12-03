@@ -14,6 +14,7 @@ const OPENS = {
   boss: 'Opens when you have scrapped your first Freighter.',
   stories: 'Opens when you hire your first crew member.',
   mascot: 'Opens when you have the station interior and 2 crew.',
+  weekly: 'Opens when you have scrapped 50 ships.',
 };
 function drawGuide() {
   const D = E.D, pc = v => Math.round(v * 100) + '%';
@@ -207,6 +208,14 @@ function drawGuide() {
     'Gifts on the way up: a salvage crate at Friend, a relic at Trusted, the faction’s own paint for your station and drones at Honored, and +1 contract slot at Legend.',
     `Every unique wreck belonged to a faction (the Codex shows whose). Scrapping it costs ${-D.facCfg.uniqueOwner} with the owner and earns +${D.facCfg.uniqueRival} with their rival (+${D.facCfg.uniqueOther} with the rest).`,
   ]) + D.factions.map(f => it('spr:paper', f.n, `${esc(f.d)} Bonus: ${f.key === 'tap' ? 'taps' : f.key === 'parts' ? 'rare parts' : f.key} +${pc(f.per)} per rank. Likes jobs: ${f.kinds.join(', ')}.`)).join('')) +
+  sec('weekly', 'spr:medal', 'Weekly wreck', 'weekly', `<p>Every week (from Monday) a rare wreck turns up in <b>Fleet, Weekly</b>. It is the same wreck for everybody that week. Cut it apart as fast as you can.</p>` + li([
+    'The clock starts on your first tap. Tap each section until it breaks off; the little bar over a section shows what is left of it.',
+    'Only taps count: research and upgrades do not help, so it is a fair race at any point in the game.',
+    'Each week has a twist: ' + D.weekly.mods.filter(m => m.id !== 'none').map(m => `<b>${m.n}</b> (${m.d.toLowerCase().replace(/\.$/, '')})`).join(', ') + ', or none at all.',
+    'Bronze, Silver and Gold times are shown under the wreck. Each medal pays once a week (Gold adds a relic). The first clear each week pays credits and rare parts, and beating your best time pays a little more.',
+    'Try as often as you like. Last weeks’ best times are kept in a list.',
+  ])) +
+
   sec('ops', 'spr:skull', 'Salvage operations', null, `<p>After your first boss wreck, <b>Fleet, Operation</b> has a giant derelict for you every day. Start it and it stays parked for ${D.ops.hours} hours.</p>` + li([
     `It comes apart in four stages: ${D.ops.stages.join(', ')}. Each needs work: ${D.ops.work.join(', ')}.`,
     'Tap the hulk to cut it (Cutter research makes each tap count more). A salvage crew also does 1 work every ' + D.ops.crewSec + ' seconds, even while the game is closed.',
@@ -237,7 +246,7 @@ function drawGuide() {
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'stories', 'mascot', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
-    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'exps', 'shipwright']],
+    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, the weekly wreck, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'weekly', 'exps', 'shipwright']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals and the market', ['contracts', 'factions', 'daily', 'market']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];

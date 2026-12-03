@@ -282,6 +282,26 @@ $('view').addEventListener('pointerdown', e => {
   liveOp();
 });
 
+// tapping the weekly wreck
+$('view').addEventListener('pointerdown', e => {
+  if (e.target.id !== 'wkcv' || !press(e) || !wkRun || wkRun.end) return;
+  const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * e.target.width, y = (e.clientY - r.top) / r.height * e.target.height;
+  const i = wkHit(x, y); if (i < 0) return;
+  const h = E.hitRun(wkRun, i); if (!h) return;
+  S.tapsEver++; wkFx.flash[i] = 0.06; wkBurst(x, y, 4, ['y', 'o', 'W'], 30);
+  if (h.broke.length) { Sfx.play('crack'); h.broke.forEach(wkBreak); if (h.chain) { Sfx.play('zap'); wkFx.floats.push({ x: e.target.width / 2, y: 26, s: 'CHAIN!', col: '#4fd6e8', l: 1 }); } } else Sfx.play('tap');
+  if (h.done) weeklyDone();
+  liveWeekly();
+});
+function weeklyDone() {
+  const r = E.finishRun(S, wkRun); if (!r) return;
+  const K = E.D.weekly, pay = payText(r);
+  Sfx.play(r.medal ? 'fanfare' : 'ship');
+  toast(`<b>${r.sec.toFixed(2)} seconds!</b> ${r.medal ? K.medals[r.medal] + ' medal.' : 'No medal this time.'}${r.pb ? ` A new best (was ${r.oldBest.toFixed(2)}).` : ''}${r.first ? ' First clear this week.' : ''}${pay ? ' +' + pay + '.' : ''}`, 'spr:medal', 7000);
+  r.relicList.forEach(x => relicToast(x, 'The weekly wreck'));
+  for (let i = 0; i < r.crates; i++) openCrate();
+  Save.store(S); dirty = true; structKey = '';
+}
 // faction rank changes and their gifts
 function repToasts(ch) {
   if (!ch || (!ch.up && !ch.down)) return;
@@ -331,7 +351,7 @@ function structure() {
   const pl = E.P(S), sc = currentScreen();
   const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
-    tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
+    tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
@@ -366,6 +386,7 @@ function refresh() {
     'lab:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
     'lab:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
     'fleet:op': E.opReady(S),
+    'fleet:weekly': !!S.feat.weekly && !(S.week && S.week.wk === E.weekNo() && S.week.clears),
     'fleet:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
     'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || S.exps.length < E.expShips(S)),
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
@@ -444,6 +465,7 @@ $('view').addEventListener('click', e => {
   else if (d.hire) { const m = E.hire(S, +d.hire); if (m) { toast(`<b>${esc(m.n)}</b> joins the crew (${E.ROLE[m.role].n}).`, faceKey(m)); dirty = true; } }
   else if (d.dismiss) { const c = S.crew.find(x => x.id === +d.dismiss); if (c) modal(`<h2>Let ${esc(c.n)} go?</h2><p>They leave the crew for good, with all their levels.</p>`, 'Let go', () => { E.dismiss(S, c.id); dirty = true; }, 'Keep them'); }
   else if (d.story !== undefined) storyAnswer(+d.story);
+  else if (d.wkagain) { wkRun = E.newRun(S); wkFx.sparks.length = 0; dirty = true; }
   else if (d.adopt) { const p = E.adopt(S, d.adopt); if (p) { Sfx.play('fanfare'); toast(`Welcome aboard, <b>${esc(p.n)}</b> the ${esc(E.PT[p.sp].n)}! Find it wandering inside the station.`, 'pet:' + p.sp, 6000); dirty = true; } }
   else if (d.pcollect) petTap();
   else if (d.ppat) { E.petPet(S); Interior.love(Scene.time()); Sfx.play('blip'); toast(`You pat ${esc(S.pet.n)}. Happy for ${E.D.petCfg.happyMin} minutes.`, 'pet:' + S.pet.sp); dirty = true; }
@@ -642,12 +664,13 @@ function loop(nowMs) {
   }
   if (saveT > 10) { saveT = 0; Save.store(S); }
   if (tab === 'fleet' && sub.fleet === 'op') opFrame(dt);
+  if (tab === 'fleet' && sub.fleet === 'weekly') wkFrame(dt);
   Meter.frame(dt, performance.now() - jsStart);
   requestAnimationFrame(loop);
 }
 // once a second: everything with a timer
 function systems(now) {
-  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat' }[k]); dirty = true; });
+  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat', weekly: 'spr:medal' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });

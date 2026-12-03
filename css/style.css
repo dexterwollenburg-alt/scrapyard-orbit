@@ -238,3 +238,4 @@ label.snd input { flex: 1; }
 /* station mascot */
 .toybox { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .toybox span { display: inline-flex; align-items: center; gap: 4px; }
+#wkcv { width: 100%; image-rendering: pixelated; display: block; background: #070816; border: 2px solid var(--line); touch-action: manipulation; cursor: crosshair; margin-bottom: 6px; }

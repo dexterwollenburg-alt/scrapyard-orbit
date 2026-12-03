@@ -405,7 +405,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet', 'week', 'weekLog', 'bestWeek']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
@@ -470,6 +470,8 @@
   [[1, 'Good listener', 'Answer a crew story'], [25, 'Station gossip', 'Answer 25 crew stories'], [100, 'Keeper of tales', 'Answer 100 crew stories']].forEach(([c, n, d], i) =>
     ACH.push({ id: 'story' + i, n, d, t: s => cn(s, 'stories') >= c, icon: 'spr:person' }));
   ACH.push({ id: 'titled', n: 'Legends of the yard', d: 'Have 3 crew with titles', t: s => s.crew.filter(c => c.trait).length >= 3, icon: 'spr:star' });
+  [[1, 'Speed salvager', 'Clear a weekly wreck'], [1, 'Gold rush', 'Win gold on a weekly wreck', 'golds'], [10, 'Golden thumbs', 'Win gold on 10 weekly wrecks', 'golds']].forEach(([c, n, d, k], i) =>
+    ACH.push({ id: 'wk' + i, n, d, t: s => cn(s, k || 'weekly') >= c, icon: 'spr:medal' }));
   ACH.push({ id: 'pet0', n: 'Best friend', d: 'Adopt a station mascot', t: s => !!s.pet, icon: 'spr:person' });
   [[10, 'Good find', 'Your mascot finds 10 things'], [100, 'Treasure hunter', 'Your mascot finds 100 things']].forEach(([c, n, d], i) =>
     ACH.push({ id: 'petf' + i, n, d, t: s => cn(s, 'petFinds') >= c, icon: 'spr:star' }));

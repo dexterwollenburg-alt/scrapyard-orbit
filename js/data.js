@@ -430,6 +430,7 @@
     museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
     stories:     { n: 'Crew stories', d: 'Your crew will come to you with things now and then: Station, Crew.' },
     mascot:      { n: 'Station mascot', d: 'A little pet wants to live on your station: Station, Pet.' },
+    weekly:      { n: 'Weekly wreck', d: 'A rare wreck every week. Cut it apart as fast as you can: Fleet, Weekly.' },
     ops:         { n: 'Salvage operations', d: 'Once a day a giant derelict parks nearby for a day: Fleet, Operation.' },
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Colony tab. They stay when you warp.' },
@@ -582,10 +583,28 @@
   const petCfg = { every: 480, box: 3, happyMin: 30, happyFast: 1.5, lvlFinds: 4, maxLvl: 10, lvlMult: 0.25,
     pay: { credits: 150, alloy: 150, parts: 1 }, best: 2, relicChance: 0.25 };
 
+  // ---- the weekly wreck: one rare wreck a week, the same for everyone. Cut it apart as fast as you can: a time trial,
+  // taps only (research does not help), with medals and your best time. taps = taps to break each section. ----
+  const weekly = {
+    taps: { hull: 10, cargo: 8, engine: 7, reactor: 9, turret: 9, bridge: 12, armor: 14, tank: 8, sensor: 7, solar: 6, habitat: 9, hangar: 10 },
+    tapSec: 0.17, moveSec: 0.4, silver: 1.45, bronze: 2.1, secs: [6, 9],
+    adj: ['Silent', 'Rusted', 'Drowned', 'Burning', 'Frozen', 'Hollow', 'Crimson', 'Forgotten', 'Howling', 'Gilded', 'Shattered', 'Sleeping', 'Last', 'Black'],
+    noun: ['Leviathan', 'Cathedral', 'Widow', 'Colossus', 'Lantern', 'Serpent', 'Monarch', 'Bastion', 'Pilgrim', 'Tempest', 'Reliquary', 'Juggernaut'],
+    paints: [DARK, RUST, RED, NAVY, PURPLE, TEAL, GREEN, WHITE, ORANGE, YELLOW], shapes: ['', 'stagger', 'arch', 'sag', 'fins', 'stagger+fins', 'arch+fins'],
+    mods: [
+      { id: 'none',  n: 'Plain wreck', d: 'Nothing special. Just be quick.' },
+      { id: 'chain', n: 'Chain reactors', d: 'Breaking a reactor blows half of each section next to it.' },
+      { id: 'tough', n: 'Thick plating', d: 'Hull and armour sections take half as many taps again.' },
+      { id: 'loose', n: 'Loose engines', d: 'Engines and tanks break off in half the taps.' },
+    ],
+    pay: { first: { credits: 600, parts: 3 }, pb: { credits: 90 }, medal: [null, { crates: 1 }, { crates: 2 }, { crates: 2, relics: 1 }] },
+    medals: ['', 'Bronze', 'Silver', 'Gold'], log: 8,
+  };
+
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

@@ -737,7 +737,7 @@ const Scene = (() => {
       return c;
     },
     // a salvage operation's hulk: the art (pixel lists per section) for the operation screen to draw with its damage
-    hulkArt(h) { return buildShipArt({ cls: 3, seed: 77 + h.id.length * 13, paint: h.paint, shape: h.shape, secs: h.secs.map(t => ({ t })) }); },
+    hulkArt(h) { return buildShipArt({ cls: 3, seed: h.seed || 77 + h.id.length * 13, paint: h.paint, shape: h.shape, secs: h.secs.map(t => ({ t })) }); },
     planetIcon(i) {
       const L = PLANET_LOOK[i % PLANET_LOOK.length], c = document.createElement('canvas'); c.width = c.height = 22; const g = c.getContext('2d');
       for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) {
