@@ -9,7 +9,7 @@ const Interior = (() => {
     bunk: ['b', '#232a44'], reactor: ['L', '#1d2a2a'], refinery: ['o', '#2e2420'], storage: ['c', '#22303a'], mess: ['y', '#30281e'],
     workbay: ['o', '#2a2a30'], hangar: ['y', '#1e2230'], science: ['L', '#1e2a30'], trade: ['c', '#1e2838'], gallery: ['p', '#2a2038'],
   };
-  const stars = []; for (let i = 0; i < 60; i++) stars.push([(i * 97) % W, (i * 53 + 7) % H, i % 3]);
+  const stars = []; { let q = 91; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 60; i++) stars.push([Math.floor(r() * W), Math.floor(r() * H), r() < 0.25 ? 2 : Math.floor(r() * 2)]); }
   let ctx;
 
   // ---- one room, drawn at (x, y) = top-left of its inside ----

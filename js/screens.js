@@ -311,6 +311,12 @@ function drawAch() {
 function drawStats() {
   const cls = E.D.ships.filter(c => S.classDone[c.id]).map(c => `${c.n} ${S.classDone[c.id]}`).join(' · '), cn = k => fmt(S.cnt[k] || 0);
   return `<h3>Stats</h3><p class="note">Scrap salvaged in all: ${fmt(S.scrapEver)}<br>This galaxy: ${fmt(S.galaxyScrap)}<br>Taps: ${fmt(S.tapsEver)} · Ships scrapped: ${fmt(S.shipsEver)} · Sections cut: ${fmt(S.sectionsEver)}<br>${cls ? 'By class: ' + cls + '<br>' : ''}Boss wrecks: ${cn('bosses')} · Pods: ${S.pods} · Expeditions: ${cn('exps')} · Contracts: ${cn('contracts')}<br>Gear crafted: ${cn('crafts')} · Market trades: ${cn('trades')} · Rare parts found: ${fmt(S.partsEver)} · Warps: ${S.warps}</p>
+    <h3>Sound</h3><p class="note">Retro synth sounds made by the game itself. Ambience is the space hum, drone chatter and the crew working inside the station.</p>
+    <div class="bulk"><button data-snd-on="1" class="${Sfx.on ? 'on' : ''}">${Sfx.on ? 'Sound on' : 'Sound off'}</button></div>
+    <label class="snd">Effects <input type="range" min="0" max="100" value="${Math.round(Sfx.vol * 100)}" data-snd="vol"></label>
+    <label class="snd">Ambience <input type="range" min="0" max="100" value="${Math.round(Sfx.amb * 100)}" data-snd="amb"></label>
+    <h3>View size</h3><p class="note">How big the ships, station and pods look. Bigger is easier to tap with a thumb; inside the station always shows every deck.</p>
+    <div class="bulk">${[1, 1.25, 1.5, 1.75].map(z => `<button data-zoom="${z}" class="${(S.zoom || 1) === z ? 'on' : ''}">${z * 100}%</button>`).join('')}</div>
     <h3>Developer</h3><p class="note">Version: build <b id="buildTxt">${BUILD.build || '?'}</b>${BUILD.date ? ` (${esc(BUILD.date)})` : ''}. The button saves your game, asks GitHub for the newest version, and reloads into it if there is one.</p>
     <div class="btns"><button id="bUpdate">Check for update</button></div>
     <h3>Save</h3><p class="note">The game saves itself every few seconds in this browser. Copy the save code to move it to another device.</p>

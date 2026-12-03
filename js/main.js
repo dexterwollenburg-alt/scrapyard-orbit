@@ -23,6 +23,7 @@ let dirty = true, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 
 // ---------- toasts and modal ----------
 function toast(html, ico, ms = 3800) {
+  Sfx.play('toast');
   const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = (ico ? iconImg(ico) : '') + `<span>${html}</span>`;
   $('toasts').appendChild(el); setTimeout(() => el.remove(), ms);
   while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
@@ -47,12 +48,13 @@ function cutSection(i, x, y, tapped) {
   const sh = E.P(S).ship; if (!sh || !sh.secs[i] || sh.secs[i].hp <= 0) return;
   if (tapped) {
     const amt = E.tapPower(S);
-    E.gain(S, amt); S.tapsEver++; E.count(S, 'taps');
+    E.gain(S, amt); S.tapsEver++; E.count(S, 'taps'); Sfx.play('tap');
     if (x !== undefined) Scene.tapFx(x, y, fmt(amt));
     Scene.pick(i);
   }
   const cls = sh.cls, r = E.cut(S, i);
   if (!r || !r.broke) return;
+  Sfx.play('crack');
   const bits = [];
   if (r.scrap) bits.push(fmt(r.scrap));
   if (r.credits) bits.push(fmt(r.credits) + ' CR');
@@ -62,7 +64,7 @@ function cutSection(i, x, y, tapped) {
   if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in the <b>Lab</b>.', 'spr:parts');
   if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
   if (r.done) {
-    Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d');
+    Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d'); Sfx.play(r.boss ? 'bossGone' : 'ship');
     if (r.boss) toast(`<b>${esc(r.boss)}</b> broken up! +${fmt(r.bonus)} scrap and ${fmt(r.parts)} rare parts.`, 'spr:skull');
     else {
       const C = E.D.ships[cls];
@@ -82,7 +84,7 @@ function cutterTarget() {
 // ---------- pods ----------
 function catchPod(kind) {
   const d = E.D.derelicts.find(x => x.id === kind), pay = E.podPay(S), now = Date.now();
-  S.pods++; E.count(S, 'pods');
+  S.pods++; E.count(S, 'pods'); Sfx.play('pod');
   if (kind === 'cargo') { const c = Math.max(25, 60 * E.flows(S).credits) * pay; S.credits += c; S.credAll += c; Scene.float('+' + fmt(c), 80, 20, '#ffd34d'); toast(`${d.n}: +${fmt(c)} credits`, 'spr:pod'); }
   else {
     const sec = Math.round(d.time * pay);
@@ -107,32 +109,32 @@ Scene.init($('scene'), {
   },
 });
 ensureShip();
-function goInside() { Scene.enter(); show('station', 'inside'); }
-function goOutside() { Scene.leave(); Scene.select(null); dirty = true; }
+function goInside() { Scene.enter(); show('station', 'inside'); Sfx.play('whoosh'); }
+function goOutside() { Sfx.play('whooshOut'); Scene.leave(); Scene.select(null); dirty = true; }
 
 // ---------- buying ----------
 function buyHelper(id) {
   const o = E.own(S, id), n = bulk === 'max' ? Math.max(1, E.maxBuy(S, id, o, S.credits)) : +bulk, c = E.helperCost(S, id, o, n);
   if (S.credits < c) return;
-  S.credits -= c; E.P(S).own[id] = o + n;
+  S.credits -= c; E.P(S).own[id] = o + n; Sfx.play('buy');
   if (!o) toast(`${E.H[id].n} joins the ${esc(planetName())} station`, 'spr:' + id);
   dirty = true;
 }
-function buyUpgrade(id) { const u = E.U[id]; if (!E.upgradeOpen(S, u) || S.credits < u.cost) return; S.credits -= u.cost; S.ups[id] = 1; dirty = true; }
+function buyUpgrade(id) { const u = E.U[id]; if (!E.upgradeOpen(S, u) || S.credits < u.cost) return; S.credits -= u.cost; S.ups[id] = 1; Sfx.play('buy'); dirty = true; }
 function buildModule(id) {
   const l = E.lv(S, id), m = E.M[id]; if (l >= m.max || !E.moduleUnlocked(S, id)) return;
   const c = E.moduleCost(S, id, l); if (!E.canPay(S, c)) return;
-  E.pay(S, c); E.P(S).mods[id] = l + 1; dirty = true; E.touch(S);
+  E.pay(S, c); E.P(S).mods[id] = l + 1; dirty = true; E.touch(S); Sfx.play('build');
   toast(l ? `${m.n} upgraded to level ${l + 1}` : `${m.n} bolted onto the station!`, 'mod:' + id);
   if (id === 'drive' && !l) toast(S.at === E.LAST ? 'Jump Drive online. You can warp to a new galaxy: see <b>Fleet</b>.' : `Jump Drive online. ${esc(planetName(S.at + 1))} is in reach: see <b>Fleet</b>.`, 'spr:chart');
 }
 function buyResearch(id) {
   const r = E.R[id]; if (!E.researchOpen(S, r)) return;
   const c = E.researchCost(S, r); if (S.parts < c) return;
-  S.parts -= c; S.research[id] = E.rl(S, id) + 1; E.touch(S); dirty = true;
+  S.parts -= c; S.research[id] = E.rl(S, id) + 1; E.touch(S); dirty = true; Sfx.play('buy');
   toast(`Research: <b>${esc(r.n)}</b>${r.max > 1 ? ' level ' + S.research[id] : ''}`, 'spr:flask');
 }
-function buyDeep() { const c = E.deepCost(S); if (!E.deepOpen(S) || S.parts < c) return; S.parts -= c; S.deep++; dirty = true; toast(`${E.D.deep.n} level ${S.deep}`, 'spr:chart'); }
+function buyDeep() { const c = E.deepCost(S); if (!E.deepOpen(S) || S.parts < c) return; S.parts -= c; S.deep++; dirty = true; Sfx.play('buy'); toast(`${E.D.deep.n} level ${S.deep}`, 'spr:chart'); }
 function buyPerk(id) { const p = E.D.perks.find(x => x.id === id); if (S.perks[id] || S.charts < p.cost) return; S.charts -= p.cost; S.perks[id] = 1; dirty = true; }
 function goTo(p) {
   if (p === S.at || p >= S.reached) return;
@@ -143,12 +145,12 @@ function travel() {
   if (!E.canTravel(S)) return;
   const next = E.D.planets[S.reached];
   modal(`<h2>Fly to ${esc(next.n)}?</h2><p>${esc(next.d)}</p><p>You build a new station there from nothing. <b>${esc(planetName())}</b> keeps its station: its drones keep earning while you're away, and you can fly back any time.</p><p class="note">${esc(next.bt)}. Bigger ships drift in out there.</p>`,
-    'Fly!', () => { E.travelNew(S); afterMove(); Save.store(S); toast(`Welcome to <b>${esc(planetName())}</b>. Time to build a new station.`, 'planet:' + S.at); }, 'Not yet');
+    'Fly!', () => { Sfx.play('warp'); E.travelNew(S); afterMove(); Save.store(S); toast(`Welcome to <b>${esc(planetName())}</b>. Time to build a new station.`, 'planet:' + S.at); }, 'Not yet');
 }
 function doWarp() {
   const g = E.chartsFor(S); if (g < 1) return;
   modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station and its rooms, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks, star charts, <b>crew, gear and relics</b>, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>`,
-    'Warp!', () => { S = E.warp(S); afterMove(); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
+    'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
 }
 function afterMove() { Scene.clearPod(); Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
 
@@ -233,12 +235,15 @@ function refresh() {
 
 // ---------- events ----------
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = icon(im.dataset.icon); });
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { Sfx.play('tab'); show(b.dataset.t); } });
+// a soft click for every other button (purchases add their own sound on top)
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#tabs')) Sfx.play(b.disabled ? 'no' : 'click'); }, true);
 $('sub').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
   if (tab === 'station' && b.dataset.s === 'inside' && !Scene.inside()) Scene.enter();
 });
+$('view').addEventListener('input', e => { const k = e.target.dataset.snd; if (k) { Sfx.set(k, +e.target.value / 100); Sfx.play(k === 'vol' ? 'buy' : 'toast'); } });
 $('view').addEventListener('change', e => {
   const a = e.target.dataset.assign; if (!a) return;
   const c = S.crew.find(x => x.id === +a); if (c) { c.at = +e.target.value; E.touch(S); dirty = true; toast(`${esc(c.n)} moves to ${esc(planetName(c.at))}.`, faceKey(c)); }
@@ -247,6 +252,7 @@ $('view').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset, now = Date.now();
   if (d.gch !== undefined) { guideChap = d.gch || null; if (guideChap) { const first = { start: 'basics', grow: 'drones', people: 'crew', lab: 'lab', space: 'planets', trade: 'contracts', long: 'ach' }[guideChap]; guideOpen.add(first); } dirty = true; structKey = ''; $('panel').scrollTop = 0; }
+  else if (d.sndOn !== undefined) { Sfx.set('on', !Sfx.on); Sfx.unlock(); dirty = true; structKey = ''; }
   else if (d.n) { bulk = d.n; dirty = true; }
   else if (d.h) buyHelper(d.h);
   else if (d.u) buyUpgrade(d.u);
@@ -276,6 +282,7 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
+  else if (d.zoom) { S.zoom = +d.zoom; fitScene(); dirty = true; }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
   else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
   else if (b.id === 'bWipe') modal('<h2>Erase everything?</h2><p>This deletes your save on this device. It cannot be undone.</p>', 'Erase', () => { Save.wipe(); S = E.fresh(); afterMove(); Save.store(S); }, 'Keep my save');
@@ -324,6 +331,7 @@ async function checkUpdate(btn) {
 }
 
 // ---------- the loop ----------
+let bossKey = (() => { const sh = E.P(S).ship; return sh && sh.boss !== undefined ? sh.seed + ':' + sh.until : ''; })();
 let last = performance.now(), slow = 0, saveT = 0, sysT = 0;
 const seenUnlock = new Set(E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).map(m => S.at + m.id));
 const told = new Set();
@@ -338,16 +346,18 @@ function loop(nowMs) {
     cutAcc += dt * acr; fxAcc += dt;
     let fired = -1;
     while (cutAcc >= 1) { cutAcc--; const i = cutterTarget(); if (i >= 0) { fired = i; cutSection(i); } ensureShip(); }
-    if (fired >= 0 && fxAcc > 0.09) { fxAcc = 0; Scene.autoCutFx(fired); }
+    if (fired >= 0 && fxAcc > 0.09) { fxAcc = 0; Scene.autoCutFx(fired); Sfx.play('cutter'); }
   }
   podTimer += dt;
   if (podTimer > E.podGap(S) * (0.7 + Math.random() * 0.6) && !Scene.hasPod() && S.scrapEver > 50) { podTimer = 0; Scene.spawnPod(pickPod()); }
   Scene.frame(S, dt);
+  { const sh = E.P(S).ship, bk = sh && sh.boss !== undefined ? sh.seed + ':' + sh.until : ''; if (bk && bk !== bossKey) Sfx.play('boss'); bossKey = bk; }
+  Sfx.tick(dt, { inside: Scene.inside(), drones: Object.keys(E.H).reduce((t, id) => t + E.own(S, id), 0), splash: !!document.getElementById('splash') });
   slow += dt; saveT += dt; sysT += dt;
   if (sysT > 1) { sysT = 0; systems(now); }
   if (slow > 0.2) {
     slow = 0;
-    for (const a of E.ACH) if (!S.ach[a.id] && a.t(S)) { S.ach[a.id] = 1; E.touch(S); toast(`<b>${esc(a.n)}</b> · ${esc(a.d)} (+1%)`, a.icon || 'spr:medal'); }
+    for (const a of E.ACH) if (!S.ach[a.id] && a.t(S)) { S.ach[a.id] = 1; E.touch(S); Sfx.play('ach'); toast(`<b>${esc(a.n)}</b> · ${esc(a.d)} (+1%)`, a.icon || 'spr:medal'); }
     for (const m of E.D.modules) if (!seenUnlock.has(S.at + m.id) && E.moduleUnlocked(S, m.id)) { seenUnlock.add(S.at + m.id); toast(`New station slot: <b>${esc(m.n)}</b>. See the Station tab.`, 'mod:' + m.id); }
     structure(); refresh();
   }
@@ -371,15 +381,10 @@ requestAnimationFrame(loop);
 if (!S.tapsEver) setTimeout(() => toast('Tap the ship to cut it up for scrap!', 'spr:scrap'), 600);
 // guide topics stay open or shut while the list redraws
 $('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.g) d.open ? guideOpen.add(d.dataset.g) : guideOpen.delete(d.dataset.g); }, true);
-// fill the screen from side to side: the picture keeps its height, and the scene draws extra space on the left and right.
-// Each art pixel gets a whole number of screen pixels when that costs little, so the pixels stay even.
+// fill the screen from side to side; S.zoom makes the ships, station and pods bigger (the camera moves in)
 function fitScene() {
   const c = $('scene'), st = $('stage'); c.style.width = c.style.height = '';
-  const dpr = window.devicePixelRatio || 1, h = c.getBoundingClientRect().height * dpr, sw = st.clientWidth * dpr;
-  let k = h / 200; const whole = Math.floor(k);
-  if (whole >= 1 && (k - whole) / k <= 0.12) k = whole;
-  const artW = Math.min(Math.ceil(sw / k), 300); // never wider than 300 art pixels (very wide screens)
-  Scene.setWidth(artW);
-  c.style.height = 200 * k / dpr + 'px'; c.style.width = Scene.width() * k / dpr + 'px';
+  const dpr = window.devicePixelRatio || 1;
+  Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.zoom || 1);
 }
 window.addEventListener('resize', fitScene); fitScene();

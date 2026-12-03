@@ -27,7 +27,10 @@ const Scene = (() => {
   const NEBULA = [['#17143a', '#2a1d4d'], ['#0f2a2e', '#1a4a48'], ['#2e1420', '#4d1d30'], ['#2a2410', '#4a3e1a'], ['#101a3a', '#1d2d5a'], ['#241030', '#3d1a4d']];
   const SUN = [['#3a2a40', '#7a4a40', '#f0a050', '#fff3c4'], ['#203040', '#406070', '#80d0f0', '#f0ffff'], ['#402020', '#803030', '#f06050', '#ffe0d0'], ['#403820', '#807040', '#f0e080', '#fffff0']];
 
-  let bg, PAD = 0, CW = W; // the canvas is CW wide; the 160-wide play area sits in the middle, PAD from the left
+  let bg, PAD = 0, CW = W; // the world is drawn CW wide; the 160-wide play area sits in the middle, PAD from the left
+  // the camera: outside, the screen shows a VW x VH window of the world starting at (CX0, CY0), so zooming in makes every
+  // pixel bigger; inside the station the whole world height is shown. PY = where the planet sits (it moves up when zoomed).
+  let VW = W, VH = H, CX0 = 0, CY0 = 0, PY = 282, ZOOM = 1, kIn = 1, kOut = 1, dprNow = 1, viewIn = null, wcv, vctx;
   let dust = null;
   const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   // purple space dust: three slow waves added together; where they pile up high enough there is dust (dithered).
@@ -65,7 +68,7 @@ const Scene = (() => {
     const { L, sun, img } = world, d = img.data; d.fill(0);
     const dot = (x, y, c) => { if (x < 0 || x >= CW || y < 0 || y >= H) return; const o = (y * CW + x) * 4, k = rgbOf(c); d[o] = k[0]; d[o + 1] = k[1]; d[o + 2] = k[2]; d[o + 3] = 255; };
     // sun: slowly breathes bigger and smaller, its glow ring shimmering
-    const sx = 146 + 2 * PAD, sy = 14, pulse = 1 + 0.07 * Math.sin(T * 0.9) + 0.025 * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2;
+    const sx = CX0 + VW - 14, sy = CY0 + 14, pulse = 1 + 0.07 * Math.sin(T * 0.9) + 0.025 * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2;
     for (let rr = 28; rr > 0; rr -= 1) for (let a = 0; a < 360; a += 2) {
       const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr), q = rr / pulse;
       if (q > 26) continue;
@@ -73,8 +76,8 @@ const Scene = (() => {
       dot(x, y, q > 18 ? sun[0] : q > 10 ? sun[1] : q > 5 ? sun[2] : sun[3]);
     }
     // planet: the surface slides sideways as it turns (the light and the edge stay put)
-    const px_ = 80 + PAD, py_ = 282, pr = 112, spin = T * 1.2;
-    for (let y = 150; y < H; y++) for (let x = 0; x < CW; x++) {
+    const px_ = 80 + PAD, py_ = PY, pr = 112, spin = T * 1.2;
+    for (let y = Math.max(0, PY - 132); y < H; y++) for (let x = 0; x < CW; x++) {
       const dx = x - px_, dy = y - py_, dd = Math.sqrt(dx * dx + dy * dy);
       if (dd > pr) continue;
       const u = x + spin, lit = (dx * .55 - dy * .2) / pr;
@@ -84,7 +87,7 @@ const Scene = (() => {
       if (L.lava && Math.abs(Math.sin(u * .25 + y * .5) * Math.cos(u * .09 - y * .3)) < .07) c = (x + y + Math.floor(T * 3)) % 3 ? L.lava[0] : L.lava[1];
       if (L.clouds && Math.sin((x + spin * 1.8) * .12 + y * .9) + Math.sin((x + spin * 1.8) * .05 - y * .3) > 1.5) c = L.clouds;
       const stormX = ((20 + spin * 0.9 + 140) % 280) - 140;
-      if (Math.abs(dx - stormX) < 9 && Math.abs(y - 178) < 3) c = L.storm;
+      if (Math.abs(dx - stormX) < 9 && Math.abs(y - (PY - 104)) < 3) c = L.storm;
       if (lit > .35 || (lit > .2 && (x + y) % 2)) c = L.night;
       if (dd > pr - 1.2) c = L.limb;
       dot(x, y, c);
@@ -175,7 +178,7 @@ const Scene = (() => {
     if (!ship) return;
     if (!art || art.seed !== ship.seed || art.at !== S.at) { art = buildShipArt(ship); art.at = S.at; enter = 0; picked = -1; }
     const k = enter < 1 ? 1 - (1 - enter) ** 3 : 1;
-    const cx = Math.max(WX, Math.ceil(art.total / 2) + 4), boss = ship.boss !== undefined;
+    const cx = Math.max(WX, CX0 - PAD + Math.ceil(art.total / 2) + 4), boss = ship.boss !== undefined;
     const ox = Math.round(cx - (1 - k) * 110 + Math.sin(t * .4) * 1.5), oy = Math.round(WY + 4 + Math.sin(t * .6) * 1.5);
     art.cx = cx;
     art.ox = ox; art.oy = oy;
@@ -266,20 +269,22 @@ const Scene = (() => {
   }
 
   // ---- pods drifting by ----
+  let podArt = null;
   function drawPod() {
     if (!pod) return;
     pod.x += pod.vx / 60;
     if (pod.x > W + PAD + 10) { pod = null; return; }
     const y = pod.y + Math.sin(t * 2) * 2;
-    if (blink(t, 3)) { ctx.globalAlpha = .4; px(ctx, 'y', pod.x - 2, y - 2, 11, 9); ctx.globalAlpha = 1; }
-    drawSprite(ctx, 'pod', pod.x, y);
-    px(ctx, blink(t, 4) ? 'y' : 'o', pod.x + 3, y - 1);
+    if (!podArt) { podArt = document.createElement('canvas'); podArt.width = 7; podArt.height = 5; drawSprite(podArt.getContext('2d'), 'pod', 0, 0); }
+    if (blink(t, 3)) { ctx.globalAlpha = .4; px(ctx, 'y', pod.x - 3, y - 3, 20, 16); ctx.globalAlpha = 1; }
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(podArt, Math.round(pod.x), Math.round(y), 14, 10);
+    px(ctx, blink(t, 4) ? 'y' : 'o', pod.x + 6, y - 2, 2, 2);
     pod.cy = y;
   }
 
   function drawFx() {
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; if (--p.life <= 0) { parts.splice(i, 1); continue; } px(ctx, p.c, p.x, p.y); }
-    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35; if (--f.life <= 0) { floats.splice(i, 1); continue; } drawText(ctx, f.text, Math.round(Math.max(1, Math.min(W - textWidth(f.text) - 1, f.x - textWidth(f.text) / 2))), Math.round(f.y), f.col); }
+    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35; if (--f.life <= 0) { floats.splice(i, 1); continue; } const L0 = Math.max(1, CX0 - PAD + 1), R0 = Math.min(W, CX0 - PAD + VW) - 1; drawText(ctx, f.text, Math.round(Math.max(L0, Math.min(R0 - textWidth(f.text), f.x - textWidth(f.text) / 2))), Math.round(f.y), f.col); }
   }
 
   function frame(S, dt) {
@@ -295,7 +300,20 @@ const Scene = (() => {
   // inside view and the zoom + fade between the two
   let mode = 'out', mt = 0, sel = null, buf, bctx, lastS;
   const ZOOM_IN = 0.55, BLACK = 0.25, FADE = 0.45;
+  // inside view (whole world height) or outside view (the zoomed window)? Switches during the black part of the fade.
+  const showIn = () => mode === 'in' || (mode === 'zoomIn' && mt >= ZOOM_IN) || (mode === 'zoomOut' && mt < FADE + BLACK);
+  function applyView(inside) {
+    viewIn = inside;
+    if (inside) { cv.width = CW; cv.height = H; cv.style.width = CW * kIn / dprNow + 'px'; cv.style.height = H * kIn / dprNow + 'px'; }
+    else { cv.width = VW; cv.height = VH; cv.style.width = VW * kOut / dprNow + 'px'; cv.style.height = VH * kOut / dprNow + 'px'; }
+    vctx = cv.getContext('2d'); vctx.imageSmoothingEnabled = false;
+  }
   function render(S, dt) {
+    draw(S, dt);
+    const inside = showIn(); if (inside !== viewIn) applyView(inside);
+    if (inside) vctx.drawImage(wcv, 0, 0); else vctx.drawImage(wcv, CX0, CY0, VW, VH, 0, 0, VW, VH);
+  }
+  function draw(S, dt) {
     lastS = S;
     if (mode === 'out') return frame(S, dt);
     mt += dt;
@@ -339,23 +357,30 @@ const Scene = (() => {
   const api = {
     W, H,
     init(canvas, callbacks) {
-      cv = canvas; cv.width = W; cv.height = H; ctx = cv.getContext('2d'); cb = callbacks; makeStars();
+      cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d'); cb = callbacks; makeStars(); applyView(false);
       cv.addEventListener('pointerdown', e => {
-        const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * CW - PAD, y = (e.clientY - r.top) / r.height * H;
+        const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+        const x = viewIn ? fx * CW - PAD : CX0 + fx * VW - PAD, y = viewIn ? fy * H : CY0 + fy * VH;
         if (mode !== 'out') { if (mode === 'in' && lastS) { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } return; }
-        if (pod && Math.abs(x - (pod.x + 3)) < 10 && Math.abs(y - (pod.cy + 2)) < 9) { burst(pod.x + 3, pod.cy + 2, 30, ['y', 'o', 'W'], 1.6); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
+        if (pod && Math.abs(x - (pod.x + 7)) < 15 && Math.abs(y - (pod.cy + 5)) < 13) { burst(pod.x + 7, pod.cy + 5, 30, ['y', 'o', 'W'], 1.6); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
         const i = sectionAt(x, y);
         if (i >= 0) cb.onTap(x, y, i);
         else if (Math.abs(x - HX) < 14 && Math.abs(y - HY) < 18) cb.onStation();
       });
     },
     frame: render,
-    width: () => CW,
-    // make the scene wider than 160 so it fills the screen; the play area stays centred
-    setWidth(w) {
-      w = Math.max(W, Math.round(w / 2) * 2); if (w === CW) return;
-      CW = w; PAD = (CW - W) / 2; cv.width = CW; cv.height = H; ctx = cv.getContext('2d');
-      look = null; buf = null; makeStars();
+    // fit the screen: h = picture height and sw = stage width in device pixels; zoom 1 = whole scene, 1.5 = everything 50% bigger.
+    // Every art pixel gets a whole number of screen pixels when that costs little, so pixels stay even.
+    setView(h, sw, dpr, zoom = 1) {
+      const snap = k => { const w = Math.floor(k); return w >= 1 && (k - w) / k <= 0.12 ? w : k; };
+      dprNow = dpr; ZOOM = zoom;
+      kIn = snap(h / H); kOut = snap(h * zoom / H);
+      const cw = Math.max(W, Math.round(Math.min(Math.ceil(sw / kIn), 300) / 2) * 2);
+      VH = Math.min(H, Math.round(H * kIn / kOut)); VW = Math.min(cw, Math.ceil(sw / kOut)); // same picture height at every zoom
+      CY0 = Math.max(0, Math.min(6, H - VH)); PY = 282 - Math.round((H - CY0 - VH) * 0.6);
+      CW = cw; PAD = (CW - W) / 2; CX0 = Math.round((CW - VW) / 2);
+      wcv.width = CW; wcv.height = H; ctx = wcv.getContext('2d');
+      look = null; buf = null; makeStars(); viewIn = null; art = null;
     },
     enter() { if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; } },
     leave() { if (mode === 'in') { mode = 'zoomOut'; mt = 0; } },
@@ -373,7 +398,7 @@ const Scene = (() => {
     sectionFx(i, text, col = '#a6f06a') { const [x, y] = secCenter(i); explodeSection(i); floats.push({ x, y: y - 10, text, col, life: 90 }); if (picked === i) picked = -1; },
     shipDoneFx(text, col = '#ffd34d') { if (art) art.secs.forEach((_, i) => explodeSection(i, 1.6)); floats.push({ x: art ? art.cx || WX : WX, y: WY - 12, text, col, life: 110 }); art = null; },
     resetShip() { art = null; },
-    spawnPod(kind) { pod = { x: -PAD - 10, y: 6 + Math.random() * 10, vx: 10 + Math.random() * 4, kind }; },
+    spawnPod(kind) { pod = { x: CX0 - PAD - 16, y: CY0 + 4 + Math.random() * 10, vx: 10 + Math.random() * 4, kind }; },
     hasPod: () => !!pod,
     clearPod() { pod = null; },
     float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80 }); },

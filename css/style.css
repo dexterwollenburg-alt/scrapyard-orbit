@@ -180,11 +180,16 @@ button.x { color: var(--red); }
 @font-face { font-family: 'RFTannenberg'; src: url('../fonts/Tannenberg.ttf') format('truetype'); font-display: block; }
 #splash { position: fixed; inset: 0; z-index: 100; background: #000; display: grid; place-items: center; overflow: hidden; touch-action: none; transition: opacity .5s steps(5); }
 #splash.out { opacity: 0; pointer-events: none; }
-#splashArt { height: min(100dvh, 125vw); aspect-ratio: 160 / 200; image-rendering: pixelated; }
+#splashArt { image-rendering: pixelated; flex: none; }
 #studio { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
-#studio .tilt { display: flex; flex-direction: column; align-items: center; transform: rotate(-12deg); }
+#studio .tilt { display: flex; flex-direction: column; align-items: center; transform: rotate(-20deg) skewX(-14deg); }
+#studio .tilt i { display: inline-block; font-style: normal; will-change: transform; }
 #studio .tilt span { display: block; white-space: nowrap; color: #fff; font-family: 'RFTannenberg', 'UnifrakturMaguntia', 'Old English Text MT', serif; font-weight: normal; line-height: 1.05; }
 #studio .w3 { opacity: 0; margin-top: .4em; }
+#studio .w2 { opacity: 0; }
 #studio.show { opacity: 1; }
 #bolt { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #studio .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+label.snd { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+label.snd input { flex: 1; }
