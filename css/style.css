@@ -173,3 +173,16 @@ button.x { color: var(--red); }
 .gch .r { color: var(--orange) !important; white-space: nowrap; }
 .gnav { margin: 4px 0 8px; }
 .gnav button { flex: 1; }
+
+/* start-up splash screens */
+@font-face { font-family: 'RFTannenberg'; src: url('../fonts/Tannenberg.ttf') format('truetype'); font-display: block; }
+#splash { position: fixed; inset: 0; z-index: 100; background: #000; display: grid; place-items: center; overflow: hidden; touch-action: none; transition: opacity .5s steps(5); }
+#splash.out { opacity: 0; pointer-events: none; }
+#splashArt { height: min(100dvh, 125vw); aspect-ratio: 160 / 200; image-rendering: pixelated; }
+#studio { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
+#studio span { display: inline-block; white-space: nowrap; color: #fff; font-family: 'RFTannenberg', 'UnifrakturMaguntia', 'Old English Text MT', serif; font-weight: normal; line-height: 1.1; transform: rotate(-14deg) scale(1.06); }
+#studio.show { animation: studioIn 3s ease both; }
+#studio.show span { animation: studioZoom 3s ease-out both; }
+@keyframes studioIn { 0% { opacity: 0; } 18% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes studioZoom { from { transform: rotate(-14deg) scale(1.08); } to { transform: rotate(-14deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { #studio.show span { animation: none; transform: rotate(-14deg); } }
