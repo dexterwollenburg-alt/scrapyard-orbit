@@ -355,16 +355,48 @@ const Scene = (() => {
     pod.cy = y;
   }
   function drawPodArt(y) {
-    if (!podArt) { podArt = document.createElement('canvas'); podArt.width = 7; podArt.height = 5; drawSprite(podArt.getContext('2d'), 'pod', 0, 0); }
+    if (!podArt) podArt = makePodArt();
     // a soft dithered glow that breathes: an oval of yellow/orange dots, thinner towards the edge (4x4 ordered dither)
     const pulse = 0.55 + 0.45 * Math.sin(t * 6), X0 = Math.round(pod.x), Y0 = Math.round(y);
     for (let dy = -7; dy <= 16; dy++) for (let dx = -8; dx <= 21; dx++) {
-      const nx = (dx - 6.5) / 14, ny = (dy - 4.5) / 11, d = Math.hypot(nx, ny); if (d >= 1) continue;
+      const nx = (dx - 7.5) / 14, ny = (dy - 4.5) / 11, d = Math.hypot(nx, ny); if (d >= 1) continue;
       const k = pulse * (1 - d) * 1.6; if (k <= BAYER[dy & 3][dx & 3]) continue;
       px(ctx, k > 0.9 ? 'W' : k > 0.55 ? 'y' : 'o', X0 + dx, Y0 + dy);
     }
-    ctx.imageSmoothingEnabled = false; ctx.drawImage(podArt, Math.round(pod.x), Math.round(y), 14, 10);
-    px(ctx, blink(t, 4) ? 'y' : 'o', pod.x + 6, y - 2, 2, 2);
+    // thruster flame flickering out of the back
+    const fl = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < fl; i++) { px(ctx, i === 0 ? 'W' : i === 1 ? 'y' : 'o', X0 - 1 - i, Y0 + 4); if (i < fl - 1) px(ctx, i === 0 ? 'y' : 'o', X0 - 1 - i, Y0 + 5); }
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(podArt, X0, Y0 - 3, 16, 13);
+    // the beacon on the antenna
+    px(ctx, blink(t, 4) ? 'W' : 'r', X0 + 6, Y0 - 3);
+  }
+  // the salvage pod at full detail (16 x 13, the hull is 14 x 10 under a 3-pixel antenna): a shaded capsule lit from the
+  // top left like the station, a porthole, a hazard stripe, panel seams, rivets, rust and a thruster bell at the back
+  function makePodArt() {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 13; const g = c.getContext('2d');
+    const W2 = 16, H2 = 13, grid = Array.from({ length: H2 }, () => new Array(W2).fill(null)), set = (x, y, v) => { if (x >= 0 && y >= 0 && x < W2 && y < H2) grid[y][x] = v; };
+    const ecx = 8, ecy = 7.5, erx = 6.4, ery = 4.4;
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+      const nx = (x + .5 - ecx) / erx, ny = (y + .5 - ecy) / ery; if (nx * nx + ny * ny > 1) continue;
+      const lit = -nx * .55 - ny * .85; // light from the top left
+      set(x, y, lit > .55 ? 'w' : lit > -.2 ? 'G' : lit > -.65 ? 'g' : 's');
+    }
+    // thruster bell at the back
+    for (let y = 5; y <= 9; y++) set(1, y, y === 5 || y === 9 ? null : 'g'); set(0, 6, 'g'); set(0, 7, 's'); set(0, 8, 'g'); set(1, 7, 's');
+    // panel seam and a hazard stripe
+    for (let y = 4; y <= 11; y++) if (grid[y][5]) set(5, y, 'g');
+    for (let y = 4; y <= 11; y++) if (grid[y][7]) set(7, y, (y % 2) ? 'y' : 'k');
+    // porthole with glass and a glint
+    for (const [x, y, v] of [[10, 5, 'b'], [11, 5, 'b'], [9, 6, 'b'], [12, 6, 'B'], [9, 7, 'B'], [12, 7, 'B'], [10, 8, 'B'], [11, 8, 'B'], [10, 6, 'W'], [11, 6, 'c'], [10, 7, 'c'], [11, 7, 'b']]) set(x, y, v);
+    // rivets, rust and a dent
+    for (const [x, y, v] of [[4, 5, 'w'], [4, 9, 'g'], [13, 9, 'n'], [12, 10, 'N'], [3, 10, 'n'], [6, 10, 'N'], [9, 10, 's']]) if (grid[y][x]) set(x, y, v);
+    // antenna
+    set(6, 1, 'G'); set(6, 2, 'g'); set(6, 0, 'r');
+    // dark outline around everything
+    const out = grid.map(r => r.slice());
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (!grid[y][x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grid[y + dy] && grid[y + dy][x + dx])) out[y][x] = 'k';
+    out.forEach((r, y) => r.forEach((v, x) => { if (v) { g.fillStyle = PAL[v]; g.fillRect(x, y, 1, 1); } }));
+    return c;
   }
 
   function drawFx() {
