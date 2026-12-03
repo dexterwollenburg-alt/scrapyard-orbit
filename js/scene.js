@@ -429,7 +429,7 @@ const Scene = (() => {
       for (let i = 0; i < k; i++) {
         const now = at(i, t), x = now.x - sw / 2, y = now.y - sh / 2;
         // exhaust trail: drawn along where the drone has just been, so it bends and swings round behind it like smoke
-        const n = trail.puff ? 7 : 10, step = trail.puff ? 0.09 : 0.05;
+        const n = trail.puff ? 5 : 7, step = trail.puff ? 0.08 : 0.045;
         let lx = null, ly = null;
         for (let j = n; j >= 1; j--) {
           const was = at(i, t - j * step), age = j / n;
