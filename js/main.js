@@ -284,6 +284,11 @@ function refresh() {
 }
 
 // ---------- events ----------
+// the page itself must never scroll (a closing keyboard or a stray swipe could leave the tab bar off screen)
+const unscroll = () => { if (scrollX || scrollY) scrollTo(0, 0); const r = document.documentElement; if (r.scrollTop) r.scrollTop = 0; if (document.body.scrollTop) document.body.scrollTop = 0; };
+addEventListener('scroll', unscroll, { passive: true }); addEventListener('resize', unscroll);
+if (window.visualViewport) visualViewport.addEventListener('resize', unscroll);
+document.addEventListener('focusout', () => setTimeout(unscroll, 300));
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = icon(im.dataset.icon); });
 // tabs switch as the finger goes down (not when it lifts), which feels instant on a phone
 const press = e => e.button === 0 || e.pointerType !== 'mouse';
