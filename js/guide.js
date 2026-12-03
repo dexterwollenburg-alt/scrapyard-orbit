@@ -15,6 +15,7 @@ const OPENS = {
   stories: 'Opens when you hire your first crew member.',
   mascot: 'Opens when you have the station interior and 2 crew.',
   weekly: 'Opens when you have scrapped 50 ships.',
+  freight: 'Opens when you found your first town.',
 };
 function drawGuide() {
   const D = E.D, pc = v => Math.round(v * 100) + '%';
@@ -155,6 +156,13 @@ function drawGuide() {
     'The day changes at midnight on your device.',
   ])) +
 
+  sec('freight', 'col:hub', 'Galactic trade', 'freight', li([
+    `Each town's <b>Extractors</b> dig up its planet's good (one crate every ${D.trade.mineSec / 60} minutes per level of output) into the town's <b>Warehouse</b>. Without a Warehouse there is only a shed for ${D.trade.shed}; each Warehouse level stores ${D.trade.store} more.`,
+    `Wrecks sometimes carry <b>lost cargo</b> (cargo sections most often, boss wrecks ${D.trade.bossMult}x as often): ${D.goods.filter(g => g.wreck).map(g => g.n.toLowerCase()).join(', ')}. It goes straight down to the Warehouse on the planet you are at, or waits in the station hold (room for ${D.trade.hold}). The cargo lift sends the hold down as soon as there is room.`,
+    `Every planet has its own prices. It pays about x${D.trade.want} for the three goods it wants, and only x${D.trade.own} for its own good. Prices drift, and every ${D.trade.rushMin} minutes one planet has a <b>rush</b> on one good (x${D.trade.rush}). Selling a lot in one place makes the price there sag; it recovers by half every ${D.trade.satHalf / 60} minutes.`,
+    `Sell by hand in <b>Colony, Trade</b> (at the planet the goods are on, ${pc(D.trade.localFee)} fee), or build a <b>Freight Port</b>: each level runs one trade route that ships a crate every ${D.trade.routeSec} seconds to any planet you pick, and sells it there (${pc(D.trade.fee)} fee plus ${pc(D.trade.feePerJump)} for every planet away). Routes keep working while the game is closed.`,
+    'The <b>Galaxy map</b> (Fleet, Map) shows every planet, your towns and your routes. Tap a planet to see what it harvests, what it pays well for and what sells best there right now.',
+  ])) +
   sec('market', 'spr:graph', 'Market', 'market', li([
     'Sell scrap, alloy and rare parts for credits in Trade, Market, or buy alloy and rare parts with credits.',
     'Prices drift up and down through the day; the little line shows the last few hours. Sell when the arrow is green and high, buy when it is low.',
@@ -247,7 +255,7 @@ function drawGuide() {
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'stories', 'mascot', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
     ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, the weekly wreck, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'weekly', 'exps', 'shipwright']],
-    ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals and the market', ['contracts', 'factions', 'daily', 'market']],
+    ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals, the market and galactic trade', ['contracts', 'factions', 'daily', 'market', 'freight']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];
   const ch = CH.find(c => c[0] === guideChap);

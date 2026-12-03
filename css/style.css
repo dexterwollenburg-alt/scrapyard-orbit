@@ -241,3 +241,15 @@ label.snd input { flex: 1; }
 .toybox { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .toybox span { display: inline-flex; align-items: center; gap: 4px; }
 #wkcv { width: 100%; image-rendering: pixelated; display: block; background: #070816; border: 2px solid var(--line); touch-action: manipulation; cursor: crosshair; margin-bottom: 6px; }
+/* galaxy map (Fleet, Map) and its planet card */
+#galcv { width: 100%; image-rendering: pixelated; display: block; background: #070816; border: 2px solid var(--line); touch-action: manipulation; cursor: pointer; margin-bottom: 6px; }
+.pcard { background: var(--panel); border: 2px solid var(--line); padding: 8px; margin-bottom: 10px; }
+.pchead { display: flex; gap: 8px; align-items: center; }
+.pchead span { display: flex; flex-direction: column; } .pchead small { color: var(--mute); font-size: 12px; }
+.pcard p { margin: 6px 0; font-size: 13px; color: var(--text); }
+.pcard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 6px 0; font-size: 12px; }
+.pcard dt { color: var(--orange); } .pcard dt.warn { color: var(--red); } .pcard dd { margin: 0; color: var(--text); }
+/* goods price board (Trade, Market) */
+.gboard { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+.gboard span { display: grid; grid-template-columns: 24px 1fr; column-gap: 6px; align-items: center; background: var(--panel); border: 1px solid var(--line); padding: 3px 5px; font-size: 12px; }
+.gboard img { grid-row: span 2; } .gboard i { font-style: normal; } .gboard small { color: var(--mute); }

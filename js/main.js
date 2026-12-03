@@ -93,6 +93,7 @@ function cutSection(i, x, y, tapped) {
   Scene.sectionFx(i, '+' + bits.join(' '), r.parts ? '#c58bff' : r.credits ? '#ffd34d' : r.alloy ? '#7fd8ff' : '#a6f06a');
   if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in the <b>Lab</b>.', 'spr:parts');
   if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
+  if (r.cargo) cargoToast(r.cargo);
   if (r.loot) { Sfx.play('fanfare'); toast(`<b>Keepsake!</b> The ${esc(E.MODEL[sh.model].n)} left behind <b>${esc(r.loot.n)}</b> (${{ paint: 'station paint', decor: 'decoration', dpaint: 'drone paint', trail: 'drone trail' }[r.loot.kind]}). Find it in Station, Style.`, r.loot.kind === 'decor' ? 'decor:' + r.loot.id : 'spr:star', 7000); }
   if (r.broke === 'habitat' && S.feat.colony && E.colonyList(S).length && Math.random() < E.D.colony.settleChance) {
     const st = E.settle(S, 1 + (Math.random() < 0.4 ? 1 : 0)); if (st) toast(`${st.n > 1 ? st.n + ' survivors' : 'A survivor'} from the habitat section settled in <b>${esc(E.town(st.p).town)}</b>.`, 'col:dome');
@@ -292,6 +293,12 @@ $('view').addEventListener('pointerdown', e => {
   liveOp();
 });
 
+// tapping a planet on the galaxy map
+$('view').addEventListener('pointerdown', e => {
+  if (e.target.id !== 'galcv' || !press(e)) return;
+  const r = e.target.getBoundingClientRect(), i = galHit((e.clientX - r.left) / r.width * e.target.width, (e.clientY - r.top) / r.height * e.target.height);
+  if (i >= 0 && i !== galSel) { galSel = i; Sfx.play('blip'); dirty = true; redrawNow(); }
+});
 // tapping the weekly wreck
 $('view').addEventListener('pointerdown', e => {
   if (e.target.id !== 'wkcv' || !press(e) || !wkRun || wkRun.end) return;
@@ -362,9 +369,10 @@ function structure() {
   const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
-    Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
+    Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
+    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'fleet' && sub.fleet === 'map' ? galSel + ':' + (S.routes || []).length + E.colonyList(S).join() : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
@@ -401,6 +409,7 @@ function refresh() {
     'fleet:weekly': !!S.feat.weekly && !(S.week && S.week.wk === E.weekNo() && S.week.clears),
     'fleet:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
     'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || E.canLaunch(S) && E.D.dests.some(d => E.destOpen(S, d) && !S.exps.some(e => e.d === d.id))), // a free ship AND somewhere to send it
+    'colony:trade': !!S.feat.freight && (E.holdN(S) >= E.D.trade.hold || E.colonyList(S).some(p => E.routes(S).filter(r => r.p === p).length < E.routeSlots(S, p))),
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
     'trade:daily': S.daily.goals.some(g => !g.done && E.dailyProgress(S, g) >= g.a),
   };
@@ -492,6 +501,16 @@ $('view').addEventListener('click', e => {
   else if (d.collect) collectExp(+d.collect);
   else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.${r.f ? ` ${esc(E.FAC[r.f].n)} +${r.rep}` + (r.rival ? `, ${esc(E.FAC[r.rival].n)} -${E.D.facCfg.rivalLoss}` : '') + '.' : ''}`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); repToasts(r.change); repToasts(r.rivalChange); dirty = true; } }
   else if (d.daily) { const r = E.claimDaily(S, +d.daily); if (r) { toast(`Daily goal: +${fmt(r.credits)} credits and ${r.parts} rare parts.`, 'spr:calendar'); if (r.crate) { toast(`All three done! Streak: <b>${r.streak}</b> day${r.streak > 1 ? 's' : ''}.`, 'spr:star'); relicToast(r.crate, 'Daily crate'); } dirty = true; } }
+  else if (d.tsell) { const [w, g] = d.tsell.split(':'), n = w === 'hold' ? (S.hold || {})[g] : (E.goodsOf(E.colony(S, +w))[g] || 0), got = w === 'hold' ? E.sellHold(S, g, n) : E.sellTown(S, +w, g, n); if (got) { Sfx.play('buy'); toast(`Sold ${n} ${esc(E.G[g].n)} at ${esc(planetName(w === 'hold' ? S.at : +w))} for <b>${fmt(got)}</b> credits.`, 'spr:credits'); } dirty = true; }
+  else if (d.rnew !== undefined) { routePick = { p: +d.rnew, g: null }; dirty = true; }
+  else if (d.rg) { if (routePick) routePick.g = d.rg; dirty = true; }
+  else if (d.rq !== undefined) { if (routePick && routePick.g) { const r = E.addRoute(S, routePick.p, routePick.g, +d.rq, now); if (r) { Sfx.play('build'); toast(`New trade route: <b>${esc(E.G[r.g].n)}</b> from ${esc(E.town(r.p).town)} to <b>${esc(planetName(r.q))}</b>.`, 'col:hub'); } } routePick = null; dirty = true; }
+  else if (d.rcancel) { routePick = null; dirty = true; }
+  else if (d.rstop) { E.removeRoute(S, +d.rstop); dirty = true; }
+  else if (d.gsel !== undefined) { galSel = +d.gsel; dirty = true; }
+  else if (d.galaxy) { galSel = S.at; show('fleet', 'map'); }
+  else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(); }
+  else if (d.tradego) { if (Scene.view() !== 'colony') { Scene.enter('colony'); Sfx.play('whoosh'); } show('colony', 'trade'); }
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
@@ -513,6 +532,14 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
   else if (b.id === 'bWipe') modal('<h2>Erase everything?</h2><p>This deletes your save on this device. It cannot be undone.</p>', 'Erase', () => { Save.wipe(); S = E.fresh(); afterMove(); Save.store(S); }, 'Keep my save');
 });
+// lost cargo from a wreck: where it went
+function cargoToast(c) {
+  const g = E.G[c.g], what = `<b>${c.n} ${esc(g.n)}</b>`;
+  const where = c.down ? `sent down to the warehouse in <b>${esc(E.town(S.at).town)}</b>` : c.up ? 'stowed in the station hold (Colony, Trade)' : '';
+  Sfx.play('chime');
+  toast(`Lost cargo! ${what}${where ? ' ' + where : ''}.${c.lost ? ` No room for ${c.lost === c.n ? 'it' : c.lost}: build a Warehouse${E.colony(S, S.at) ? '' : ' in a town on this planet'}.` : ''}`, 'col:store', 5000);
+  dirty = true;
+}
 function collectExp(i) {
   const e = S.exps[i]; if (!e) return;
   const name = E.D.dests.find(x => x.id === e.d).n, r = E.collect(S, i);
@@ -679,6 +706,7 @@ function loop(nowMs) {
   if (saveT > 10) { saveT = 0; Save.store(S); }
   if (tab === 'fleet' && sub.fleet === 'op') opFrame(dt);
   if (tab === 'fleet' && sub.fleet === 'weekly') wkFrame(dt);
+  if (tab === 'fleet' && sub.fleet === 'map') galFrame(dt);
   Meter.frame(dt, performance.now() - jsStart);
   requestAnimationFrame(loop);
 }
@@ -693,7 +721,7 @@ function pauseSurprises(now) {
 // once a second: everything with a timer
 function systems(now) {
   pauseSurprises(now);
-  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat', weekly: 'spr:medal' }[k]); dirty = true; });
+  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat', weekly: 'spr:medal', freight: 'col:hub' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
@@ -710,6 +738,11 @@ function systems(now) {
   const sy = E.storyTick(S, now);
   if (sy) { Sfx.play('chime'); toast(`<b>${esc(sy.crew.n)}</b> wants a word (Station, Crew).`, faceKey(sy.crew), 6000); dirty = true; }
   if (E.colonyTick(S, now)) dirty = true;
+  if (S.feat.freight) {
+    E.mineTick(S, now);
+    const up = E.liftTick(S); if (up) toast(`Cargo lift: ${up} crate${up > 1 ? 's' : ''} sent down to the warehouse in <b>${esc(E.town(S.at).town)}</b>.`, 'col:store');
+    E.routeTick(S, now);
+  }
   const ch = E.colonyHazard(S, now);
   if (ch) { const T = E.town(ch.p), b = E.colony(S, ch.p).b[ch.i]; Sfx.play('no'); toast(`<b>${esc(T.storm)}</b> hit ${esc(T.town)}: the ${esc(E.CB[b.t].n)} is down. Land there and tap it to fix it.`, 'col:' + b.t, 7000); dirty = true; }
   if (!Scene.inside()) {

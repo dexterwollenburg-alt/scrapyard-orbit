@@ -122,6 +122,29 @@ const Colony = (() => {
       }
       P('k', 0, -1, 16, 1); glow.push(['c', x + 7, by - 2, 1, 1]);
     }
+    if (id === 'store') { // warehouse: a long corrugated shed with a rolling door; crates pile up by it as it grows
+      const h = 9 + l;
+      P('k', 0, -h - 1, 16, h + 1); P('g', 1, -h, 14, h);
+      for (let k = 2; k < 15; k += 2) P('G', k, -h, 1, h); // corrugation
+      P('w', 1, -h, 14, 1); P('k', 0, -h - 2, 16, 1); // roof edge
+      P('k', 4, -7, 8, 7); P('t', 5, -6, 6, 6); for (let k = -5; k < 0; k += 2) P('g', 5, k, 6, 1); // rolling door
+      glow.push([blink(t, 0.5, i) ? 'y' : 'o', x + 7, by - 9, 2, 1]); // lamp over the door
+      for (let k = 0; k < l; k++) { const cx = k % 2 ? 12 : 1, cy = -3 - Math.floor(k / 2) * 3; P('k', cx, cy, 3, 3); P(k % 3 ? 'n' : 'N', cx + 1, cy + 1, 1, 1); }
+      if (l >= 3) { P('k', 2, -h - 5, 12, 3); P('o', 3, -h - 4, 10, 1); } // a sign on the roof
+    }
+    if (id === 'hub') { // freight port: a launch pad and a lattice tower; a little freighter lifts off, flies away and lands again
+      const th = 13 + l * 2;
+      P('k', 0, -2, 16, 2); P('G', 1, -2, 14, 1); hazard(c, x + 1, by - 1, 9, 1);
+      for (let k = 0; k < th; k++) { P('k', 12, -2 - k, 1, 1); P('k', 15, -2 - k, 1, 1); if (k % 3 === 0) P('G', 13, -2 - k, 2, 1); }
+      P('k', 11, -th - 3, 6, 2); glow.push([blink(t, 1.3, i) ? 'r' : 'R', x + 13, by - th - 4, 2, 1]);
+      const k = (t * 0.8 + i * 3) % 14, park = by - 7; let y = null; // parked, lifts off, gone, lands
+      if (k < 6) y = park; else if (k < 8) y = park - ((k - 6) / 2) ** 2 * 70; else if (k >= 11) y = park - (1 - (k - 11) / 3) ** 2 * 70;
+      if (y !== null) {
+        const fy = Math.round(y); px(c, 'k', x + 2, fy, 8, 5); px(c, 'G', x + 3, fy + 1, 6, 3); px(c, 'o', x + 3, fy + 2, 6, 1); px(c, 'c', x + 7, fy + 1, 1, 1);
+        if (k >= 6 && k < 8 || k >= 11) { const f = Math.floor(t * 14) % 2; px(c, 'o', x + 4, fy + 5, 3, 1 + f); px(c, 'y', x + 5, fy + 5, 1, 1); }
+      }
+      if (l >= 2) { P('k', 1, -5, 3, 3); P('n', 2, -4, 1, 1); } if (l >= 4) { P('k', 5, -5, 3, 3); P('N', 6, -4, 1, 1); }
+    }
   }
 
   // ---- colonists ----

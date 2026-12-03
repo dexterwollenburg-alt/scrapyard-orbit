@@ -431,6 +431,7 @@
     stories:     { n: 'Crew stories', d: 'Your crew will come to you with things now and then: Station, Crew.' },
     mascot:      { n: 'Station mascot', d: 'A little pet wants to live on your station: Station, Pet.' },
     weekly:      { n: 'Weekly wreck', d: 'A rare wreck every week. Cut it apart as fast as you can: Fleet, Weekly.' },
+    freight:     { n: 'Galactic trade', d: 'Wrecks carry lost cargo now. Store goods in town Warehouses and ship them to the planets that pay most: Colony, Trade.' },
     ops:         { n: 'Salvage operations', d: 'Once a day a giant derelict parks nearby for a day: Fleet, Operation.' },
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Colony tab. They stay when you warp.' },
@@ -459,6 +460,8 @@
     { id: 'post',    n: 'Trading Post', d: 'Stalls, crates and a lot of haggling.',            fx: 'Credits +2% everywhere per level.', jobs: 2, key: 'credits', per: 0.02 },
     { id: 'cantina', n: 'Cantina',      d: 'Neon sign, sticky floor, best soup on the planet.', fx: 'Everything in this town works 10% better per level.', jobs: 1, boost: 0.1 },
     { id: 'sun',     n: 'Sun Field',    d: 'Mirror panels that turn to follow the sun.',       fx: 'Powers the buildings on either side (+50%).', jobs: 1 },
+    { id: 'store',   n: 'Warehouse',    d: 'A big shed with a rolling door, stacked to the roof.', fx: 'Stores 40 goods per level: what the Extractor digs up and cargo sent down from the station.', jobs: 1, need: 'freight' },
+    { id: 'hub',     n: 'Freight Port', d: 'A launch tower. Little freighters come and go all day.', fx: 'One trade route per level: ships goods from this town to any planet that pays well.', jobs: 2, need: 'freight' },
   ];
   const colony = { plots: 8, maxLevel: 4, startPop: 2, padHomes: 2, growSec: 150, settleChance: 0.5,
     foundSec: 240, foundMin: 250, foundGrow: 1.8, buildSec: 60, buildMin: 100, buildGrow: 1.16, power: 1.5,
@@ -601,10 +604,28 @@
     medals: ['', 'Bronze', 'Silver', 'Gold'], log: 8,
   };
 
+  // ---- galactic trade: goods dug up by town Extractors and lost cargo found in wrecks. Store them in town Warehouses,
+  // sell them where they are wanted. v = seconds of credit income one unit is worth at a normal price.
+  const goods = [
+    ...colonyTowns.map((t, p) => ({ id: 'g' + p, n: t.good, from: p, v: 15 + 5 * p, d: `Dug up in ${t.town} (${planets[p].n}).` })),
+    { id: 'mach',   n: 'Machine parts', wreck: 5, v: 30,  d: 'Gears, pumps and motors in grease paper.' },
+    { id: 'med',    n: 'Medicine',      wreck: 3, v: 45,  d: 'Sealed medical crates. Wanted everywhere storms hit.' },
+    { id: 'data',   n: 'Data cores',    wreck: 2, v: 55,  d: 'Old ship logs and star charts. Somebody wants them.' },
+    { id: 'silk',   n: 'Star silk',     wreck: 2, v: 60,  d: 'Shimmering cloth woven in zero gravity.' },
+    { id: 'wine',   n: 'Vintage wine',  wreck: 2, v: 70,  d: 'Bottles that crossed the galaxy and survived.' },
+    { id: 'contra', n: 'Contraband',    wreck: 1, v: 110, d: 'Nobody asks what is in the box. It sells very well.' },
+  ];
+  // what each planet's market wants (x2 there); its own good sells cheap there (x0.5)
+  const wants = [['g1', 'g2', 'med'], ['g3', 'silk', 'wine'], ['g0', 'contra', 'data'], ['g1', 'g5', 'med'], ['g6', 'g7', 'data'],
+    ['silk', 'wine', 'g2'], ['g8', 'g4', 'med'], ['mach', 'g3', 'g0'], ['g9', 'contra', 'wine'], ['g7', 'data', 'silk']];
+  const trade = { hold: 20, liftEvery: 15, store: 40, shed: 10, mineSec: 120, routeSec: 75, fee: 0.05, feePerJump: 0.02, localFee: 0.1,
+    satK: 30, satHalf: 900, rushMin: 20, rush: 2.2, want: 2, own: 0.5, minCr: 8,
+    chance: { cargo: 0.12, other: 0.025 }, bossMult: 4 };
+
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);
