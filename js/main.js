@@ -765,6 +765,12 @@ function fitScene() {
   Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.sizes);
 }
 window.addEventListener('resize', fitScene); fitScene();
+// on a computer the picture fills the left side, so it must fit again whenever that area changes size
+// (the bars under it grow when their text fills in, a window is resized, the browser zooms)
+if (window.ResizeObserver) {
+  let was = '';
+  new ResizeObserver(() => { const st = $('stage'), k = st.clientWidth + 'x' + st.clientHeight; if (k !== was) { was = k; fitScene(); } }).observe($('stage'));
+}
 // draw the icons of the big lists in quiet moments after start, so opening Codex or Guide the first time doesn't stall
 { const warm = [drawCodex, drawGuide, drawAch], idle = window.requestIdleCallback || (f => setTimeout(f, 200));
   const step = () => { const f = warm.shift(); if (!f) return; try { f(); } catch (e) { } idle(step); }; setTimeout(() => idle(step), 6000); }

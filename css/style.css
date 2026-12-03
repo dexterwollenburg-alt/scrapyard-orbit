@@ -103,11 +103,12 @@ textarea { width: 100%; height: 80px; background: var(--ink); color: var(--text)
 #mOk { width: 100%; padding: 10px; background: var(--orange); color: var(--ink); border: 2px solid var(--ink); font-size: 16px; }
 
 /* wide screens: scene on the left, lists on the right */
+/* (a computer screen: the whole window is used; the picture fills the left, the menus take a bit over a quarter on the right) */
 @media (min-width: 900px) {
-  #app { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(380px, 460px); grid-template-rows: auto 1fr auto auto; }
+  #app { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 28vw, 560px); grid-template-rows: auto 1fr auto auto; }
   #top { grid-column: 1 / -1; }
-  #stage { grid-column: 1; grid-row: 2 / 4; align-items: center; overflow: hidden; min-height: 0; }
-  #scene { height: auto; width: min(100%, calc((100vh - 150px) * .8)); }
+  #stage { grid-column: 1; grid-row: 2 / 4; align-items: stretch; overflow: hidden; min-height: 0; }
+  #scene { height: 100%; width: auto; aspect-ratio: auto; } /* as wide as its height allows; a pixel or two past the edges is hidden */
   #sell { grid-column: 1; grid-row: 4; }
   #panel { grid-column: 2; grid-row: 2 / 4; border-left: 2px solid var(--line); }
   #tabs { grid-column: 2; grid-row: 4; }
