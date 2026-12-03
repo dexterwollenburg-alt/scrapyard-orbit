@@ -381,9 +381,11 @@ function refresh() {
   $('rParts').hidden = !S.partsEver && !S.parts; $('rParts').querySelector('b').textContent = fmt(S.parts);
   const other = E.totalPerSec(S) - f.sps, sh = pl.ship;
   $('rate').innerHTML = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
-  $('buffs').hidden = Scene.inside();
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
-  $('buffs').innerHTML = (sh && sh.boss !== undefined && !Scene.inside() ? `<div class="buff boss">${esc(E.D.bosses[sh.boss].n)} leaves in ${Math.ceil((sh.until - Date.now()) / 1000)}s</div>` : '') + S.buffs.map(b => `<div class="buff">${esc(b.n)}: ${b.t ? esc(b.t) : b.mult ? 'drones x' + b.mult : 'taps x' + b.tap} · ${Math.ceil((b.until - Date.now()) / 1000)}s</div>`).join('');
+  const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';
+  const bh = (sh && sh.boss !== undefined ? `<span class="buff boss">${esc(E.D.bosses[sh.boss].n)} <i>${secs(sh.until)}</i></span>` : '') + S.buffs.map(b => `<span class="buff">${esc(b.n)} <i>${secs(b.until)}</i></span>`).join('');
+  if ($('buffs').innerHTML !== bh) $('buffs').innerHTML = bh;
+  $('buffs').hidden = !bh;
   const live = currentScreen()[3]; if (live) live();
   // dots: something to do in a menu
   const can = {
@@ -680,8 +682,17 @@ function loop(nowMs) {
   Meter.frame(dt, performance.now() - jsStart);
   requestAnimationFrame(loop);
 }
+// surprises (events, boss wrecks, debris, colony storms) only count down while you play: time away (game closed or in
+// the background) is added to their timers, so they don't all go off the moment you come back
+let sysLast = S.last || Date.now();
+function pauseSurprises(now) {
+  const gap = now - sysLast; sysLast = now;
+  if (gap < 5000) return;
+  for (const k of ['eventAt', 'bossAt', 'hazAt', 'colHazAt']) if (S[k]) S[k] = Math.max(S[k] + gap, now + 60e3);
+}
 // once a second: everything with a timer
 function systems(now) {
+  pauseSurprises(now);
   E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat', weekly: 'spr:medal' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;

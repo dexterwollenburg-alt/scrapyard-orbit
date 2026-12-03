@@ -27,8 +27,10 @@ img.ico { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
 #rate .where { color: var(--orange); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
 #rate b { color: var(--text); }
 #rate i { font-style: normal; color: var(--mute); }
-#buffs { position: absolute; left: 8px; top: 6px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none; }
-.buff { background: var(--ink); border: 2px solid var(--orange); padding: 2px 6px; font-size: 12px; color: var(--yellow); }
+/* what is going on right now (events, a boss wreck): small chips in the bar under the picture, never over it */
+#buffs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; pointer-events: none; }
+.buff { background: var(--ink); border: 1px solid var(--orange); padding: 0 5px; font-size: 11px; color: var(--yellow); white-space: nowrap; }
+.buff i { font-style: normal; color: var(--text); }
 
 /* sell slider */
 #sell { padding: 6px 10px; background: var(--panel); border-top: 2px solid var(--line); border-bottom: 2px solid var(--line); }
