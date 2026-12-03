@@ -235,3 +235,6 @@ label.snd input { flex: 1; }
 .story .btns button small { display: block; font-size: 10px; opacity: .7; }
 .trait { font-style: normal; font-size: 11px; color: var(--yellow); }
 .note.tale i { opacity: .8; }
+/* station mascot */
+.toybox { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.toybox span { display: inline-flex; align-items: center; gap: 4px; }

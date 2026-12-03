@@ -111,6 +111,22 @@ function cutterTarget() {
 }
 
 // ---------- salvage crates, meteors, debris ----------
+// the mascot: tapping it collects the toy box, or gives it a pat
+function petTap(from) {
+  const p = E.pet(S); if (!p) return;
+  if (p.box.length) {
+    const r = E.collectPet(S); if (!r) return;
+    Sfx.play('chime'); Interior.love(Scene.time());
+    const pay = payText(r);
+    toast(`<b>${esc(p.n)}</b> drops ${r.n === 1 ? 'a find' : r.n + ' finds'} at your feet${pay ? ': +' + pay : ''}.`, 'pet:' + p.sp, 5000);
+    r.relicList.forEach(x => relicToast(x, esc(p.n) + ' found it'));
+    if (r.lvlUp) toast(`<b>${esc(p.n)}</b> likes you more: friendship ${p.lvl}. Finds are now x${E.petMult(p).toFixed(2)}.`, 'spr:star', 5000);
+  } else {
+    E.petPet(S); Sfx.play('blip'); Interior.love(Scene.time());
+    toast(`${esc(p.n)} ${{ cat: 'purrs', pup: 'wags its whole body', slug: 'wiggles its eye stalks', crab: 'clicks its claws happily' }[p.sp]}. Happy for ${E.D.petCfg.happyMin} minutes.`, 'pet:' + p.sp);
+  }
+  dirty = true; structKey = '';
+}
 // a crew story: answer it, then show what came of it
 function storyAnswer(k) {
   const r = E.answerStory(S, k); if (!r) { dirty = true; return; }
@@ -177,6 +193,7 @@ Scene.init($('scene'), {
   },
   onInside: h => {
     if (h === 'back') { goOutside(); return; }
+    if (h === 'pet') { petTap(); return; }
     Scene.select(h === Scene.selected() ? null : h); dirty = true;
   },
 });
@@ -316,7 +333,7 @@ function structure() {
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
-    tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() : 0,
+    tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
@@ -344,6 +361,7 @@ function refresh() {
     'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
     'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
+    'station:pet': !!S.feat.mascot && (!S.pet || S.pet.box.length >= E.D.petCfg.box),
     'station:crew': !!S.story || S.feat.crew && S.recruits.length > 0 && S.crew.length < E.beds(S) && S.credits >= E.hireCost(S),
     'lab:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
     'lab:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
@@ -426,6 +444,11 @@ $('view').addEventListener('click', e => {
   else if (d.hire) { const m = E.hire(S, +d.hire); if (m) { toast(`<b>${esc(m.n)}</b> joins the crew (${E.ROLE[m.role].n}).`, faceKey(m)); dirty = true; } }
   else if (d.dismiss) { const c = S.crew.find(x => x.id === +d.dismiss); if (c) modal(`<h2>Let ${esc(c.n)} go?</h2><p>They leave the crew for good, with all their levels.</p>`, 'Let go', () => { E.dismiss(S, c.id); dirty = true; }, 'Keep them'); }
   else if (d.story !== undefined) storyAnswer(+d.story);
+  else if (d.adopt) { const p = E.adopt(S, d.adopt); if (p) { Sfx.play('fanfare'); toast(`Welcome aboard, <b>${esc(p.n)}</b> the ${esc(E.PT[p.sp].n)}! Find it wandering inside the station.`, 'pet:' + p.sp, 6000); dirty = true; } }
+  else if (d.pcollect) petTap();
+  else if (d.ppat) { E.petPet(S); Interior.love(Scene.time()); Sfx.play('blip'); toast(`You pat ${esc(S.pet.n)}. Happy for ${E.D.petCfg.happyMin} minutes.`, 'pet:' + S.pet.sp); dirty = true; }
+  else if (d.pname) { E.renamePet(S); dirty = true; }
+  else if (d.pswap) { if (E.swapPet(S, d.pswap)) { toast(`${esc(S.pet.n)} is now a ${esc(E.PT[d.pswap].n)}. Same old friend.`, 'pet:' + d.pswap); dirty = true; } }
   else if (d.reroll) { if (E.refreshRecruits(S, now, Math.random, now >= S.recruitAt)) dirty = true; }
   else if (d.craft) { if (E.startCraft(S, d.craft, now)) { toast(`Crafting a ${esc(E.RC[d.craft].n)}…`, 'gear:' + d.craft); dirty = true; } }
   else if (d.eq) { E.equip(S, +d.eq); dirty = true; }
@@ -514,6 +537,7 @@ const Notify = (() => {
   function upcoming(now) {
     const out = [];
     S.exps.forEach(e => { if (e.end > now) out.push([e.end, 'Expedition home', `Your ship is back from ${E.D.dests.find(x => x.id === e.d).n}. Collect it in Fleet.`, 'exp' + e.end]); });
+    if (S.pet && S.pet.box.length < E.D.petCfg.box) out.push([S.pet.next + (E.D.petCfg.box - S.pet.box.length - 1) * E.D.petCfg.every * 1000, 'Toy box full', `${S.pet.n} has found lots of things. Come and collect them!`, 'pet' + S.pet.next]);
     if (S.feat.stories && !S.story && S.storyAt > now && S.crew.length) out.push([S.storyAt, 'Crew story', 'Someone on your crew wants a word. See Station, Crew.', 'story' + S.storyAt]);
     S.crafting.forEach(c => { if (c.end > now) out.push([c.end, 'Crafting done', `Your ${E.RC[c.r].n} is ready in the Workshop.`, 'craft' + c.end]); });
     const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomAll(S, 'storage');
@@ -623,7 +647,7 @@ function loop(nowMs) {
 }
 // once a second: everything with a timer
 function systems(now) {
-  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person' }[k]); dirty = true; });
+  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
@@ -636,6 +660,7 @@ function systems(now) {
   const ev = E.eventTick(S, now);
   if (ev) { Sfx.play('fanfare'); toast(`<b>${esc(ev.n)}!</b> ${esc(ev.d)}`, { meteor: 'spr:scrap', flare: 'spr:star', convoy: 'ship:freight' }[ev.id], 6000); dirty = true; if (ev.id === 'convoy' && E.P(S).ship && E.P(S).ship.boss === undefined) { E.P(S).ship = null; Scene.resetShip(); ensureShip(); } }
   opStages(E.opTick(S, now));
+  if (E.petTick(S, now) && E.pet(S).box.length >= E.D.petCfg.box) toast(`<b>${esc(E.pet(S).n)}</b>’s toy box is full. Tap it inside the station.`, 'pet:' + E.pet(S).sp);
   const sy = E.storyTick(S, now);
   if (sy) { Sfx.play('chime'); toast(`<b>${esc(sy.crew.n)}</b> wants a word (Station, Crew).`, faceKey(sy.crew), 6000); dirty = true; }
   if (E.colonyTick(S, now)) dirty = true;

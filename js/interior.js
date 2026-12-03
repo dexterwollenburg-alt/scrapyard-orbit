@@ -122,6 +122,40 @@ const Interior = (() => {
     px(c, suit, x, y + 3, 3, 2); px(c, 'k', x + (step ? 0 : 2), y + 5, 1, 1); px(c, 'k', x + (step ? 2 : 0), y + 5, 1, 1);
   }
 
+  // ---- the mascot: 9 x 5 critters facing right; the last row is the legs, two frames ----
+  const PETS = {
+    cat:  [['......p.p', 'p.....ppp', '.p....pyp', '.pPpPppp.'], ['.p.p..p.p', '..p.p.p..']],
+    pup:  [['.....GG..', 'o....GkGG', '.GGGGGGG.', '.GoGGGoG.'], ['.k.k..k.k', '..k.k.k..']],
+    slug: [['......W.W', '......l.l', '.....LLLL', '.LLLLLLLl'], ['lllllllll', '.llllllll']],
+    crab: [['r.k...k.r', 'rr.r.r.rr', '.rrrrrrr.', '.rRrRrRr.'], ['r.r...r.r', '.r.r.r.r.']],
+  };
+  let petAt = null, loveT = -9;
+  const hash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
+  function critter(c, sp, x, y, f, step, sleep) {
+    const [body, legs] = PETS[sp] || PETS.cat, rows = sleep ? [body[2], body[3], body[3].replace(/[^.]/g, body[3].trim()[0])] : [...body, legs[step]];
+    const y0 = sleep ? y + 2 : y;
+    rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') px(c, row[i], f > 0 ? x + i : x + 8 - i, y0 + j); });
+  }
+  function heart(c, x, y) { px(c, 'r', x, y); px(c, 'r', x + 2, y); px(c, 'r', x, y + 1, 3, 1); px(c, 'r', x + 1, y + 2); }
+  function drawPet(c, S, t, pl) {
+    const p = S.pet; petAt = null; if (!p) return;
+    const built = pl.rooms.map((r, i) => (r ? i : -1)).filter(i => i >= 0 && E.deckOf(i) < pl.decks);
+    // it visits a different room every so often, and naps sometimes (never while it has something to show you)
+    const seg = Math.floor(t / 22), h = hash(seg + 7 * S.at), slot = built.length ? built[h % built.length] : 1;
+    const d = E.deckOf(slot), col = E.colOf(slot), left = roomX(col) + 2, span = ROOM_W - 13;
+    const love = t - loveT < 2.5, nap = !love && !p.box.length && h % 10 < 3 && !E.happy(S);
+    const sp = 5, ph = (h % 97) / 3;
+    let q = nap ? (h % span) : ((t * sp + ph) % (span * 2)); const back = q > span; if (back) q = span * 2 - q;
+    const pause = !nap && Math.sin(t * .9 + h) > .7;
+    const x = Math.round(left + q), y = deckY(d) + 2 + ROOM_H - 5, f = back ? -1 : 1;
+    critter(c, p.sp, x, y, f, pause || nap ? 0 : Math.floor(t * 6) % 2, nap);
+    if (nap) { const z = (t * 1.5) % 3; px(c, 'w', x + 7 + z, y - 1 - z * 2, 2, 1); px(c, 'w', x + 8 + z, y - z * 2); px(c, 'w', x + 7 + z, y + 1 - z * 2, 2, 1); }
+    if (p.box.length) { const by = y - 7 + Math.round(Math.sin(t * 4)); px(c, 'k', x + 3, by - 1, 3, 7); px(c, 'y', x + 4, by, 1, 3); px(c, 'y', x + 4, by + 4); }
+    if (love || E.happy(S) && (t % 4) < 0.6) { const k = love ? (t - loveT) : (t % 4); heart(c, x + 3 + Math.sin(k * 5) * 2, y - 4 - k * 4); }
+    petAt = { x, y };
+  }
+  function love(t) { loveT = t; }
+
   // ---- the whole view ----
   function draw(c, S, t, sel) {
     ctx = c;
@@ -175,11 +209,13 @@ const Interior = (() => {
       const pause = Math.sin(t * .7 + cm.id) > .6 ? 0 : 1;
       person(c, Math.round(left + q * (pause ? 1 : 1)), deckY(d) + 2 + ROOM_H - 6, cm, t * pause, cm.id);
     });
+    drawPet(c, S, t, pl);
   }
 
   // what a tap at (x, y) means: 'back', 'deck', a slot number, or null
   function hit(S, x, y) {
     if (x < 28 && y < 13) return 'back';
+    if (petAt && Math.abs(x - (petAt.x + 4)) <= 8 && y >= petAt.y - 9 && y <= petAt.y + 7) return 'pet';
     const pl = E.P(S);
     for (let d = 0; d < DECKS(); d++) {
       const top = deckY(d) + 2;
@@ -199,5 +235,11 @@ const Interior = (() => {
     og.fillStyle = '#0b0d1a'; og.fillRect(0, 0, 24, 24); og.drawImage(c, 10, 0, 24, ROOM_H, 0, 1, 24, ROOM_H);
     return o;
   }
-  return { draw, hit, roomIcon, drawRoom };
+  // a still portrait of a pet for list icons (24 x 24)
+  function petIcon(sp) {
+    const o = document.createElement('canvas'); o.width = o.height = 24; const g = o.getContext('2d');
+    g.fillStyle = '#0b0d1a'; g.fillRect(0, 0, 24, 24); g.save(); g.scale(2, 2); critter(g, sp, 1.5, 4, 1, 0, false); g.restore();
+    return o;
+  }
+  return { draw, hit, roomIcon, drawRoom, love, petIcon };
 })();

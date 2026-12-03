@@ -13,6 +13,7 @@ const OPENS = {
   museum: 'Opens when you find your first relic.',
   boss: 'Opens when you have scrapped your first Freighter.',
   stories: 'Opens when you hire your first crew member.',
+  mascot: 'Opens when you have the station interior and 2 crew.',
 };
 function drawGuide() {
   const D = E.D, pc = v => Math.round(v * 100) + '%';
@@ -103,6 +104,13 @@ function drawGuide() {
     'Choices marked <b>likely</b>, <b>risky</b> or <b>long shot</b> can go wrong. When they do, you still get a little something.',
     `Some stories give that crew member a title, like ${D.traits.slice(0, 3).map(t => '“' + t.n + '”').join(', ')}. A titled crew member’s bonus is x${D.storyCfg.traitMult}. Each can hold one title.`,
     'Stories for their own job come up more often. The last few stories are kept at the bottom of the Crew screen.',
+  ])) +
+
+  sec('mascot', 'pet:cat', 'Station mascot', 'mascot', `<p>Adopt a pet in <b>Station, Pet</b>. It wanders the rooms inside your station and finds things, one every ${D.petCfg.every / 60} minutes, even while the game is closed.</p>` + li([
+    `Finds wait in its toy box (up to ${D.petCfg.box}). Tap the pet inside the station, or Collect in Station, Pet. A <b>!</b> above it means it has something for you.`,
+    'Each kind has a favourite find: ' + D.pets.map(p => `${p.n} (${{ credits: 'credits', alloy: 'alloy', parts: 'rare parts', relic: 'relics' }[p.find]})`).join(', ') + `. It finds its favourite most often, worth double; the Void Cat instead turns up a relic about 1 time in ${Math.round(1 / D.petCfg.relicChance)}. You can swap kind for free any time.`,
+    `Tap it with an empty toy box to give it a pat: it is happy for ${D.petCfg.happyMin} minutes and finds things ${D.petCfg.happyFast}x as fast. Happy pets show little hearts; bored ones nap.`,
+    `Every find raises its friendship (up to ${D.petCfg.maxLvl}); each level makes finds ${Math.round(D.petCfg.lvlMult * 100)}% bigger. Your pet comes with you when you warp.`,
   ])) +
 
   sec('workshop', 'spr:wrench', 'Workshop and gear', 'workshop', `<p>Craft gear in Lab, Workshop, from alloy and rare parts. Crafting takes a while; you can do other things meanwhile.</p>` + li([
@@ -227,7 +235,7 @@ function drawGuide() {
   const CH = [
     ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, crates, offline and saving', ['basics', 'ships', 'pods', 'crates', 'offline']],
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
-    ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'stories', 'workshop', 'relics']],
+    ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'stories', 'mascot', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
     ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'exps', 'shipwright']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals and the market', ['contracts', 'factions', 'daily', 'market']],

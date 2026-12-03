@@ -149,6 +149,26 @@ function drawCrew() {
     `<h3>Recruits <small data-recruit-time></small></h3>` + (S.recruits.length ? S.recruits.map(r => rowHtml(`data-hire="${r.id}"`, faceKey(r), r.n, `${E.ROLE[r.role].n} · level ${r.lvl} · ${esc(E.ROLE[r.role].d)}`, `<span class="cost">${fmt(cost)} cr</span>`)).join('') : '<p class="note">Nobody looking for work right now.</p>') +
     `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>` + storyLog();
 }
+// ================= PET =================
+const FIND_N = { credits: 'credits', alloy: 'alloy', parts: 'rare parts', relic: 'relics' };
+function drawPet() {
+  const p = E.pet(S), C = E.D.petCfg;
+  if (!p) return `<p class="note">A little critter has been sneaking around the station. Give it a home! It wanders the rooms and finds things for you, even while you are away.</p>` +
+    E.D.pets.map(k => rowHtml(`data-adopt="${k.id}"`, 'pet:' + k.id, k.n, `${esc(k.d)} Best at finding <b>${FIND_N[k.find]}</b>.`, '<span class="cost">Adopt</span>')).join('');
+  const k = E.PT[p.sp], need = E.petLvlNeed(p), prev = C.lvlFinds * (p.lvl - 1) * p.lvl / 2;
+  return `<div class="row petrow">${iconImg('pet:' + p.sp)}<span><b>${esc(p.n)}</b> <small>${esc(k.n)} · friendship <b>${p.lvl}</b>${p.lvl >= C.maxLvl ? ' (max)' : ''} · finds x${E.petMult(p).toFixed(2)}</small>
+      <small>${bar(p.lvl >= C.maxLvl ? 1 : (p.finds - prev) / (need - prev), 'xp')} <span data-pfind></span></small></span></div>
+    <p class="note">${esc(p.n)} wanders the station and finds things (best at <b>${FIND_N[k.find]}</b>). Finds wait in the toy box (up to ${C.box}). Tap ${esc(p.n)} inside the station, or here, to collect them. A pat makes it happy for ${C.happyMin} minutes: happy pets find things ${C.happyFast}x as fast.</p>
+    <h3>Toy box</h3><p class="toybox">${p.box.length ? p.box.map(f => `<span>${iconImg({ credits: 'spr:credits', alloy: 'spr:alloy', parts: 'spr:parts', relic: 'spr:star' }[f])} ${f === 'relic' ? 'a relic' : FIND_N[f]}</span>`).join('') : '<i>Empty.</i>'}</p>
+    <div class="btns"><button data-pcollect="1" ${p.box.length ? '' : 'disabled'}>Collect</button><button data-ppat="1">Pat ${esc(p.n)}</button>${Scene.view() !== 'station' ? '<button data-go-in="1">Go inside</button>' : ''}</div>
+    <h3>Name and look</h3><div class="btns"><button data-pname="1">Rename (${esc(p.n)})</button></div>` +
+    E.D.pets.map(o => o.id === p.sp ? '' : rowHtml(`data-pswap="${o.id}"`, 'pet:' + o.id, 'Swap to a ' + o.n, `${esc(o.d)} Best at <b>${FIND_N[o.find]}</b>. Keeps the name and friendship.`, '<span class="cost">Free</span>')).join('');
+}
+function livePet() {
+  const p = E.pet(S), el = document.querySelector('#view [data-pfind]'); if (!p || !el) return;
+  const full = p.box.length >= E.D.petCfg.box;
+  el.textContent = (E.happy(S) ? 'happy · ' : '') + (full ? 'toy box full!' : `next find in ${dur(E.nextFind(S))}`);
+}
 // a crew member with something to tell you: their face, the story, two choices
 function storyCard() {
   const st = E.storyOf(S), c = E.storyCrew(S); if (!st || !c) return '';
@@ -566,7 +586,7 @@ function liveOp() {
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
 const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
-  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
+  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
   colony: [['town', 'Town', drawColony, liveColony, s => s.feat.colony]],
   lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops]],

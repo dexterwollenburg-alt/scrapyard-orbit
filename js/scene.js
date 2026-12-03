@@ -632,7 +632,7 @@ const Scene = (() => {
     const s = art.secs[i];
     s.pix.forEach((p, j) => { if (j % 2) return; const x = art.ox + s.dx + p.x, y = art.oy + s.dy + p.y, a = Math.atan2(y - art.oy, x - (art.ox + s.dx + s.w / 2)) + (Math.random() - .5); const v = (Math.random() * 1.4 + .3) * strength; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 35 + Math.random() * 30, c: p.c }); });
   }
-  const api = {
+  const api = { time: () => t,
     W, H,
     init(canvas, callbacks) {
       cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d'); cb = callbacks; makeStars(); applyView(false);

@@ -429,6 +429,7 @@
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
     museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
     stories:     { n: 'Crew stories', d: 'Your crew will come to you with things now and then: Station, Crew.' },
+    mascot:      { n: 'Station mascot', d: 'A little pet wants to live on your station: Station, Pet.' },
     ops:         { n: 'Salvage operations', d: 'Once a day a giant derelict parks nearby for a day: Fleet, Operation.' },
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Colony tab. They stay when you warp.' },
@@ -569,10 +570,22 @@
              { n: 'Look the other way', win: { t: 'Fizzy fuel for everyone on Friday. The crew owes {n} one.', xp: 0.6 } }] },
   ];
 
+  // ---- station mascot: a pet that wanders the station and finds things. Each kind is best at finding one thing. ----
+  const pets = [
+    { id: 'cat',  n: 'Void Cat',   find: 'relic',   d: 'Sleeps in the reactor. Finds shiny things nobody else can.' },
+    { id: 'pup',  n: 'Scrap Pup',  find: 'parts',   d: 'A dog made from a drone and a lot of love. Digs up rare parts.' },
+    { id: 'slug', n: 'Moon Slug',  find: 'alloy',   d: 'Eats rust, leaves alloy. Do not ask how.' },
+    { id: 'crab', n: 'Hull Crab',  find: 'credits', d: 'Scuttles into every vent and comes back with coins.' },
+  ];
+  const petNames = ['Bolt', 'Nugget', 'Sprocket', 'Pixel', 'Comet', 'Biscuit', 'Rivet', 'Mochi', 'Gizmo', 'Pebble', 'Ziggy', 'Noodle', 'Tofu', 'Widget', 'Waffles', 'Orbit'];
+  // finds come every `every` seconds (faster while happy); credits/alloy are seconds of income, parts scale with progress
+  const petCfg = { every: 480, box: 3, happyMin: 30, happyFast: 1.5, lvlFinds: 4, maxLvl: 10, lvlMult: 0.25,
+    pay: { credits: 150, alloy: 150, parts: 1 }, best: 2, relicChance: 0.25 };
+
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);
