@@ -344,6 +344,7 @@ const Scene = (() => {
 
   // ---- pods drifting by ----
   let podArt = null;
+  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map(r => r.map(v => (v + 0.5) / 16));
   function drawPod() {
     if (!pod) return;
     pod.x += pod.vx / 60;
@@ -355,7 +356,13 @@ const Scene = (() => {
   }
   function drawPodArt(y) {
     if (!podArt) { podArt = document.createElement('canvas'); podArt.width = 7; podArt.height = 5; drawSprite(podArt.getContext('2d'), 'pod', 0, 0); }
-    if (blink(t, 3)) { ctx.globalAlpha = .4; px(ctx, 'y', pod.x - 3, y - 3, 20, 16); ctx.globalAlpha = 1; }
+    // a soft dithered glow that breathes: an oval of yellow/orange dots, thinner towards the edge (4x4 ordered dither)
+    const pulse = 0.55 + 0.45 * Math.sin(t * 6), X0 = Math.round(pod.x), Y0 = Math.round(y);
+    for (let dy = -7; dy <= 16; dy++) for (let dx = -8; dx <= 21; dx++) {
+      const nx = (dx - 6.5) / 14, ny = (dy - 4.5) / 11, d = Math.hypot(nx, ny); if (d >= 1) continue;
+      const k = pulse * (1 - d) * 1.6; if (k <= BAYER[dy & 3][dx & 3]) continue;
+      px(ctx, k > 0.9 ? 'W' : k > 0.55 ? 'y' : 'o', X0 + dx, Y0 + dy);
+    }
     ctx.imageSmoothingEnabled = false; ctx.drawImage(podArt, Math.round(pod.x), Math.round(y), 14, 10);
     px(ctx, blink(t, 4) ? 'y' : 'o', pod.x + 6, y - 2, 2, 2);
   }

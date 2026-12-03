@@ -1,5 +1,5 @@
 {
-  "build": 5,
-  "date": "2026-12-03 08:38",
-  "note": "Ship types and unique wrecks with a Codex in Log; ship name moved off the picture; hold to tap is now the Grip Servos research"
+  "build": 6,
+  "date": "2026-12-03 08:40",
+  "note": "Pod glow is a pulsing dithered halo instead of a flashing square"
 }
