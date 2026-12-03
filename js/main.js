@@ -83,6 +83,7 @@ function cutSection(i, x, y, tapped) {
   Scene.sectionFx(i, '+' + bits.join(' '), r.parts ? '#c58bff' : r.credits ? '#ffd34d' : r.alloy ? '#7fd8ff' : '#a6f06a');
   if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in the <b>Lab</b>.', 'spr:parts');
   if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
+  if (r.loot) { Sfx.play('fanfare'); toast(`<b>Keepsake!</b> The ${esc(E.MODEL[sh.model].n)} left behind <b>${esc(r.loot.n)}</b> (${{ paint: 'station paint', decor: 'decoration', dpaint: 'drone paint', trail: 'drone trail' }[r.loot.kind]}). Find it in Station, Style.`, r.loot.kind === 'decor' ? 'decor:' + r.loot.id : 'spr:star', 7000); }
   if (r.crate) { Scene.spawnCrate(i); if (!E.cn(S, 'crates') && !S.seen.crate) { S.seen.crate = 1; toast('A <b>salvage crate</b> fell out of the wreck! Tap it before it drifts away.', 'spr:crate', 5000); } }
   if (r.done) {
     Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d'); Sfx.play(r.boss ? 'bossGone' : 'ship');
@@ -338,9 +339,10 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
-  else if (d.paint || d.decor) {
-    const kind = d.paint ? 'paint' : 'decor', id = d.paint || d.decor, r = E.styleUse(S, kind, id);
-    if (r) { Sfx.play(r === 'bought' ? 'buy' : 'build'); if (r === 'bought') toast(`${esc((kind === 'paint' ? E.D.style.paints : E.D.style.decor).find(x => x.id === id).n)} ${kind === 'paint' ? 'paint job on your station' : 'put up on your station'}!`, kind === 'paint' ? 'spr:wrench' : 'decor:' + id); }
+  else if (d.sty) {
+    const [kind, id] = d.sty.split(':'), r = E.styleUse(S, kind, id), it = E.styleItem(kind, id);
+    if (r === 'full' || r === 'bought-full') toast(`${r === 'bought-full' ? `Bought the ${esc(it.n)}, but there` : 'There'} is no room for it on the station. Take another decoration down first.`, 'decor:' + id);
+    else if (r) { Sfx.play(r === 'bought' ? 'buy' : 'build'); if (r === 'bought') toast(`<b>${esc(it.n)}</b>: ${{ paint: 'your station is repainted', decor: 'put up on your station', dpaint: 'your drones are repainted', trail: 'your drones leave a new trail' }[kind]}!`, kind === 'decor' ? 'decor:' + id : 'spr:wrench'); }
     dirty = true; structKey = '';
   }
   else if (d.notify !== undefined) {

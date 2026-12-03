@@ -161,6 +161,90 @@ function drawDecor(ctx, id, x, y, t, len = 12) {
     const rx = ph === 0 ? -1 : ph === 2 ? 1 : 0; if (rx) for (let k = 3; k < 7; k++) if (k % 2) px(ctx, 'o', x + rx * k, y - 3);
     return;
   }
+  if (id === 'kettle') {
+    px(ctx, 'k', x - 3, y - 6, 7, 6); px(ctx, 'G', x - 2, y - 5, 5, 4); px(ctx, 'w', x - 2, y - 5, 5, 1); px(ctx, 'g', x - 2, y - 2, 5, 1);
+    px(ctx, 'k', x, y - 7); px(ctx, 'G', x + 3, y - 4); px(ctx, 'G', x + 4, y - 5); px(ctx, 'k', x - 4, y - 5, 1, 3);
+    for (let k = 0; k < 3; k++) { const q = (t * 0.8 + k / 3) % 1; px(ctx, q < 0.5 ? 'W' : 'w', x + 5 + Math.round(Math.sin(q * 6 + k) * 1), y - 6 - Math.round(q * 7)); }
+    return;
+  }
+  if (id === 'moon') {
+    px(ctx, 'g', x, y - 4, 1, 4);
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { if (dx * dx + dy * dy > 10) continue; if ((dx - 1.5) ** 2 + (dy + 1) ** 2 < 6) continue; px(ctx, dx < -1 ? 'W' : 'y', x + dx, y - 8 + dy); }
+    if (blink(t, 0.7)) px(ctx, 'W', x + 4, y - 11); if (blink(t, 0.9, 0.5)) px(ctx, 'w', x - 4, y - 12);
+    return;
+  }
+  if (id === 'flowers') {
+    px(ctx, 'k', x - 3, y - 4, 7, 4); px(ctx, 'N', x - 2, y - 4, 5, 3); px(ctx, 'n', x - 2, y - 2, 5, 1);
+    [[-2, 6], [0, 7], [2, 6]].forEach(([dx, h], k) => { const sw = Math.round(Math.sin(t * 2 + k) * 0.6); px(ctx, 'l', x + dx, y - h + 2, 1, h - 5); px(ctx, 'o', x + dx + sw - 1, y - h, 3, 1); px(ctx, 'o', x + dx + sw, y - h - 1, 1, 3); px(ctx, 'y', x + dx + sw, y - h); });
+    return;
+  }
+  if (id === 'vending') {
+    px(ctx, 'k', x - 4, y - 11, 8, 11); px(ctx, 'p', x - 3, y - 10, 6, 9); px(ctx, 'P', x + 2, y - 10, 1, 9);
+    px(ctx, 'c', x - 2, y - 9, 3, 5); px(ctx, 'y', x - 2, y - 8); px(ctx, 'r', x, y - 8); px(ctx, 'l', x - 1, y - 6); px(ctx, 'o', x, y - 5);
+    px(ctx, blink(t, 1.2) ? 'W' : 'w', x - 3, y - 10, 6, 1); px(ctx, 'k', x - 2, y - 3, 3, 1); px(ctx, 'y', x + 2, y - 7);
+    return;
+  }
+  if (id === 'mailbox') {
+    px(ctx, 'g', x, y - 4, 1, 4); px(ctx, 'k', x - 3, y - 8, 7, 5); px(ctx, 'b', x - 2, y - 7, 5, 3); px(ctx, 'c', x - 2, y - 7, 5, 1); px(ctx, 'B', x - 2, y - 5, 5, 1);
+    px(ctx, 'k', x + 2, y - 6, 1, 1); px(ctx, 'R', x + 4, y - 6, 1, 3); px(ctx, 'r', x + 4, y - 6);
+    return;
+  }
+  if (id === 'bell') {
+    px(ctx, 'g', x - 4, y - 9, 1, 9); px(ctx, 'g', x + 4, y - 9, 1, 9); px(ctx, 'N', x - 4, y - 10, 9, 1);
+    const sx = Math.round(Math.sin(t * 2) * 1.2);
+    px(ctx, 'k', x - 2 + sx, y - 9, 5, 6); px(ctx, 'N', x - 1 + sx, y - 9, 3, 2); px(ctx, 'o', x - 2 + sx, y - 7, 5, 2); px(ctx, 'n', x - 2 + sx, y - 5, 5, 1); px(ctx, 'g', x + sx, y - 4);
+    return;
+  }
+  if (id === 'chimney') {
+    px(ctx, 'k', x - 3, y - 8, 6, 8);
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 4; i++) px(ctx, (i + (j % 2) * 2) % 4 === 0 ? 'n' : j % 2 ? 'R' : 'r', x - 2 + i, y - 7 + j);
+    px(ctx, 'g', x - 3, y - 9, 6, 1);
+    for (let k = 0; k < 3; k++) { const q = (t * 0.5 + k / 3) % 1; px(ctx, q < 0.4 ? 'w' : 'G', x - 1 + Math.round(q * 4), y - 10 - Math.round(q * 8), q > 0.5 ? 2 : 1, q > 0.5 ? 2 : 1); }
+    return;
+  }
+  if (id === 'duck') {
+    const b = Math.round(Math.sin(t * 2.5) * 0.6);
+    px(ctx, 'k', x - 4, y - 4 + b, 8, 4); px(ctx, 'y', x - 3, y - 4 + b, 6, 3); px(ctx, 'o', x - 3, y - 2 + b, 6, 1);
+    px(ctx, 'k', x, y - 7 + b, 4, 4); px(ctx, 'y', x + 1, y - 7 + b, 2, 3); px(ctx, 'k', x + 2, y - 6 + b); px(ctx, 'o', x + 3, y - 5 + b, 2, 1); px(ctx, 'y', x - 4, y - 5 + b);
+    return;
+  }
+  if (id === 'whale') {
+    for (let j = 1; j < 9; j++) px(ctx, 'w', x + Math.round(Math.sin(t * 2 + j * 0.8) * 0.6), y - j);
+    const b = Math.round(Math.sin(t * 1.3) * 1), wy = y - 13 + b;
+    px(ctx, 'k', x - 5, wy - 1, 10, 6); px(ctx, 'b', x - 4, wy, 8, 4); px(ctx, 'c', x - 4, wy, 6, 1); px(ctx, 'B', x - 3, wy + 3, 6, 1); px(ctx, 'W', x + 2, wy + 1);
+    px(ctx, 'b', x - 6, wy - 2, 1, 2); px(ctx, 'b', x - 7, wy - 3, 1, 1); px(ctx, 'b', x - 6, wy + 4); if (blink(t, 0.4)) px(ctx, 'c', x + 1, wy - 2);
+    return;
+  }
+  if (id === 'nest') {
+    px(ctx, 'k', x - 4, y - 3, 9, 3); px(ctx, 'n', x - 3, y - 3, 7, 2); px(ctx, 'N', x - 4, y - 3); px(ctx, 'N', x - 1, y - 2); px(ctx, 'N', x + 2, y - 3); px(ctx, 'N', x + 4, y - 3);
+    const wob = blink(t, 0.3) && blink(t, 7) ? 1 : 0;
+    px(ctx, 'W', x - 2, y - 5, 2, 2); px(ctx, 'w', x, y - 5, 2, 2); px(ctx, 'W', x + 2 + wob, y - 5, 2, 2); px(ctx, 'c', x + 2 + wob, y - 5);
+    return;
+  }
+  if (id === 'lamp') {
+    px(ctx, 'k', x - 2, y - 7, 5, 7); for (let j = 0; j < 6; j++) px(ctx, j % 2 ? 'r' : 'W', x - 1, y - 6 + j, 3, 1);
+    px(ctx, 'k', x - 2, y - 10, 5, 3); px(ctx, 'y', x - 1, y - 9, 3, 1); px(ctx, 'r', x - 2, y - 11, 5, 1); px(ctx, 'R', x - 1, y - 12, 3, 1);
+    const a = t * 1.4, c = Math.cos(a); for (let k = 2; k < 12; k++) if (k % 2 || Math.abs(c) > 0.5) px(ctx, k < 6 ? 'y' : 'o', x + Math.round(c * k), y - 9 - Math.round(Math.sin(a) * k * 0.25));
+    return;
+  }
+  if (id === 'clock') {
+    px(ctx, 'g', x, y - 3, 1, 3);
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = dx * dx + dy * dy; if (d > 12) continue; px(ctx, d > 7 ? 'k' : 'W', x + dx, y - 7 + dy); }
+    px(ctx, 'k', x + 1, y - 7, 2, 1); px(ctx, 'R', x + 1, y - 6); px(ctx, 'k', x, y - 7); // a quarter past four, for ever
+    return;
+  }
+  if (id === 'crown') {
+    px(ctx, 'k', x - 4, y - 5, 9, 5); px(ctx, 'y', x - 3, y - 4, 7, 3); px(ctx, 'o', x - 3, y - 2, 7, 1);
+    for (const dx of [-3, 0, 3]) { px(ctx, 'k', x + dx - 1, y - 7, 3, 2); px(ctx, 'y', x + dx, y - 7, 1, 2); }
+    px(ctx, 'r', x - 2, y - 3); px(ctx, 'c', x, y - 3); px(ctx, 'l', x + 2, y - 3); if (blink(t, 0.8)) px(ctx, 'W', x + 3, y - 8);
+    return;
+  }
+  if (id === 'tree') {
+    px(ctx, 'k', x - 1, y - 4, 3, 4); px(ctx, 'n', x, y - 4, 1, 4);
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -4; dx <= 4; dx++) { if (dx * dx / 16 + dy * dy / 9 > 1) continue; px(ctx, dy < -1 ? 'L' : dx > 1 || dy > 1 ? 'm' : 'l', x + dx, y - 8 + dy); }
+    const q = (t * 0.25) % 1; if (q < 0.6) px(ctx, 'L', x + 3 + Math.round(Math.sin(q * 12) * 1.5), y - 6 + Math.round(q * 9));
+    return;
+  }
   if (id === 'neon') { // hangs below the point (x, y)
     const w = textWidth('SCRAP') + 4, on = !(Math.floor(t * 13) % 23 === 0 || Math.floor(t * 13) % 23 === 2);
     px(ctx, 'g', x - 4, y, 1, 2); px(ctx, 'g', x + 4, y, 1, 2);
@@ -344,7 +428,7 @@ function icon(key) {
     ctx.save(); ctx.translate(12 - 7 * 3 / 2, 12 - 7 * 3 / 2); ctx.scale(3, 3); drawSprite(ctx, 'person', 0, 0, false, pal); ctx.restore();
   }
   else if (kind === 'gear') center(GEAR_SPR[id] || 'wrench');
-  else if (kind === 'decor') { ctx.save(); ctx.translate(12, id === 'neon' ? 2 : 20); ctx.scale(id === 'neon' ? 1 : 2, id === 'neon' ? 1 : 2); if (id === 'neon') ctx.translate(0, 4); drawDecor(ctx, id, 0, 0, 0.3, 6); ctx.restore(); }
+  else if (kind === 'decor') { const big = !['whale', 'lamp', 'moon', 'tree', 'vending', 'flag', 'chimney', 'bell', 'neon', 'kettle'].includes(id); ctx.save(); ctx.translate(12, id === 'neon' ? 6 : big ? 20 : id === 'whale' ? 23 : 19); if (big) ctx.scale(2, 2); drawDecor(ctx, id, 0, 0, 0.3, 6); ctx.restore(); }
   else if (kind === 'relic') center(id);
   else if (kind === 'mod') { const a = MOD_ART[id], [bx, by, bw, bh] = a.box, sc = Math.max(1, Math.min(2, Math.floor(22 / Math.max(bw, bh)))); ctx.save(); ctx.translate(12 - (bx + bw / 2) * sc, 12 - (by + bh / 2) * sc); ctx.scale(sc, sc); a.back && a.back(ctx, 0, 0, 3, 0); a.draw(ctx, 0, 0, 3, 0); ctx.restore(); }
   else center(id);

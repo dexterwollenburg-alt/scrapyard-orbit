@@ -197,7 +197,8 @@
     let model;
     if (uq.length && s.shipsEver >= 10 && rnd() < D.uniqueChance) { const fresh = uq.filter(u => !cx[u.id]); const pool = fresh.length ? fresh : uq; model = pool[Math.floor(rnd() * pool.length)].id; }
     else model = C2.models[Math.floor(rnd() * C2.models.length)].id;
-    pl.ship = { cls, model, seed: pl.seed, gold, secs: C.secs.map(t => { const hp = Math.max(4, Math.round(base * (t === 'reactor' || t === 'bridge' ? 1.3 : 1))); return { t, hp, max: hp }; }) };
+    const layout = (MODEL[model] && MODEL[model].secs) || C.secs, tough = { reactor: 1.3, bridge: 1.3, armor: 1.6, hangar: 1.2 };
+    pl.ship = { cls, model, seed: pl.seed, gold, secs: layout.map(t => { const hp = Math.max(4, Math.round(base * (tough[t] || 1))); return { t, hp, max: hp }; }) };
     return pl.ship;
   }
   // boss wrecks: arrive on a timer, push the normal ship aside, and leave if you are too slow
@@ -246,11 +247,17 @@
     if (sec.t === 'turret') { out.alloy = v * alloyMult(s, p) * 2; out.scrap = v * 0.5; }
     if (sec.t === 'reactor') { out.parts = Math.round((cls + 1) * partsMult(s, p)); out.scrap = v * 0.5; }
     if (sec.t === 'bridge') { out.parts = Math.round(Math.ceil(cls / 2) * partsMult(s, p)); out.scrap = v * 0.8; }
+    if (sec.t === 'armor') out.scrap = v * 1.6;
+    if (sec.t === 'tank') { out.credits = v * 0.7 * creditsPerScrap(s, p); out.scrap = v * 0.3; }
+    if (sec.t === 'sensor') { out.parts = Math.round(Math.ceil((cls + 1) / 3) * partsMult(s, p)); out.scrap = v * 0.5; }
+    if (sec.t === 'solar') { out.alloy = v * alloyMult(s, p) * 3; out.scrap = v * 0.2; }
+    if (sec.t === 'habitat') { out.scrap = v * 0.7; out.credits = v * 0.3 * creditsPerScrap(s, p); }
+    if (sec.t === 'hangar') { out.scrap = v * 0.6; out.crate = true; }
     if (out.scrap) gain(s, out.scrap, p);
     s.credits += out.credits; s.credAll += out.credits; s.alloy += out.alloy; s.parts += out.parts; s.partsEver += out.parts;
     s.sectionsEver++; count(s, 'sec'); count(s, 'sec_' + sec.t);
-    if (s.feat.interior && rnd() < D.relicCfg.secChance * (cls + 1) * relicMult(s, p) * (isBoss ? 3 : 1)) out.relic = rollRelic(s, rnd);
-    if (s.shipsEver >= D.crate.minShips && rnd() < (sec.t === 'cargo' ? D.crate.cargo : D.crate.chance)) out.crate = true;
+    if (s.feat.interior && rnd() < D.relicCfg.secChance * (cls + 1) * relicMult(s, p) * (isBoss ? 3 : 1) * (sec.t === 'habitat' ? 3 : 1)) out.relic = rollRelic(s, rnd);
+    if (!out.crate && s.shipsEver >= D.crate.minShips && rnd() < (sec.t === 'cargo' ? D.crate.cargo : D.crate.chance)) out.crate = true;
     if (sh.secs.every(x => x.hp <= 0)) {
       out.done = true; out.bonus = (MODEL[sh.model] && MODEL[sh.model].d ? D.uniquePay : 1) * v * sh.secs.length * (1 + rl(s, 'c4')) * (rs(s, 'f6') ? 2 : 1) * (cls ? 1 : 0.4) * (isBoss ? D.boss.donePay : 1) * buff(s, 'done');
       gain(s, out.bonus, p);
@@ -263,6 +270,8 @@
         pl.ships++; s.shipsEver++; count(s, 'ships'); if (cls >= 2) count(s, 'big');
         s.classDone[D.ships[cls].id] = (s.classDone[D.ships[cls].id] || 0) + 1;
         out.found = logCodex(s, sh.model || D.ships[cls].models[0].id);
+        const lk = MODEL[sh.model] && MODEL[sh.model].d && lootOf(sh.model); // a unique wreck may drop its keepsake
+        if (lk && !styleOwned(s, lk.kind, lk.id) && rnd() < D.uniqueLoot) { styleOf(s).own[ownKey(lk.kind, lk.id)] = 1; out.loot = lk; count(s, 'loot'); }
         pl.ship = null;
       }
     }
@@ -317,17 +326,39 @@
   // scrap for a meteor or a piece of debris you tapped
   const rockValue = (s, kind) => Math.max(10 * tapPower(s), 6 * scrapPerSec(s)) * (kind === 'debris' ? 2 ** rl(s, 's3') : 1);
 
-  // ---- station style ----
-  const styleOf = s => (s.style = s.style || { paint: 'steel', own: { steel: 1 }, decor: {} });
+  // ---- station and drone style ----
+  const STYLE_LIST = { paint: D.style.paints, decor: D.style.decor, dpaint: D.style.dpaints, trail: D.style.trails };
+  const ownKey = (kind, id) => (kind === 'paint' ? id : kind + ':' + id);
+  const styleOf = s => { const st = (s.style = s.style || { paint: 'steel', own: { steel: 1 }, decor: {} }); st.drone = st.drone || 'factory'; st.trail = st.trail || 'flame'; return st; };
+  const styleItem = (kind, id) => STYLE_LIST[kind].find(x => x.id === id);
+  // the first item of each list is free and owned from the start
+  const styleOwned = (s, kind, id) => STYLE_LIST[kind][0].id === id || !!styleOf(s).own[ownKey(kind, id)];
+  // which keepsake a unique wreck drops
+  const LOOT = {};
+  for (const kind in STYLE_LIST) STYLE_LIST[kind].forEach(x => { if (x.uq) LOOT[x.uq] = { kind, id: x.id, n: x.n }; });
+  const lootOf = uid => LOOT[uid] || null;
   function styleCost(s, kind, id) {
-    const list = kind === 'paint' ? D.style.paints : D.style.decor, i = list.findIndex(x => x.id === id);
+    const list = STYLE_LIST[kind].filter(x => !x.uq), i = list.findIndex(x => x.id === id);
     return Math.round(Math.max(D.style.min, D.style.sec * incomes(s).credits) * (1 + D.style.grow * i) * (kind === 'decor' ? 1.5 : 1));
   }
-  // buy (if not owned) and use a paint job, or buy / switch on and off a decoration
+  // where a decoration sits: the string lights run along the truss, the rest take a free spot on top, hanging below or the cap
+  const decorAt = d => d.at || 'top';
+  function decorSlots(s) {
+    const st = styleOf(s), out = {}, used = { top: 0, hang: 0, cap: 0, line: 0 };
+    D.style.decor.forEach(d => { if (st.decor[d.id] && styleOwned(s, 'decor', d.id)) out[d.id] = used[decorAt(d)]++; });
+    return { out, used };
+  }
+  const SLOTS_MAX = { top: D.style.topSlots, hang: D.style.hangSlots, cap: 1, line: 1 };
+  // buy (if it can be bought and is not owned) and use: paint / drone paint / trail are picked, decorations go up or down
   function styleUse(s, kind, id) {
-    const st = styleOf(s), key = kind + ':' + id, owned = kind === 'paint' ? st.own[id] : st.own[key];
-    if (!owned) { const c = styleCost(s, kind, id); if (s.credits < c) return null; s.credits -= c; if (kind === 'paint') st.own[id] = 1; else st.own[key] = 1; count(s, 'style'); }
-    if (kind === 'paint') st.paint = id; else st.decor[id] = !st.decor[id] || !owned;
+    const st = styleOf(s), it = styleItem(kind, id); if (!it) return null;
+    const owned = styleOwned(s, kind, id);
+    if (!owned) { if (it.uq) return null; const c = styleCost(s, kind, id); if (s.credits < c) return null; s.credits -= c; st.own[ownKey(kind, id)] = 1; count(s, 'style'); }
+    if (kind === 'decor') {
+      if (owned && st.decor[id]) { st.decor[id] = false; return 'down'; }
+      const at = decorAt(it); if (decorSlots(s).used[at] >= SLOTS_MAX[at]) return owned ? 'full' : 'bought-full';
+      st.decor[id] = true;
+    } else st[{ paint: 'paint', dpaint: 'drone', trail: 'trail' }[kind]] = id;
     return owned ? 'used' : 'bought';
   }
 
@@ -433,7 +464,7 @@
     deckOf, colOf, powered, roomLv, roomAll, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
-    shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
+    shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, deepCost, deepOpen,
     canTravel, travelNew, canWarp, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;

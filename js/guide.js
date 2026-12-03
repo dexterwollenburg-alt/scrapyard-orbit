@@ -41,6 +41,7 @@ function drawGuide() {
       `Ship classes, smallest to biggest: ${D.ships.map(c => c.n).join(', ')}. Bigger ships have more sections and pay more.`,
       'The first 15 ships at your home planet are Shuttles. After that, bigger classes start to turn up. Each new planet lets bigger ships through.',
       'Ships get tougher the more you scrap at a station, but they pay more too, because section pay grows with your scrap per second.',
+      'Each class comes in several models with their own paint, shape and mix of sections, so two ships of the same class can pay quite differently. Collect them all in the Codex.',
       'Tap a section to make it the target: the cutter drone and the Autotap perk work on the section you last tapped.',
       'With a Signal Beacon module, rare <b>gold wrecks</b> appear. Their sections pay x5.',
     ])) +
@@ -166,7 +167,7 @@ function drawGuide() {
   ])) +
   sec('codex', 'spr:paper', 'The Codex', null, li([
     `Every wreck is a ship type: ${E.D.ships.reduce((t, c) => t + c.models.length, 0)} kinds across the classes, each with its own paint. Log, Codex shows which you have scrapped and how often, and the ship you are cutting right now.`,
-    `Unique wrecks (${E.D.uniques.length} of them) are rare one-off ships with their own names and stories. They show up about once in 40 ships after your first 10, pay triple scrap, and ones you have not found come first.`,
+    `Unique wrecks (${E.D.uniques.length} of them) are rare one-off ships with their own names and stories. They show up about once in ${Math.round(1 / E.D.uniqueChance)} ships after your first 10, drop their own keepsake (paint, decoration, drone paint or trail) about 1 time in ${Math.round(1 / E.D.uniqueLoot)}, pay triple scrap, and ones you have not found come first.`,
     'Finding ship types and unique wrecks earns achievements. The Codex is kept when you warp.',
     '<b>Codex sets:</b> log every type in a group for a permanent bonus. Each group in the Codex shows its count and reward:',
   ]) + E.CODEX_SETS.map(c => it(c.id === 'uniques' ? 'spr:star' : c.id === 'bosses' ? 'spr:skull' : 'ship:' + c.id, c.n + ` (${E.setHave(S, c)}/${c.ids.length})`, esc(c.d) + (E.setDone(S, c) ? ' · <b>done</b>' : ''))).join('')) +

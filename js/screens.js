@@ -58,20 +58,26 @@ function drawUps() {
 function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => { const y = S.credits >= E.U[el.dataset.u].cost; ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); }); }
 
 // ================= STATION =================
-// station style: paint jobs and decorations (looks only)
+// station style: paint jobs, decorations, drone paint and trails (looks only). Keepsakes drop from unique wrecks.
 function drawStyle() {
-  const st = E.styleOf(S), steel = ['#6b7387', '#3b4252', '#c9d1e0'];
-  const price = (kind, id) => { const c = E.styleCost(S, kind, id); return { c, txt: fmt(c) + ' cr' }; };
-  const sw = cols => `<span class="sw">${cols.map(x => `<i style="background:${x}"></i>`).join('')}</span>`;
-  let h = `<p class="note">Make your station yours. Paint and decorations are for looks only. Each is bought once with credits and kept forever, even when you warp, and shows on every station.</p><h3>Paint</h3>`;
-  h += E.D.style.paints.map(p => {
-    const own = st.own[p.id], on = st.paint === p.id, pr = price('paint', p.id);
-    return `<button class="row sty ${on ? 'ok' : ''}" data-paint="${p.id}" ${own ? '' : `data-cost="${pr.c}"`}>${sw(p.c || steel)}<span><b>${esc(p.n)}</b><small>${on ? 'On your station now' : own ? 'Owned. Tap to paint it on.' : 'Tap to buy and paint it on.'}</small></span><span class="r">${own ? (on ? '✓' : '') : pr.txt}</span></button>`;
-  }).join('');
-  h += `<h3>Decorations</h3>` + E.D.style.decor.map(d => {
-    const own = st.own['decor:' + d.id], on = own && st.decor[d.id], pr = price('decor', d.id);
-    return `<button class="row sty ${on ? 'ok' : ''}" data-decor="${d.id}" ${own ? '' : `data-cost="${pr.c}"`}>${iconImg('decor:' + d.id)}<span><b>${esc(d.n)}</b><small>${esc(d.d)}${own ? (on ? ' Tap to take it down.' : ' Tap to put it up.') : ''}</small></span><span class="r">${own ? (on ? 'On' : 'Off') : pr.txt}</span></button>`;
-  }).join('');
+  const st = E.styleOf(S), steel = ['#6b7387', '#3b4252', '#c9d1e0'], cx = S.codex || {}, D = E.D.style;
+  const sw = cols => `<span class="sw">${cols.map(x => `<i style="background:${PAL[x] || x}"></i>`).join('')}</span>`;
+  const row = (kind, it, ico, on, onTxt) => {
+    const own = E.styleOwned(S, kind, it.id);
+    if (!own && it.uq) { const u = E.MODEL[it.uq]; return `<div class="row sty myst">${iconImg('spr:lock')}<span><b>??? keepsake</b><small>Drops now and then from ${cx[it.uq] ? `the unique wreck <b>${esc(u.n)}</b>` : 'a unique wreck you have not found yet'}.</small></span><span class="r"></span></div>`; }
+    const c = own ? 0 : E.styleCost(S, kind, it.id);
+    const sub = it.uq ? `<i>Keepsake from ${esc(E.MODEL[it.uq].n)}.</i> ` : '';
+    return `<button class="row sty ${on ? 'ok' : ''}" data-sty="${kind}:${it.id}" ${own ? '' : `data-cost="${c}"`}>${ico}<span><b>${esc(it.n)}</b><small>${sub}${it.d ? esc(it.d) + ' ' : ''}${onTxt(own)}</small></span><span class="r">${own ? (on ? (kind === 'decor' ? 'On' : '✓') : (kind === 'decor' ? 'Off' : '')) : fmt(c) + ' cr'}</span></button>`;
+  };
+  const pick = (own, on, what) => on ? `On ${what} now.` : own ? 'Owned. Tap to use it.' : 'Tap to buy and use it.';
+  const { used } = E.decorSlots(S), have = list => list.filter(x => x.uq && E.styleOwned(S, Object.keys(E.STYLE_LIST).find(k => E.STYLE_LIST[k] === list), x.id)).length;
+  const keeps = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + have(l), 0), keepAll = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + l.filter(x => x.uq).length, 0);
+  let h = `<p class="note">Make your station and drones yours. All of this is for looks only, kept forever (even when you warp) and shown at every station. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
+  h += `<h3>Station paint</h3>` + D.paints.map(p => row('paint', p, sw(p.c || steel), st.paint === p.id, own => pick(own, st.paint === p.id, 'your station'))).join('');
+  h += `<h3>Decorations</h3><p class="note">Room for ${E.D.style.topSlots} on top (${used.top} up), ${E.D.style.hangSlots} hanging below (${used.hang} up), one on the hub's cap and the string lights.</p>` +
+    D.decor.map(d => { const own = E.styleOwned(S, 'decor', d.id), on = own && st.decor[d.id]; return row('decor', d, iconImg('decor:' + d.id), on, o => o ? (on ? 'Tap to take it down.' : 'Tap to put it up.') : ''); }).join('');
+  h += `<h3>Drone paint</h3>` + D.dpaints.map(p => row('dpaint', p, sw(p.c || steel), st.drone === p.id, own => pick(own, st.drone === p.id, 'your drones'))).join('');
+  h += `<h3>Drone trails</h3>` + D.trails.map(p => row('trail', p, sw(p.c.slice(0, 3)), st.trail === p.id, own => pick(own, st.trail === p.id, 'your drones'))).join('');
   return h;
 }
 function liveStyle() { document.querySelectorAll('#view [data-cost]').forEach(b => { b.disabled = S.credits < +b.dataset.cost; }); }
@@ -337,7 +343,7 @@ function drawCodex() {
   const setHead = id => { const set = E.CODEX_SETS.find(c => c.id === id), have = E.setHave(S, set), done = have === set.ids.length; return `<p class="cxc ${done ? 'done' : ''}">${esc(set.n)} ${have}/${set.ids.length} <span>${done ? '✓ ' : 'Set bonus: '}${esc(set.d)}</span></p>`; };
   h += `<h3>Ship types ${nReg} / ${reg.length}</h3>`;
   for (const c of E.D.ships) h += setHead(c.id) + `<div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div>';
-  h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3>` + setHead('uniques') + `<div class="cxs">` + E.D.uniques.map(u => card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}`, cx[u.id])).join('') + '</div>';
+  h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3>` + setHead('uniques') + `<div class="cxs">` + E.D.uniques.map(u => { const lk = E.lootOf(u.id), got = lk && E.styleOwned(S, lk.kind, lk.id); return card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}<br>Keepsake: ${got ? `<b>${esc(lk.n)}</b> ✓` : '???'}`, cx[u.id]); }).join('') + '</div>';
   h += `<h3>Boss wrecks</h3>` + setHead('bosses') + `<div class="cxs">` + E.D.bosses.map(b => card('boss.' + b.id, 'spr:skull', b.n, times('boss.' + b.id), cx['boss.' + b.id])).join('') + '</div>';
   return h;
 }

@@ -83,6 +83,12 @@
     reactor: { n: 'Reactor', pays: 'rare parts' },
     turret:  { n: 'Turret',  pays: 'alloy + scrap' },
     bridge:  { n: 'Bridge',  pays: 'rare parts + scrap' },
+    armor:   { n: 'Armor',   pays: 'lots of scrap (tough to cut)' },
+    tank:    { n: 'Fuel tank', pays: 'credits + scrap' },
+    sensor:  { n: 'Sensor mast', pays: 'rare parts + scrap' },
+    solar:   { n: 'Solar wing', pays: 'alloy' },
+    habitat: { n: 'Habitat', pays: 'scrap + credits, relics 3x as likely' },
+    hangar:  { n: 'Hangar',  pays: 'scrap, and always drops a salvage crate' },
   };
   const ships = [
     { id: 'shuttle',  n: 'Shuttle',      secs: ['hull'] },
@@ -96,34 +102,64 @@
   // Ship types: every wreck is one of these models of its class, each with its own paint (hull, shadow, highlight).
   // They fill the Codex (Log tab) as you scrap them.
   const GREY = ['G', 'g', 'w'], BLUE = ['b', 'B', 'c'], RUST = ['N', 'n', 'f'], ORANGE = ['o', 'n', 'y'], WHITE = ['w', 'G', 'W'],
-    NAVY = ['m', 't', 'G'], RED = ['r', 'R', 'o'], GREEN = ['l', 'm', 'L'], PURPLE = ['p', 'P', 'w'], DARK = ['g', 't', 'G'];
+    NAVY = ['m', 't', 'G'], RED = ['r', 'R', 'o'], GREEN = ['l', 'm', 'L'], PURPLE = ['p', 'P', 'w'], DARK = ['g', 't', 'G'], YELLOW = ['y', 'o', 'W'], TEAL = ['c', 'b', 'W'];
+  // [id, name, paint, sections (default: the class's), shape]. Shapes: stagger, arch, sag, fins, stagger+fins, arch+fins;
+  // shuttles: wings, long, twin.
+  const E_ = 'engine', CA = 'cargo', R_ = 'reactor', B_ = 'bridge', H_ = 'hull', T_ = 'turret', AR = 'armor', TK = 'tank', SE = 'sensor', SO = 'solar', HA = 'habitat', HG = 'hangar';
   const models = {
-    shuttle: [['rust', 'Rust Bucket', GREY], ['courier', 'Courier Skiff', BLUE], ['miner', 'Mining Shuttle', ORANGE], ['medic', 'Ambulance Shuttle', WHITE], ['prison', 'Prison Transport', NAVY]],
-    freight: [['bulk', 'Bulk Hauler', GREY], ['ice', 'Ice Freighter', WHITE], ['ore', 'Ore Barge', RUST], ['tanker', 'Fuel Tanker', ORANGE], ['mail', 'Mail Runner', BLUE]],
-    cruiser: [['patrol', 'Patrol Cruiser', GREY], ['survey', 'Survey Cruiser', GREEN], ['raider', 'Pirate Raider', RED], ['liner', 'Luxury Liner', WHITE], ['lab', 'Science Vessel', PURPLE]],
-    warship: [['frigate', 'Frigate', GREY], ['corvette', 'Corvette', NAVY], ['gunboat', 'Gunboat', RED], ['stealth', 'Stealth Destroyer', DARK], ['missile', 'Missile Boat', ORANGE]],
-    capital: [['battle', 'Battleship', GREY], ['command', 'Command Ship', BLUE], ['factory', 'Factory Ship', RUST], ['hospital', 'Hospital Ship', WHITE], ['warbarge', 'War Barge', RED]],
-    carrier: [['fleet', 'Fleet Carrier', GREY], ['dronec', 'Drone Carrier', GREEN], ['escort', 'Escort Carrier', NAVY], ['colony', 'Colony Carrier', WHITE], ['smuggler', 'Smuggler Carrier', PURPLE]],
-    titan: [['titan', 'Titan', GREY], ['ember', 'Ember Titan', ORANGE], ['void', 'Void Titan', PURPLE], ['frost', 'Frost Titan', WHITE], ['iron', 'Iron Titan', RUST]],
+    shuttle: [['rust', 'Rust Bucket', GREY], ['courier', 'Courier Skiff', BLUE, null, 'wings'], ['miner', 'Mining Shuttle', ORANGE, null, 'twin'], ['medic', 'Ambulance Shuttle', WHITE, null, 'long'],
+      ['prison', 'Prison Transport', NAVY], ['yacht', 'Space Yacht', TEAL, null, 'wings'], ['taxi', 'Orbit Taxi', YELLOW, null, 'long'], ['drill', 'Drill Pod', RUST, null, 'twin']],
+    freight: [['bulk', 'Bulk Hauler', GREY], ['ice', 'Ice Freighter', WHITE, [E_, CA, TK, B_]], ['ore', 'Ore Barge', RUST, null, 'sag'], ['tanker', 'Fuel Tanker', ORANGE, [E_, TK, TK, B_]],
+      ['mail', 'Mail Runner', BLUE, null, 'fins'], ['reefer', 'Reefer Hauler', TEAL, [E_, CA, CA, B_], 'stagger'], ['solarb', 'Solar Barge', YELLOW, [SO, E_, CA, SO, B_]], ['express', 'Express Courier', RED, [E_, E_, CA, B_], 'fins']],
+    cruiser: [['patrol', 'Patrol Cruiser', GREY], ['survey', 'Survey Cruiser', GREEN, [E_, SE, R_, B_]], ['raider', 'Pirate Raider', RED, null, 'fins'], ['liner', 'Luxury Liner', WHITE, [E_, HA, R_, B_], 'arch'],
+      ['lab', 'Science Vessel', PURPLE, [E_, SE, R_, HA, B_], 'stagger'], ['scout', 'Scout Cruiser', BLUE, [E_, SE, R_, B_], 'fins'], ['armored', 'Armored Cruiser', DARK, [E_, AR, R_, AR, B_]], ['pilgrim', 'Pilgrim Liner', YELLOW, [E_, HA, HA, B_], 'arch']],
+    warship: [['frigate', 'Frigate', GREY], ['corvette', 'Corvette', NAVY, null, 'sag'], ['gunboat', 'Gunboat', RED, [E_, T_, T_, R_, B_]], ['stealth', 'Stealth Destroyer', DARK, null, 'fins'],
+      ['missile', 'Missile Boat', ORANGE, [E_, T_, TK, T_, B_]], ['ironclad', 'Ironclad', RUST, [E_, AR, T_, AR, B_]], ['picket', 'Picket Ship', GREEN, [E_, SE, T_, R_, B_], 'arch+fins'], ['lancer', 'Lancer', TEAL, [E_, E_, T_, T_, B_], 'stagger']],
+    capital: [['battle', 'Battleship', GREY], ['command', 'Command Ship', BLUE, [E_, E_, SE, R_, T_, B_], 'arch'], ['factory', 'Factory Ship', RUST, [E_, E_, CA, SO, R_, B_]], ['hospital', 'Hospital Ship', WHITE, [E_, HA, CA, R_, HA, B_]],
+      ['warbarge', 'War Barge', RED, [E_, E_, AR, R_, T_, B_], 'sag'], ['flagship', 'Flagship', NAVY, [E_, E_, AR, R_, T_, T_, B_], 'arch+fins'], ['refinery', 'Refinery Ship', ORANGE, [E_, TK, SO, R_, CA, B_]], ['seedark', 'Seed Ark', GREEN, [E_, HA, HA, R_, CA, B_], 'arch']],
+    carrier: [['fleet', 'Fleet Carrier', GREY, [E_, H_, HG, R_, H_, T_, B_]], ['dronec', 'Drone Carrier', GREEN, [E_, HG, CA, R_, HG, T_, B_]], ['escort', 'Escort Carrier', NAVY, null, 'sag'], ['colony', 'Colony Carrier', WHITE, [E_, HA, CA, R_, HA, T_, B_], 'arch'],
+      ['smuggler', 'Smuggler Carrier', PURPLE, [E_, CA, CA, R_, HG, B_], 'fins'], ['super', 'Supercarrier', BLUE, [E_, E_, HG, R_, HG, T_, B_], 'arch+fins'], ['tender', 'Repair Tender', YELLOW, [E_, HG, TK, R_, SO, B_]], ['swarmm', 'Swarm Mother', RED, [E_, HG, HG, R_, HG, B_], 'stagger']],
+    titan: [['titan', 'Titan', GREY], ['ember', 'Ember Titan', ORANGE, null, 'fins'], ['void', 'Void Titan', PURPLE, [E_, E_, R_, SE, CA, R_, B_], 'arch'], ['frost', 'Frost Titan', WHITE, [E_, E_, R_, T_, TK, R_, B_]],
+      ['iron', 'Iron Titan', RUST, [E_, AR, R_, T_, AR, R_, B_], 'sag'], ['storm', 'Storm Titan', BLUE, [E_, E_, R_, T_, AR, R_, B_], 'stagger+fins'], ['ancient', 'Ancient Titan', GREEN, [E_, AR, R_, SE, AR, R_, B_], 'arch'], ['sun', 'Sun Titan', YELLOW, [E_, SO, R_, SO, R_, SO, B_], 'fins']],
   };
-  ships.forEach(c => { c.models = models[c.id].map(([id, n, paint]) => ({ id: c.id + '.' + id, n, paint, cls: c.id })); });
-  // Unique wrecks: one of a kind, rare (about 1 ship in 40), pay triple, and each has a story.
+  ships.forEach(c => { c.models = models[c.id].map(([id, n, paint, secs, shape]) => ({ id: c.id + '.' + id, n, paint, cls: c.id, secs: secs || null, shape: shape || null })); });
+  // Unique wrecks: one of a kind, rare, pay triple, and each has a story. Each time you scrap one there is a chance
+  // it drops its keepsake: a paint job, decoration, drone paint or drone trail you cannot buy (style.* with the same uq).
   const uniques = [
-    { id: 'u.kettle', n: 'The Leaky Kettle', cls: 'shuttle', paint: ORANGE, d: 'A tug that boiled its own coolant. Still warm.' },
-    { id: 'u.goodnight', n: 'Goodnight Moon', cls: 'shuttle', paint: NAVY, d: 'Its autopilot only knew lullabies.' },
+    { id: 'u.kettle', n: 'The Leaky Kettle', cls: 'shuttle', paint: ORANGE, shape: 'twin', d: 'A tug that boiled its own coolant. Still warm.' },
+    { id: 'u.goodnight', n: 'Goodnight Moon', cls: 'shuttle', paint: NAVY, shape: 'wings', d: 'Its autopilot only knew lullabies.' },
+    { id: 'u.lunchbox', n: 'The Lunchbox', cls: 'shuttle', paint: YELLOW, shape: 'long', d: 'A school shuttle. Every seat still has a name sticker.' },
+    { id: 'u.hermit', n: "Hermit's Shell", cls: 'shuttle', paint: RUST, d: 'Someone lived alone in here for forty years. Tidy, though.' },
     { id: 'u.marigold', n: "Marigold's Last Delivery", cls: 'freight', paint: ['y', 'o', 'W'], d: 'Every crate is addressed to the same house.' },
-    { id: 'u.snack', n: 'The Midnight Snack', cls: 'freight', paint: PURPLE, d: 'A vending-machine freighter. Mostly crisps.' },
-    { id: 'u.flames', n: 'Questionable Decisions', cls: 'cruiser', paint: RED, d: 'Somebody painted flames on the reactor.' },
+    { id: 'u.snack', n: 'The Midnight Snack', cls: 'freight', paint: PURPLE, secs: [E_, CA, CA, B_], d: 'A vending-machine freighter. Mostly crisps.' },
+    { id: 'u.postman', n: "Postman's Patience", cls: 'freight', paint: BLUE, shape: 'fins', d: 'Still carrying a letter marked URGENT. Dated 300 years ago.' },
+    { id: 'u.bees', n: 'The Bumble', cls: 'freight', paint: ['y', 'k', 'o'], secs: [E_, TK, CA, B_], shape: 'stagger', d: 'A pollen freighter. The hull still buzzes.' },
+    { id: 'u.circus', n: 'Grand Orbital Circus', cls: 'freight', paint: RED, secs: [E_, HA, CA, B_], shape: 'arch', d: 'The big top is folded in the hold. The clowns are not.' },
+    { id: 'u.flames', n: 'Questionable Decisions', cls: 'cruiser', paint: RED, shape: 'fins', d: 'Somebody painted flames on the reactor.' },
     { id: 'u.hymn', n: 'Hymn of Rust', cls: 'cruiser', paint: RUST, d: 'The hull hums in a minor key when you cut it.' },
-    { id: 'u.brick', n: 'Big Brick', cls: 'warship', paint: DARK, d: 'Designed by a committee of bricklayers.' },
+    { id: 'u.teapot', n: "Her Majesty's Teapot", cls: 'cruiser', paint: WHITE, secs: [E_, HA, R_, HA, B_], shape: 'arch', d: 'Fine china in every cabin, all of it unbroken.' },
+    { id: 'u.ghost', n: 'The Grey Lady', cls: 'cruiser', paint: ['w', 'G', 'W'], shape: 'sag', d: 'Lights flicker on in rooms nobody is in.' },
+    { id: 'u.brick', n: 'Big Brick', cls: 'warship', paint: DARK, secs: [E_, AR, AR, R_, B_], d: 'Designed by a committee of bricklayers.' },
     { id: 'u.polite', n: 'Peaceful Intentions', cls: 'warship', paint: WHITE, d: 'Forty guns and one very polite captain.' },
-    { id: 'u.whale', n: 'Blue Whale', cls: 'capital', paint: BLUE, d: 'The crew swore it sang to passing comets.' },
-    { id: 'u.gravy', n: 'Gravy Train', cls: 'capital', paint: ORANGE, d: 'A battleship refitted as a soup kitchen.' },
-    { id: 'u.nest', n: 'The Nest', cls: 'carrier', paint: GREEN, d: 'Something lived in the hangar. It left.' },
-    { id: 'u.lighthouse', n: 'Lighthouse of Nowhere', cls: 'titan', paint: ['W', 'w', 'y'], d: 'Its lights never went out. Nobody knows who kept them on.' },
-    { id: 'u.afternoon', n: 'The Endless Afternoon', cls: 'titan', paint: PURPLE, d: 'Every clock aboard stopped at 4:15.' },
+    { id: 'u.sorry', n: 'Apology Accepted', cls: 'warship', paint: NAVY, shape: 'stagger', d: 'Its guns were painted on. Nobody ever checked.' },
+    { id: 'u.thunder', n: 'Thunderclap', cls: 'warship', paint: DARK, secs: [E_, T_, T_, T_, B_], shape: 'fins', d: 'Every shot it fired is still echoing somewhere.' },
+    { id: 'u.duck', n: 'Rubber Duck', cls: 'warship', paint: YELLOW, shape: 'arch', d: 'The bravest yellow warship ever built.' },
+    { id: 'u.whale', n: 'Blue Whale', cls: 'capital', paint: BLUE, shape: 'sag', d: 'The crew swore it sang to passing comets.' },
+    { id: 'u.gravy', n: 'Gravy Train', cls: 'capital', paint: ORANGE, secs: [E_, E_, CA, HA, CA, B_], d: 'A battleship refitted as a soup kitchen.' },
+    { id: 'u.cathedral', n: 'Cathedral of Stars', cls: 'capital', paint: PURPLE, secs: [E_, HA, SE, R_, HA, B_], shape: 'arch+fins', d: 'Stained glass from bow to stern.' },
+    { id: 'u.casino', n: 'Lucky Seven', cls: 'capital', paint: GREEN, secs: [E_, E_, CA, CA, R_, CA, B_], d: 'The slot machines still pay out. Sometimes.' },
+    { id: 'u.library', n: 'The Long Library', cls: 'capital', paint: RUST, secs: [E_, HA, HA, HA, R_, B_], shape: 'stagger', d: "Every book ever printed, and a few that weren't." },
+    { id: 'u.nest', n: 'The Nest', cls: 'carrier', paint: GREEN, secs: [E_, HG, HG, R_, H_, T_, B_], d: 'Something lived in the hangar. It left.' },
+    { id: 'u.mothership', n: 'Mother Goose', cls: 'carrier', paint: WHITE, secs: [E_, HG, HG, R_, HG, HG, B_], shape: 'arch', d: 'Carried a hundred little shuttles, and tucked them all in.' },
+    { id: 'u.hive', n: 'The Hum', cls: 'carrier', paint: ['y', 'n', 'o'], secs: [E_, HG, HG, R_, HG, B_], shape: 'stagger', d: 'Something built wax walls in the hangars.' },
+    { id: 'u.parade', n: 'Last Parade', cls: 'carrier', paint: RED, shape: 'fins', d: 'Confetti still floats in every corridor.' },
+    { id: 'u.lighthouse', n: 'Lighthouse of Nowhere', cls: 'titan', paint: ['W', 'w', 'y'], secs: [E_, E_, R_, SE, SE, R_, B_], d: 'Its lights never went out. Nobody knows who kept them on.' },
+    { id: 'u.afternoon', n: 'The Endless Afternoon', cls: 'titan', paint: PURPLE, shape: 'sag', d: 'Every clock aboard stopped at 4:15.' },
+    { id: 'u.crown', n: 'Crown of the Deep', cls: 'titan', paint: YELLOW, secs: [E_, AR, R_, HA, AR, R_, B_], shape: 'arch+fins', d: "A king's titan. The throne room is empty but warm." },
+    { id: 'u.whisper', n: 'The Whisper', cls: 'titan', paint: DARK, shape: 'fins', d: 'No sound inside. Not even your own footsteps.' },
+    { id: 'u.eden', n: 'Eden Engine', cls: 'titan', paint: GREEN, secs: [E_, HA, R_, SO, HA, R_, B_], shape: 'arch', d: 'A forest grows in the reactor hall.' },
   ];
-  const uniqueChance = 0.025, uniquePay = 3;
+  const uniqueChance = 0.04, uniquePay = 3, uniqueLoot = 0.25; // a unique drops its keepsake 1 time in 4
   // Boss wrecks: huge derelicts that drift past on a timer. Cut them apart before they leave.
   const bosses = [
     { id: 'dread', n: 'Dreadnought',    secs: ['engine', 'engine', 'turret', 'reactor', 'turret', 'hull', 'bridge'] },
@@ -154,6 +190,7 @@
   const hazard = { from: 3, every: [55, 120], sec: 9, dmg: 0.25, dmgPer: 0.05, dmgMax: 0.6, time: 60 };
   // station style: paint jobs (base, shadow, highlight of the station's metal) and decorations. Bought once with credits, kept forever.
   const style = {
+    // uq = only drops from that unique wreck (cannot be bought)
     paints: [
       { id: 'steel', n: 'Classic Steel', c: null },
       { id: 'white', n: 'Clean White', c: ['#d8dde8', '#8a93a8', '#ffffff'] },
@@ -164,16 +201,66 @@
       { id: 'royal', n: 'Royal Purple', c: ['#7a4ac8', '#40287a', '#c8a8f0'] },
       { id: 'stealth', n: 'Stealth Black', c: ['#2e3240', '#15171f', '#5a6070'] },
       { id: 'gold', n: 'Gold Plate', c: ['#c8a030', '#7a5a18', '#fff0a0'] },
+      { id: 'moss', n: 'Hermit Moss', c: ['#6a8a3a', '#3a4a22', '#b0c870'], uq: 'u.hermit' },
+      { id: 'bigtop', n: 'Big Top', c: ['#e2453c', '#8c2232', '#fff3e0'], uq: 'u.circus' },
+      { id: 'hotrod', n: 'Hot Rod Flames', c: ['#e2662c', '#a8201c', '#ffd34d'], uq: 'u.flames' },
+      { id: 'apology', n: 'Apology Pink', c: ['#f08ab8', '#a04a78', '#ffd8ec'], uq: 'u.sorry' },
+      { id: 'gravy', n: 'Gravy Brown', c: ['#8a5a32', '#4a2a18', '#d8a46a'], uq: 'u.gravy' },
+      { id: 'stained', n: 'Stained Glass', c: ['#4a9ad8', '#7a2a9a', '#ffd34d'], uq: 'u.cathedral' },
+      { id: 'oldpaper', n: 'Old Paper', c: ['#d8c8a0', '#8a7a58', '#fff8e0'], uq: 'u.library' },
+      { id: 'honey', n: 'Honeycomb', c: ['#f0b020', '#9a6010', '#ffe890'], uq: 'u.hive' },
     ],
     decor: [
-      { id: 'lights', n: 'String Lights', d: 'Coloured bulbs along the truss that twinkle.' },
+      { id: 'lights', n: 'String Lights', d: 'Coloured bulbs along the truss that twinkle.', at: 'line' },
       { id: 'flag', n: 'Station Flag', d: 'A little flag flapping on a pole.' },
       { id: 'dish', n: 'Radar Dish', d: 'A dish that slowly turns to listen.' },
       { id: 'garden', n: 'Space Garden', d: 'A glass bubble full of plants.' },
       { id: 'spinner', n: 'Spinning Beacon', d: 'A turning warning light.' },
-      { id: 'neon', n: 'Neon Sign', d: 'A buzzing pink SCRAP sign.' },
+      { id: 'neon', n: 'Neon Sign', d: 'A buzzing pink SCRAP sign.', at: 'hang' },
+      { id: 'kettle', n: 'The Kettle', d: 'Always on the boil.', uq: 'u.kettle' },
+      { id: 'moon', n: 'Night-light Moon', d: 'A sleepy little moon that glows.', uq: 'u.goodnight' },
+      { id: 'flowers', n: 'Marigolds', d: 'A pot of orange flowers, delivered at last.', uq: 'u.marigold' },
+      { id: 'vending', n: 'Vending Machine', d: 'Mostly crisps.', uq: 'u.snack' },
+      { id: 'mailbox', n: 'Mailbox', d: 'The flag goes up when post arrives. It never does.', uq: 'u.postman' },
+      { id: 'bell', n: 'Rusty Bell', d: 'Rings in a minor key.', uq: 'u.hymn' },
+      { id: 'chimney', n: 'Brick Chimney', d: 'Puffs smoke. Nobody knows from where.', uq: 'u.brick' },
+      { id: 'duck', n: 'Rubber Duck', d: 'The bravest duck in orbit.', uq: 'u.duck' },
+      { id: 'whale', n: 'Whale Balloon', d: 'A blue whale balloon on a string.', uq: 'u.whale' },
+      { id: 'nest', n: 'The Nest', d: 'Three eggs. Do not ask what laid them.', uq: 'u.nest' },
+      { id: 'lamp', n: 'Lighthouse Lamp', d: 'Its beam sweeps the dark.', uq: 'u.lighthouse' },
+      { id: 'clock', n: 'Stopped Clock', d: 'Always 4:15. It is always teatime.', uq: 'u.afternoon' },
+      { id: 'crown', n: 'Deep Crown', d: 'A golden crown for the top of your hub.', uq: 'u.crown', at: 'cap' },
+      { id: 'tree', n: 'Eden Sapling', d: 'A tiny tree that will not stop growing leaves.', uq: 'u.eden' },
     ],
-    sec: 300, min: 150, grow: 0.6, // price = credits from this many seconds of income (at least min), x(1 + grow x its place in the list)
+    // drone paint: the drones' metal (G, g, w); trails: colours of the exhaust they leave flying home
+    dpaints: [
+      { id: 'factory', n: 'Factory Grey', c: null },
+      { id: 'safety', n: 'Safety Yellow', c: ['#e8c040', '#9a7a20', '#fff3b0'] },
+      { id: 'racing', n: 'Racing Red', c: ['#d8403a', '#8a2030', '#ffb0a0'] },
+      { id: 'ocean', n: 'Ocean Blue', c: ['#3a7ad8', '#1f3a7a', '#a8d0ff'] },
+      { id: 'toxic', n: 'Toxic Green', c: ['#5ad84a', '#2a7a3a', '#c8ffb0'] },
+      { id: 'candy', n: 'Candy Pink', c: ['#f08ad0', '#9a3a80', '#ffe0f4'] },
+      { id: 'copper', n: 'Copper', c: ['#c87a4a', '#7a3a22', '#f0c0a0'] },
+      { id: 'midnight', n: 'Midnight', c: ['#3a3a6a', '#1a1a3a', '#8a8ac8'] },
+      { id: 'schoolbus', n: 'School Bus', c: ['#ffc020', '#2a2a2a', '#fff0a0'], uq: 'u.lunchbox' },
+      { id: 'bumble', n: 'Bumblebee', c: ['#ffd34d', '#1a1a1a', '#fff8d0'], uq: 'u.bees' },
+      { id: 'ghost', n: 'Ghostly', c: ['#c8d8e8', '#8a9ab8', '#ffffff'], uq: 'u.ghost' },
+      { id: 'polite', n: 'Diplomat White', c: ['#f0f0f8', '#4a6ab8', '#ffffff'], uq: 'u.polite' },
+      { id: 'goose', n: 'Goose', c: ['#f4f0e8', '#f08a24', '#ffffff'], uq: 'u.mothership' },
+      { id: 'shadow', n: 'Silent Black', c: ['#1a1c24', '#0b0d14', '#3a3e4a'], uq: 'u.whisper' },
+    ],
+    trails: [
+      { id: 'flame', n: 'Flame', c: ['y', 'o', 'R'] },
+      { id: 'plasma', n: 'Blue Plasma', c: ['W', 'c', 'b'] },
+      { id: 'ion', n: 'Green Ion', c: ['L', 'l', 'm'] },
+      { id: 'sparkle', n: 'Sparkle', c: ['W', 'w', 'G'], twinkle: 1 },
+      { id: 'confetti', n: 'Confetti', c: ['r', 'y', 'l', 'c', 'p'], rainbow: 1, uq: 'u.parade' },
+      { id: 'steam', n: 'Teatime Steam', c: ['W', 'w', 'G'], puff: 1, uq: 'u.teapot' },
+      { id: 'lightning', n: 'Lightning', c: ['W', 'c', 'W'], zig: 1, uq: 'u.thunder' },
+      { id: 'lucky', n: 'Lucky Sevens', c: ['y', 'W', 'o'], twinkle: 1, uq: 'u.casino' },
+    ],
+    sec: 300, min: 150, grow: 0.35, // price = credits from this many seconds of income (at least min), x(1 + grow x its place in the list)
+    topSlots: 6, hangSlots: 2,
   };
   const boss = { time: 75, gapMin: 540, gapMax: 900, secPay: 4, donePay: 3 };
 
@@ -340,7 +427,7 @@
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, bosses, boss, research, researchGrow, deep, jump, perks,
+  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicCfg, features, start, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;

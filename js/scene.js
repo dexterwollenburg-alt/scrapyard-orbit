@@ -145,23 +145,23 @@ const Scene = (() => {
   function makeStars() { stars.length = 0; const r = rng(3); for (let i = 0; i < Math.round(90 * CW / W); i++) stars.push({ x: r() * CW, y: r() * 160, z: 1 + Math.floor(r() * 3), ph: r() * 6 }); }
 
   // ---- ships: each section is its own little pixel picture, laid out back (left) to front (right) ----
-  const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 13], bridge: [14, 12] };
+  const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 13], bridge: [14, 12], armor: [14, 14], tank: [12, 12], sensor: [12, 15], solar: [14, 16], habitat: [14, 13], hangar: [16, 13] };
   // paint = { c: [hull, shadow, highlight], gold, clean }
-  function sectionPixels(type, seed, paint) {
+  function sectionPixels(type, seed, paint, fins) {
     const gold = paint.gold;
-    const r = rng(seed), [w, h] = SEC_SIZE[type], g = [];
+    const r = rng(seed), [w, h0] = SEC_SIZE[type], FT = fins ? 4 : 0, h = h0 + FT * 2, g = [];
     for (let y = 0; y < h; y++) g.push(new Array(w).fill(null));
     const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) g[y][x] = c; };
     const box = (x0, y0, bw, bh, c) => { for (let y = y0; y < y0 + bh; y++) for (let x = x0; x < x0 + bw; x++) set(x, y, c); };
     const hullC = paint.c;
     const rust = () => { if (paint.clean) return; for (let i = 0; i < 4; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (g[y + dy] && g[y + dy][x + dx] && g[y + dy][x + dx] !== 'k') set(x + dx, y + dy, (x + y) % 2 ? 'n' : 'N'); } };
     const cy = Math.floor(h / 2);
-    if (type === 'hull') { box(0, 2, w, h - 4, hullC[0]); box(0, 2, w, 1, hullC[2]); box(0, h - 3, w, 1, hullC[1]); for (let x = 3; x < w; x += 5) box(x, 3, 1, h - 6, hullC[1]); for (let x = 1; x < w - 1; x += 3) set(x, cy, r() < .6 ? 'c' : 'k'); }
-    if (type === 'cargo') { box(0, cy - 1, w, 2, hullC[1]); const cols = ['r', 'b', 'y', 'l', 'o']; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const c = gold ? 'y' : cols[Math.floor(r() * cols.length)]; box(1 + i * 6, 1 + j * 6, 6, 6, c); box(1 + i * 6, 1 + j * 6, 6, 1, 'W'); box(1 + i * 6 + 5, 1 + j * 6, 1, 6, 'k'); box(1 + i * 6, 1 + j * 6 + 5, 6, 1, 'k'); } }
-    if (type === 'engine') { box(4, 1, w - 4, h - 2, hullC[0]); box(4, 1, w - 4, 1, hullC[2]); for (const ny of [2, h - 6]) { box(0, ny, 5, 4, 'g'); box(0, ny + 1, 2, 2, 's'); } box(7, 4, 3, h - 8, hullC[1]); }
-    if (type === 'reactor') { box(0, 3, w, h - 6, hullC[1]); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.hypot(x - w / 2 + .5, (y - h / 2 + .5) * 1.1); if (d < 5.5) set(x, y, d < 2.5 ? 'L' : d < 3.6 ? 'l' : hullC[0]); } }
-    if (type === 'turret') { box(0, 5, w, h - 6, hullC[0]); box(0, 5, w, 1, hullC[2]); box(3, 2, 6, 4, hullC[1]); box(8, 1, w - 8, 2, 'g'); box(w - 2, 0, 2, 1, 'k'); }
-    if (type === 'bridge') { for (let y = 1; y < h - 1; y++) { const span = w - Math.round(Math.abs(y - cy + .5) * 1.4); box(0, y, span, 1, hullC[0]); } box(0, 1, w - 7, 1, hullC[2]); for (let x = 4; x < w - 4; x++) set(x, cy - 2, 'c'); set(w - 5, cy - 2, 'W'); }
+    // tail fins (on the back section of a 'fins' ship): the section's own picture is drawn FT rows lower
+    if (fins) for (let j = 0; j < FT; j++) for (let x = 0; x <= j * 2 + 1 && x < w; x++) { set(x, j, j === 0 ? hullC[2] : hullC[1]); set(x, h - 1 - j, hullC[1]); }
+    // the section's own picture, FT rows down when there are fins
+    drawSec(type, w, h0, hullC, gold, r, (x, y, c) => set(x, y + FT, c), (x0, y0, bw, bh, c) => box(x0, y0 + FT, bw, bh, c));
+    return finish();
+    function finish() {
     rust();
     // outline
     const out = [];
@@ -171,15 +171,41 @@ const Scene = (() => {
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy] && g[y + dy][x + dx])) out.push({ x, y, c: 'k', o: 1 });
     }
     return { w, h, pix: out, order: out.map((_, i) => i).filter(i => !out[i].o).sort(() => r() - .5) };
+    }
+  }
+  // the picture of one section type, w x h, drawn with set(x, y, c) and box(x, y, w, h, c)
+  function drawSec(type, w, h, hullC, gold, r, set, box) {
+    const cy = Math.floor(h / 2);
+    if (type === 'hull') { box(0, 2, w, h - 4, hullC[0]); box(0, 2, w, 1, hullC[2]); box(0, h - 3, w, 1, hullC[1]); for (let x = 3; x < w; x += 5) box(x, 3, 1, h - 6, hullC[1]); for (let x = 1; x < w - 1; x += 3) set(x, cy, r() < .6 ? 'c' : 'k'); }
+    if (type === 'cargo') { box(0, cy - 1, w, 2, hullC[1]); const cols = ['r', 'b', 'y', 'l', 'o']; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const c = gold ? 'y' : cols[Math.floor(r() * cols.length)]; box(1 + i * 6, 1 + j * 6, 6, 6, c); box(1 + i * 6, 1 + j * 6, 6, 1, 'W'); box(1 + i * 6 + 5, 1 + j * 6, 1, 6, 'k'); box(1 + i * 6, 1 + j * 6 + 5, 6, 1, 'k'); } }
+    if (type === 'engine') { box(4, 1, w - 4, h - 2, hullC[0]); box(4, 1, w - 4, 1, hullC[2]); for (const ny of [2, h - 6]) { box(0, ny, 5, 4, 'g'); box(0, ny + 1, 2, 2, 's'); } box(7, 4, 3, h - 8, hullC[1]); }
+    if (type === 'reactor') { box(0, 3, w, h - 6, hullC[1]); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.hypot(x - w / 2 + .5, (y - h / 2 + .5) * 1.1); if (d < 5.5) set(x, y, d < 2.5 ? 'L' : d < 3.6 ? 'l' : hullC[0]); } }
+    if (type === 'turret') { box(0, 5, w, h - 6, hullC[0]); box(0, 5, w, 1, hullC[2]); box(3, 2, 6, 4, hullC[1]); box(8, 1, w - 8, 2, 'g'); box(w - 2, 0, 2, 1, 'k'); }
+    if (type === 'bridge') { for (let y = 1; y < h - 1; y++) { const span = w - Math.round(Math.abs(y - cy + .5) * 1.4); box(0, y, span, 1, hullC[0]); } box(0, 1, w - 7, 1, hullC[2]); for (let x = 4; x < w - 4; x++) set(x, cy - 2, 'c'); set(w - 5, cy - 2, 'W'); }
+    // heavy armour: thick plates with seams and rivets, corners cut
+    if (type === 'armor') { box(0, 1, w, h - 2, hullC[0]); box(1, 0, w - 2, 1, hullC[2]); box(1, h - 1, w - 2, 1, hullC[1]); box(0, 1, w, 1, hullC[2]); for (const y of [4, 8, 12]) if (y < h - 1) box(0, y, w, 1, hullC[1]); for (let y = 2; y < h - 1; y += 4) for (const x of [1, w - 2]) set(x, y, 'w'); box(w - 2, 1, 2, h - 2, hullC[1]); }
+    // fuel tanks: two round tanks with a hazard band
+    if (type === 'tank') { for (const ty of [1, 6]) { box(1, ty, w - 2, 5, hullC[0]); box(2, ty, w - 4, 1, hullC[2]); box(1, ty + 4, w - 2, 1, hullC[1]); set(0, ty + 1, hullC[1]); set(0, ty + 2, hullC[1]); set(0, ty + 3, hullC[1]); set(w - 1, ty + 1, hullC[1]); set(w - 1, ty + 2, hullC[1]); set(w - 1, ty + 3, hullC[1]); for (let y = ty; y < ty + 5; y++) set(5, y, (y + 1) % 2 ? 'y' : 'k'); } box(3, 11, 6, 1, 'g'); }
+    // sensor mast: a block with a tall antenna and a dish, light at the tip
+    if (type === 'sensor') { box(0, 8, w, h - 8, hullC[0]); box(0, 8, w, 1, hullC[2]); for (let x = 2; x < w - 1; x += 3) set(x, 11, 'c'); box(5, 2, 2, 6, 'g'); box(2, 3, 8, 1, hullC[2]); set(1, 2, hullC[2]); set(10, 2, hullC[2]); set(6, 0, 'r'); set(6, 1, 'g'); set(9, 5, 'g'); set(10, 4, 'g'); set(11, 3, 'w'); }
+    // solar wing: blue cells in a frame, sticking up and down
+    if (type === 'solar') { box(2, 0, w - 4, h, hullC[1]); box(3, 1, w - 6, h - 2, 'B'); for (let y = 1; y < h - 1; y++) for (let x = 3; x < w - 3; x++) if ((x - 3) % 3 === 2 || (y - 1) % 3 === 2) set(x, y, 'b'); box(0, cy - 2, w, 4, hullC[0]); box(0, cy - 2, w, 1, hullC[2]); set(4, 2, 'c'); set(w - 5, h - 4, 'c'); }
+    // habitat: a rounded module with rows of lit windows
+    if (type === 'habitat') { for (let y = 0; y < h; y++) { const inset = y === 0 || y === h - 1 ? 2 : y === 1 || y === h - 2 ? 1 : 0; box(inset, y, w - inset * 2, 1, hullC[0]); } box(2, 0, w - 4, 1, hullC[2]); box(1, h - 2, w - 2, 1, hullC[1]); for (const y of [3, 7]) for (let x = 2; x < w - 2; x += 3) { set(x, y, r() < .75 ? 'y' : 'k'); set(x + 1, y, r() < .75 ? 'y' : 'k'); } }
+    // hangar: a big dark bay with hazard stripes and a little shuttle parked inside
+    if (type === 'hangar') { box(0, 0, w, h, hullC[0]); box(0, 0, w, 1, hullC[2]); box(0, h - 1, w, 1, hullC[1]); box(2, 3, w - 4, h - 5, 's'); for (let x = 2; x < w - 2; x++) { set(x, 2, (x % 4 < 2) ? 'y' : 'k'); set(x, h - 2, (x % 4 < 2) ? 'y' : 'k'); } box(5, 6, 5, 2, 'G'); set(10, 6, 'w'); set(4, 7, 'o'); }
   }
   // the shuttle is one ragged hull, like the first wrecks
-  function shuttlePixels(seed, paint) {
+  function shuttlePixels(seed, paint, shape) {
     const gold = paint.gold;
-    const r = rng(seed * 977 + 13), GWd = 30, GH = 20, grid = [];
+    const r = rng(seed * 977 + 13), GWd = shape === 'long' ? 40 : 30, GH = shape === 'wings' ? 26 : shape === 'twin' ? 24 : 20, grid = [];
     for (let y = 0; y < GH; y++) grid.push(new Array(GWd).fill(0));
     const fill = (x0, y0, w, h, v) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x >= 0 && y >= 0 && x < GWd && y < GH) grid[y][x] = v; };
-    const bw = 14 + Math.floor(r() * 6), bh = 7 + Math.floor(r() * 3), bx = 5, by = 6 + Math.floor(r() * 2);
+    const bw = 14 + Math.floor(r() * 6) + (shape === 'long' ? 9 : 0), bh = shape === 'twin' ? 5 : shape === 'long' ? 6 + Math.floor(r() * 2) : 7 + Math.floor(r() * 3), bx = 5, by = (shape === 'wings' ? 9 : 6) + Math.floor(r() * 2);
     fill(bx, by, bw, bh, 1);
+    // shapes: swept wings above and below, a second hull under the first (joined by struts), or just longer
+    if (shape === 'wings') for (let j = 0; j < 6; j++) { const x0 = bx + 3 + j, len = Math.max(2, 8 - j); fill(x0, by - 1 - j, len, 1, 2); fill(x0, by + bh + j, len, 1, 2); }
+    if (shape === 'twin') { fill(bx + 2, by + bh + 5, bw - 4, 5, 1); fill(bx + 5, by + bh, 2, 5, 3); fill(bx + bw - 8, by + bh, 2, 5, 3); fill(bx + bw - 2, by + bh + 6, 3, 3, 1); }
     for (let i = 0; i < bh; i++) fill(bx + bw, by + i, Math.max(0, 5 - Math.abs(i - bh / 2) * 1.2 | 0), 1, 1);
     for (let i = 0; i < 1 + Math.floor(r() * 2); i++) { const w = 4 + Math.floor(r() * 5), h = 3 + Math.floor(r() * 3); fill(bx + Math.floor(r() * (bw - w)), r() < .5 ? by - h : by + bh, w, h, 2); }
     fill(bx - 4, by + 2, 4, bh - 4, 3);
@@ -201,11 +227,15 @@ const Scene = (() => {
     if (!ship) return null;
     let secs;
     const m = E.MODEL[ship.model], paint = ship.gold ? { c: ['y', 'o', 'N'], gold: true, clean: true } : { c: (m && m.paint) || ['G', 'g', 'w'], clean: !!(m && m.d) };
-    if (ship.cls === 0) secs = [shuttlePixels(ship.seed, paint)];
-    else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, paint));
-    const gap = 1, total = secs.reduce((a, s) => a + s.w, 0) + gap * (secs.length - 1), hmax = Math.max(...secs.map(s => s.h));
+    const shape = (m && m.shape) || '';
+    if (ship.cls === 0) secs = [shuttlePixels(ship.seed, paint, shape)];
+    else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, paint, i === 0 && shape.includes('fins')));
+    // the ship's shape: sections stepped up and down, arched, or sagging in the middle
+    const n = secs.length, lift = i => shape.includes('stagger') ? (i % 2 ? 2 : -2) : shape.includes('arch') ? -Math.round(Math.sin(Math.PI * (i + .5) / n) * 4) : shape.includes('sag') ? Math.round(Math.sin(Math.PI * (i + .5) / n) * 3) : 0;
+    const gap = 1, total = secs.reduce((a, s) => a + s.w, 0) + gap * (n - 1);
     let x = -Math.round(total / 2);
-    secs.forEach(s => { s.dx = x; s.dy = -Math.round(s.h / 2); x += s.w + gap; });
+    secs.forEach((s, i) => { s.dx = x; s.dy = -Math.round(s.h / 2) + (n > 1 ? lift(i) : 0); x += s.w + gap; });
+    const hmax = Math.max(...secs.map(s => Math.max(-s.dy, s.h + s.dy) * 2));
     return { seed: ship.seed, secs, total, hmax, cls: ship.cls };
   }
 
@@ -271,7 +301,7 @@ const Scene = (() => {
       const n = 14; for (let i = 0; i <= n; i++) { const q = i / n; px(ctx, i % 2 ? 'W' : 'r', cutter.x + 2 + (cutter.tx - cutter.x - 2) * q, cutter.y + 2 + (cutter.ty - cutter.y - 2) * q); }
       px(ctx, 'W', cutter.tx - 1, cutter.ty - 1, 3, 3);
     }
-    drawSprite(ctx, 'cutbot', cutter.x - 2, cutter.y - 1, Math.cos(a) < 0);
+    { const st = lastS && lastS.style || {}, p = (E.D.style.dpaints.find(q => q.id === st.drone) || {}).c, keep = p && [PAL.G, PAL.g, PAL.w]; if (p) [PAL.G, PAL.g, PAL.w] = p; drawSprite(ctx, 'cutbot', cutter.x - 2, cutter.y - 1, Math.cos(a) < 0); if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     px(ctx, blink(t, 4) ? 'r' : 'R', cutter.x + 2, cutter.y);
   }
 
@@ -330,13 +360,16 @@ const Scene = (() => {
     if (paint) [PAL.G, PAL.g, PAL.w] = paint;
     try { stationBody(S); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     // decorations, in front
-    const dc = st.decor || {}, on = id => dc[id] && st.own && st.own['decor:' + id];
-    if (on('lights')) drawDecor(ctx, 'lights', HX, HY - 5, t, 39);
-    if (on('flag')) drawDecor(ctx, 'flag', HX - 28, HY - 5, t);
-    if (on('garden')) drawDecor(ctx, 'garden', HX - 17, HY - 4, t);
-    if (on('spinner')) drawDecor(ctx, 'spinner', HX + 15, HY - 4, t);
-    if (on('dish')) drawDecor(ctx, 'dish', HX + 27, HY - 4, t);
-    if (on('neon')) drawDecor(ctx, 'neon', HX + 26, HY + 4, t);
+    // each one that is up takes the next free spot of its kind
+    const { out } = E.decorSlots(S), TOP = [-15, 15, -26, 26, -34, 34], HANG = [26, -26];
+    for (const d of E.D.style.decor) {
+      const k = out[d.id]; if (k === undefined) continue;
+      const at = d.at || 'top';
+      if (at === 'line') drawDecor(ctx, d.id, HX, HY - 5, t, 39);
+      else if (at === 'hang') drawDecor(ctx, d.id, HX + HANG[k], HY + 4, t);
+      else if (at === 'cap') drawDecor(ctx, d.id, HX, HY - 17, t);
+      else drawDecor(ctx, d.id, HX + TOP[k], HY - 4, t);
+    }
   }
   function stationBody(S) {
     const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
@@ -356,7 +389,13 @@ const Scene = (() => {
   const PERIOD = { claw: 5, drone: 6, tug: 8, net: 9, crew: 7, barge: 14, tether: 0, swarm: 0, crawl: 0, rake: 0, hive: 16, forge: 20 };
   // a drone between the station (w = 0) and the ship (w = 1) is placed by a blend of the two maps
   const blendM = (x, y, w) => { const [a, b] = mapPt(staM, x, y), [c, d] = mapPt(shipM, x, y); return { ax: x, ay: y, bx: a + (c - a) * w, by: b + (d - b) * w, z: Z.drone }; };
+  // drone paint (Station, Style): the drones' metal in other colours while they are drawn
   function drawDrones(S) {
+    const st = S.style || {}, paint = (E.D.style.dpaints.find(p => p.id === st.drone) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
+    if (paint) [PAL.G, PAL.g, PAL.w] = paint;
+    try { droneBody(S, E.D.style.trails.find(x => x.id === st.trail) || E.D.style.trails[0]); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
+  }
+  function droneBody(S, trail) {
     const keep = ctx;
     const dot = (c, x, y, w) => mapped(blendM(x, y, w), () => px(ctx, c, x, y));
     const spr = (name, x, y, flip, w) => mapped(blendM(x, y, w), () => drawSprite(ctx, name, x, y, flip));
@@ -383,7 +422,15 @@ const Scene = (() => {
         const flip = x1 > x0;
         const w = back ? 1 - e : e;
         spr(h.id, x, y, !flip, w);
-        if (back) dot('o', flip ? x - 1 : x + sw, y + sh / 2, w);
+        // exhaust trail behind it, in the chosen trail's colours
+        const tx = flip ? x - 1 : x + sw, dir = flip ? -1 : 1, n = trail.puff ? 3 : 4;
+        for (let k = 0; k < n; k++) {
+          if (trail.twinkle && !blink(t, 5, k * 0.3 + i * 0.5)) continue;
+          const c = trail.rainbow ? trail.c[(k + i + Math.floor(t * 8)) % trail.c.length] : trail.c[Math.min(k, trail.c.length - 1)];
+          const yy = y + sh / 2 + (trail.zig ? ((k + Math.floor(t * 12)) % 2 ? 1 : -1) : 0) - (trail.puff ? k * 0.5 : 0);
+          if (trail.puff) mapped(blendM(tx + dir * k * 3, yy, w), () => px(ctx, c, tx + dir * k * 3, yy, k > 0 ? 2 : 1, k > 0 ? 2 : 1));
+          else dot(c, tx + dir * k * 2, yy, w);
+        }
       }
     });
   }
@@ -669,7 +716,7 @@ const Scene = (() => {
     // clsId is a class ('freight') or a model ('freight.ice', 'u.snack')
     shipIcon(clsId) {
       const m = E.MODEL[clsId], cid = m ? m.cls || clsId : clsId;
-      const cls = E.D.ships.findIndex(c => c.id === cid), a = buildShipArt({ cls, model: m ? m.id : undefined, seed: 5 + cls, gold: false, secs: E.D.ships[cls].secs.map(t => ({ t })) });
+      const cls = E.D.ships.findIndex(c => c.id === cid), a = buildShipArt({ cls, model: m ? m.id : undefined, seed: 5 + cls, gold: false, secs: ((m && m.secs) || E.D.ships[cls].secs).map(t => ({ t })) });
       const c = document.createElement('canvas'); c.width = a.total + 2; c.height = a.hmax + 2; const g = c.getContext('2d');
       a.secs.forEach(s => s.pix.forEach(p => { g.fillStyle = PAL[p.c] || p.c; g.fillRect(1 + a.total / 2 + s.dx + p.x, 1 + a.hmax / 2 + s.dy + p.y, 1, 1); }));
       return c;
