@@ -788,4 +788,6 @@ if (window.ResizeObserver) {
 }
 // draw the icons of the big lists in quiet moments after start, so opening Codex or Guide the first time doesn't stall
 { const warm = [drawCodex, drawGuide, drawAch], idle = window.requestIdleCallback || (f => setTimeout(f, 200));
-  const step = () => { const f = warm.shift(); if (!f) return; try { f(); } catch (e) { } idle(step); }; setTimeout(() => idle(step), 6000); }
+  const step = () => { const f = warm.shift(); if (!f) return; try { f(); } catch (e) { } idle(step); };
+  // never while the start-up cards play (each list takes a moment to draw and made the studio card hitch): wait till they're gone
+  const wait = () => (document.getElementById('splash') ? setTimeout(wait, 500) : setTimeout(() => idle(step), 2500)); setTimeout(wait, 6000); }
