@@ -1,42 +1,51 @@
 // Pacing check: a simple greedy player. Run: node tools/sim.js [hours] [taps per second]
 const E = require('../js/econ.js');
 const D = E.D;
-const hours = +(process.argv[2] || 6), tps = +(process.argv[3] || 3);
+const hours = +(process.argv[2] || 12), tps = +(process.argv[3] || 3);
 let s = E.fresh();
 const log = [], seen = new Set();
 const mark = (key, t, txt) => { if (!seen.has(key)) { seen.add(key); log.push([t, txt]); } };
 const fmt = t => `${String(Math.floor(t / 3600)).padStart(2)}h ${String(Math.floor(t / 60) % 60).padStart(2, '0')}m`;
+let rnd = 1; const rand = () => { rnd = (rnd * 16807) % 2147483647; return rnd / 2147483647; };
+const PRI = { reactor: 0, bridge: 1, cargo: 2, engine: 3, turret: 4, hull: 5 };
 
 for (let t = 0; t < hours * 3600; t++) {
-  // tapping (players tap less once drones do the work)
-  const taps = E.scrapPerSec(s) > 50 * E.tapPower(s) ? 0.3 : tps;
-  for (let i = 0; i < Math.floor(taps + (t % 10) / 10 * (taps % 1)); i++) {
-    E.gain(s, E.tapPower(s)); s.taps++; s.tapsEver++;
-    if (--s.wreckHp <= 0) { E.gain(s, E.wreckBonus(s)); s.wrecks++; s.wrecksEver++; s.wreckHp = s.wreckMax = E.nextWreckHp(s); }
+  const pl = E.P(s);
+  if (!pl.ship) { E.newShip(s, s.at, rand); }
+  const taps = E.scrapPerSec(s) > 50 * E.tapPower(s) ? 0.5 : tps;
+  const n = Math.floor(taps) + (rand() < taps % 1 ? 1 : 0);
+  for (let i = 0; i < n + E.autoCutRate(s); i++) {
+    if (!pl.ship) E.newShip(s, s.at, rand);
+    const secs = pl.ship.secs.map((x, k) => [x, k]).filter(([x]) => x.hp > 0).sort((a, b) => PRI[a[0].t] - PRI[b[0].t]);
+    if (i < n) { E.gain(s, E.tapPower(s)); s.tapsEver++; }
+    const r = E.cut(s, secs[0][1]);
+    if (r && r.done) mark('cls' + pl.ship, t, '');
   }
   E.tick(s, 1, 0);
-  // build any module we can
-  for (const m of D.modules) {
-    const l = E.lv(s, m.id);
-    if (s.scrapAll >= m.unlock) mark('u' + m.id, t, `${m.n} unlocks`);
-    if (s.scrapAll >= m.unlock && l < m.max && E.canPay(s, E.moduleCost(m.id, l))) { E.pay(s, E.moduleCost(m.id, l)); s.mods[m.id] = l + 1; mark('b' + m.id + l, t, `${m.n} level ${l + 1}`); }
-  }
-  // best value credit purchase
-  const sps = E.scrapPerSec(s) || 0.01, cps = E.creditsPerScrap(s);
+  // build modules everywhere
+  s.planets.forEach((_, p) => D.modules.forEach(m => {
+    const l = E.lv(s, m.id, p);
+    if (E.moduleUnlocked(s, m.id, p) && l < m.max && E.canPay(s, E.moduleCost(s, m.id, l, p), p)) { E.pay(s, E.moduleCost(s, m.id, l, p), p); E.P(s, p).mods[m.id] = l + 1; if (m.id === 'drive' && !l) mark('drive' + p, t, `Jump Drive at ${D.planets[p].n}`); }
+  }));
+  if (E.canTravel(s)) { E.travelNew(s); mark('pl' + s.at, t, `travel to ${D.planets[s.at].n}`); }
+  // research
+  D.research.filter(r => E.researchOpen(s, r) && s.parts >= r.cost).sort((a, b) => a.cost - b.cost).slice(0, 1).forEach(r => { s.parts -= r.cost; s.research[r.id] = 1; mark('r' + r.id, t, `research ${r.n}`); });
+  // best value purchase across all stations
   const opts = [];
-  for (const h of D.helpers) opts.push({ cost: E.helperCost(h.id, E.own(s, h.id)), gain: E.helperRate(s, h.id), buy: () => { s.own[h.id] = E.own(s, h.id) + 1; mark('h' + h.id, t, `first ${h.n}`); } });
+  s.planets.forEach((_, p) => D.helpers.forEach(h => opts.push({ cost: E.helperCost(s, h.id, E.own(s, h.id, p), 1, p), gain: E.helperRate(s, h.id, p) * E.creditsPerScrap(s, p), buy: () => { E.P(s, p).own[h.id] = E.own(s, h.id, p) + 1; } })));
+  const sps = E.totalPerSec(s);
   for (const u of D.upgrades) if (E.upgradeOpen(s, u)) {
     let g = 0;
-    if (u.kind === 'helper') g = E.own(s, u.target) * E.helperRate(s, u.target);
+    if (u.kind === 'helper') g = s.planets.reduce((a, _, p) => a + E.own(s, u.target, p) * E.helperRate(s, u.target, p) * E.creditsPerScrap(s, p), 0);
     if (u.kind === 'tap') g = taps * (u.flat + u.pct * sps);
-    if (u.kind === 'sell') g = sps * 0.5;
+    if (u.kind === 'sell') g = sps * 0.25;
     opts.push({ cost: u.cost, gain: g, buy: () => { s.ups[u.id] = 1; } });
   }
   opts.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
-  for (let k = 0; k < 20 && opts.length; k++) { const o = opts[0]; if (s.credits >= o.cost) { s.credits -= o.cost; o.buy(); opts[0] = opts[0]; o.cost = Infinity; opts.sort((a, b) => b.gain / b.cost - a.gain / a.cost); } else break; }
+  for (let k = 0; k < 30 && opts.length; k++) { const o = opts[0]; if (s.credits >= o.cost) { s.credits -= o.cost; o.buy(); o.cost = Infinity; opts.sort((a, b) => b.gain / b.cost - a.gain / a.cost); } else break; }
   for (const a of E.ACH) if (!s.ach[a.id] && a.t(s)) s.ach[a.id] = 1;
-  if (E.chartsFor(s) >= 1) mark('j1', t, `could jump for ${E.chartsFor(s)} charts`);
-  if (E.chartsFor(s) >= 10) mark('j10', t, `could jump for 10 charts`);
-  if (t % 3600 === 0 && t) log.push([t, `-- ${E.scrapPerSec(s).toExponential(2)} scrap/s, ${s.wrecks} wrecks, ${Object.keys(s.ach).length} ach`]);
+  for (const c of D.ships) if (s.classDone[c.id]) mark('c' + c.id, t, `first ${c.n} scrapped`);
+  if (E.canWarp(s)) mark('warp', t, `can warp for ${E.chartsFor(s)} charts`);
+  if (t % 3600 === 0 && t) log.push([t, `-- ${E.totalPerSec(s).toExponential(2)} scrap/s, at ${D.planets[s.at].n}, ${s.shipsEver} ships, parts ${s.parts}, research ${Object.keys(s.research).length}, charts if warp ${E.chartsPotential(s)}`]);
 }
-log.forEach(([t, txt]) => console.log(fmt(t), txt));
+log.filter(([, x]) => x).forEach(([t, txt]) => console.log(fmt(t), txt));

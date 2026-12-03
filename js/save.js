@@ -1,9 +1,17 @@
 // Scrapyard Orbit - saving. Every save carries a version number; MIGRATE upgrades old saves instead of wiping them.
 const Save = (() => {
   const KEY = 'scrapyard-orbit';
-  const VERSION = 1;
+  const VERSION = 2;
   // MIGRATE[n] turns a version-n save into a version n+1 save. Add one whenever the save shape changes.
-  const MIGRATE = {};
+  const MIGRATE = {
+    // v1 had one station; it becomes the first planet's station
+    1: d => {
+      const pl = { scrap: d.scrap || 0, scrapAll: d.scrapAll || 0, own: d.own || {}, mods: d.mods || {}, sellShare: d.sellShare ?? 0.5, ship: null, ships: d.wrecks || 0, seed: d.wreckSeed || 1 };
+      return { v: 1, credits: d.credits || 0, alloy: d.alloy || 0, parts: 0, credAll: d.credAll || 0, scrapEver: d.scrapEver || 0, galaxyScrap: d.scrapAll || 0,
+        tapsEver: d.tapsEver || 0, ups: d.ups || {}, perks: d.perks || {}, ach: d.ach || {}, charts: d.charts || 0, chartsEver: d.chartsEver || 0,
+        shipsEver: d.wrecksEver || 0, pods: d.pods || 0, planets: [pl], at: 0, reached: 1, last: d.last, created: d.created, seen: d.seen || {} };
+    },
+  };
 
   function upgrade(data) {
     while (data.v < VERSION) { const f = MIGRATE[data.v]; if (!f) throw new Error('no migration from v' + data.v); data = f(data); data.v++; }

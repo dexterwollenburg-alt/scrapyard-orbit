@@ -1,137 +1,202 @@
-// Scrapyard Orbit - the scene: starfield, planet, the wreck you tap, the station that grows, drones at work.
+// Scrapyard Orbit - the scene: starfield, planet, the ship you cut up, the station that grows, drones at work.
 const Scene = (() => {
-  const W = 160, H = 200, HX = 104, HY = 104, WX = 38, WY = 54;
+  const W = 160, H = 200, HX = 104, HY = 104, WX = 54, WY = 36;
   let cv, ctx, cb, t = 0;
-  let wreck = null, wreckEnter = 0, shake = 0;
+  let art = null, enter = 1, shake = 0, picked = -1, look = '';
   const parts = [], floats = [];
   let pod = null;
   // a slot on the station for each module: where it sits relative to the hub
-  const SLOT = { solar: [[-34, 0], [34, 0]], scanner: [[0, -9]], beacon: [[10, -8]], hab: [[0, 1]], foundry: [[14, 2]], fab: [[-27, 2]], dock: [[0, 10]], drive: [[-20, 13]] };
+  const SLOT = { solar: [[-40, 0], [40, 0]], scanner: [[0, -15]], beacon: [[8, -12]], hab: [[0, 9]], foundry: [[18, 8]], fab: [[-33, 6]], dock: [[0, 16]], drive: [[-21, 19]] };
+  const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
 
-  // ---- background, drawn once ----
+  // ---- how each planet and galaxy looks ----
+  const PLANET_LOOK = [
+    { bands: ['#b5733f', '#8a5034', '#6a3a2a'], storm: '#d8955a', limb: '#f0b070', night: '#3a2230', ring: ['#f0c890', '#b5733f', '#d8b48a'] },
+    { bands: ['#d8eef8', '#a8d0e8', '#7aa8cc'], storm: '#ffffff', limb: '#ffffff', night: '#2a3a5a', ring: ['#e0f4ff', '#8ab8d8', '#c0e0f0'], cracks: '#5a88b0' },
+    { bands: ['#6fbf5a', '#3f8f4a', '#2a6a3a'], storm: '#e8f4e0', limb: '#c8f0a0', night: '#15301f', clouds: '#e8f4e0' },
+    { bands: ['#4a2a22', '#3a2020', '#2a1515'], storm: '#f08a24', limb: '#ff9a3a', night: '#140a0a', lava: ['#f08a24', '#ffd34d'], ring: ['#8a4a32', '#5a2a20', '#7a3a2a'] },
+    { bands: ['#9b5cff', '#6a3ab0', '#4a2a8a'], storm: '#e0c8ff', limb: '#e0c8ff', night: '#1a1040', ring: ['#e0c8ff', '#9b5cff', '#c0a0ff'] },
+  ];
+  const NEBULA = [['#17143a', '#2a1d4d'], ['#0f2a2e', '#1a4a48'], ['#2e1420', '#4d1d30'], ['#2a2410', '#4a3e1a'], ['#101a3a', '#1d2d5a'], ['#241030', '#3d1a4d']];
+  const SUN = [['#3a2a40', '#7a4a40', '#f0a050', '#fff3c4'], ['#203040', '#406070', '#80d0f0', '#f0ffff'], ['#402020', '#803030', '#f06050', '#ffe0d0'], ['#403820', '#807040', '#f0e080', '#fffff0']];
+
   let bg;
-  function makeBg() {
+  function makeBg(planet, galaxy) {
+    const L = PLANET_LOOK[planet % PLANET_LOOK.length], neb = NEBULA[galaxy % NEBULA.length], sun = SUN[galaxy % SUN.length];
     bg = document.createElement('canvas'); bg.width = W; bg.height = H;
-    const b = bg.getContext('2d'), r = rng(7);
+    const b = bg.getContext('2d'), r = rng(7 + galaxy * 31), dot = (x, y, c) => { b.fillStyle = c; b.fillRect(x, y, 1, 1); };
     b.fillStyle = '#070816'; b.fillRect(0, 0, W, H);
-    // nebula haze, dithered
+    const ph = galaxy * 1.7;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const n = Math.sin(x * .05 + y * .03) + Math.sin(x * .021 - y * .04 + 2) + Math.sin((x + y) * .013);
-      if (n > 1.2 && (x + y) % 2 === 0) { b.fillStyle = n > 1.9 ? '#2a1d4d' : '#17143a'; b.fillRect(x, y, 1, 1); }
+      const n = Math.sin(x * .05 + y * .03 + ph) + Math.sin(x * .021 - y * .04 + 2 + ph) + Math.sin((x + y) * .013 + ph * .5);
+      if (n > 1.2 && (x + y) % 2 === 0) dot(x, y, n > 1.9 ? neb[1] : neb[0]);
     }
-    // distant sun, top right
     const sx = 146, sy = 14;
     for (let rr = 26; rr > 0; rr -= 1) for (let a = 0; a < 360; a += 2) {
       const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr);
       if (rr > 18 && (x + y) % 2) continue;
-      b.fillStyle = rr > 18 ? '#3a2a40' : rr > 10 ? '#7a4a40' : rr > 5 ? '#f0a050' : '#fff3c4'; b.fillRect(x, y, 1, 1);
+      dot(x, y, rr > 18 ? sun[0] : rr > 10 ? sun[1] : rr > 5 ? sun[2] : sun[3]);
     }
-    // the rusty gas giant below
     const px_ = 80, py_ = 282, pr = 112;
     for (let y = 150; y < H; y++) for (let x = 0; x < W; x++) {
       const dx = x - px_, dy = y - py_, d = Math.sqrt(dx * dx + dy * dy);
       if (d > pr) continue;
       const band = Math.sin(y * .45 + Math.sin(x * .06) * 1.6), lit = (dx * .55 - dy * .2) / pr;
-      let c = band > .5 ? '#b5733f' : band > -.3 ? '#8a5034' : '#6a3a2a';
-      if (Math.abs(dx - 20) < 9 && Math.abs(y - 178) < 3) c = '#d8955a'; // a storm
-      if (lit > .35 || (lit > .2 && (x + y) % 2)) c = '#3a2230';
-      if (d > pr - 1.2) c = '#f0b070';
-      b.fillStyle = c; b.fillRect(x, y, 1, 1);
+      let c = band > .5 ? L.bands[0] : band > -.3 ? L.bands[1] : L.bands[2];
+      if (L.cracks && Math.abs(Math.sin(x * .3 + y * .7) + Math.sin(x * .11 - y * .4)) < .08) c = L.cracks;
+      if (L.lava && Math.abs(Math.sin(x * .25 + y * .5) * Math.cos(x * .09 - y * .3)) < .07) c = (x + y) % 3 ? L.lava[0] : L.lava[1];
+      if (L.clouds && Math.sin(x * .12 + y * .9) + Math.sin(x * .05 - y * .3) > 1.5) c = L.clouds;
+      if (Math.abs(dx - 20) < 9 && Math.abs(y - 178) < 3) c = L.storm;
+      if (lit > .35 || (lit > .2 && (x + y) % 2)) c = L.night;
+      if (d > pr - 1.2) c = L.limb;
+      dot(x, y, c);
     }
-    // a thin ring
-    for (let x = 0; x < W; x++) { const y = Math.round(168 + (x - 80) * (x - 80) * -.0025 + (x - 80) * .08); if (x % 3) { b.fillStyle = '#d8b48a'; b.fillRect(x, y, 1, 1); } }
+    if (L.ring) {
+      const ring = (rx, ry, col, dash) => {
+        const tilt = -0.09, seen = new Set();
+        for (let a = Math.PI; a <= 2 * Math.PI; a += 0.002) {
+          const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+          const x = Math.round(px_ + ex * Math.cos(tilt) - ey * Math.sin(tilt)), y = Math.round(py_ + ex * Math.sin(tilt) + ey * Math.cos(tilt));
+          const k = x + ',' + y; if (seen.has(k) || x < 0 || x >= W || y >= H) continue; seen.add(k);
+          if (dash && (x % 4 === 0)) continue;
+          dot(x, y, col);
+        }
+      };
+      ring(150, 124, L.ring[0], false); ring(151, 125, L.ring[1], true); ring(156, 129, L.ring[2], true);
+    }
   }
   const stars = [];
   function makeStars() { const r = rng(3); for (let i = 0; i < 90; i++) stars.push({ x: r() * W, y: r() * 160, z: 1 + Math.floor(r() * 3), ph: r() * 6 }); }
 
-  // ---- the wreck: a random hull made of pixels; damage pokes holes in it ----
-  function makeWreck(seed, gold) {
-    const r = rng(seed * 977 + 13), GWd = 36, GH = 26, grid = [];
+  // ---- ships: each section is its own little pixel picture, laid out back (left) to front (right) ----
+  const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 13], bridge: [14, 12] };
+  function sectionPixels(type, seed, gold) {
+    const r = rng(seed), [w, h] = SEC_SIZE[type], g = [];
+    for (let y = 0; y < h; y++) g.push(new Array(w).fill(null));
+    const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) g[y][x] = c; };
+    const box = (x0, y0, bw, bh, c) => { for (let y = y0; y < y0 + bh; y++) for (let x = x0; x < x0 + bw; x++) set(x, y, c); };
+    const hullC = gold ? ['y', 'o', 'N'] : ['G', 'g', 'w'];
+    const rust = () => { if (gold) return; for (let i = 0; i < 4; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (g[y + dy] && g[y + dy][x + dx] && g[y + dy][x + dx] !== 'k') set(x + dx, y + dy, (x + y) % 2 ? 'n' : 'N'); } };
+    const cy = Math.floor(h / 2);
+    if (type === 'hull') { box(0, 2, w, h - 4, hullC[0]); box(0, 2, w, 1, hullC[2]); box(0, h - 3, w, 1, hullC[1]); for (let x = 3; x < w; x += 5) box(x, 3, 1, h - 6, hullC[1]); for (let x = 1; x < w - 1; x += 3) set(x, cy, r() < .6 ? 'c' : 'k'); }
+    if (type === 'cargo') { box(0, cy - 1, w, 2, hullC[1]); const cols = ['r', 'b', 'y', 'l', 'o']; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const c = gold ? 'y' : cols[Math.floor(r() * cols.length)]; box(1 + i * 6, 1 + j * 6, 6, 6, c); box(1 + i * 6, 1 + j * 6, 6, 1, 'W'); box(1 + i * 6 + 5, 1 + j * 6, 1, 6, 'k'); box(1 + i * 6, 1 + j * 6 + 5, 6, 1, 'k'); } }
+    if (type === 'engine') { box(4, 1, w - 4, h - 2, hullC[0]); box(4, 1, w - 4, 1, hullC[2]); for (const ny of [2, h - 6]) { box(0, ny, 5, 4, 'g'); box(0, ny + 1, 2, 2, 's'); } box(7, 4, 3, h - 8, hullC[1]); }
+    if (type === 'reactor') { box(0, 3, w, h - 6, hullC[1]); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.hypot(x - w / 2 + .5, (y - h / 2 + .5) * 1.1); if (d < 5.5) set(x, y, d < 2.5 ? 'L' : d < 3.6 ? 'l' : hullC[0]); } }
+    if (type === 'turret') { box(0, 5, w, h - 6, hullC[0]); box(0, 5, w, 1, hullC[2]); box(3, 2, 6, 4, hullC[1]); box(8, 1, w - 8, 2, 'g'); box(w - 2, 0, 2, 1, 'k'); }
+    if (type === 'bridge') { for (let y = 1; y < h - 1; y++) { const span = w - Math.round(Math.abs(y - cy + .5) * 1.4); box(0, y, span, 1, hullC[0]); } box(0, 1, w - 7, 1, hullC[2]); for (let x = 4; x < w - 4; x++) set(x, cy - 2, 'c'); set(w - 5, cy - 2, 'W'); }
+    rust();
+    // outline
+    const out = [];
+    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+      const v = g[y] && g[y][x];
+      if (v) { out.push({ x, y, c: v }); continue; }
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy] && g[y + dy][x + dx])) out.push({ x, y, c: 'k', o: 1 });
+    }
+    return { w, h, pix: out, order: out.map((_, i) => i).filter(i => !out[i].o).sort(() => r() - .5) };
+  }
+  // the shuttle is one ragged hull, like the first wrecks
+  function shuttlePixels(seed, gold) {
+    const r = rng(seed * 977 + 13), GWd = 30, GH = 20, grid = [];
     for (let y = 0; y < GH; y++) grid.push(new Array(GWd).fill(0));
     const fill = (x0, y0, w, h, v) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x >= 0 && y >= 0 && x < GWd && y < GH) grid[y][x] = v; };
-    const bw = 16 + Math.floor(r() * 8), bh = 8 + Math.floor(r() * 4), bx = 6 + Math.floor(r() * 4), by = 9 + Math.floor(r() * 3);
+    const bw = 14 + Math.floor(r() * 6), bh = 7 + Math.floor(r() * 3), bx = 5, by = 6 + Math.floor(r() * 2);
     fill(bx, by, bw, bh, 1);
-    for (let i = 0; i < bh; i++) fill(bx + bw, by + i, Math.max(0, 5 - Math.abs(i - bh / 2) * 1.2 | 0), 1, 1); // nose
-    const pods = 1 + Math.floor(r() * 3);
-    for (let i = 0; i < pods; i++) { const w = 5 + Math.floor(r() * 6), h = 3 + Math.floor(r() * 4); fill(bx + Math.floor(r() * (bw - w)), r() < .5 ? by - h : by + bh, w, h, 2); }
-    fill(bx - 4, by + 2, 4, bh - 4, 3); // engine block
-    // bites taken out of it: it's a wreck
-    for (let i = 0; i < 4; i++) { const cx = bx + Math.floor(r() * bw), cy = r() < .5 ? by : by + bh - 1, rad = 1 + Math.floor(r() * 3); fill(cx - rad, cy - rad, rad * 2, rad * 2, 0); }
+    for (let i = 0; i < bh; i++) fill(bx + bw, by + i, Math.max(0, 5 - Math.abs(i - bh / 2) * 1.2 | 0), 1, 1);
+    for (let i = 0; i < 1 + Math.floor(r() * 2); i++) { const w = 4 + Math.floor(r() * 5), h = 3 + Math.floor(r() * 3); fill(bx + Math.floor(r() * (bw - w)), r() < .5 ? by - h : by + bh, w, h, 2); }
+    fill(bx - 4, by + 2, 4, bh - 4, 3);
+    for (let i = 0; i < 3; i++) { const cx = bx + Math.floor(r() * bw), cy = r() < .5 ? by : by + bh - 1, rad = 1 + Math.floor(r() * 2); fill(cx - rad, cy - rad, rad * 2, rad * 2, 0); }
     const hull = gold ? ['y', 'o', 'N'] : ['G', 'g', 'w'], pix = [];
     for (let y = 0; y < GH; y++) for (let x = 0; x < GWd; x++) {
       const v = grid[y][x];
-      const edge = !v && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grid[y + dy] && grid[y + dy][x + dx]);
-      if (edge) { pix.push({ x, y, c: 'k', o: 1 }); continue; }
-      if (!v) continue;
+      if (!v) { if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grid[y + dy] && grid[y + dy][x + dx])) pix.push({ x, y, c: 'k', o: 1 }); continue; }
       let c = v === 3 ? 'g' : v === 2 ? hull[1] : hull[0];
       if (y === by && v === 1) c = hull[2];
-      const rust = Math.sin(x * .7 + seed) + Math.sin(y * 1.3 + seed * 2);
-      if (!gold && rust > 1.3) c = (x + y) % 2 ? 'n' : 'N';
+      if (!gold && Math.sin(x * .7 + seed) + Math.sin(y * 1.3 + seed * 2) > 1.3) c = (x + y) % 2 ? 'n' : 'N';
       if (v === 1 && y === by + 2 && x % 4 === 0 && x > bx + 2 && x < bx + bw - 2) c = r() < .7 ? 'c' : 'k';
       if (v === 3 && y === by + 3) c = 'r';
       pix.push({ x, y, c });
     }
-    const order = pix.map((p, i) => i).filter(i => !pix[i].o).sort(() => r() - .5);
-    return { pix, order, w: GWd, h: GH, gold, seed };
+    return { w: GWd, h: GH, pix, order: pix.map((_, i) => i).filter(i => !pix[i].o).sort(() => r() - .5) };
+  }
+  function buildShipArt(ship) {
+    if (!ship) return null;
+    let secs;
+    if (ship.cls === 0) secs = [shuttlePixels(ship.seed, ship.gold)];
+    else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, ship.gold));
+    const gap = 1, total = secs.reduce((a, s) => a + s.w, 0) + gap * (secs.length - 1), hmax = Math.max(...secs.map(s => s.h));
+    let x = -Math.round(total / 2);
+    secs.forEach(s => { s.dx = x; s.dy = -Math.round(s.h / 2); x += s.w + gap; });
+    return { seed: ship.seed, secs, total, hmax, cls: ship.cls };
   }
 
-  function drawWreck(S) {
-    if (!wreck) return;
-    const k = wreckEnter < 1 ? 1 - (1 - wreckEnter) ** 3 : 1;
-    const ox = Math.round(WX - wreck.w / 2 - (1 - k) * 70 + Math.sin(t * .4) * 1.5 + (shake > 0 ? (Math.random() - .5) * 3 : 0));
-    const oy = Math.round(WY - wreck.h / 2 + Math.sin(t * .6) * 2 + (shake > 0 ? (Math.random() - .5) * 2 : 0));
-    const gone = new Set(wreck.order.slice(0, Math.floor((1 - S.wreckHp / S.wreckMax) * .5 * wreck.order.length)));
+  function drawShip(S) {
+    const ship = E.P(S).ship;
+    if (!ship) return;
+    if (!art || art.seed !== ship.seed || art.at !== S.at) { art = buildShipArt(ship); art.at = S.at; enter = 0; picked = -1; }
+    const k = enter < 1 ? 1 - (1 - enter) ** 3 : 1;
+    const ox = Math.round(WX - (1 - k) * 110 + Math.sin(t * .4) * 1.5), oy = Math.round(WY + Math.sin(t * .6) * 1.5);
+    art.ox = ox; art.oy = oy;
     const frenzy = E.buff(S, 'tap') > 1;
-    wreck.pix.forEach((p, i) => { if (gone.has(i)) return; px(ctx, p.o && frenzy && blink(t, 6) ? 'o' : p.c, ox + p.x, oy + p.y); });
-    wreck.ox = ox; wreck.oy = oy;
-    // integrity bar
-    const bw = 30, f = S.wreckHp / S.wreckMax;
-    px(ctx, 'k', WX - bw / 2 - 1, WY + 16, bw + 2, 4); px(ctx, 's', WX - bw / 2, WY + 17, bw, 2); px(ctx, f > .3 ? 'L' : 'o', WX - bw / 2, WY + 17, Math.ceil(bw * f), 2);
+    // spine joining the sections
+    if (art.secs.length > 1) { px(ctx, 'k', ox + art.secs[0].dx + 3, oy - 2, art.total - 6, 4); px(ctx, 'g', ox + art.secs[0].dx + 3, oy - 1, art.total - 6, 2); }
+    art.secs.forEach((s, i) => {
+      const sec = ship.secs[i]; if (sec.hp <= 0) return;
+      const sh = (i === picked && shake > 0) ? Math.round((Math.random() - .5) * 2) : 0;
+      const gone = new Set(s.order.slice(0, Math.floor((1 - sec.hp / sec.max) * .5 * s.order.length)));
+      s.pix.forEach((p, j) => { if (gone.has(j)) return; let c = p.c; if (p.o && (frenzy && blink(t, 6) || (i === picked && blink(t, 3)))) c = i === picked ? 'y' : 'o'; if (c === 'L' && blink(t, 2)) c = 'l'; px(ctx, c, ox + s.dx + p.x + sh, oy + s.dy + p.y); });
+      // health bar under each section
+      const bw = s.w - 2, f = sec.hp / sec.max, by = oy + Math.round(art.hmax / 2) + 3;
+      px(ctx, 'k', ox + s.dx, by, bw + 2, 3); px(ctx, 's', ox + s.dx + 1, by + 1, bw, 1); px(ctx, f > .3 ? 'L' : 'o', ox + s.dx + 1, by + 1, Math.ceil(bw * f), 1);
+    });
+    if (k >= 1) { const name = E.D.ships[ship.cls].n.toUpperCase(); drawText(ctx, name, Math.round(WX - textWidth(name) / 2), oy - Math.round(art.hmax / 2) - 9, ship.gold ? '#ffd34d' : '#8a93a8'); }
   }
+  // which section a tap lands on
+  function sectionAt(x, y) {
+    if (!art || enter < .6) return -1;
+    if (y < art.oy - art.hmax / 2 - 8 || y > art.oy + art.hmax / 2 + 8) return -1;
+    let best = -1, bd = 1e9;
+    art.secs.forEach((s, i) => { const cx = art.ox + s.dx + s.w / 2, d = Math.abs(x - cx); if (d < bd && d < s.w / 2 + 5) { bd = d; best = i; } });
+    return best;
+  }
+  const secCenter = i => art && art.secs[i] ? [art.ox + art.secs[i].dx + art.secs[i].w / 2, art.oy] : [WX, WY];
 
   // ---- the station ----
   function drawStation(S) {
-    const L = id => E.lv(S, id), unlocked = m => S.scrapAll >= m.unlock;
+    const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
-    // hab ring behind
-    if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 1, L('hab'), t);
-    // truss
-    px(ctx, 'k', HX - 36, HY - 2, 72, 4); px(ctx, 'g', HX - 35, HY - 1, 70, 2);
-    for (let x = HX - 35; x < HX + 35; x += 3) px(ctx, 'G', x, HY - 1 + ((x >> 1) % 2));
-    each((m, x, y) => { if (m.id === 'hab') return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t); else if (unlocked(m)) ghost(m.id, x, y); });
-    // core hub
-    px(ctx, 'k', HX - 7, HY - 10, 15, 21); px(ctx, 'G', HX - 6, HY - 9, 13, 19); px(ctx, 'w', HX - 6, HY - 9, 13, 2); px(ctx, 'g', HX + 3, HY - 7, 4, 17);
-    for (let i = 0; i < 3; i++) px(ctx, blink(t, .7, i) ? 'y' : 'o', HX - 4 + i * 3, HY - 4, 2, 2);
-    px(ctx, 'k', HX - 3, HY + 3, 6, 4); px(ctx, E.buff(S, 'mult') > 1 ? (blink(t, 4) ? 'W' : 'c') : 'c', HX - 2, HY + 4, 4, 2);
-    if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 1, L('hab'), t);
-    else if (unlocked(E.M.hab)) ghost('hab', HX, HY + 1);
-    // name plate
-    if (S.jumps) drawText(ctx, 'ORBIT ' + (S.jumps + 1), HX - 18, HY + 32, '#8a93a8');
+    if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
+    drawTruss(ctx, HX, HY, 41);
+    const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t); else if (unlocked(m)) ghost(m.id, x, y); });
+    mod(false);
+    drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
+    mod(true);
+    if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 9, L('hab'), t);
+    else if (unlocked(E.M.hab)) ghost('hab', HX, HY + 9);
   }
 
   // ---- drones flying salvage runs ----
   const PERIOD = { claw: 5, drone: 6, tug: 8, net: 9, crew: 7, barge: 14, tether: 0, swarm: 0, crawl: 0, rake: 0 };
   function drawDrones(S) {
-    const wx = (wreck && wreck.ox !== undefined ? wreck.ox + wreck.w / 2 : WX), wy = WY;
+    const wx = art && art.ox !== undefined ? art.ox : WX, wy = art && art.oy !== undefined ? art.oy : WY, half = art ? art.total / 2 : 12;
     E.D.helpers.forEach((h, hi) => {
       const n = E.own(S, h.id); if (!n) return;
-      if (h.id === 'tether') { for (let i = 0; i < 40; i++) { const q = ((i / 40) + t * .3) % 1; if (i % 3) continue; px(ctx, 'c', HX - 8 + (wx + 12 - (HX - 8)) * q, HY - 4 + (wy - 6 - (HY - 4)) * q); } drawSprite(ctx, 'tether', HX - 22, HY - 20); return; }
-      if (h.id === 'swarm') { const cnt = Math.min(40, n * 4); for (let i = 0; i < cnt; i++) { const a = t * (1 + i % 3 * .3) + i * 2.4, r = 12 + (i * 7) % 10; px(ctx, i % 4 ? 'p' : 'L', wx + Math.cos(a) * r, wy + Math.sin(a * 1.3) * r * .6); } return; }
-      if (h.id === 'crawl') { const k = Math.min(3, n); for (let i = 0; i < k; i++) { const x = wx - 12 + ((t * 3 + i * 9) % 24); drawSprite(ctx, 'crawl', x, wy - 14 + (i % 2) * 22, Math.floor((t * 3 + i * 9) / 24) % 2 === 1); } return; }
-      if (h.id === 'rake') { const a = t * .9; const x = wx + Math.cos(a) * 22, y = wy + Math.sin(a) * 9; drawSprite(ctx, 'rake', x - 4, y - 2, Math.cos(a) > 0); for (let i = 1; i < 6; i++) px(ctx, 'P', wx + Math.cos(a - i * .12) * 22, wy + Math.sin(a - i * .12) * 9); return; }
+      if (h.id === 'tether') { for (let i = 0; i < 40; i++) { const q = ((i / 40) + t * .3) % 1; if (i % 3) continue; px(ctx, 'c', HX - 22 + (wx + 6 - (HX - 22)) * q, HY - 19 + (wy + 4 - (HY - 19)) * q); } drawSprite(ctx, 'tether', HX - 25, HY - 22); return; }
+      if (h.id === 'swarm') { const cnt = Math.min(40, n * 4); for (let i = 0; i < cnt; i++) { const a = t * (1 + i % 3 * .3) + i * 2.4, r = half * .7 + (i * 7) % 10; px(ctx, i % 4 ? 'p' : 'L', wx + Math.cos(a) * r, wy + Math.sin(a * 1.3) * r * .4); } return; }
+      if (h.id === 'crawl') { const k = Math.min(3, n), span = half * 2 - 8; for (let i = 0; i < k; i++) { const q = (t * 3 + i * 9) % span; drawSprite(ctx, 'crawl', wx - half + 4 + q, wy - 12 + (i % 2) * 18, Math.floor((t * 3 + i * 9) / span) % 2 === 1); } return; }
+      if (h.id === 'rake') { const a = t * .9, rx = half + 8; const x = wx + Math.cos(a) * rx, y = wy + Math.sin(a) * 9; drawSprite(ctx, 'rake', x - 4, y - 2, Math.cos(a) > 0); for (let i = 1; i < 6; i++) px(ctx, 'P', wx + Math.cos(a - i * .12) * rx, wy + Math.sin(a - i * .12) * 9); return; }
       const k = Math.min(3, n), per = PERIOD[h.id], [sw, sh] = sprSize(h.id);
       for (let i = 0; i < k; i++) {
         const p = (t / per + i / k + hi * .137) % 1, back = p >= .5, q = back ? (p - .5) * 2 : p * 2, e = q < .5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2;
-        const ax = HX - 10, ay = HY - 2 + (hi % 3 - 1) * 4, bx = wx + 14, by = wy - 4 + (hi % 3 - 1) * 5;
+        const ax = HX - 13, ay = HY + 2 + (hi % 3 - 1) * 2, bx = wx + ((hi * 7 + i * 13) % 20 - 10) * half / 12, by = wy + 6 + (hi % 3 - 1) * 3;
         const x0 = back ? bx : ax, y0 = back ? by : ay, x1 = back ? ax : bx, y1 = back ? ay : by;
-        const arc = (hi % 2 ? -1 : 1) * (10 + hi * 2) * Math.sin(Math.PI * q);
+        const arc = (hi % 2 ? -1 : 1) * (8 + hi * 2) * Math.sin(Math.PI * q);
         const x = x0 + (x1 - x0) * e - sw / 2, y = y0 + (y1 - y0) * e + arc - sh / 2;
-        drawSprite(ctx, h.id, x, y, !back);
-        if (back) px(ctx, 'o', x + sw, y + sh / 2);
-        if (!back && q > .05 && q < .95) px(ctx, blink(t, 8) ? 'c' : 'b', x + sw, y + sh / 2);
+        const flip = x1 > x0;
+        drawSprite(ctx, h.id, x, y, !flip);
+        if (back) px(ctx, 'o', flip ? x - 1 : x + sw, y + sh / 2);
       }
     });
   }
@@ -150,38 +215,63 @@ const Scene = (() => {
 
   function drawFx() {
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; if (--p.life <= 0) { parts.splice(i, 1); continue; } px(ctx, p.c, p.x, p.y); }
-    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35; if (--f.life <= 0) { floats.splice(i, 1); continue; } drawText(ctx, f.text, Math.round(f.x - textWidth(f.text) / 2), Math.round(f.y), f.col); }
+    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35; if (--f.life <= 0) { floats.splice(i, 1); continue; } drawText(ctx, f.text, Math.round(Math.max(1, Math.min(W - textWidth(f.text) - 1, f.x - textWidth(f.text) / 2))), Math.round(f.y), f.col); }
   }
 
   function frame(S, dt) {
-    t += dt; if (shake > 0) shake -= dt; if (wreckEnter < 1) wreckEnter = Math.min(1, wreckEnter + dt * 1.2);
+    t += dt; if (shake > 0) shake -= dt; if (enter < 1) enter = Math.min(1, enter + dt * 1.1);
+    const want = S.at + ':' + S.galaxy; if (want !== look) { look = want; makeBg(S.at, S.galaxy); art = null; }
     ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z; if (s.x < 0) s.x += W; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
-    drawWreck(S); drawStation(S); drawDrones(S); drawPod(); drawFx();
+    drawShip(S); drawStation(S); drawDrones(S); drawPod(); drawFx();
   }
 
   // ---- events from the game ----
   function burst(x, y, n, cols, spd = 1.2) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = Math.random() * spd; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 20 + Math.random() * 25, c: cols[i % cols.length] }); } }
+  function explodeSection(i, strength = 1) {
+    if (!art || !art.secs[i]) return;
+    const s = art.secs[i];
+    s.pix.forEach((p, j) => { if (j % 2) return; const x = art.ox + s.dx + p.x, y = art.oy + s.dy + p.y, a = Math.atan2(y - art.oy, x - (art.ox + s.dx + s.w / 2)) + (Math.random() - .5); const v = (Math.random() * 1.4 + .3) * strength; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 35 + Math.random() * 30, c: p.c }); });
+  }
   const api = {
     W, H,
     init(canvas, callbacks) {
-      cv = canvas; cv.width = W; cv.height = H; ctx = cv.getContext('2d'); cb = callbacks; makeBg(); makeStars();
+      cv = canvas; cv.width = W; cv.height = H; ctx = cv.getContext('2d'); cb = callbacks; makeStars();
       cv.addEventListener('pointerdown', e => {
         const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
         if (pod && Math.abs(x - (pod.x + 3)) < 10 && Math.abs(y - (pod.cy + 2)) < 9) { burst(pod.x + 3, pod.cy + 2, 30, ['y', 'o', 'W'], 1.6); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
-        if (wreck && x > (wreck.ox || 0) - 6 && x < (wreck.ox || 0) + wreck.w + 6 && y > (wreck.oy || 0) - 6 && y < (wreck.oy || 0) + wreck.h + 8) cb.onTap(x, y);
+        const i = sectionAt(x, y);
+        if (i >= 0) cb.onTap(x, y, i);
       });
     },
     frame,
-    newWreck(seed, gold, enter = true) { wreck = makeWreck(seed, gold); wreckEnter = enter ? 0 : 1; },
-    tapFx(x, y, amount) { shake = .12; burst(x, y, 5, ['o', 'G', 'w']); floats.push({ x, y: y - 6, text: '+' + amount, col: '#ffd34d', life: 45 }); },
-    breakFx(amount) {
-      if (wreck) wreck.pix.forEach((p, i) => { if (i % 3) return; const x = wreck.ox + p.x, y = wreck.oy + p.y, a = Math.atan2(y - WY, x - WX); parts.push({ x, y, vx: Math.cos(a) * (Math.random() * 1.5 + .3), vy: Math.sin(a) * (Math.random() * 1.5 + .3), life: 40 + Math.random() * 30, c: p.c }); });
-      floats.push({ x: WX, y: WY - 20, text: '+' + amount, col: '#a6f06a', life: 90 });
-    },
-    spawnPod(kind) { pod = { x: -10, y: 18 + Math.random() * 30, vx: 10 + Math.random() * 4, kind }; },
+    pick(i) { picked = i; },
+    picked: () => picked,
+    tapFx(x, y, text) { shake = .12; burst(x, y, 5, ['o', 'G', 'w']); floats.push({ x, y: y - 6, text, col: '#ffd34d', life: 45 }); },
+    sectionFx(i, text, col = '#a6f06a') { const [x, y] = secCenter(i); explodeSection(i); floats.push({ x, y: y - 10, text, col, life: 90 }); if (picked === i) picked = -1; },
+    shipDoneFx(text) { if (art) art.secs.forEach((_, i) => explodeSection(i, 1.6)); floats.push({ x: WX, y: WY - 16, text, col: '#ffd34d', life: 110 }); art = null; },
+    spawnPod(kind) { pod = { x: -10, y: 6 + Math.random() * 10, vx: 10 + Math.random() * 4, kind }; },
     hasPod: () => !!pod,
+    clearPod() { pod = null; },
     float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80 }); },
+    secCenter,
+    // little pictures for the lists
+    shipIcon(clsId) {
+      const cls = E.D.ships.findIndex(c => c.id === clsId), a = buildShipArt({ cls, seed: 5 + cls, gold: false, secs: E.D.ships[cls].secs.map(t => ({ t })) });
+      const c = document.createElement('canvas'); c.width = a.total + 2; c.height = a.hmax + 2; const g = c.getContext('2d');
+      a.secs.forEach(s => s.pix.forEach(p => { g.fillStyle = PAL[p.c] || p.c; g.fillRect(1 + a.total / 2 + s.dx + p.x, 1 + a.hmax / 2 + s.dy + p.y, 1, 1); }));
+      return c;
+    },
+    planetIcon(i) {
+      const L = PLANET_LOOK[i % PLANET_LOOK.length], c = document.createElement('canvas'); c.width = c.height = 22; const g = c.getContext('2d');
+      for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) {
+        const dx = x - 10.5, dy = y - 10.5, d = Math.hypot(dx, dy); if (d > 9.5) continue;
+        const band = Math.sin(y * 1.1 + Math.sin(x * .4) * 1.4); let col = band > .5 ? L.bands[0] : band > -.3 ? L.bands[1] : L.bands[2];
+        if ((dx * .6 - dy * .3) / 9.5 > .35) col = L.night; if (d > 8.6) col = L.limb; g.fillStyle = col; g.fillRect(x, y, 1, 1);
+      }
+      if (L.ring) { g.fillStyle = L.ring[0]; for (let x = 0; x < 22; x++) { const y = Math.round(11 + (x - 11) * .25); if (Math.abs(x - 11) > 6 || y > 12) g.fillRect(x, y, 1, 1); } }
+      return c;
+    },
   };
   return api;
 })();

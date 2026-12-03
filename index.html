@@ -13,10 +13,11 @@
     <div class="res" id="rScrap"><img class="ico" data-icon="spr:scrap" alt=""><b>0</b><small>kept scrap</small></div>
     <div class="res" id="rCred"><img class="ico" data-icon="spr:credits" alt=""><b>0</b><small>credits</small></div>
     <div class="res" id="rAlloy" hidden><img class="ico" data-icon="spr:alloy" alt=""><b>0</b><small>alloy</small></div>
+    <div class="res" id="rParts" hidden><img class="ico" data-icon="spr:parts" alt=""><b>0</b><small>rare parts</small></div>
   </header>
 
   <section id="stage">
-    <canvas id="scene" aria-label="Your salvage station. Tap the wreck to salvage it."></canvas>
+    <canvas id="scene" aria-label="Your salvage station. Tap a ship section to cut it loose."></canvas>
     <div id="rate"></div>
     <div id="buffs"></div>
   </section>
@@ -30,7 +31,8 @@
     <div class="tab" id="t-drones"><div class="bulk" id="bulk"><button data-n="1" class="on">x1</button><button data-n="10">x10</button><button data-n="100">x100</button><button data-n="max">Max</button></div><div id="drones"></div></div>
     <div class="tab" id="t-ups" hidden><div id="ups"></div></div>
     <div class="tab" id="t-station" hidden><div id="mods"></div></div>
-    <div class="tab" id="t-jump" hidden><div id="jump"></div></div>
+    <div class="tab" id="t-lab" hidden><div id="lab"></div></div>
+    <div class="tab" id="t-map" hidden><div id="map"></div></div>
     <div class="tab" id="t-log" hidden><div id="log"></div></div>
   </main>
 
@@ -38,7 +40,8 @@
     <button data-t="drones" class="on"><img class="ico" data-icon="spr:drone" alt=""><span>Drones</span></button>
     <button data-t="ups"><img class="ico" data-icon="spr:torch" alt=""><span>Upgrades</span><i class="dot" hidden></i></button>
     <button data-t="station"><img class="ico" data-icon="mod:solar" alt=""><span>Station</span><i class="dot" hidden></i></button>
-    <button data-t="jump" hidden><img class="ico" data-icon="spr:chart" alt=""><span>Jump</span><i class="dot" hidden></i></button>
+    <button data-t="lab" hidden><img class="ico" data-icon="spr:flask" alt=""><span>Lab</span><i class="dot" hidden></i></button>
+    <button data-t="map" hidden><img class="ico" data-icon="planet:0" alt=""><span>Map</span><i class="dot" hidden></i></button>
     <button data-t="log"><img class="ico" data-icon="spr:medal" alt=""><span>Log</span></button>
   </nav>
 </div>
