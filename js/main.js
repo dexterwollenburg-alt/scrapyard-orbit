@@ -354,6 +354,7 @@ $('view').addEventListener('click', e => {
     Notify.toggle().then(r => { toast({ on: 'Notifications on. You will hear about expeditions, crafting, full storage and new daily goals while the game is in the background.', off: 'Notifications off.', denied: 'Notifications are blocked for this app. Allow them in your phone settings (Apps, Chrome or Scrapyard Orbit, Notifications), then try again.', unsupported: 'This browser cannot show notifications.' }[r], 'spr:calendar', 6000); structKey = ''; dirty = true; redrawNow(); });
   }
   else if (d.meter !== undefined) { Meter.toggle(); structKey = ''; }
+  else if (d.full !== undefined) { Full.toggle(); structKey = ''; }
   else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
   else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
@@ -450,6 +451,21 @@ const Notify = (() => {
       if (p !== 'granted') return 'denied';
       on = true; localStorage.setItem(KEY, '1'); return 'on';
     },
+  };
+})();
+
+// full screen (Log > Stats & save): hides the phone's status bar and Android buttons; a swipe from the edge shows them over the game for a moment
+const Full = (() => {
+  const de = document.documentElement, can = !!(de.requestFullscreen || de.webkitRequestFullscreen);
+  let on = localStorage.getItem('scrapyardOrbit.full') !== '0';
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const enter = () => { if (!on || !can || isFull()) return; try { const p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { }); } catch (e) { } };
+  const leave = () => { if (!isFull()) return; try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => { }); } catch (e) { } };
+  // browsers only allow full screen right after a tap, so ask on the next tap (also after coming back from another app)
+  document.addEventListener('pointerup', enter, true); document.addEventListener('click', enter, true);
+  return {
+    can, get on() { return on; },
+    toggle() { on = !on; localStorage.setItem('scrapyardOrbit.full', on ? '1' : '0'); on ? enter() : leave(); },
   };
 })();
 

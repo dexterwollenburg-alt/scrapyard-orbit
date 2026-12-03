@@ -1,5 +1,5 @@
 {
-  "build": 13,
-  "date": "2026-12-03 09:20",
-  "note": "Bottom menu bar can no longer slide off screen"
+  "build": 14,
+  "date": "2026-12-03 09:31",
+  "note": "Full screen: hides the phone's status bar and Android buttons"
 }

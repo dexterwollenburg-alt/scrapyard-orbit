@@ -357,6 +357,8 @@ function drawStats() {
     <label class="snd">Music <input type="range" min="0" max="100" value="${Math.round(Sfx.mus * 100)}" data-snd="mus"></label>
     <h3>Notifications</h3><p class="note">Get a notification when an expedition comes home, crafting finishes, your drones' storage fills up, or new daily goals are up, while the game is in the background.${Notify.blocked ? ' <b>Blocked in your phone settings.</b>' : ''}</p>
     <div class="bulk"><button data-notify="1" class="${Notify.on ? 'on' : ''}">${Notify.on ? 'Notifications on' : 'Notifications off'}</button></div>
+    ${Full.can ? `<h3>Full screen</h3><p class="note">Hides your phone's status bar and Android buttons while you play. Swipe up from the very bottom to show them for a moment.</p>
+    <div class="bulk"><button data-full="1" class="${Full.on ? 'on' : ''}">${Full.on ? 'Full screen on' : 'Full screen off'}</button></div>` : ''}
     <h3>Speed meter</h3><p class="note">Shows frames per second in the top corner. If the game feels slow, turn it on and note the numbers.</p>
     <div class="bulk"><button data-meter="1" class="${Meter.on ? 'on' : ''}">${Meter.on ? 'Meter on' : 'Meter off'}</button></div>
     <h3>Sizes</h3><p class="note">Make things bigger so they are easier to tap. The sky, planet and sun always stay the same; inside the station always shows every deck.</p>
