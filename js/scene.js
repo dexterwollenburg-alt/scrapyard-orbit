@@ -552,6 +552,7 @@ const Scene = (() => {
   }
   function inner(S) {
     if (inKind === 'colony') { ctx.save(); ctx.translate(PAD, 0); Colony.draw(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'galaxy') { ctx.save(); ctx.translate(PAD, 0); Galaxy.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (PAD) { ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); stars.forEach(s => px(ctx, s.z === 3 ? 'w' : 'g', s.x, s.y)); }
     ctx.save(); ctx.translate(PAD, 0); Interior.draw(ctx, S, t, sel); ctx.restore();
   }
@@ -650,7 +651,7 @@ const Scene = (() => {
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
-        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
+        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'galaxy') { const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
         const ti = thingAt(x, y);
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
@@ -693,7 +694,7 @@ const Scene = (() => {
       if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; inKind = kind; }
       else if (inKind !== kind) { inKind = kind; sel = null; mode = 'zoomIn'; mt = ZOOM_IN; } // from one inside view to the other: a quick fade
     },
-    // what the picture shows: 'out' (space), 'station' (inside it) or 'colony' (a town on the ground)
+    // what the picture shows: 'out' (space), 'station' (inside it), 'colony' (a town on the ground) or 'galaxy' (the whole galaxy)
     view: () => (mode === 'out' || mode === 'zoomOut' ? 'out' : inKind),
     look: p => PLANET_LOOK[p % PLANET_LOOK.length],
     leave() { if (mode === 'in') { mode = 'zoomOut'; mt = 0; } },

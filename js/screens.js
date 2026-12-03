@@ -232,47 +232,8 @@ function liveWorkshop() {
 
 // ================= FLEET =================
 // ---- the galaxy map: every planet in this galaxy, the jump lanes between them and your trade routes ----
-let galSel = null, routePick = null, galT = 0;
-const GAL_W = 200, GAL_H = 132, GAL_POS = [[24, 104], [54, 80], [30, 50], [64, 26], [98, 48], [94, 92], [130, 112], [162, 88], [148, 52], [178, 22]];
-const galIcons = {};
-const galIcon = i => galIcons[i] || (galIcons[i] = Scene.planetIcon(i));
-const galSeen = i => i < S.reached || !!E.colony(S, i);
-function galHit(x, y) { let best = -1, bd = 16; GAL_POS.forEach(([gx, gy], i) => { const d = Math.hypot(x - gx, y - gy); if (d < bd) { bd = d; best = i; } }); return best; }
-function galFrame(dt) {
-  const cv = document.getElementById('galcv'); if (!cv) return;
-  const c = cv.getContext('2d'), t = (galT += dt), N = E.D.planets.length, sel = galSel === null ? S.at : galSel, rush = S.feat.freight ? E.rushAt(S) : null;
-  c.imageSmoothingEnabled = false;
-  c.fillStyle = '#070816'; c.fillRect(0, 0, GAL_W, GAL_H);
-  for (let k = 0; k < 80; k++) px(c, k % 7 ? (k % 3 ? '#1b2033' : '#3b4252') : blink(t, 0.4, k * 0.37) ? '#c9d1e0' : '#3b4252', (k * 73 + 11) % GAL_W, (k * 37 + 5) % GAL_H);
-  // jump lanes: solid where you have flown, dotted beyond
-  for (let i = 0; i + 1 < N; i++) {
-    const [x0, y0] = GAL_POS[i], [x1, y1] = GAL_POS[i + 1], open = i + 1 < S.reached, n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2);
-    for (let k = 0; k <= n; k++) if (open || k % 3 === 0) px(c, open ? '#6b7387' : '#3b4252', x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n);
-  }
-  // trade routes: an orange lane and a little freighter going back and forth
-  E.routes(S).forEach(r => {
-    const [x0, y0] = GAL_POS[r.p % N], [x1, y1] = GAL_POS[r.q % N], on = E.routeState(S, r) === 'ok';
-    if (r.p === r.q) { if (on && blink(t, 1.5, r.id)) for (let a = 0; a < 16; a++) px(c, '#f08a24', x0 + Math.cos(a / 2.55) * 14, y0 + Math.sin(a / 2.55) * 14); return; }
-    // a gentle curve (so it doesn't hide the jump lanes), with dashes flowing towards the buyer
-    const L = Math.hypot(x1 - x0, y1 - y0), mx = (x0 + x1) / 2 - (y1 - y0) / L * 12, my = (y0 + y1) / 2 + (x1 - x0) / L * 12, n = Math.ceil(L / 1.2);
-    const at = q => [(1 - q) ** 2 * x0 + 2 * (1 - q) * q * mx + q * q * x1, (1 - q) ** 2 * y0 + 2 * (1 - q) * q * my + q * q * y1];
-    for (let k = 0; k <= n; k++) { const [x, y] = at(k / n); px(c, !on ? '#5a3410' : (k - Math.floor(t * 12)) % 6 < 2 ? '#ffd34d' : '#a8561a', x, y); }
-    if (on) { const f = (t * 0.18 + r.id * 0.37) % 2, [fx, fy] = at(f < 1 ? f : 2 - f); px(c, '#0b0d1a', fx - 2, fy - 2, 5, 4); px(c, '#c9d1e0', fx - 1, fy - 1, 3, 2); px(c, '#f08a24', fx - 1, fy, 3, 1); }
-  });
-  for (let i = 0; i < N; i++) {
-    const [x, y] = GAL_POS[i], seen = galSeen(i);
-    if (!seen) c.globalAlpha = 0.3;
-    c.drawImage(galIcon(i), x - 11, y - 11); c.globalAlpha = 1;
-    if (!seen) drawText(c, '?', x - 1, y - 2, '#8a93a8');
-    if (E.colony(S, i)) { px(c, '#0b0d1a', x + 6, y + 6, 5, 4); px(c, '#a6f06a', x + 7, y + 7, 3, 2); } // a town
-    if (i === S.at) { const b = Math.floor(t * 3) % 2; px(c, '#ffd34d', x - 2, y - 17 + b, 5, 1); px(c, '#ffd34d', x - 1, y - 16 + b, 3, 1); px(c, '#ffd34d', x, y - 15 + b, 1, 1); }
-    if (rush && rush.q === i && blink(t, 2)) drawText(c, '!', x + 9, y - 13, '#e2453c');
-    if (i === sel) { const o = 14 + (blink(t, 2) ? 1 : 0), col = '#ffd34d'; for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { px(c, col, x + sx * o - (sx > 0 ? 3 : 0), y + sy * o, 4, 1); px(c, col, x + sx * o, y + sy * o - (sy > 0 ? 3 : 0), 1, 4); } }
-  }
-  const nm = E.D.planets[sel].n.toUpperCase(), [sx, sy] = GAL_POS[sel], lx = Math.max(2, Math.min(GAL_W - textWidth(nm) - 2, sx - textWidth(nm) / 2));
-  drawText(c, nm, lx, sy + 16 > GAL_H - 7 ? sy - 24 : sy + 16, '#ffd34d');
-  drawText(c, E.galaxyName(S.galaxy).toUpperCase(), 3, 3, '#8a93a8');
-}
+// ---- the galaxy (Galaxy tab; the picture is drawn by galaxy.js) ----
+let galSel = null, routePick = null; // the planet looked at; a trade route being set up: { p: from town, g: good }
 const goodIcon = g => (E.G[g].wreck ? 'spr:crate' : 'planet:' + E.G[g].from);
 const goodName = g => esc(E.G[g].n);
 function planetCard(i) {
@@ -293,7 +254,7 @@ function planetCard(i) {
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
 }
 function drawMap() {
-  const gal = `<canvas id="galcv" width="${GAL_W}" height="${GAL_H}" aria-label="Galaxy map. Tap a planet."></canvas>` + planetCard(galSel === null ? S.at : galSel);
+  const gal = `<div class="btns"><button data-galaxy="1">${iconImg('planet:4')} Open the Galaxy view</button></div>`;
   const rows = E.D.planets.map((pl, i) => {
     const txt = esc(pl.d) + (i ? ' ' + esc(pl.bt) + '.' : '');
     if (i === S.at) return card('planet:' + i, pl.n + ' · you are here', txt, 'HERE', `<small class="pr" data-pr="${i}"></small>`, 'here');
@@ -397,7 +358,7 @@ function drawMarket() {
   return `<p class="note">Prices drift up and down over the day. Sell when the price is high, buy when it is low. Every trade has a ${Math.round(E.fee(S) * 100)}% fee. Kept scrap is sold from the ${esc(planetName())} station.</p>` +
     MK.map(([k, n, ic]) => `<div class="mk">${iconImg(ic)}<span><b>${n}</b> <small data-mkh="${k}"></small><canvas data-spark="${k}" width="96" height="22"></canvas></span>
       <span class="btns"><button data-mk="${k}:sell:.25">Sell 25%</button><button data-mk="${k}:sell:1">Sell all</button>${k === 'scrap' ? '' : `<button data-mk="${k}:buy:.1">Buy (10% of credits)</button>`}</span></div>`).join('') +
-    (S.feat.freight ? `<h3>Galactic goods at ${esc(planetName())}</h3><p class="note">What a crate of each good sells for at this planet right now. Every planet has its own prices: see the Galaxy map, and sell in Colony, Trade.</p><div class="gboard">${E.D.goods.map(g => `<span>${iconImg(goodIcon(g.id))}<i>${esc(g.n)}</i><small data-gb="${g.id}"></small></span>`).join('')}</div><div class="btns"><button data-tradego="1">Open Colony, Trade</button><button data-galaxy="1">Galaxy map</button></div>` : '');
+    (S.feat.freight ? `<h3>Galactic goods at ${esc(planetName())}</h3><p class="note">What a crate of each good sells for at this planet right now. Every planet has its own prices: see the Galaxy tab, and sell in Colony, Trade.</p><div class="gboard">${E.D.goods.map(g => `<span>${iconImg(goodIcon(g.id))}<i>${esc(g.n)}</i><small data-gb="${g.id}"></small></span>`).join('')}</div><div class="btns"><button data-tradego="1">Open Colony, Trade</button><button data-galaxy="1">Galaxy view</button></div>` : '');
 }
 function liveMarket() {
   const now = Date.now();
@@ -526,10 +487,10 @@ function tradeKey() {
 function goodLine(w, g, n) {
   return card(goodIcon(g), `${n} ${E.G[g].n}`, `<span data-gp="${w}:${g}"></span>`, `<button data-tsell="${w}:${g}">Sell</button>`);
 }
-function drawTrade() {
-  const now = Date.now(), TR = E.D.trade, r = E.rushAt(S, now);
-  let h = `<div class="btns"><button data-galaxy="1">${iconImg('planet:' + S.at)} Galaxy map</button></div>`;
-  if (routePick) {
+// setting up a trade route: first the good, then where to sell it (the list, or a tap on the galaxy map)
+function routePicker() {
+  const now = Date.now(), TR = E.D.trade;
+  let h = '';
     const p = routePick.p, c = E.colony(S, p);
     if (!routePick.g) {
       const opts = [...new Set([E.ownGood(p), ...Object.keys(c.goods || {})])];
@@ -537,11 +498,15 @@ function drawTrade() {
         opts.map(g => { const b = E.bestAt(S, g, now)[0]; return rowHtml(`data-rg="${g}"`, goodIcon(g), E.G[g].n, `${(c.goods || {})[g] || 0} in the warehouse · best now at ${esc(planetName(b.q))} (${pct(b.idx)})`, '<span class="cost">Pick</span>'); }).join('');
     } else {
       const g = routePick.g;
-      h += `<h3>Ship ${goodName(g)} to…</h3><p class="note">Prices right now, after the freight fee (${pct(TR.fee)} plus ${pct(TR.feePerJump)} per planet away). They move: check back now and then.</p>` +
+      h += `<h3>Ship ${goodName(g)} to…</h3><p class="note">Prices right now, after the freight fee (${pct(TR.fee)} plus ${pct(TR.feePerJump)} per planet away). They move: check back now and then.${Scene.view() === 'galaxy' ? ' You can also tap a planet on the map.' : ''}</p>` +
         E.bestAt(S, g, now).map(b => rowHtml(`data-rq="${b.q}"`, 'planet:' + b.q, planetName(b.q) + (b.q === p ? ' (this planet)' : ''), `${pct(b.idx)} · about <b>${fmt(b.pr * (1 - E.tradeFee(p, b.q)))}</b> credits a crate`, '<span class="cost">Pick</span>')).join('');
     }
-    return h + `<div class="btns"><button data-rcancel="1">Cancel</button></div>`;
-  }
+  return h + `<div class="btns"><button data-rcancel="1">Cancel</button></div>`;
+}
+function drawTrade() {
+  const now = Date.now(), TR = E.D.trade, r = E.rushAt(S, now);
+  let h = `<div class="btns"><button data-galaxy="1">${iconImg('planet:4')} Galaxy view</button></div>`;
+  if (routePick) return h + routePicker();
   h += card('spr:graph', `Rush at ${planetName(r.q)}`, `${goodName(r.g)} sells for x${TR.rush} more there for <b id="rushT">${dur((r.end - now) / 1000)}</b>.`);
   h += `<p class="note">Each town's Extractors dig up its good into its <b>Warehouse</b>. Lost cargo from wrecks goes down to the warehouse on that planet, or waits in the station hold. Sell where a good is wanted: a <b>Freight Port</b> runs trade routes that sell on their own, even while you are away. Selling a lot in one place makes the price there sag for a while.</p>`;
   const hold = Object.entries(S.hold || {});
@@ -570,6 +535,21 @@ function liveTrade() {
       ` · sold ${fmt(x.sold)} for ${fmt(x.earned)}`;
   });
 }
+
+// the Galaxy tab's menu: the planet you tapped, then every trade route
+function drawGalaxy() {
+  let h = Scene.view() !== 'galaxy' ? `<button class="big" data-galaxy="1">${iconImg('planet:4')} Show the galaxy</button>` : '';
+  if (routePick) return h + routePicker();
+  h += planetCard(galSel === null ? S.at : galSel);
+  if (!S.feat.freight) return h + `<p class="note">Found a town in the Colony tab to start trading between planets.</p>`;
+  const rs = E.routes(S), free = E.colonyList(S).filter(p => rs.filter(r => r.p === p).length < E.routeSlots(S, p));
+  h += `<h3>Trade routes · ${rs.length}</h3>` + (rs.length ? rs.map(x => card('col:hub', `${E.G[x.g].n}: ${E.town(x.p).town} to ${planetName(x.q)}`, `<span data-rt="${x.id}"></span>`, `<button data-rstop="${x.id}" class="warn">Stop</button>`)).join('')
+    : `<p class="note">No routes yet. Each level of a <b>Freight Port</b> in a town runs one route: it ships that town's goods to the planet you pick and sells them there, even while you are away.</p>`);
+  h += free.map(p => `<button class="big" data-rnew="${p}">+ New route from ${esc(E.town(p).town)}</button>`).join('');
+  if (!E.colonyList(S).some(p => E.routeSlots(S, p))) h += `<p class="note">Build a Freight Port in one of your towns (Colony, Town) to run routes.</p>`;
+  return h + `<div class="btns"><button data-tradego="1">Warehouses (Colony, Trade)</button></div>`;
+}
+const liveGalaxy = () => liveTrade();
 
 // ---- the shipyard: your own ships, built from spare sections ----
 let yardSel = null, yardSlot = null;
@@ -774,6 +754,7 @@ const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
   colony: [['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Trade', drawTrade, liveTrade, s => s.feat.freight]],
+  galaxy: [['map', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony]],
   lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],

@@ -202,6 +202,12 @@ Scene.init($('scene'), {
     if (c && c.dmg === h) { colAction('cfix'); return; } // tapping a broken building fixes it
     Scene.select(h === Scene.selected() ? null : h); dirty = true;
   },
+  onGalaxy: h => {
+    if (h === 'back') { goOutside(); return; }
+    if (routePick && routePick.g) { if (E.canReach(S, h)) pickRouteTo(h); else toast(`You can't reach ${esc(planetName(h))} yet.`, 'planet:' + h); return; }
+    if (h !== galSel) { galSel = h; Sfx.play('blip'); dirty = true; }
+    if (tab !== 'galaxy') show('galaxy', 'map');
+  },
   onInside: h => {
     if (h === 'back') { goOutside(); return; }
     if (h === 'pet') { petTap(); return; }
@@ -210,6 +216,13 @@ Scene.init($('scene'), {
 });
 ensureShip();
 function goInside() { Scene.enter('station'); show('station', 'inside'); Sfx.play('whoosh'); }
+// the Galaxy tab: the whole galaxy in the picture
+function goGalaxy() { if (Scene.view() !== 'galaxy') { Scene.enter('galaxy'); Sfx.play('whoosh'); } show('galaxy', 'map'); }
+// the last step of a new trade route: where to sell (from the list, or a tap on a planet in the galaxy view)
+function pickRouteTo(q) {
+  if (routePick && routePick.g) { const r = E.addRoute(S, routePick.p, routePick.g, q); if (r) { Sfx.play('build'); toast(`New trade route: <b>${esc(E.G[r.g].n)}</b> from ${esc(E.town(r.p).town)} to <b>${esc(planetName(r.q))}</b>.`, 'col:hub'); galSel = q; } }
+  routePick = null; dirty = true;
+}
 function goColony() { if (Scene.view() !== 'colony') { Scene.enter('colony'); Sfx.play('whoosh'); } show('colony', 'town'); }
 
 // colonies
@@ -293,12 +306,6 @@ $('view').addEventListener('pointerdown', e => {
   liveOp();
 });
 
-// tapping a planet on the galaxy map
-$('view').addEventListener('pointerdown', e => {
-  if (e.target.id !== 'galcv' || !press(e)) return;
-  const r = e.target.getBoundingClientRect(), i = galHit((e.clientX - r.left) / r.width * e.target.width, (e.clientY - r.top) / r.height * e.target.height);
-  if (i >= 0 && i !== galSel) { galSel = i; Sfx.play('blip'); dirty = true; redrawNow(); }
-});
 // tapping the weekly wreck
 $('view').addEventListener('pointerdown', e => {
   if (e.target.id !== 'wkcv' || !press(e) || !wkRun || wkRun.end) return;
@@ -372,7 +379,7 @@ function structure() {
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
-    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'fleet' && sub.fleet === 'map' ? galSel + ':' + (S.routes || []).length + E.colonyList(S).join() : 0,
+    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'galaxy' ? galSel + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
@@ -431,7 +438,7 @@ document.addEventListener('focusout', () => setTimeout(unscroll, 300));
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = icon(im.dataset.icon); });
 // tabs switch as the finger goes down (not when it lifts), which feels instant on a phone
 const press = e => e.button === 0 || e.pointerType !== 'mouse';
-$('tabs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && press(e)) { Sfx.play('tab'); if (b.dataset.t === 'colony') goColony(); else show(b.dataset.t); redrawNow(); } });
+$('tabs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && press(e)) { Sfx.play('tab'); if (b.dataset.t === 'colony') goColony(); else if (b.dataset.t === 'galaxy') goGalaxy(); else show(b.dataset.t); redrawNow(); } });
 // a soft click for every other button (purchases add their own sound on top)
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#tabs, #sub')) Sfx.play(b.disabled ? 'no' : 'click'); }, true);
 $('sub').addEventListener('pointerdown', e => {
@@ -504,11 +511,11 @@ $('view').addEventListener('click', e => {
   else if (d.tsell) { const [w, g] = d.tsell.split(':'), n = w === 'hold' ? (S.hold || {})[g] : (E.goodsOf(E.colony(S, +w))[g] || 0), got = w === 'hold' ? E.sellHold(S, g, n) : E.sellTown(S, +w, g, n); if (got) { Sfx.play('buy'); toast(`Sold ${n} ${esc(E.G[g].n)} at ${esc(planetName(w === 'hold' ? S.at : +w))} for <b>${fmt(got)}</b> credits.`, 'spr:credits'); } dirty = true; }
   else if (d.rnew !== undefined) { routePick = { p: +d.rnew, g: null }; dirty = true; }
   else if (d.rg) { if (routePick) routePick.g = d.rg; dirty = true; }
-  else if (d.rq !== undefined) { if (routePick && routePick.g) { const r = E.addRoute(S, routePick.p, routePick.g, +d.rq, now); if (r) { Sfx.play('build'); toast(`New trade route: <b>${esc(E.G[r.g].n)}</b> from ${esc(E.town(r.p).town)} to <b>${esc(planetName(r.q))}</b>.`, 'col:hub'); } } routePick = null; dirty = true; }
+  else if (d.rq !== undefined) pickRouteTo(+d.rq);
   else if (d.rcancel) { routePick = null; dirty = true; }
   else if (d.rstop) { E.removeRoute(S, +d.rstop); dirty = true; }
   else if (d.gsel !== undefined) { galSel = +d.gsel; dirty = true; }
-  else if (d.galaxy) { galSel = S.at; show('fleet', 'map'); }
+  else if (d.galaxy) goGalaxy();
   else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(); }
   else if (d.tradego) { if (Scene.view() !== 'colony') { Scene.enter('colony'); Sfx.play('whoosh'); } show('colony', 'trade'); }
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
@@ -706,7 +713,6 @@ function loop(nowMs) {
   if (saveT > 10) { saveT = 0; Save.store(S); }
   if (tab === 'fleet' && sub.fleet === 'op') opFrame(dt);
   if (tab === 'fleet' && sub.fleet === 'weekly') wkFrame(dt);
-  if (tab === 'fleet' && sub.fleet === 'map') galFrame(dt);
   Meter.frame(dt, performance.now() - jsStart);
   requestAnimationFrame(loop);
 }
