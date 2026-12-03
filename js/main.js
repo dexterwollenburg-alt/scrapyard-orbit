@@ -205,8 +205,8 @@ function refresh() {
   $('rAlloy').hidden = !S.planets.some((_, p) => E.lv(S, 'foundry', p)) && !S.alloy; $('rAlloy').querySelector('b').textContent = fmt(S.alloy);
   $('rParts').hidden = !S.partsEver && !S.parts; $('rParts').querySelector('b').textContent = fmt(S.parts);
   const other = E.totalPerSec(S) - f.sps, sh = pl.ship;
-  $('rate').innerHTML = `<b>${esc(planetName().toUpperCase())}</b><br><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? `<br>+${fmt(other)}/s elsewhere` : ''}<br>tap: <b>${fmt(E.tapPower(S))}</b>${E.autoCutRate(S) ? `<br>cutter: <b>${fmt(E.autoCutRate(S))}</b>/s` : ''}`;
-  $('rate').hidden = $('buffs').hidden = Scene.inside();
+  $('rate').innerHTML = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
+  $('buffs').hidden = Scene.inside();
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   $('buffs').innerHTML = (sh && sh.boss !== undefined && !Scene.inside() ? `<div class="buff boss">${esc(E.D.bosses[sh.boss].n)} leaves in ${Math.ceil((sh.until - Date.now()) / 1000)}s</div>` : '') + S.buffs.map(b => `<div class="buff">${esc(b.n)}: ${b.mult ? 'drones x' + b.mult : 'taps x' + b.tap} · ${Math.ceil((b.until - Date.now()) / 1000)}s</div>`).join('');
   const live = currentScreen()[3]; if (live) live();
@@ -275,6 +275,7 @@ $('view').addEventListener('click', e => {
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
+  else if (b.id === 'bUpdate') checkUpdate(b);
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
   else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
   else if (b.id === 'bWipe') modal('<h2>Erase everything?</h2><p>This deletes your save on this device. It cannot be undone.</p>', 'Erase', () => { Save.wipe(); S = E.fresh(); afterMove(); Save.store(S); }, 'Keep my save');
@@ -302,6 +303,25 @@ $('share').addEventListener('input', () => { E.P(S).sellShare = $('share').value
 syncShare();
 document.addEventListener('visibilitychange', () => { if (document.hidden) Save.store(S); });
 window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); Save.store(S); toast('Saved.'); } });
+
+// ---------- updates: compare version.json on the server with the one this copy started with ----------
+let BUILD = {};
+fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { BUILD = v; dirty = true; }).catch(() => {});
+async function checkUpdate(btn) {
+  btn.disabled = true; btn.textContent = 'Checking…';
+  Save.store(S);
+  try {
+    const v = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
+    if (v.build && v.build !== BUILD.build) {
+      toast(`Build ${v.build} found${v.note ? ': ' + esc(v.note) : ''}. Updating…`, 'spr:star', 6000);
+      if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+      setTimeout(() => location.reload(), 900);
+      return;
+    }
+    toast(`You have the newest version (build ${BUILD.build || '?'}).`, 'spr:star');
+  } catch (e) { toast('Could not reach GitHub. Check your connection and try again.'); }
+  btn.disabled = false; btn.textContent = 'Check for update';
+}
 
 // ---------- the loop ----------
 let last = performance.now(), slow = 0, saveT = 0, sysT = 0;
@@ -351,12 +371,15 @@ requestAnimationFrame(loop);
 if (!S.tapsEver) setTimeout(() => toast('Tap the ship to cut it up for scrap!', 'spr:scrap'), 600);
 // guide topics stay open or shut while the list redraws
 $('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.g) d.open ? guideOpen.add(d.dataset.g) : guideOpen.delete(d.dataset.g); }, true);
-// keep the pixel art sharp and even: every art pixel gets the same whole number of screen pixels
+// fill the screen from side to side: the picture keeps its height, and the scene draws extra space on the left and right.
+// Each art pixel gets a whole number of screen pixels when that costs little, so the pixels stay even.
 function fitScene() {
-  const c = $('scene'); c.style.width = c.style.height = '';
-  const dpr = window.devicePixelRatio || 1, w = c.getBoundingClientRect().width * dpr;
-  const k = Math.max(1, Math.floor(w / 160));
-  if ((w - 160 * k) / w > 0.12) return; // on low-density screens snapping would shrink it too much
-  c.style.width = 160 * k / dpr + 'px'; c.style.height = 200 * k / dpr + 'px';
+  const c = $('scene'), st = $('stage'); c.style.width = c.style.height = '';
+  const dpr = window.devicePixelRatio || 1, h = c.getBoundingClientRect().height * dpr, sw = st.clientWidth * dpr;
+  let k = h / 200; const whole = Math.floor(k);
+  if (whole >= 1 && (k - whole) / k <= 0.12) k = whole;
+  const artW = Math.min(Math.ceil(sw / k), 300); // never wider than 300 art pixels (very wide screens)
+  Scene.setWidth(artW);
+  c.style.height = 200 * k / dpr + 'px'; c.style.width = Scene.width() * k / dpr + 'px';
 }
 window.addEventListener('resize', fitScene); fitScene();

@@ -25,3 +25,4 @@ Play online and install it on a phone: https://dexterwollenburg-alt.github.io/sc
 - Every new drone, module or upgrade gets its icon in the same change (sprites in `art.js`).
 - Every station module has a fixed slot in `scene.js` (`SLOT`) so the station never gets crowded.
 - Run the simulator after changing numbers in `data.js`.
+- Before each push run `node tools/bump.js "what changed"` so the in-game Check for update button sees the new version.

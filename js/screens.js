@@ -311,6 +311,8 @@ function drawAch() {
 function drawStats() {
   const cls = E.D.ships.filter(c => S.classDone[c.id]).map(c => `${c.n} ${S.classDone[c.id]}`).join(' · '), cn = k => fmt(S.cnt[k] || 0);
   return `<h3>Stats</h3><p class="note">Scrap salvaged in all: ${fmt(S.scrapEver)}<br>This galaxy: ${fmt(S.galaxyScrap)}<br>Taps: ${fmt(S.tapsEver)} · Ships scrapped: ${fmt(S.shipsEver)} · Sections cut: ${fmt(S.sectionsEver)}<br>${cls ? 'By class: ' + cls + '<br>' : ''}Boss wrecks: ${cn('bosses')} · Pods: ${S.pods} · Expeditions: ${cn('exps')} · Contracts: ${cn('contracts')}<br>Gear crafted: ${cn('crafts')} · Market trades: ${cn('trades')} · Rare parts found: ${fmt(S.partsEver)} · Warps: ${S.warps}</p>
+    <h3>Developer</h3><p class="note">Version: build <b id="buildTxt">${BUILD.build || '?'}</b>${BUILD.date ? ` (${esc(BUILD.date)})` : ''}. The button saves your game, asks GitHub for the newest version, and reloads into it if there is one.</p>
+    <div class="btns"><button id="bUpdate">Check for update</button></div>
     <h3>Save</h3><p class="note">The game saves itself every few seconds in this browser. Copy the save code to move it to another device.</p>
     <div class="btns"><button id="bSave">Save now</button><button id="bExport">Copy save code</button><button id="bImport">Load save code</button><button id="bWipe" class="warn">Erase save</button></div>
     <textarea id="saveTxt" placeholder="Save code appears here, or paste one to load" hidden></textarea>`;

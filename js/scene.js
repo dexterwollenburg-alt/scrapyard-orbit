@@ -27,53 +27,87 @@ const Scene = (() => {
   const NEBULA = [['#17143a', '#2a1d4d'], ['#0f2a2e', '#1a4a48'], ['#2e1420', '#4d1d30'], ['#2a2410', '#4a3e1a'], ['#101a3a', '#1d2d5a'], ['#241030', '#3d1a4d']];
   const SUN = [['#3a2a40', '#7a4a40', '#f0a050', '#fff3c4'], ['#203040', '#406070', '#80d0f0', '#f0ffff'], ['#402020', '#803030', '#f06050', '#ffe0d0'], ['#403820', '#807040', '#f0e080', '#fffff0']];
 
-  let bg;
+  let bg, PAD = 0, CW = W; // the canvas is CW wide; the 160-wide play area sits in the middle, PAD from the left
+  let dust = null;
+  const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  // purple space dust: three slow waves added together; where they pile up high enough there is dust (dithered).
+  // Redrawn a few times a second so it drifts and changes shape in small pixel steps.
+  function drawDust() {
+    const step = Math.floor(t * 6); // 6 updates a second
+    if (!dust.c || dust.c.width !== CW) { dust.c = document.createElement('canvas'); dust.c.width = CW; dust.c.height = H; dust.at = -1; }
+    if (step !== dust.at) {
+      dust.at = step;
+      const g = dust.c.getContext('2d'), img = g.createImageData(CW, H), d = img.data, T = step / 6, ph = dust.ph;
+      const [c0, c1] = dust.cols, bend = 1 + 0.25 * Math.sin(T * 0.11), drift = T * 1.6;
+      for (let y = 0; y < H; y++) for (let x = (y & 1); x < CW; x += 2) {
+        const X = x - PAD + drift;
+        const n = Math.sin(X * .05 * bend + y * .03 + ph + T * .23) + Math.sin(X * .021 - y * .04 * bend + 2 + ph - T * .17)
+          + Math.sin((X + y) * .013 + ph * .5 + T * .09) + 0.35 * Math.sin(X * .09 - y * .07 + T * .4);
+        if (n < 1.3) continue;
+        const c = n > 2.05 ? c1 : c0, o = (y * CW + x) * 4;
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    }
+    ctx.drawImage(dust.c, 0, 0);
+  }
+  // the sun, the planet and its ring: repainted 8 times a second so the planet turns, the ring's dust flows and the sun pulses
+  let world = null, bgStep = -1;
+  const rgbCache = {}, rgbOf = h => rgbCache[h] || (rgbCache[h] = hexRgb(h));
   function makeBg(planet, galaxy) {
     const L = PLANET_LOOK[planet % PLANET_LOOK.length], neb = NEBULA[galaxy % NEBULA.length], sun = planet === 9 ? ['#201418', '#402028', '#803040', '#c06050'] : SUN[galaxy % SUN.length];
-    bg = document.createElement('canvas'); bg.width = W; bg.height = H;
-    const b = bg.getContext('2d'), r = rng(7 + galaxy * 31), dot = (x, y, c) => { b.fillStyle = c; b.fillRect(x, y, 1, 1); };
-    b.fillStyle = '#070816'; b.fillRect(0, 0, W, H);
-    const ph = galaxy * 1.7;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const n = Math.sin(x * .05 + y * .03 + ph) + Math.sin(x * .021 - y * .04 + 2 + ph) + Math.sin((x + y) * .013 + ph * .5);
-      if (n > 1.2 && (x + y) % 2 === 0) dot(x, y, n > 1.9 ? neb[1] : neb[0]);
+    bg = document.createElement('canvas'); bg.width = CW; bg.height = H;
+    // the space dust is drawn on its own layer (drawDust) so it can drift and change shape
+    dust = { cols: neb.map(hexRgb), ph: galaxy * 1.7, at: -1, c: null };
+    world = { L, sun, img: bg.getContext('2d').createImageData(CW, H) }; bgStep = -1;
+  }
+  function paintBg(T) {
+    const { L, sun, img } = world, d = img.data; d.fill(0);
+    const dot = (x, y, c) => { if (x < 0 || x >= CW || y < 0 || y >= H) return; const o = (y * CW + x) * 4, k = rgbOf(c); d[o] = k[0]; d[o + 1] = k[1]; d[o + 2] = k[2]; d[o + 3] = 255; };
+    // sun: slowly breathes bigger and smaller, its glow ring shimmering
+    const sx = 146 + 2 * PAD, sy = 14, pulse = 1 + 0.07 * Math.sin(T * 0.9) + 0.025 * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2;
+    for (let rr = 28; rr > 0; rr -= 1) for (let a = 0; a < 360; a += 2) {
+      const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr), q = rr / pulse;
+      if (q > 26) continue;
+      if (q > 18 && (x + y + shim) % 2) continue;
+      dot(x, y, q > 18 ? sun[0] : q > 10 ? sun[1] : q > 5 ? sun[2] : sun[3]);
     }
-    const sx = 146, sy = 14;
-    for (let rr = 26; rr > 0; rr -= 1) for (let a = 0; a < 360; a += 2) {
-      const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr);
-      if (rr > 18 && (x + y) % 2) continue;
-      dot(x, y, rr > 18 ? sun[0] : rr > 10 ? sun[1] : rr > 5 ? sun[2] : sun[3]);
-    }
-    const px_ = 80, py_ = 282, pr = 112;
-    for (let y = 150; y < H; y++) for (let x = 0; x < W; x++) {
-      const dx = x - px_, dy = y - py_, d = Math.sqrt(dx * dx + dy * dy);
-      if (d > pr) continue;
-      const band = Math.sin(y * .45 + Math.sin(x * .06) * 1.6), lit = (dx * .55 - dy * .2) / pr;
+    // planet: the surface slides sideways as it turns (the light and the edge stay put)
+    const px_ = 80 + PAD, py_ = 282, pr = 112, spin = T * 1.2;
+    for (let y = 150; y < H; y++) for (let x = 0; x < CW; x++) {
+      const dx = x - px_, dy = y - py_, dd = Math.sqrt(dx * dx + dy * dy);
+      if (dd > pr) continue;
+      const u = x + spin, lit = (dx * .55 - dy * .2) / pr;
+      const band = Math.sin(y * .45 + Math.sin(u * .06) * 1.6);
       let c = band > .5 ? L.bands[0] : band > -.3 ? L.bands[1] : L.bands[2];
-      if (L.cracks && Math.abs(Math.sin(x * .3 + y * .7) + Math.sin(x * .11 - y * .4)) < .08) c = L.cracks;
-      if (L.lava && Math.abs(Math.sin(x * .25 + y * .5) * Math.cos(x * .09 - y * .3)) < .07) c = (x + y) % 3 ? L.lava[0] : L.lava[1];
-      if (L.clouds && Math.sin(x * .12 + y * .9) + Math.sin(x * .05 - y * .3) > 1.5) c = L.clouds;
-      if (Math.abs(dx - 20) < 9 && Math.abs(y - 178) < 3) c = L.storm;
+      if (L.cracks && Math.abs(Math.sin(u * .3 + y * .7) + Math.sin(u * .11 - y * .4)) < .08) c = L.cracks;
+      if (L.lava && Math.abs(Math.sin(u * .25 + y * .5) * Math.cos(u * .09 - y * .3)) < .07) c = (x + y + Math.floor(T * 3)) % 3 ? L.lava[0] : L.lava[1];
+      if (L.clouds && Math.sin((x + spin * 1.8) * .12 + y * .9) + Math.sin((x + spin * 1.8) * .05 - y * .3) > 1.5) c = L.clouds;
+      const stormX = ((20 + spin * 0.9 + 140) % 280) - 140;
+      if (Math.abs(dx - stormX) < 9 && Math.abs(y - 178) < 3) c = L.storm;
       if (lit > .35 || (lit > .2 && (x + y) % 2)) c = L.night;
-      if (d > pr - 1.2) c = L.limb;
+      if (dd > pr - 1.2) c = L.limb;
       dot(x, y, c);
     }
+    // ring: its dashes flow round, with a few bright rocks riding along
     if (L.ring) {
-      const ring = (rx, ry, col, dash) => {
+      const flow = Math.floor(T * 4);
+      const ring = (rx, ry, col, dash, rocks) => {
         const tilt = -0.09, seen = new Set();
         for (let a = Math.PI; a <= 2 * Math.PI; a += 0.002) {
           const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
           const x = Math.round(px_ + ex * Math.cos(tilt) - ey * Math.sin(tilt)), y = Math.round(py_ + ex * Math.sin(tilt) + ey * Math.cos(tilt));
-          const k = x + ',' + y; if (seen.has(k) || x < 0 || x >= W || y >= H) continue; seen.add(k);
-          if (dash && (x % 4 === 0)) continue;
-          dot(x, y, col);
+          const k = x + ',' + y; if (seen.has(k) || x < 0 || x >= CW || y >= H) continue; seen.add(k);
+          if (dash && ((x + flow) % 4 === 0)) continue;
+          dot(x, y, rocks && (x + flow * 2) % 23 === 0 ? '#e8e8e8' : col);
         }
       };
-      ring(150, 124, L.ring[0], false); ring(151, 125, L.ring[1], true); ring(156, 129, L.ring[2], true);
+      ring(150, 124, L.ring[0], false, true); ring(151, 125, L.ring[1], true); ring(156, 129, L.ring[2], true);
     }
+    bg.getContext('2d').putImageData(img, 0, 0);
   }
   const stars = [];
-  function makeStars() { const r = rng(3); for (let i = 0; i < 90; i++) stars.push({ x: r() * W, y: r() * 160, z: 1 + Math.floor(r() * 3), ph: r() * 6 }); }
+  function makeStars() { stars.length = 0; const r = rng(3); for (let i = 0; i < Math.round(90 * CW / W); i++) stars.push({ x: r() * CW, y: r() * 160, z: 1 + Math.floor(r() * 3), ph: r() * 6 }); }
 
   // ---- ships: each section is its own little pixel picture, laid out back (left) to front (right) ----
   const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 13], bridge: [14, 12] };
@@ -235,7 +269,7 @@ const Scene = (() => {
   function drawPod() {
     if (!pod) return;
     pod.x += pod.vx / 60;
-    if (pod.x > W + 10) { pod = null; return; }
+    if (pod.x > W + PAD + 10) { pod = null; return; }
     const y = pod.y + Math.sin(t * 2) * 2;
     if (blink(t, 3)) { ctx.globalAlpha = .4; px(ctx, 'y', pod.x - 2, y - 2, 11, 9); ctx.globalAlpha = 1; }
     drawSprite(ctx, 'pod', pod.x, y);
@@ -251,9 +285,12 @@ const Scene = (() => {
   function frame(S, dt) {
     t += dt; if (shake > 0) shake -= dt; if (enter < 1) enter = Math.min(1, enter + dt * 1.1);
     const want = S.at + ':' + S.galaxy; if (want !== look) { look = want; makeBg(S.at, S.galaxy); art = null; }
-    ctx.drawImage(bg, 0, 0);
-    stars.forEach(s => { s.x -= .02 * s.z; if (s.x < 0) s.x += W; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
+    ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
+    const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
+    stars.forEach(s => { s.x -= .02 * s.z; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
+    ctx.save(); ctx.translate(PAD, 0);
     drawShip(S); drawStation(S); drawDrones(S); drawCutter(S); drawPod(); drawFx();
+    ctx.restore();
   }
   // inside view and the zoom + fade between the two
   let mode = 'out', mt = 0, sel = null, buf, bctx, lastS;
@@ -262,29 +299,33 @@ const Scene = (() => {
     lastS = S;
     if (mode === 'out') return frame(S, dt);
     mt += dt;
-    if (mode === 'in') { t += dt; Interior.draw(ctx, S, t, sel); return; }
-    if (!buf) { buf = document.createElement('canvas'); buf.width = W; buf.height = H; bctx = buf.getContext('2d'); }
+    if (mode === 'in') { t += dt; inner(S); return; }
+    if (!buf) { buf = document.createElement('canvas'); buf.width = CW; buf.height = H; bctx = buf.getContext('2d'); }
     const goingIn = mode === 'zoomIn', total = ZOOM_IN + BLACK + FADE;
     // the outside part: zoom towards the hub (or back out of it)
     if (goingIn) {
       if (mt < ZOOM_IN) zoomOut(S, dt, mt / ZOOM_IN);
       else if (mt < ZOOM_IN + BLACK) black(1);
-      else { t += dt; Interior.draw(ctx, S, t, sel); black(1 - (mt - ZOOM_IN - BLACK) / FADE); }
+      else { t += dt; inner(S); black(1 - (mt - ZOOM_IN - BLACK) / FADE); }
       if (mt >= total) mode = 'in';
     } else {
-      if (mt < FADE) { t += dt; Interior.draw(ctx, S, t, sel); black(mt / FADE); }
+      if (mt < FADE) { t += dt; inner(S); black(mt / FADE); }
       else if (mt < FADE + BLACK) black(1);
       else { const q = (mt - FADE - BLACK) / ZOOM_IN; zoomOut(S, dt, 1 - q, true); }
       if (mt >= total) { mode = 'out'; }
     }
   }
-  function black(a) { ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  function inner(S) {
+    if (PAD) { ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); stars.forEach(s => px(ctx, s.z === 3 ? 'w' : 'g', s.x, s.y)); }
+    ctx.save(); ctx.translate(PAD, 0); Interior.draw(ctx, S, t, sel); ctx.restore();
+  }
+  function black(a) { ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, H); ctx.globalAlpha = 1; }
   // draw the outside into a buffer, then scale it up around the hub; q = 0 normal, 1 fully zoomed
   function zoomOut(S, dt, q, fadeIn) {
     const keep = ctx; ctx = bctx; frame(S, dt); ctx = keep;
     const e = q * q * (3 - 2 * q), z = 1 + e * 7;
-    ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.drawImage(buf, HX - HX / z * 1, HY - HY / z, W / z, H / z, 0, 0, W, H);
+    ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, H);
+    const cx = HX + PAD; ctx.drawImage(buf, cx - cx / z, HY - HY / z, CW / z, H / z, 0, 0, CW, H);
     black(fadeIn ? e * 1.2 : Math.max(0, (q - .55) / .45));
   }
 
@@ -300,7 +341,7 @@ const Scene = (() => {
     init(canvas, callbacks) {
       cv = canvas; cv.width = W; cv.height = H; ctx = cv.getContext('2d'); cb = callbacks; makeStars();
       cv.addEventListener('pointerdown', e => {
-        const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+        const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * CW - PAD, y = (e.clientY - r.top) / r.height * H;
         if (mode !== 'out') { if (mode === 'in' && lastS) { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } return; }
         if (pod && Math.abs(x - (pod.x + 3)) < 10 && Math.abs(y - (pod.cy + 2)) < 9) { burst(pod.x + 3, pod.cy + 2, 30, ['y', 'o', 'W'], 1.6); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
         const i = sectionAt(x, y);
@@ -309,6 +350,13 @@ const Scene = (() => {
       });
     },
     frame: render,
+    width: () => CW,
+    // make the scene wider than 160 so it fills the screen; the play area stays centred
+    setWidth(w) {
+      w = Math.max(W, Math.round(w / 2) * 2); if (w === CW) return;
+      CW = w; PAD = (CW - W) / 2; cv.width = CW; cv.height = H; ctx = cv.getContext('2d');
+      look = null; buf = null; makeStars();
+    },
     enter() { if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; } },
     leave() { if (mode === 'in') { mode = 'zoomOut'; mt = 0; } },
     inside: () => mode === 'in' || mode === 'zoomIn',
@@ -325,7 +373,7 @@ const Scene = (() => {
     sectionFx(i, text, col = '#a6f06a') { const [x, y] = secCenter(i); explodeSection(i); floats.push({ x, y: y - 10, text, col, life: 90 }); if (picked === i) picked = -1; },
     shipDoneFx(text, col = '#ffd34d') { if (art) art.secs.forEach((_, i) => explodeSection(i, 1.6)); floats.push({ x: art ? art.cx || WX : WX, y: WY - 12, text, col, life: 110 }); art = null; },
     resetShip() { art = null; },
-    spawnPod(kind) { pod = { x: -10, y: 6 + Math.random() * 10, vx: 10 + Math.random() * 4, kind }; },
+    spawnPod(kind) { pod = { x: -PAD - 10, y: 6 + Math.random() * 10, vx: 10 + Math.random() * 4, kind }; },
     hasPod: () => !!pod,
     clearPod() { pod = null; },
     float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80 }); },
