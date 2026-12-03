@@ -22,7 +22,7 @@
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
       codex: {}, shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
       feat: {}, cnt: {}, relics: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, gear: [], gearId: 1, crafting: [],
-      exps: [], contracts: [], contractAt: 0, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
+      exps: [], contracts: [], contractAt: 0, eventAt: 0, hazAt: 0, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
     };
     s.planets.push(newPlanet(s));
     return s;
@@ -94,6 +94,7 @@
     s.crew.forEach(c => { const k = ROLE_KEY[c.role]; if (k) b[k] += crewBonus(c) * cm; });
     s.gear.forEach(g => { if (g.eq) b[RC[g.r].key] += g.v; });
     const rb = relicBonus(s); for (const k in rb) b[k] += rb[k];
+    CODEX_SETS.forEach(c => { if (setDone(s, c)) b[c.key] += c.v; });
     b.drones += D.dailyCfg.streakBonus * Math.min(D.dailyCfg.streakMax, s.daily.streak || 0);
     return b;
   }
@@ -173,12 +174,17 @@
     let r = rnd() * tot; for (let k = 0; k <= top; k++) if ((r -= w[k]) < 0) return k;
     return top;
   }
-  const baseHp = (s, pl, cls) => D.start.wreckHp * (1 + Math.sqrt(pl.ships) * 0.6) * (1 - 0.15 * rl(s, 'f1')) * (cls ? 0.6 + cls * 0.1 : 1);
+  const baseHp = (s, pl, cls) => buff(s, 'hp') * D.start.wreckHp * (1 + Math.sqrt(pl.ships) * 0.6) * (1 - 0.15 * rl(s, 'f1')) * (cls ? 0.6 + cls * 0.1 : 1);
   // the Codex: every ship model, unique wreck and boss you have scrapped, and how many times
   const MODEL = {};
   D.ships.forEach(c => c.models.forEach(m => { MODEL[m.id] = m; }));
   D.uniques.forEach(u => { MODEL[u.id] = u; });
   D.bosses.forEach(b => { MODEL['boss.' + b.id] = { id: 'boss.' + b.id, n: b.n, boss: true }; });
+  // the ids each Codex set needs, and whether it is complete
+  const setIds = set => set.id === 'uniques' ? D.uniques.map(u => u.id) : set.id === 'bosses' ? D.bosses.map(b => 'boss.' + b.id) : D.ships.find(c => c.id === set.id).models.map(m => m.id);
+  const CODEX_SETS = D.codexSets.map(c => ({ ...c, ids: setIds(c), n: c.id === 'uniques' ? 'Unique wrecks' : c.id === 'bosses' ? 'Boss wrecks' : D.ships.find(x => x.id === c.id).n }));
+  const setHave = (s, set) => set.ids.filter(id => (s.codex || {})[id]).length;
+  const setDone = (s, set) => setHave(s, set) === set.ids.length;
   function logCodex(s, id) { s.codex = s.codex || {}; const first = !s.codex[id]; s.codex[id] = (s.codex[id] || 0) + 1; return first ? MODEL[id] || null : null; }
   const shipName = sh => !sh ? '' : sh.boss !== undefined ? D.bosses[sh.boss].n : (MODEL[sh.model] || D.ships[sh.cls]).n;
   function newShip(s, p = s.at, rnd = Math.random) {
@@ -211,7 +217,7 @@
   const sectionValue = (s, p = s.at) => {
     const sh = P(s, p).ship;
     return Math.max(30 * tapPower(s), 12 * scrapPerSec(s, p)) * 2 ** lv(s, 'scanner', p) * (1 + rl(s, 'c3')) * pb(p, 'section') * (1 + bonus(s, 'section'))
-      * (sh && sh.gold ? 5 : 1) * (sh && sh.boss !== undefined ? D.boss.secPay * (1 + 0.5 * rl(s, 'f5')) : 1);
+      * buff(s, 'sec') * (sh && sh.gold ? 5 : 1) * (sh && sh.boss !== undefined ? D.boss.secPay * (1 + 0.5 * rl(s, 'f5')) : 1);
   };
   const partsMult = (s, p = s.at) => (1 + 0.5 * rl(s, 'f2')) * (s.perks.cargo ? 2 : 1) * pb(p, 'parts') * (1 + s.galaxy) * (1 + 0.05 * roomAll(s, 'science')) * (1 + bonus(s, 'parts'));
   const relicMult = (s, p = s.at) => pb(p, 'relic') * (1 + bonus(s, 'relic'));
@@ -244,8 +250,9 @@
     s.credits += out.credits; s.credAll += out.credits; s.alloy += out.alloy; s.parts += out.parts; s.partsEver += out.parts;
     s.sectionsEver++; count(s, 'sec'); count(s, 'sec_' + sec.t);
     if (s.feat.interior && rnd() < D.relicCfg.secChance * (cls + 1) * relicMult(s, p) * (isBoss ? 3 : 1)) out.relic = rollRelic(s, rnd);
+    if (s.shipsEver >= D.crate.minShips && rnd() < (sec.t === 'cargo' ? D.crate.cargo : D.crate.chance)) out.crate = true;
     if (sh.secs.every(x => x.hp <= 0)) {
-      out.done = true; out.bonus = (MODEL[sh.model] && MODEL[sh.model].d ? D.uniquePay : 1) * v * sh.secs.length * (1 + rl(s, 'c4')) * (rs(s, 'f6') ? 2 : 1) * (cls ? 1 : 0.4) * (isBoss ? D.boss.donePay : 1);
+      out.done = true; out.bonus = (MODEL[sh.model] && MODEL[sh.model].d ? D.uniquePay : 1) * v * sh.secs.length * (1 + rl(s, 'c4')) * (rs(s, 'f6') ? 2 : 1) * (cls ? 1 : 0.4) * (isBoss ? D.boss.donePay : 1) * buff(s, 'done');
       gain(s, out.bonus, p);
       if (isBoss) {
         out.boss = D.bosses[sh.boss].n; count(s, 'bosses'); out.found = logCodex(s, 'boss.' + D.bosses[sh.boss].id);
@@ -261,6 +268,54 @@
     }
     return out;
   }
+
+  // open a salvage crate: one random reward, sized to how the game is going
+  function openCrate(s, now = Date.now(), rnd = Math.random) {
+    const inc = incomes(s), opts = [['credits', 35], ['lucky', 17]];
+    if (s.alloy > 0 || s.planets.some((_, p) => lv(s, 'foundry', p))) opts.push(['alloy', 20]);
+    if (s.partsEver > 0) opts.push(['parts', 20]);
+    if (s.feat.interior) opts.push(['relic', 8]);
+    let r = rnd() * opts.reduce((t, o) => t + o[1], 0), k = opts[0][0];
+    for (const [id, w] of opts) if ((r -= w) < 0) { k = id; break; }
+    count(s, 'crates');
+    if (k === 'credits') { const v = Math.max(50, 180 * inc.credits); s.credits += v; s.credAll += v; return { k, v }; }
+    if (k === 'alloy') { const v = Math.max(10, 240 * inc.alloy); s.alloy += v; return { k, v }; }
+    if (k === 'parts') { const v = Math.max(2, Math.round((2 + s.reached) * partsMult(s))); s.parts += v; s.partsEver += v; return { k, v }; }
+    if (k === 'relic') return { k, relic: rollRelic(s, rnd) };
+    s.buffs.push({ sec: 3, until: now + 30000, n: 'Lucky streak', t: 'sections pay x3' }); return { k, v: 30 };
+  }
+
+  // ---- space events and hazards ----
+  const between = ([a, b], rnd) => (a + rnd() * (b - a)) * 1000;
+  const eventOn = (s, id) => s.buffs.some(b => b.ev === id);
+  // once a second: start an event when its time comes (returns the event that started, if any)
+  function eventTick(s, now = Date.now(), rnd = Math.random) {
+    const C = D.events;
+    if (!s.eventAt) { s.eventAt = now + between(C.every, rnd); return null; }
+    if (now < s.eventAt || s.shipsEver < C.minShips || s.buffs.some(b => b.ev)) return null;
+    const ev = C.list[Math.floor(rnd() * C.list.length)];
+    s.buffs.push({ ev: ev.id, n: ev.n, t: ev.t, until: now + ev.time * 1000, mult: ev.mult, tap: ev.tap, hp: ev.hp, done: ev.done });
+    s.eventAt = now + ev.time * 1000 + between(C.every, rnd); count(s, 'events');
+    return ev;
+  }
+  const hazardHere = (s, p = s.at) => p >= D.hazard.from;
+  const hazardDmg = (s, p = s.at) => Math.min(D.hazard.dmgMax, D.hazard.dmg + D.hazard.dmgPer * (p - D.hazard.from)) * 0.75 ** rl(s, 's1');
+  // time for debris? (returns 'auto' when the station's turret will shoot it down by itself)
+  function hazardTick(s, now = Date.now(), rnd = Math.random) {
+    if (!hazardHere(s)) { s.hazAt = 0; return null; }
+    if (!s.hazAt) { s.hazAt = now + between(D.hazard.every, rnd); return null; }
+    if (now < s.hazAt) return null;
+    s.hazAt = now + between(D.hazard.every, rnd);
+    return rnd() < 0.25 * rl(s, 's2') ? 'auto' : 'debris';
+  }
+  // debris hit the station: drones slow down for a minute (a new hit refreshes the damage, it does not stack)
+  function debrisHit(s, now = Date.now()) {
+    const d = hazardDmg(s); s.buffs = s.buffs.filter(b => !b.dmg); count(s, 'hits');
+    s.buffs.push({ dmg: 1, mult: 1 - d, until: now + D.hazard.time * 1000, n: 'Debris damage', t: `drones x${(1 - d).toFixed(2)}` });
+    return d;
+  }
+  // scrap for a meteor or a piece of debris you tapped
+  const rockValue = (s, kind) => Math.max(10 * tapPower(s), 6 * scrapPerSec(s)) * (kind === 'debris' ? 2 ** rl(s, 's3') : 1);
 
   // ---- station modules ----
   function moduleCost(s, id, level, p = s.at) {
@@ -360,11 +415,11 @@
   [[1, 'First trade'], [25, 'Day trader'], [200, 'Market maker']].forEach(([c, n], i) =>
     ACH.push({ id: 'trd' + i, n, d: 'Make ' + c + ' market trade' + (c > 1 ? 's' : ''), t: s => cn(s, 'trades') >= c, icon: 'spr:graph' }));
 
-  const E = { D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
+  const E = { cn: (s, k) => s.cnt[k] || 0, D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
     deckOf, colOf, powered, roomLv, roomAll, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
-    shipClass, newShip, MODEL, shipName, logCodex, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut,
+    shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, deepCost, deepOpen,
     canTravel, travelNew, canWarp, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;

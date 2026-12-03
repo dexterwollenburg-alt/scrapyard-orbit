@@ -315,11 +315,12 @@ function drawCodex() {
   const times = id => `scrapped ${fmt(cx[id])} time${cx[id] > 1 ? 's' : ''}`;
   const reg = E.D.ships.flatMap(c => c.models), nReg = reg.filter(m => cx[m.id]).length, nUq = E.D.uniques.filter(u => cx[u.id]).length;
   let h = `<h3>Now scrapping</h3><div class="cx now">${sh ? iconImg(sh.boss !== undefined ? 'spr:skull' : 'ship:' + (sh.model || E.D.ships[sh.cls].id)) : ''}<div><b>${esc(cur || 'Nothing yet')}</b><small>${sh ? (sh.boss !== undefined ? 'Boss wreck' : E.D.ships[sh.cls].n + (E.MODEL[sh.model] && E.MODEL[sh.model].d ? ' · unique' : '') + (sh.gold ? ' · golden' : '')) : ''}</small></div></div>`;
-  h += `<p class="note">Every wreck is a ship type. Scrap one to log it here. Unique wrecks are rare, pay triple and have a story.</p>`;
+  h += `<p class="note">Every wreck is a ship type. Scrap one to log it here. Unique wrecks are rare, pay triple and have a story. Log every type in a group for a permanent bonus.</p>`;
+  const setHead = id => { const set = E.CODEX_SETS.find(c => c.id === id), have = E.setHave(S, set), done = have === set.ids.length; return `<p class="cxc ${done ? 'done' : ''}">${esc(set.n)} ${have}/${set.ids.length} <span>${done ? '✓ ' : 'Set bonus: '}${esc(set.d)}</span></p>`; };
   h += `<h3>Ship types ${nReg} / ${reg.length}</h3>`;
-  for (const c of E.D.ships) h += `<p class="cxc">${esc(c.n)}</p><div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div>';
-  h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3><div class="cxs">` + E.D.uniques.map(u => card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}`, cx[u.id])).join('') + '</div>';
-  h += `<h3>Boss wrecks</h3><div class="cxs">` + E.D.bosses.map(b => card('boss.' + b.id, 'spr:skull', b.n, times('boss.' + b.id), cx['boss.' + b.id])).join('') + '</div>';
+  for (const c of E.D.ships) h += setHead(c.id) + `<div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div>';
+  h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3>` + setHead('uniques') + `<div class="cxs">` + E.D.uniques.map(u => card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}`, cx[u.id])).join('') + '</div>';
+  h += `<h3>Boss wrecks</h3>` + setHead('bosses') + `<div class="cxs">` + E.D.bosses.map(b => card('boss.' + b.id, 'spr:skull', b.n, times('boss.' + b.id), cx['boss.' + b.id])).join('') + '</div>';
   return h;
 }
 function drawStats() {

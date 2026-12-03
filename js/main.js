@@ -1,7 +1,7 @@
 // Scrapyard Orbit - the game: loop, cutting ships, pods, buying, menus, and everything the buttons do.
 let S = Save.load() || E.fresh();
 let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', lab: 'research', fleet: 'map', trade: 'contracts', log: 'ach' };
-let dirty = true, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
+let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 
 // ---------- offline progress: every station kept working ----------
 (function away() {
@@ -83,10 +83,12 @@ function cutSection(i, x, y, tapped) {
   Scene.sectionFx(i, '+' + bits.join(' '), r.parts ? '#c58bff' : r.credits ? '#ffd34d' : r.alloy ? '#7fd8ff' : '#a6f06a');
   if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in the <b>Lab</b>.', 'spr:parts');
   if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
+  if (r.crate) { Scene.spawnCrate(i); if (!E.cn(S, 'crates') && !S.seen.crate) { S.seen.crate = 1; toast('A <b>salvage crate</b> fell out of the wreck! Tap it before it drifts away.', 'spr:crate', 5000); } }
   if (r.done) {
     Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d'); Sfx.play(r.boss ? 'bossGone' : 'ship');
     if (r.found && !r.found.d && !r.found.boss && S.classDone[E.D.ships[cls].id] === 1 && cls) toast(`First <b>${esc(E.D.ships[cls].n)}</b> scrapped: a <b>${esc(r.found.n)}</b>, logged in the Codex. Bigger ships pay more.`, 'ship:' + r.found.id, 5000);
     else if (r.found) toast(r.found.d ? `Unique wreck! <b>${esc(r.found.n)}</b>: ${esc(r.found.d)} (triple scrap, see the Codex)` : `New in the Codex: <b>${esc(r.found.n)}</b>`, r.found.boss ? 'spr:skull' : 'ship:' + r.found.id, r.found.d ? 7000 : 3800);
+    if (r.found) { const set = E.CODEX_SETS.find(c => c.ids.includes(r.found.id)); if (set && E.setDone(S, set)) { E.touch(S); Sfx.play('fanfare'); toast(`<b>Codex set complete: ${esc(set.n)}!</b> Permanent bonus: ${esc(set.d)}.`, 'spr:paper', 7000); } }
     if (r.boss) toast(`<b>${esc(r.boss)}</b> broken up! +${fmt(r.bonus)} scrap and ${fmt(r.parts)} rare parts.`, 'spr:skull');
     else {
       const C = E.D.ships[cls];
@@ -101,6 +103,28 @@ function cutterTarget() {
   const sh = E.P(S).ship; if (!sh) return -1;
   const p = Scene.picked(); if (sh.secs[p] && sh.secs[p].hp > 0) return p;
   return sh.secs.findIndex(x => x.hp > 0);
+}
+
+// ---------- salvage crates, meteors, debris ----------
+function openCrate() {
+  const r = E.openCrate(S); Sfx.play('chime'); dirty = true; E.touch(S);
+  if (r.k === 'relic') { relicToast(r.relic, 'In the crate'); return; }
+  const what = { credits: `+${fmt(r.v)} credits`, alloy: `+${fmt(r.v)} alloy`, parts: `+${fmt(r.v)} rare parts`, lucky: 'Lucky streak: ship sections pay <b>x3</b> for 30 seconds' }[r.k];
+  Scene.float(r.k === 'lucky' ? 'LUCKY!' : '+' + fmt(r.v), 80, 30, { credits: '#ffd34d', alloy: '#7fd8ff', parts: '#c58bff', lucky: '#a6f06a' }[r.k]);
+  toast(`Salvage crate: ${what}`, { credits: 'spr:credits', alloy: 'spr:alloy', parts: 'spr:parts', lucky: 'spr:crate' }[r.k]);
+}
+function onThing(kind, x, y) {
+  if (kind === 'crate') openCrate();
+  if (kind === 'meteor') meteorHit(x, y);
+  if (kind === 'debris') debrisShot(x, y);
+  if (kind === 'auto') debrisShot(x, y, true);
+}
+
+function meteorHit(x, y) { const v = E.rockValue(S, 'meteor'); E.gain(S, v); E.count(S, 'meteors'); Sfx.play('crack'); Scene.float('+' + fmt(v), x, y, '#ffb08a'); }
+function debrisShot(x, y, auto) { const v = E.rockValue(S, 'debris'); E.gain(S, v); E.count(S, 'debris'); Sfx.play(auto ? 'zap' : 'crack'); Scene.float('+' + fmt(v), x, y, '#a6f06a'); }
+function debrisHit() {
+  const d = E.debrisHit(S); Sfx.play('thud'); dirty = true;
+  toast(`Debris hit the station! Drones at ${Math.round((1 - d) * 100)}% for a minute.${E.rl(S, 's1') ? '' : ' Research <b>Shielding</b> in the Lab to soften it.'}`, 'spr:skull');
 }
 
 // ---------- pods ----------
@@ -125,6 +149,8 @@ Scene.init($('scene'), {
   onTap: (x, y, i) => cutSection(i, x, y, true),
   holdRate: () => { const l = E.rl(S, 'h1'); return l ? l + 1 : 0; }, // Grip Servos research: taps a second while held
   onPod: catchPod,
+  onThing,
+  onThingHit: kind => { if (kind === 'debris') debrisHit(); },
   onStation: () => { if (!S.feat.interior) { toast('Build a module on your station first. Then you can go inside.', 'mod:solar'); return; } goInside(); },
   onInside: h => {
     if (h === 'back') { goOutside(); return; }
@@ -233,7 +259,7 @@ function refresh() {
   $('rate').innerHTML = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
   $('buffs').hidden = Scene.inside();
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
-  $('buffs').innerHTML = (sh && sh.boss !== undefined && !Scene.inside() ? `<div class="buff boss">${esc(E.D.bosses[sh.boss].n)} leaves in ${Math.ceil((sh.until - Date.now()) / 1000)}s</div>` : '') + S.buffs.map(b => `<div class="buff">${esc(b.n)}: ${b.mult ? 'drones x' + b.mult : 'taps x' + b.tap} · ${Math.ceil((b.until - Date.now()) / 1000)}s</div>`).join('');
+  $('buffs').innerHTML = (sh && sh.boss !== undefined && !Scene.inside() ? `<div class="buff boss">${esc(E.D.bosses[sh.boss].n)} leaves in ${Math.ceil((sh.until - Date.now()) / 1000)}s</div>` : '') + S.buffs.map(b => `<div class="buff">${esc(b.n)}: ${b.t ? esc(b.t) : b.mult ? 'drones x' + b.mult : 'taps x' + b.tap} · ${Math.ceil((b.until - Date.now()) / 1000)}s</div>`).join('');
   const live = currentScreen()[3]; if (live) live();
   // dots: something to do in a menu
   const can = {
@@ -401,6 +427,7 @@ function loop(nowMs) {
     while (cutAcc >= 1) { cutAcc--; const i = cutterTarget(); if (i >= 0) { fired = i; cutSection(i); } ensureShip(); }
     if (fired >= 0 && fxAcc > 0.09) { fxAcc = 0; Scene.autoCutFx(fired); Sfx.play('cutter'); }
   }
+  if (E.eventOn(S, 'meteor') && !Scene.inside()) { meteorAcc += dt; if (meteorAcc > 0.9) { meteorAcc = Math.random() * 0.4; Scene.spawnMeteor(); } }
   podTimer += dt;
   if (podTimer > E.podGap(S) * (0.7 + Math.random() * 0.6) && !Scene.hasPod() && S.scrapEver > 50) { podTimer = 0; Scene.spawnPod(pickPod()); }
   Scene.frame(S, dt);
@@ -430,6 +457,15 @@ function systems(now) {
   const b = E.bossTick(S, now);
   if (b === 'spawn') { const sh = E.P(S).ship; toast(`<b>${esc(E.D.bosses[sh.boss].n)}</b> drifting past! You have ${E.D.boss.time} seconds to cut it apart.`, 'spr:skull'); Scene.resetShip(); }
   if (b === 'gone') { toast('The boss wreck drifted away.', 'spr:skull'); Scene.resetShip(); }
+  const ev = E.eventTick(S, now);
+  if (ev) { Sfx.play('fanfare'); toast(`<b>${esc(ev.n)}!</b> ${esc(ev.d)}`, { meteor: 'spr:scrap', flare: 'spr:star', convoy: 'ship:freight' }[ev.id], 6000); dirty = true; if (ev.id === 'convoy' && E.P(S).ship && E.P(S).ship.boss === undefined) { E.P(S).ship = null; Scene.resetShip(); ensureShip(); } }
+  if (!Scene.inside()) {
+    const hz = E.hazardTick(S, now);
+    if (hz) {
+      if (!S.seen.hazard) { S.seen.hazard = 1; toast('<b>Debris incoming!</b> Out here, wrecks break up and pieces fly at the station. Tap them before they hit.', 'spr:skull', 7000); }
+      Sfx.play('no'); Scene.spawnDebris(E.D.hazard.sec, hz === 'auto' ? 2 + Math.random() * 3 : 0);
+    }
+  }
 }
 requestAnimationFrame(loop);
 if (!S.tapsEver) setTimeout(() => toast('Tap the ship to cut it up for scrap!', 'spr:scrap'), 600);

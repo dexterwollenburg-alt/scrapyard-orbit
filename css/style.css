@@ -209,4 +209,6 @@ label.snd input { flex: 1; }
 .cx.no img { filter: brightness(0); opacity: .55; }
 .cx.no b { opacity: .5; }
 .cx.now { border-color: var(--orange); margin-bottom: 6px; }
-.cxc { margin: 8px 0 4px; font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: 1px; }
+.cxc { margin: 8px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #8a93a8; }
+.cxc span { text-transform: none; letter-spacing: 0; margin-left: 6px; color: #6b7387; }
+.cxc.done, .cxc.done span { color: var(--yellow); }

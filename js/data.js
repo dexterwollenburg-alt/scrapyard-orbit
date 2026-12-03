@@ -130,6 +130,28 @@
     { id: 'ark',   n: 'Colony Ark',     secs: ['engine', 'cargo', 'cargo', 'hull', 'reactor', 'cargo', 'bridge'] },
     { id: 'hulk',  n: 'Leviathan Hulk', secs: ['engine', 'reactor', 'hull', 'hull', 'reactor', 'turret', 'bridge'] },
   ];
+  // Codex sets: log every type in a group for a permanent bonus (key = a bonus from E.bonuses, v = +x)
+  const codexSets = [
+    { id: 'shuttle', key: 'tap', v: 0.1, d: 'Tap salvage +10%' },
+    { id: 'freight', key: 'credits', v: 0.1, d: 'Credits per scrap +10%' },
+    { id: 'cruiser', key: 'drones', v: 0.1, d: 'All drones +10%' },
+    { id: 'warship', key: 'section', v: 0.15, d: 'Ship sections pay +15%' },
+    { id: 'capital', key: 'parts', v: 0.15, d: 'Rare parts +15%' },
+    { id: 'carrier', key: 'pods', v: 0.15, d: 'Pods come 15% more often' },
+    { id: 'titan', key: 'drones', v: 0.25, d: 'All drones +25%' },
+    { id: 'uniques', key: 'relic', v: 0.25, d: 'Relic finds +25%' },
+    { id: 'bosses', key: 'tap', v: 0.25, d: 'Tap salvage +25%' },
+  ];
+  // salvage crates: now and then a section that breaks off leaves a crate behind (cargo sections more often)
+  const crate = { chance: 0.03, cargo: 0.08, minShips: 5, life: 12 };
+  // space events: every so often something happens for half a minute
+  const events = { every: [420, 780], minShips: 20, list: [
+    { id: 'meteor', n: 'Meteor shower', d: 'Rocks are streaking past. Tap them for scrap!', time: 30, t: 'tap the rocks' },
+    { id: 'flare', n: 'Solar flare', d: 'The sun flares: drones work at half speed, but every tap salvages x4.', time: 30, t: 'drones x0.5, taps x4', mult: 0.5, tap: 4 },
+    { id: 'convoy', n: 'Derelict convoy', d: 'A line of light wrecks drifts in: ships are half as tough and pay x2 when finished.', time: 45, t: 'ships half as tough, pay x2', hp: 0.5, done: 2 },
+  ] };
+  // hazard on the deeper planets: debris heads for the station. Tap it before it hits, or drones lose speed for a while.
+  const hazard = { from: 3, every: [55, 120], sec: 9, dmg: 0.25, dmgPer: 0.05, dmgMax: 0.6, time: 60 };
   const boss = { time: 75, gapMin: 540, gapMax: 900, secPay: 4, donePay: 3 };
 
   // Research: branches bought in order with rare parts. Most projects can be researched several times (max = levels).
@@ -149,6 +171,8 @@
       ['Veterans', 'Crew can reach 5 more levels per level.', 2], ['Academy', 'New recruits start 2 levels higher per level.', 3], ['Legends', 'Crew bonuses x1.5; +2 crew beds.', 1]]],
     ['e', 'Expeditions', [['Long-range Tanks', 'Expeditions 8% faster per level.', 5], ['Spare Hull', '+1 expedition ship per level.', 3], ['Deep Survey', 'Expedition loot +40% per level.', 5],
       ['Relic Hunters', 'Relics on expeditions 50% more likely per level.', 3], ['Warp Sails', 'Expeditions 15% faster per level.', 3], ['Armada', '+2 expedition ships; loot x2.', 1]]],
+    ['s', 'Shielding', [['Deflector Plating', 'Debris that hits a station does 25% less damage per level.', 3], ['Point Defense', 'A station turret shoots down 25% of incoming debris by itself per level.', 3],
+      ['Scrap Nets', 'Debris you shoot down pays x2 per level.', 3]]],
     ['h', 'Handling', [['Grip Servos', 'Hold your finger on the ship to keep cutting: 2 taps a second, +1 per level.', 6]]],
   ].flatMap(([p, br, list]) => list.map(([n, d, max], i) => ({ id: p + (i + 1), br, n, d, max, cost: rc[i] })));
   const researchGrow = 4;
@@ -295,6 +319,6 @@
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start };
+    relicSets, relics, relicCfg, features, start, codexSets, crate, events, hazard };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

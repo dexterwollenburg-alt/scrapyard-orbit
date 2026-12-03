@@ -150,11 +150,22 @@ function drawGuide() {
     'Relic Gallery rooms make every relic stronger. Relics stay with you when you warp.',
   ]) + D.relicSets.map(r => it('relic:' + r.id + '0', r.n, `${r.items.join(', ')} · ${esc({ drones: 'all drones', credits: 'credits per scrap', alloy: 'alloy', parts: 'rare parts', tap: 'tap salvage', exp: 'expedition loot' }[r.key])} +${pc(r.per)} each per level`)).join('')) +
 
+  sec('crates', 'spr:crate', 'Salvage crates', null, `<p>Now and then a section that breaks off leaves a glowing crate behind (cargo sections more often, after your first ${D.crate.minShips} ships). Tap it within ${D.crate.life} seconds. Inside is one of:</p>` + li([
+    'Credits worth about 3 minutes of selling.', 'Alloy worth about 4 minutes of melting (once you make alloy).', 'A handful of rare parts (once you have found some).',
+    'A relic (once the station interior is open).', '<b>Lucky streak:</b> ship sections pay x3 for 30 seconds.',
+  ])) +
+  sec('events', 'spr:star', 'Space events', null, `<p>Every ${Math.round(D.events.every[0] / 60)} to ${Math.round(D.events.every[1] / 60)} minutes (after your first ${D.events.minShips} ships) something happens for a short while. It shows top-left while it lasts.</p>` +
+    D.events.list.map(e => it('spr:star', e.n, `${esc(e.d)} Lasts ${e.time} seconds.`)).join('')) +
+  sec('hazards', 'spr:skull', 'Debris on the deeper planets', null, `<p>From <b>${D.planets[D.hazard.from].n}</b> on, wrecks break up and chunks fly at your station about every 1 to 2 minutes. Each has a blinking red light and a dotted line to the station. Tap it to shoot it down for scrap.</p>` + li([
+    `If it hits, drones at that station lose ${pc(D.hazard.dmg)} of their speed for ${D.hazard.time} seconds (more on deeper planets, up to ${pc(D.hazard.dmgMax)}). Another hit refreshes the damage; it does not stack.`,
+    'Research <b>Shielding</b> in the Lab: Deflector Plating softens hits, Point Defense shoots some down by itself, Scrap Nets make shot-down debris pay more.',
+  ])) +
   sec('codex', 'spr:paper', 'The Codex', null, li([
     `Every wreck is a ship type: ${E.D.ships.reduce((t, c) => t + c.models.length, 0)} kinds across the classes, each with its own paint. Log, Codex shows which you have scrapped and how often, and the ship you are cutting right now.`,
     `Unique wrecks (${E.D.uniques.length} of them) are rare one-off ships with their own names and stories. They show up about once in 40 ships after your first 10, pay triple scrap, and ones you have not found come first.`,
     'Finding ship types and unique wrecks earns achievements. The Codex is kept when you warp.',
-  ])) +
+    '<b>Codex sets:</b> log every type in a group for a permanent bonus. Each group in the Codex shows its count and reward:',
+  ]) + E.CODEX_SETS.map(c => it(c.id === 'uniques' ? 'spr:star' : c.id === 'bosses' ? 'spr:skull' : 'ship:' + c.id, c.n + ` (${E.setHave(S, c)}/${c.ids.length})`, esc(c.d) + (E.setDone(S, c) ? ' · <b>done</b>' : ''))).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
     `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
@@ -174,11 +185,11 @@ function drawGuide() {
     'The game saves by itself every few seconds in this browser. Use Copy save code (Log, Stats & save) to move your game to another device.',
   ])));
   const CH = [
-    ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, offline and saving', ['basics', 'ships', 'pods', 'offline']],
+    ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, crates, offline and saving', ['basics', 'ships', 'pods', 'crates', 'offline']],
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules and rooms', ['drones', 'ups', 'modules', 'inside']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
-    ['space', 'spr:rocket', 'Out in space', 'Planets, boss wrecks and expeditions', ['planets', 'boss', 'exps']],
+    ['space', 'spr:rocket', 'Out in space', 'Planets, events, debris, boss wrecks and expeditions', ['planets', 'events', 'hazards', 'boss', 'exps']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, daily goals and the market', ['contracts', 'daily', 'market']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];

@@ -445,8 +445,9 @@ const Scene = (() => {
     const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
     ctx.save(); ctx.translate(PAD, 0);
-    drawShip(S); drawStation(S); drawDrones(S); drawCutter(S); drawPod(); drawFx();
+    drawShip(S); drawStation(S); drawDrones(S); drawCutter(S); drawPod(); drawThings(fk); drawZaps(fk); drawFx();
     ctx.restore();
+    if (S.buffs.some(b => b.ev === 'flare')) { ctx.globalAlpha = 0.1 + 0.06 * Math.sin(t * 3); ctx.fillStyle = '#ff9a40'; ctx.fillRect(0, 0, CW, H); ctx.globalAlpha = 1; } // solar flare: the sky glows orange
   }
   // inside view and the zoom + fade between the two
   let mode = 'out', mt = 0, sel = null, buf, bctx, lastS;
@@ -498,6 +499,69 @@ const Scene = (() => {
     black(fadeIn ? e * 1.2 : Math.max(0, (q - .55) / .45));
   }
 
+
+  // ---- things you can tap that float through the picture: salvage crates, meteors (space event), debris (hazard) ----
+  // All in world coordinates; each is drawn through its own little map so the Ships size setting grows it about its centre.
+  const things = [], zaps = [];
+  const thingM = o => ({ ax: o.x, ay: o.y, bx: o.x, by: o.y, z: Z.ship });
+  function drawCrate(o) {
+    const X = Math.round(o.x) - 4, Y = Math.round(o.y + Math.sin(o.age * 2.5) * 1.5) - 4, pulse = 0.55 + 0.45 * Math.sin(o.age * 6);
+    for (let dy = -4; dy <= 11; dy++) for (let dx = -4; dx <= 12; dx++) { // dithered glow, like the pod's
+      const d = Math.hypot((dx - 4) / 8.5, (dy - 3.5) / 7.5); if (d >= 1) continue;
+      const k = pulse * (1 - d) * 1.5; if (k > BAYER[dy & 3][dx & 3]) px(ctx, k > 0.8 ? 'y' : 'o', X + dx, Y + dy);
+    }
+    px(ctx, 'k', X - 1, Y - 1, 11, 10); px(ctx, 'G', X, Y, 9, 8); px(ctx, 'w', X, Y, 9, 1); px(ctx, 'g', X, Y + 7, 9, 1);
+    for (let i = 0; i < 9; i++) px(ctx, (i + Math.floor(o.age * 3)) % 4 < 2 ? 'y' : 'k', X + i, Y + 3, 1, 2); // hazard stripe
+    px(ctx, 'g', X + 4, Y + 1, 1, 6); px(ctx, 'k', X - 1, Y - 1); px(ctx, 'k', X + 9, Y - 1); px(ctx, 'k', X - 1, Y + 8); px(ctx, 'k', X + 9, Y + 8);
+    if (blink(o.age, 1.5)) px(ctx, 'W', X + 1, Y + 1);
+  }
+  function drawMeteor(o) {
+    const X = Math.round(o.x), Y = Math.round(o.y), n = Math.hypot(o.vx, o.vy), ux = -o.vx / n, uy = -o.vy / n;
+    for (let i = 2; i < 12; i++) if (i < 5 || (i + Math.floor(o.age * 20)) % 2) px(ctx, i < 4 ? 'y' : i < 8 ? 'o' : 'R', X + Math.round(ux * i), Y + Math.round(uy * i));
+    px(ctx, 'k', X - 2, Y - 1, 5, 3); px(ctx, 'k', X - 1, Y - 2, 3, 5); px(ctx, 'n', X - 1, Y - 1, 3, 3); px(ctx, 'N', X - 1, Y - 1); px(ctx, 'f', X, Y);
+  }
+  function drawDebris(o) {
+    const X = Math.round(o.x), Y = Math.round(o.y), a = Math.floor(o.age * 4) % 2;
+    // a tumbling chunk of hull: two shapes swapped as it spins
+    const sh = a ? [[-3, -1, 6, 3], [-1, -3, 3, 7]] : [[-3, -2, 5, 4], [0, -3, 3, 6]];
+    sh.forEach(([x, y, w, h]) => px(ctx, 'k', X + x - 1, Y + y - 1, w + 2, h + 2));
+    sh.forEach(([x, y, w, h]) => { px(ctx, 'G', X + x, Y + y, w, h); px(ctx, 'g', X + x, Y + y + h - 1, w, 1); });
+    px(ctx, 'w', X - 2, Y - 2);
+    if (blink(o.age, 3)) { px(ctx, 'r', X, Y); px(ctx, 'r', X + 1, Y); }
+    // a dotted red warning line towards the station
+    if (o.tx !== undefined) for (let q = 0.15; q < 1; q += 0.08) { const x = o.x + (o.tx - o.x) * q, y = o.y + (o.ty - o.y) * q; if (blink(o.age + q * 3, 2)) px(ctx, 'R', x, y); }
+  }
+  function drawThings(fk) {
+    for (let i = things.length - 1; i >= 0; i--) {
+      const o = things[i]; o.age += fk / 60;
+      if (o.kind === 'debris') { // homes in on the station
+        const [hx, hy] = mapPt(staM, HX, HY); o.tx = hx; o.ty = hy;
+        if (o.doom && o.age > o.doom) { // Point Defense: the station's turret shoots it down
+          zaps.push({ x0: hx, y0: hy - 14 * Z.station, x1: o.x, y1: o.y, life: 0.18 }); things.splice(i, 1); burst(o.x, o.y, 16, ['c', 'W', 'G'], 1.5, ID); cb.onThing && cb.onThing('auto', o.x, o.y); continue;
+        }
+        const dx = hx - o.x, dy = hy - o.y, d = Math.hypot(dx, dy);
+        if (d < 6) { things.splice(i, 1); burst(o.x, o.y, 26, ['o', 'r', 'G', 'y'], 1.8, ID); shake = .35; cb.onThingHit && cb.onThingHit('debris'); continue; }
+        o.x += dx / d * o.sp * fk / 60; o.y += dy / d * o.sp * fk / 60;
+      } else {
+        if (o.kind === 'crate') { const k = Math.min(1, 2.5 * fk / 60); o.vy += (3 - o.vy) * k; o.vx *= 1 - k * 0.5; } // pops out below the wreck, then drifts
+        o.x += o.vx * fk / 60; o.y += o.vy * fk / 60;
+      }
+      if (o.age > o.life || o.y > viewB() + 12 || o.x < viewL() - 20 || o.x > viewR() + 20) { things.splice(i, 1); continue; }
+      if (o.kind === 'crate' && o.life - o.age < 3 && blink(o.age, 6)) continue; // blinks before it drifts off
+      mapped(thingM(o), () => (o.kind === 'crate' ? drawCrate : o.kind === 'meteor' ? drawMeteor : drawDebris)(o));
+    }
+  }
+  function drawZaps(fk) {
+    for (let i = zaps.length - 1; i >= 0; i--) {
+      const z = zaps[i]; z.life -= fk / 60; if (z.life <= 0) { zaps.splice(i, 1); continue; }
+      const n = Math.ceil(Math.hypot(z.x1 - z.x0, z.y1 - z.y0)); for (let k = 0; k <= n; k += 1) px(ctx, k % 3 ? 'c' : 'W', z.x0 + (z.x1 - z.x0) * k / n, z.y0 + (z.y1 - z.y0) * k / n);
+    }
+  }
+  function thingAt(x, y) {
+    for (let i = things.length - 1; i >= 0; i--) { const o = things[i], r = (o.kind === 'crate' ? 9 : 8) * Math.max(1, Z.ship); if (Math.abs(x - o.x) < r && Math.abs(y - o.y) < r) return i; }
+    return -1;
+  }
+
   // ---- events from the game ----
   function burst(x, y, n, cols, spd = 1.2, m = shipM) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = Math.random() * spd; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 20 + Math.random() * 25, c: cols[i % cols.length], m }); } }
   function explodeSection(i, strength = 1) {
@@ -520,6 +584,8 @@ const Scene = (() => {
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
         if (mode !== 'out') { if (mode === 'in' && lastS) { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } return; }
+        const ti = thingAt(x, y);
+        if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
         if (pod && Math.abs(qx - (pod.x + 7)) < 15 && Math.abs(qy - (pod.cy + 5)) < 13) { burst(pod.x + 7, pod.cy + 5, 30, ['y', 'o', 'W'], 1.6, podM); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
         const [sx, sy] = unmap(shipM, x, y), [hx, hy] = unmap(staM, x, y);
@@ -575,6 +641,14 @@ const Scene = (() => {
     spawnPod(kind) { pod = { x: CX0 - PAD - 16, y: CY0 + 4 + Math.random() * 10, vx: 10 + Math.random() * 4, kind }; },
     hasPod: () => !!pod,
     clearPod() { pod = null; },
+    // a crate pops out of a section that broke off (it drifts slowly and waits about 12 seconds)
+    spawnCrate(i) { const [sx, sy] = secCenter(i), [x, y] = mapPt(shipM, sx, sy); things.push({ kind: 'crate', x, y, vx: (Math.random() - .5) * 14, vy: 30, age: 0, life: 12 }); },
+    // meteor shower: a rock streaks down across the picture
+    spawnMeteor() { const L = viewL(), R = viewR(), x = L + Math.random() * (R - L + 40), sp = 34 + Math.random() * 18, a = Math.PI * (0.62 + Math.random() * 0.1); things.push({ kind: 'meteor', x, y: CY0 - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 12 }); },
+    // hazard: a chunk of debris comes in from a side and heads for the station; tap it before it hits
+    spawnDebris(sec = 9, doom = 0) { const left = Math.random() < .5, x = left ? viewL() - 4 : viewR() + 4, y = CY0 + 10 + Math.random() * 40, [hx, hy] = mapPt(staM, HX, HY); things.push({ kind: 'debris', x, y, sp: Math.hypot(hx - x, hy - y) / sec, age: 0, life: 60, doom }); },
+    thingCount: kind => things.filter(o => !kind || o.kind === kind).length,
+    clearThings() { things.length = 0; },
     float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80, m: false }); },
     secCenter,
     // little pictures for the lists
