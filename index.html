@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070816">
+<title>Scrapyard Orbit</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="res" id="rScrap"><img class="ico" data-icon="spr:scrap" alt=""><b>0</b><small>kept scrap</small></div>
+    <div class="res" id="rCred"><img class="ico" data-icon="spr:credits" alt=""><b>0</b><small>credits</small></div>
+    <div class="res" id="rAlloy" hidden><img class="ico" data-icon="spr:alloy" alt=""><b>0</b><small>alloy</small></div>
+  </header>
+
+  <section id="stage">
+    <canvas id="scene" aria-label="Your salvage station. Tap the wreck to salvage it."></canvas>
+    <div id="rate"></div>
+    <div id="buffs"></div>
+  </section>
+
+  <section id="sell">
+    <label for="share"><span>Sell <b id="shareTxt">50%</b> of scrap</span><span id="sellTxt"></span></label>
+    <input id="share" type="range" min="0" max="100" step="5" value="50">
+  </section>
+
+  <main id="panel">
+    <div class="tab" id="t-drones"><div class="bulk" id="bulk"><button data-n="1" class="on">x1</button><button data-n="10">x10</button><button data-n="100">x100</button><button data-n="max">Max</button></div><div id="drones"></div></div>
+    <div class="tab" id="t-ups" hidden><div id="ups"></div></div>
+    <div class="tab" id="t-station" hidden><div id="mods"></div></div>
+    <div class="tab" id="t-jump" hidden><div id="jump"></div></div>
+    <div class="tab" id="t-log" hidden><div id="log"></div></div>
+  </main>
+
+  <nav id="tabs">
+    <button data-t="drones" class="on"><img class="ico" data-icon="spr:drone" alt=""><span>Drones</span></button>
+    <button data-t="ups"><img class="ico" data-icon="spr:torch" alt=""><span>Upgrades</span><i class="dot" hidden></i></button>
+    <button data-t="station"><img class="ico" data-icon="mod:solar" alt=""><span>Station</span><i class="dot" hidden></i></button>
+    <button data-t="jump" hidden><img class="ico" data-icon="spr:chart" alt=""><span>Jump</span><i class="dot" hidden></i></button>
+    <button data-t="log"><img class="ico" data-icon="spr:medal" alt=""><span>Log</span></button>
+  </nav>
+</div>
+<div id="toasts"></div>
+<div id="modal" hidden><div class="box"><div id="mBody"></div><button id="mOk">OK</button></div></div>
+
+<script src="js/data.js"></script>
+<script src="js/econ.js"></script>
+<script src="js/art.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/save.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
