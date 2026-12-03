@@ -315,6 +315,8 @@ function drawStats() {
     <div class="bulk"><button data-snd-on="1" class="${Sfx.on ? 'on' : ''}">${Sfx.on ? 'Sound on' : 'Sound off'}</button></div>
     <label class="snd">Effects <input type="range" min="0" max="100" value="${Math.round(Sfx.vol * 100)}" data-snd="vol"></label>
     <label class="snd">Ambience <input type="range" min="0" max="100" value="${Math.round(Sfx.amb * 100)}" data-snd="amb"></label>
+    <h3>Accessibility</h3><p class="note">Hold to tap: keep your finger (or the mouse button) on a ship section and it keeps tapping, once every half second.</p>
+    <div class="bulk"><button data-hold-tap="1" class="${Access.holdTap ? 'on' : ''}">${Access.holdTap ? 'Hold to tap: on' : 'Hold to tap: off'}</button></div>
     <h3>View size</h3><p class="note">How big the ships, station and pods look. Bigger is easier to tap with a thumb; inside the station always shows every deck.</p>
     <div class="bulk">${[1, 1.25, 1.5, 1.75].map(z => `<button data-zoom="${z}" class="${(S.zoom || 1) === z ? 'on' : ''}">${z * 100}%</button>`).join('')}</div>
     <h3>Developer</h3><p class="note">Version: build <b id="buildTxt">${BUILD.build || '?'}</b>${BUILD.date ? ` (${esc(BUILD.date)})` : ''}. The button saves your game, asks GitHub for the newest version, and reloads into it if there is one.</p>

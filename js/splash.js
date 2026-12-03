@@ -8,6 +8,8 @@
   const cv = root.querySelector('#splashArt'), ctx = cv.getContext('2d'), studio = root.querySelector('#studio'), tilt = studio.querySelector('.tilt'),
     w1 = studio.querySelector('.w1'), w2 = studio.querySelector('.w2'), w3 = studio.querySelector('.w3'), boltCv = studio.querySelector('#bolt'), flash = studio.querySelector('.flash');
   let phase = 0, t0 = performance.now(), raf = 0, finished = false;
+  // each sound cue plays once per card
+  const cued = new Set(), cue = (id, on, name = id) => { if (on && !cued.has(phase + id)) { cued.add(phase + id); Sfx.play(name); } };
 
   // ---------- part 1: made with Claude ----------
   const W = 160, H = 200, NAME = 'CLAUDE', SC = 4;
@@ -53,6 +55,8 @@
       ctx.fillStyle = '#3a1a10'; ctx.fillRect(c.x + 1, c.y + 1, SC, SC); // a dark edge so it reads on black
       ctx.fillStyle = heat[k]; ctx.fillRect(c.x, c.y, SC, SC);
     }
+    cue('in', s > 0.05, 'swoosh'); if (s >= SWEEP0 && s < SWEEP1) Sfx.play('weld'); cue('out', s > SWEEP1, 'whooshOut');
+    cue('made', s > 2.15, 'blip'); cue('shine', s > 2.5);
     // a shine sweeps across once the name is finished
     if (s > 2.5 && s < 3.1) {
       const sx = NX - 10 + (nameW + 20) * ((s - 2.5) / 0.6);
@@ -230,6 +234,8 @@
       if (d > 110.8) c = '#f08a24';
       ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1);
     }
+    cue('rum', true, 'rumble'); cue('scr', s > 0.1, 'swoosh'); for (let k = 0; k < 5; k++) cue('o' + k, s > 0.65 + k * 0.08, 'thud');
+    cue('ring', s > 0.5, 'chime'); cue('fan', s > 1.05, 'fanfare'); cue('sub', s > 1.1, 'blip'); cue('shine', s > 1.3);
     ctx.save(); ctx.translate(OX, OY - Math.min(OY, 14));
     // the orbit ring around ORBIT: back half, the words, then the front half and the little drone on it
     const cx = 80, cy = 104, rx = 74, ry = 15, tilt = -0.1, ringOn = Math.min(1, Math.max(0, (s - 0.5) / 0.6));
@@ -262,15 +268,23 @@
     if (finished) return; finished = true; cancelAnimationFrame(raf);
     root.classList.add('out'); setTimeout(() => root.remove(), 600);
   }
+  // phones only allow sound after a touch, so with sound on the cards wait for one tap first
+  function drawStart(s) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, FW, FH);
+    for (const st of stars) { ctx.fillStyle = st.b && Math.sin(s * 2 + st.x) > 0.6 ? '#c9d1e0' : st.b ? '#8a93a8' : '#3b4252'; ctx.fillRect(st.x, st.y, 1, 1); }
+    if (Math.floor(s * 1.6) % 2 === 0) { const t = 'TAP TO START'; drawText(ctx, t, Math.round((FW - textWidth(t)) / 2), Math.round(FH / 2) - 2, '#c9d1e0', null); }
+  }
   function frame(now) {
     const s = (now - t0) / 1000;
+    if (phase === -1) drawStart(s);
     if (phase === 0) drawClaude(s);
     if (phase === 1) drawStudio(s);
     if (phase === 2) drawTitle(s);
-    if (s > LEN[phase]) next();
+    if (phase >= 0 && s > LEN[phase]) next();
     if (!finished) raf = requestAnimationFrame(frame);
   }
-  root.addEventListener('pointerdown', e => { e.preventDefault(); next(); });
+  root.addEventListener('pointerdown', e => { e.preventDefault(); Sfx.unlock(); if (phase === -1) Sfx.play('blip'); next(); });
+  if (Sfx.on) phase = -1;
   window.addEventListener('resize', () => { fitArt(); if (phase === 1) fitStudio(); });
   fitArt();
   // wait for the studio font so the card never shows in the wrong letters

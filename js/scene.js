@@ -358,13 +358,29 @@ const Scene = (() => {
     W, H,
     init(canvas, callbacks) {
       cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d'); cb = callbacks; makeStars(); applyView(false);
+      // screen point to world point
+      const toWorld = e => { const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height; return [viewIn ? fx * CW - PAD : CX0 + fx * VW - PAD, viewIn ? fy * H : CY0 + fy * VH]; };
+      // hold to tap (an accessibility option): keep a finger on the ship and it taps again every half second
+      let hold = null;
+      const stopHold = () => { if (hold) { clearInterval(hold.timer); hold = null; } };
+      cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open the phone's menu
+      cv.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id) hold.e = e; });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
-        const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-        const x = viewIn ? fx * CW - PAD : CX0 + fx * VW - PAD, y = viewIn ? fy * H : CY0 + fy * VH;
+        const [x, y] = toWorld(e);
         if (mode !== 'out') { if (mode === 'in' && lastS) { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } return; }
         if (pod && Math.abs(x - (pod.x + 7)) < 15 && Math.abs(y - (pod.cy + 5)) < 13) { burst(pod.x + 7, pod.cy + 5, 30, ['y', 'o', 'W'], 1.6); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
         const i = sectionAt(x, y);
-        if (i >= 0) cb.onTap(x, y, i);
+        if (i >= 0) {
+          cb.onTap(x, y, i);
+          if (cb.holdTap && cb.holdTap()) {
+            stopHold(); try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+            hold = { id: e.pointerId, e, timer: setInterval(() => {
+              if (mode !== 'out') return stopHold();
+              const [hx, hy] = toWorld(hold.e), j = sectionAt(hx, hy); if (j >= 0) cb.onTap(hx, hy, j);
+            }, 500) };
+          }
+        }
         else if (Math.abs(x - HX) < 14 && Math.abs(y - HY) < 18) cb.onStation();
       });
     },

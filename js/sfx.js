@@ -76,14 +76,20 @@ const Sfx = (() => {
     stamp: () => { tone('triangle', 160 + R() * 30, 60, 0.09, 0.14); noise(0.05, 0.1, 'bandpass', 2400, 1200, 0, 2); },
     swoosh: () => noise(0.25, 0.14, 'bandpass', 800, 3500, 0, 2, fxBus, 0.08),
     crackle: () => { for (let i = 0; i < 4; i++) noise(0.025, 0.12, 'highpass', 4000 + R() * 3000, 4000, i * 0.03 + R() * 0.02, 1); },
+    shine: () => { notes('sine', [N(96), N(100), N(103)], 0.05, 0.4, 0.05); tone('triangle', N(108), N(108), 0.5, 0.025, 0.15); },
+    blip: () => notes('square', [N(88), N(91)], 0.05, 0.05, 0.04),
+    thud: () => { tone('triangle', 130 + R() * 20, 45, 0.16, 0.22); noise(0.08, 0.14, 'lowpass', 1800, 300, 0, 1); },
+    rumble: () => { tone('sine', 45, 32, 1.6, 0.22, 0, fxBus, 0.4); noise(1.6, 0.1, 'lowpass', 300, 90, 0, 1, fxBus, 0.5); },
+    chime: () => { tone('sine', N(72), N(84), 0.8, 0.06, 0, fxBus, 0.2); tone('triangle', N(79), N(91), 0.8, 0.03, 0.1, fxBus, 0.2); },
+    fanfare: () => { notes('square', [N(67), N(72), N(76)], 0.1, 0.16, 0.06); notes('triangle', [N(48), N(55)], 0.15, 0.9, 0.12, 0.3); tone('square', N(79), N(79), 0.9, 0.06, 0.3); tone('square', N(84), N(84), 0.9, 0.04, 0.3); },
     weld: () => { noise(0.07, 0.07, 'highpass', 5000, 3000, 0, 1); tone('square', 1500 + R() * 800, 900, 0.03, 0.02); },
   };
   // the same sound will not stack up faster than this (seconds)
-  const GAP = { tap: 0.04, drone: 0.05, cutter: 0.1, crack: 0.06, toast: 0.3, click: 0.03, buy: 0.05, stamp: 0.03, crackle: 0.04, weld: 0.05 };
+  const GAP = { thud: 0.05, tap: 0.04, drone: 0.05, cutter: 0.1, crack: 0.06, toast: 0.3, click: 0.03, buy: 0.05, stamp: 0.03, crackle: 0.04, weld: 0.05 };
   const lastAt = {}; let bigAt = -9;
-  const BIG = new Set(['ach', 'ship', 'bossGone', 'boss', 'pod', 'build', 'warp', 'zap']);
+  const BIG = new Set(['ach', 'ship', 'bossGone', 'boss', 'pod', 'build', 'warp', 'zap', 'fanfare']);
   function play(name) {
-    if (!ac || !pref.on || ac.state !== 'running' || !FX[name]) return;
+    if (!ac || !pref.on || ac.state === 'closed' || !FX[name]) return;
     const t = now();
     if (t - (lastAt[name] ?? -9) < (GAP[name] || 0)) return;
     if (name === 'toast' && t - bigAt < 0.5) return; // a toast that rides on a bigger sound stays quiet

@@ -22,12 +22,32 @@ let dirty = true, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 })();
 
 // ---------- toasts and modal ----------
+// one message at a time along the bottom of the picture; others wait in line. The same message is never
+// queued twice, nor shown again within a few seconds. Tap a message to dismiss it.
+const toastQ = [], toastSeen = new Map(); let toastCur = null;
 function toast(html, ico, ms = 3800) {
-  Sfx.play('toast');
-  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = (ico ? iconImg(ico) : '') + `<span>${html}</span>`;
-  $('toasts').appendChild(el); setTimeout(() => el.remove(), ms);
-  while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
+  const now = Date.now();
+  if ((toastCur && toastCur.html === html) || toastQ.some(t => t.html === html) || now - (toastSeen.get(html) || 0) < 6000) return;
+  toastQ.push({ html, ico, ms });
+  if (!toastCur) nextToast(); else toastCount();
 }
+function toastCount() { if (toastCur) toastCur.el.querySelector('.more').textContent = toastQ.length ? '+' + toastQ.length : ''; }
+function nextToast() {
+  toastCur = null; const t = toastQ.shift(); if (!t) return;
+  Sfx.play('toast');
+  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = (t.ico ? iconImg(t.ico) : '') + `<span>${t.html}</span><b class="more"></b>`;
+  $('toasts').appendChild(el); toastCur = { ...t, el };
+  const stay = toastQ.length ? Math.min(t.ms, 2600) : t.ms; // a line of messages moves along a bit faster
+  toastCur.timer = setTimeout(() => dropToast(el), stay);
+  toastCount();
+}
+function dropToast(el) {
+  if (!toastCur || toastCur.el !== el) return;
+  clearTimeout(toastCur.timer); toastSeen.set(toastCur.html, Date.now());
+  el.classList.add('gone'); setTimeout(() => el.remove(), 350);
+  nextToast();
+}
+$('toasts').addEventListener('pointerdown', e => { const el = e.target.closest('.toast'); if (el) { e.preventDefault(); dropToast(el); } });
 function modal(html, okTxt = 'OK', onOk = null, cancel = null) {
   $('mBody').innerHTML = html; $('mOk').textContent = okTxt; $('modal').hidden = false;
   const old = $('mNo'); if (old) old.remove();
@@ -99,8 +119,11 @@ function pickPod() {
   return E.D.derelicts.find(d => (r -= d.w) < 0).id;
 }
 
+// accessibility settings, kept on this device (not in the save)
+const Access = (() => { let p = { holdTap: true }; try { Object.assign(p, JSON.parse(localStorage.getItem('scrapyardOrbit.access') || '{}')); } catch (_) { } return { get holdTap() { return p.holdTap; }, set(k, v) { p[k] = v; try { localStorage.setItem('scrapyardOrbit.access', JSON.stringify(p)); } catch (_) { } } }; })();
 Scene.init($('scene'), {
   onTap: (x, y, i) => cutSection(i, x, y, true),
+  holdTap: () => Access.holdTap,
   onPod: catchPod,
   onStation: () => { if (!S.feat.interior) { toast('Build a module on your station first. Then you can go inside.', 'mod:solar'); return; } goInside(); },
   onInside: h => {
@@ -252,6 +275,7 @@ $('view').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset, now = Date.now();
   if (d.gch !== undefined) { guideChap = d.gch || null; if (guideChap) { const first = { start: 'basics', grow: 'drones', people: 'crew', lab: 'lab', space: 'planets', trade: 'contracts', long: 'ach' }[guideChap]; guideOpen.add(first); } dirty = true; structKey = ''; $('panel').scrollTop = 0; }
+  else if (d.holdTap !== undefined) { Access.set('holdTap', !Access.holdTap); dirty = true; structKey = ''; }
   else if (d.sndOn !== undefined) { Sfx.set('on', !Sfx.on); Sfx.unlock(); dirty = true; structKey = ''; }
   else if (d.n) { bulk = d.n; dirty = true; }
   else if (d.h) buyHelper(d.h);
