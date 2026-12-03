@@ -1,45 +1,44 @@
-// Scrapyard Orbit - the game: loop, cutting ships, pods, buying, and the lists under the scene.
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
-function fmt(n) {
-  if (!isFinite(n)) return '∞';
-  if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toString();
-  const e = Math.min(SUF.length - 1, Math.floor(Math.log10(n) / 3)), v = n / 1000 ** e;
-  return e >= SUF.length - 1 && v >= 1000 ? n.toExponential(2) : (v < 100 ? v.toFixed(v < 10 ? 2 : 1) : Math.floor(v)) + SUF[e];
-}
-const RES = { scrap: 'scrap', credits: 'credits', alloy: 'alloy', parts: 'parts' };
-const costHtml = cost => Object.entries(cost).map(([r, v]) => `<span class="${E.wallet(S, r) >= v ? '' : 'no'}">${fmt(v)} ${RES[r]}</span>`).join(' + ');
-const planetName = (p = S.at) => E.D.planets[p].n;
-
+// Scrapyard Orbit - the game: loop, cutting ships, pods, buying, menus, and everything the buttons do.
 let S = Save.load() || E.fresh();
-let bulk = '1', tab = 'drones', dirty = true, podTimer = 0, autoAcc = 0, cutAcc = 0;
+let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', lab: 'research', fleet: 'map', trade: 'contracts', log: 'ach' };
+let dirty = true, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 
 // ---------- offline progress: every station kept working ----------
 (function away() {
   const sec = (Date.now() - S.last) / 1000;
-  if (sec < 60 || !E.totalPerSec(S)) return;
-  const cap = (S.perks.offline ? 12 : E.D.start.offlineHours) * 3600, rate = S.perks.offline ? 1 : E.D.start.offlineRate;
+  if (sec < 60) return;
+  const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomAll(S, 'storage');
+  const cap = hours * 3600, rate = S.perks.offline ? 1 : E.D.start.offlineRate;
   const used = Math.min(sec, cap), before = { scrap: S.planets.reduce((t, p) => t + p.scrap, 0), credits: S.credits, alloy: S.alloy };
   S.buffs = [];
-  S.planets.forEach((_, p) => E.gain(S, E.scrapPerSec(S, p) * used * rate, p));
+  if (E.totalPerSec(S)) S.planets.forEach((_, p) => E.gain(S, E.scrapPerSec(S, p) * used * rate, p));
+  const ups = E.crewTick(S, sec);
   const kept = S.planets.reduce((t, p) => t + p.scrap, 0) - before.scrap;
-  const h = Math.floor(used / 3600), m = Math.floor(used / 60) % 60;
+  const h = Math.floor(used / 3600), m = Math.floor(used / 60) % 60, home = S.exps.filter(e => Date.now() >= e.end).length;
+  if (!kept && !ups.length && !home) return;
   setTimeout(() => modal(`<h2>Welcome back</h2><p>Your drones kept working for ${h ? h + 'h ' : ''}${m}m${rate < 1 ? ' at half speed' : ''}${S.planets.length > 1 ? ` at all ${S.planets.length} stations` : ''}.</p>
-    <p>${iconImg('spr:scrap')} +${fmt(kept)} kept scrap<br>${iconImg('spr:credits')} +${fmt(S.credits - before.credits)} credits${S.alloy > before.alloy ? `<br>${iconImg('spr:alloy')} +${fmt(S.alloy - before.alloy)} alloy` : ''}</p>`), 300);
+    <p>${iconImg('spr:scrap')} +${fmt(kept)} kept scrap<br>${iconImg('spr:credits')} +${fmt(S.credits - before.credits)} credits${S.alloy > before.alloy ? `<br>${iconImg('spr:alloy')} +${fmt(S.alloy - before.alloy)} alloy` : ''}
+    ${ups.length ? `<br>${iconImg('spr:person')} your crew gained ${ups.length} level${ups.length > 1 ? 's' : ''}` : ''}${home ? `<br>${iconImg('spr:rocket')} ${home} expedition${home > 1 ? 's are' : ' is'} home` : ''}</p>`), 300);
 })();
 
 // ---------- toasts and modal ----------
-function toast(html, ico) {
+function toast(html, ico, ms = 3800) {
   const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = (ico ? iconImg(ico) : '') + `<span>${html}</span>`;
-  $('toasts').appendChild(el); setTimeout(() => el.remove(), 3600);
+  $('toasts').appendChild(el); setTimeout(() => el.remove(), ms);
   while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
 }
-function modal(html, ok = 'OK', onOk = null, cancel = null) {
-  $('mBody').innerHTML = html; $('mOk').textContent = ok; $('modal').hidden = false;
+function modal(html, okTxt = 'OK', onOk = null, cancel = null) {
+  $('mBody').innerHTML = html; $('mOk').textContent = okTxt; $('modal').hidden = false;
   const old = $('mNo'); if (old) old.remove();
-  if (cancel) { const b = document.createElement('button'); b.id = 'mNo'; b.className = 'btn2'; b.textContent = cancel; b.style.cssText = 'width:100%;margin-top:8px;padding:8px;background:none;border:2px solid #3b4252'; b.onclick = () => { $('modal').hidden = true; }; $('mOk').after(b); }
+  if (cancel) { const b = document.createElement('button'); b.id = 'mNo'; b.className = 'btn2'; b.textContent = cancel; b.onclick = () => { $('modal').hidden = true; }; $('mOk').after(b); }
   $('mOk').onclick = () => { $('modal').hidden = true; onOk && onOk(); };
+}
+const relicName = r => E.RL[r.id].n;
+function relicToast(r, from) {
+  if (!r) return;
+  if (r.maxed) toast(`${esc(from)}: ${esc(relicName(r))} again, but it is maxed. +${r.parts} rare parts instead.`, 'relic:' + r.id);
+  else toast(`${esc(from)}: relic <b>${esc(relicName(r))}</b>${r.level > 1 ? ' is now level ' + r.level : ' found!'}`, 'relic:' + r.id);
+  dirty = true;
 }
 
 // ---------- the ship ----------
@@ -48,7 +47,7 @@ function cutSection(i, x, y, tapped) {
   const sh = E.P(S).ship; if (!sh || !sh.secs[i] || sh.secs[i].hp <= 0) return;
   if (tapped) {
     const amt = E.tapPower(S);
-    E.gain(S, amt); S.tapsEver++;
+    E.gain(S, amt); S.tapsEver++; E.count(S, 'taps');
     if (x !== undefined) Scene.tapFx(x, y, fmt(amt));
     Scene.pick(i);
   }
@@ -58,30 +57,39 @@ function cutSection(i, x, y, tapped) {
   if (r.scrap) bits.push(fmt(r.scrap));
   if (r.credits) bits.push(fmt(r.credits) + ' CR');
   if (r.alloy) bits.push(fmt(r.alloy) + ' AL');
-  if (r.parts) bits.push(r.parts + ' PARTS');
+  if (r.parts) bits.push(fmt(r.parts) + ' PARTS');
   Scene.sectionFx(i, '+' + bits.join(' '), r.parts ? '#c58bff' : r.credits ? '#ffd34d' : r.alloy ? '#7fd8ff' : '#a6f06a');
-  if (r.parts && S.partsEver === r.parts) toast(`Rare parts! Spend them on research in the <b>Lab</b>.`, 'spr:parts');
+  if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in the <b>Lab</b>.', 'spr:parts');
+  if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
   if (r.done) {
-    Scene.shipDoneFx('+' + fmt(r.bonus));
-    const C = E.D.ships[cls];
-    if (S.classDone[C.id] === 1 && cls) toast(`First <b>${esc(C.n)}</b> scrapped! Bigger ships pay more.`, 'ship:' + C.id);
-    else if (S.shipsEver === 1) toast('Ship scrapped! Bonus scrap. Another one is drifting in.', 'spr:scrap');
+    Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d');
+    if (r.boss) toast(`<b>${esc(r.boss)}</b> broken up! +${fmt(r.bonus)} scrap and ${fmt(r.parts)} rare parts.`, 'spr:skull');
+    else {
+      const C = E.D.ships[cls];
+      if (S.classDone[C.id] === 1 && cls) toast(`First <b>${esc(C.n)}</b> scrapped! Bigger ships pay more.`, 'ship:' + C.id);
+      else if (S.shipsEver === 1) toast('Ship scrapped! Bonus scrap. Another one is drifting in.', 'spr:scrap');
+    }
     ensureShip(); dirty = true;
   }
 }
-function randomLiveSection() {
+// the cutter drone works on the section you last tapped, or the first one still there
+function cutterTarget() {
   const sh = E.P(S).ship; if (!sh) return -1;
-  const live = sh.secs.map((s, i) => (s.hp > 0 ? i : -1)).filter(i => i >= 0);
-  const p = Scene.picked(); if (live.includes(p)) return p;
-  return live.length ? live[Math.floor(Math.random() * live.length)] : -1;
+  const p = Scene.picked(); if (sh.secs[p] && sh.secs[p].hp > 0) return p;
+  return sh.secs.findIndex(x => x.hp > 0);
 }
 
 // ---------- pods ----------
 function catchPod(kind) {
   const d = E.D.derelicts.find(x => x.id === kind), pay = E.podPay(S), now = Date.now();
-  S.pods++;
-  if (kind === 'cargo') { const c = Math.max(25, 60 * E.flows(S).credits) * pay; S.credits += c; S.credAll += c; Scene.float('+' + fmt(c), 80, 30, '#ffd34d'); toast(`${d.n}: +${fmt(c)} credits`, 'spr:pod'); }
-  else { S.buffs.push({ [d.mult ? 'mult' : 'tap']: d.mult || d.tap, until: now + d.time * 1000 * pay, n: d.n }); toast(`${d.n}! ${d.d}`, 'spr:pod'); }
+  S.pods++; E.count(S, 'pods');
+  if (kind === 'cargo') { const c = Math.max(25, 60 * E.flows(S).credits) * pay; S.credits += c; S.credAll += c; Scene.float('+' + fmt(c), 80, 20, '#ffd34d'); toast(`${d.n}: +${fmt(c)} credits`, 'spr:pod'); }
+  else {
+    const sec = Math.round(d.time * pay);
+    S.buffs.push({ [d.mult ? 'mult' : 'tap']: d.mult || d.tap, until: now + sec * 1000, n: d.n });
+    toast(`<b>${d.n}!</b> ${d.mult ? `All drones salvage <b>x${d.mult}</b>` : `Every tap salvages <b>x${d.tap}</b>`} for ${sec} seconds.`, 'spr:pod');
+  }
+  if (S.pods === 1) toast('Pods drift past every couple of minutes. Tap them before they float away. Log, Guide explains every pod (and everything else).', 'spr:pod', 7000);
   dirty = true;
 }
 function pickPod() {
@@ -89,8 +97,18 @@ function pickPod() {
   return E.D.derelicts.find(d => (r -= d.w) < 0).id;
 }
 
-Scene.init($('scene'), { onTap: (x, y, i) => cutSection(i, x, y, true), onPod: catchPod });
+Scene.init($('scene'), {
+  onTap: (x, y, i) => cutSection(i, x, y, true),
+  onPod: catchPod,
+  onStation: () => { if (!S.feat.interior) { toast('Build a module on your station first. Then you can go inside.', 'mod:solar'); return; } goInside(); },
+  onInside: h => {
+    if (h === 'back') { goOutside(); return; }
+    Scene.select(h === Scene.selected() ? null : h); dirty = true;
+  },
+});
 ensureShip();
+function goInside() { Scene.enter(); show('station', 'inside'); }
+function goOutside() { Scene.leave(); Scene.select(null); dirty = true; }
 
 // ---------- buying ----------
 function buyHelper(id) {
@@ -104,15 +122,17 @@ function buyUpgrade(id) { const u = E.U[id]; if (!E.upgradeOpen(S, u) || S.credi
 function buildModule(id) {
   const l = E.lv(S, id), m = E.M[id]; if (l >= m.max || !E.moduleUnlocked(S, id)) return;
   const c = E.moduleCost(S, id, l); if (!E.canPay(S, c)) return;
-  E.pay(S, c); E.P(S).mods[id] = l + 1; dirty = true;
+  E.pay(S, c); E.P(S).mods[id] = l + 1; dirty = true; E.touch(S);
   toast(l ? `${m.n} upgraded to level ${l + 1}` : `${m.n} bolted onto the station!`, 'mod:' + id);
-  if (id === 'drive' && !l) toast(S.at === E.LAST ? 'Jump Drive online. You can warp to a new galaxy: see the <b>Map</b>.' : `Jump Drive online. ${esc(planetName(S.at + 1))} is in reach: see the <b>Map</b>.`, 'spr:chart');
+  if (id === 'drive' && !l) toast(S.at === E.LAST ? 'Jump Drive online. You can warp to a new galaxy: see <b>Fleet</b>.' : `Jump Drive online. ${esc(planetName(S.at + 1))} is in reach: see <b>Fleet</b>.`, 'spr:chart');
 }
 function buyResearch(id) {
-  const r = E.R[id]; if (!E.researchOpen(S, r) || S.parts < r.cost) return;
-  S.parts -= r.cost; S.research[id] = 1; dirty = true;
-  toast(`Research done: <b>${esc(r.n)}</b>`, 'spr:flask');
+  const r = E.R[id]; if (!E.researchOpen(S, r)) return;
+  const c = E.researchCost(S, r); if (S.parts < c) return;
+  S.parts -= c; S.research[id] = E.rl(S, id) + 1; E.touch(S); dirty = true;
+  toast(`Research: <b>${esc(r.n)}</b>${r.max > 1 ? ' level ' + S.research[id] : ''}`, 'spr:flask');
 }
+function buyDeep() { const c = E.deepCost(S); if (!E.deepOpen(S) || S.parts < c) return; S.parts -= c; S.deep++; dirty = true; toast(`${E.D.deep.n} level ${S.deep}`, 'spr:chart'); }
 function buyPerk(id) { const p = E.D.perks.find(x => x.id === id); if (S.perks[id] || S.charts < p.cost) return; S.charts -= p.cost; S.perks[id] = 1; dirty = true; }
 function goTo(p) {
   if (p === S.at || p >= S.reached) return;
@@ -127,85 +147,54 @@ function travel() {
 }
 function doWarp() {
   const g = E.chartsFor(S); if (g < 1) return;
-  modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks and star charts, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>`,
+  modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station and its rooms, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks, star charts, <b>crew, gear and relics</b>, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>`,
     'Warp!', () => { S = E.warp(S); afterMove(); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
 }
-function afterMove() { Scene.clearPod(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
+function afterMove() { Scene.clearPod(); Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
 
-// ---------- lists ----------
-function rowHtml(attrs, ico, name, desc, right, extra = '') {
-  return `<button class="row" ${attrs}>${iconImg(ico)}<span><b>${esc(name)}</b><small>${desc}</small>${extra}</span><span class="r">${right}</span></button>`;
+// rooms
+function roomAction(kind, id) {
+  const sel = Scene.selected(), pl = E.P(S);
+  if (kind === 'deck') { if (E.openDeck(S)) { toast(`Deck ${pl.decks} cut open. Three new slots.`, 'spr:crate'); Scene.select(null); } }
+  if (kind === 'room' && typeof sel === 'number') { if (E.buildRoom(S, sel, id)) toast(`${E.RM[id].n} built!`, 'room:' + id); }
+  if (kind === 'rup' && typeof sel === 'number') { if (E.upgradeRoom(S, sel)) toast(`${E.RM[pl.rooms[sel].t].n} is now level ${pl.rooms[sel].l}`, 'room:' + pl.rooms[sel].t); }
+  if (kind === 'rclr' && typeof sel === 'number' && pl.rooms[sel]) modal(`<h2>Clear the ${esc(E.RM[pl.rooms[sel].t].n)}?</h2><p>The slot becomes empty. You do not get anything back.</p>`, 'Clear it', () => { E.clearRoom(S, sel); dirty = true; }, 'Keep it');
+  dirty = true;
 }
-function drawDrones() {
-  const list = E.D.helpers, firstLocked = list.findIndex((h, i) => !E.own(S, h.id) && i > 0 && !E.own(S, list[i - 1].id));
-  $('drones').innerHTML = (S.reached > 1 ? `<p class="note">Drones for the <b>${esc(planetName())}</b> station.</p>` : '') + list.map((h, i) => {
-    if (firstLocked >= 0 && i > firstLocked) return '';
-    if (i === firstLocked) return `<div class="row myst">${iconImg('spr:lock')}<span><b>Unknown signal…</b><small>Buy a ${esc(list[i - 1].n)} first</small></span><span></span></div>`;
-    return rowHtml(`data-h="${h.id}"`, 'spr:' + h.id, h.n, esc(h.d), `<span class="own">${E.own(S, h.id)}</span><span class="cost"></span>`, '<small class="rt"></small>');
-  }).join('');
+
+// ---------- menus ----------
+function show(t, s) {
+  tab = t; if (s) sub[t] = s;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  $('panel').scrollTop = 0; dirty = true; structKey = '';
 }
-function openUps() { return E.D.upgrades.filter(u => E.upgradeOpen(S, u)).sort((a, b) => a.cost - b.cost); }
-function upIcon(u) { return u.kind === 'helper' ? `spr:${u.target}:${u.tier}` : u.kind === 'tap' ? (u.tier ? 'spr:torch:' + u.tier : 'spr:glove:0') : 'spr:press:' + u.tier; }
-function drawUps() {
-  const open = openUps(), got = E.D.upgrades.filter(u => S.ups[u.id]).length;
-  $('ups').innerHTML = (open.length ? open.map(u => rowHtml(`data-u="${u.id}"`, upIcon(u), u.n, esc(u.d), `<span class="cost">${fmt(u.cost)} cr</span>`)).join('')
-    : '<p class="note">No upgrades right now. Buy more drones and keep cutting to find new ones.</p>') + `<p class="note">${got} of ${E.D.upgrades.length} upgrades owned. Upgrades help every station.</p>`;
+const subOpen = (t, sc) => !sc[4] || sc[4](S);
+const tabOpen = t => SCREENS[t].some(sc => subOpen(t, sc));
+function currentScreen() {
+  const list = SCREENS[tab].filter(sc => subOpen(tab, sc));
+  if (!list.length) { show('yard'); return SCREENS.yard[0]; }
+  let sc = list.find(x => x[0] === sub[tab]); if (!sc) { sc = list[0]; sub[tab] = sc[0]; }
+  return sc;
 }
-function drawMods() {
-  let shownLocked = false;
-  const pl = E.D.planets[S.at];
-  $('mods').innerHTML = `<p class="note">The <b>${esc(pl.n)}</b> station. ${S.at ? esc(pl.bt) + '. ' : ''}Modules bolt onto fixed slots. Build them with this station's kept scrap: lower the sell slider to keep more.</p>` + E.D.modules.map(m => {
-    const l = E.lv(S, m.id);
-    if (!E.moduleUnlocked(S, m.id)) {
-      if (shownLocked) return ''; shownLocked = true;
-      return `<div class="row myst">${iconImg('spr:lock')}<span><b>Empty slot</b><small>Salvage ${fmt(m.unlock * E.pRate(S.at))} scrap at this station to unlock (${fmt(E.P(S).scrapAll)} so far)</small></span><span></span></div>`;
-    }
-    const lv = `<span class="lvl">${Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
-    if (l >= m.max) return `<div class="row done">${iconImg('mod:' + m.id)}<span><b>${esc(m.n)}</b><small>${esc(m.fx)}</small>${lv}</span><span class="r">MAX</span></div>`;
-    return rowHtml(`data-m="${m.id}"`, 'mod:' + m.id, m.n + (l ? '' : ' (new!)'), esc(l ? m.fx : m.d + ' ' + m.fx), '', lv + '<small class="cost mcost"></small>');
-  }).join('');
+function drawSub() {
+  const list = SCREENS[tab].filter(sc => subOpen(tab, sc));
+  $('sub').innerHTML = list.length > 1 ? list.map(sc => `<button data-s="${sc[0]}" class="${sub[tab] === sc[0] ? 'on' : ''}">${sc[1]}<i class="dot" hidden></i></button>`).join('') : '';
+  $('sub').hidden = list.length < 2;
 }
-function drawLab() {
-  const done = Object.keys(S.research).length;
-  const brs = [...new Set(E.D.research.map(r => r.br))];
-  $('lab').innerHTML = `<p class="note">Research uses ${iconImg('spr:parts')} rare parts. Cut reactors and bridges off big ships to find them. Each branch is bought in order. Research helps every station, and resets when you warp.</p>
-    <p>${iconImg('spr:parts')} <b>${fmt(S.parts)}</b> rare parts · ${done} of ${E.D.research.length} done</p>` +
-    brs.map(br => `<h3>${esc(br)}</h3><div class="tree">` + E.D.research.filter(r => r.br === br).map((r, k) => {
-      const got = S.research[r.id], open = E.researchOpen(S, r);
-      const tier = `<span class="tier">${'I'.repeat(k + 1).replace('IIII', 'IV')}</span>`;
-      if (got) return `<div class="row done">${iconImg('spr:flask')}<span><b>${esc(r.n)}</b><small>${esc(r.d)}</small></span><span class="r">DONE</span></div>`;
-      if (!open) return `<div class="row myst">${iconImg('spr:lock')}<span><b>${esc(r.n)}</b><small>${esc(r.d)}</small></span><span class="r"><span class="cost no">${r.cost} parts</span></span></div>`;
-      return rowHtml(`data-r="${r.id}"`, 'spr:flask', r.n, esc(r.d), `<span class="cost">${r.cost} parts</span>`, tier);
-    }).join('') + '</div>').join('');
-}
-function drawMap() {
-  const rows = E.D.planets.map((pl, i) => {
-    if (i === S.at) return `<div class="row here">${iconImg('planet:' + i)}<span><b>${esc(pl.n)} · you are here</b><small>${esc(pl.d)}${i ? ' ' + esc(pl.bt) + '.' : ''}</small><small class="pr" data-pr="${i}"></small></span><span class="r">HERE</span></div>`;
-    if (i < S.reached) return rowHtml(`data-go="${i}"`, 'planet:' + i, pl.n, esc(pl.d) + (i ? ' ' + esc(pl.bt) + '.' : ''), '<span class="cost">Fly</span>', `<small class="pr" data-pr="${i}"></small>`);
-    if (i === S.reached && E.canTravel(S)) return rowHtml('data-travel="1"', 'planet:' + i, pl.n + ' (new!)', esc(pl.d) + ' ' + esc(pl.bt) + '.', '<span class="cost">Fly</span>');
-    if (i === S.reached) return `<div class="row myst">${iconImg('spr:lock')}<span><b>${esc(pl.n)}</b><small>Build the Jump Drive at ${esc(E.D.planets[i - 1].n)} to fly here.</small></span><span></span></div>`;
-    return '';
-  }).join('');
-  const g = E.chartsPotential(S), can = E.canWarp(S);
-  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`)
-    : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
-  $('map').innerHTML = `<h3>${esc(E.galaxyName(S.galaxy))}</h3>
-    <p class="note">Each planet keeps its own station, and every station keeps earning while you're elsewhere. Build a Jump Drive to open the route to the next planet.</p>${rows}
-    <h3>Warp</h3>
-    <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. You start again from one station, but earn star charts from the scrap salvaged in this galaxy (more scrap, more charts). Each chart gives every drone +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% for good.</p>
-    <p>${iconImg('spr:chart')} You have <b>${S.charts}</b> chart${S.charts === 1 ? '' : 's'} (+${Math.round(S.charts * (S.perks.charts ? 8 : 5))}% drones).${S.galaxyScrap ? ` Warping now would give <b>${g}</b>.` : ''}</p>
-    <button class="big" id="warpBtn" ${can && g >= 1 ? '' : 'disabled'}>${warpTxt}</button>
-    ${S.chartsEver || can ? '<h3>Perks (spend charts)</h3>' + E.D.perks.map(p => S.perks[p.id] ? `<div class="row done">${iconImg('spr:star')}<span><b>${esc(p.n)}</b><small>${esc(p.d)}</small></span><span class="r">OWNED</span></div>`
-    : rowHtml(`data-p="${p.id}"`, 'spr:star', p.n, esc(p.d), `<span class="cost">${p.cost} charts</span>`)).join('') : ''}`;
-}
-function drawLog() {
-  const n = Object.keys(S.ach).length, cls = E.D.ships.filter(c => S.classDone[c.id]).map(c => `${c.n} ${S.classDone[c.id]}`).join(' · ');
-  $('log').innerHTML = `<h3>Achievements ${n} / ${E.ACH.length} (+${n}% drones)</h3><div class="ach">` +
-    E.ACH.map(a => `<div class="${S.ach[a.id] ? '' : 'no'}" title="${esc(a.n + ': ' + a.d)}">${iconImg(a.icon || 'spr:medal')}</div>`).join('') + `</div>
-    <h3>Stats</h3><p class="note">Scrap salvaged in all: ${fmt(S.scrapEver)}<br>This galaxy: ${fmt(S.galaxyScrap)}<br>Taps: ${fmt(S.tapsEver)} · Ships scrapped: ${fmt(S.shipsEver)} · Sections cut: ${fmt(S.sectionsEver)}<br>${cls ? 'By class: ' + cls + '<br>' : ''}Rare parts found: ${fmt(S.partsEver)} · Pods caught: ${S.pods} · Warps: ${S.warps}</p>
-    <h3>Save</h3><p class="note">The game saves itself every few seconds in this browser. Copy the save code to move it to another device.</p>
-    <div class="btns"><button id="bSave">Save now</button><button id="bExport">Copy save code</button><button id="bImport">Load save code</button><button id="bWipe" style="color:#e2453c">Erase save</button></div>
-    <textarea id="saveTxt" placeholder="Save code appears here, or paste one to load" hidden></textarea>`;
+// structure changes (what rows exist) only when something meaningful changed
+let structKey = '';
+function structure() {
+  const pl = E.P(S), sc = currentScreen();
+  const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
+    openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
+    tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
+    tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() : 0,
+    tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
+    tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
+  if (key === structKey && !dirty) return;
+  structKey = key; dirty = false;
+  drawSub();
+  $('view').innerHTML = sc[2]();
 }
 
 // live numbers in the lists (cheap, a few times a second)
@@ -215,70 +204,99 @@ function refresh() {
   $('rCred').querySelector('b').textContent = fmt(S.credits);
   $('rAlloy').hidden = !S.planets.some((_, p) => E.lv(S, 'foundry', p)) && !S.alloy; $('rAlloy').querySelector('b').textContent = fmt(S.alloy);
   $('rParts').hidden = !S.partsEver && !S.parts; $('rParts').querySelector('b').textContent = fmt(S.parts);
-  const other = E.totalPerSec(S) - f.sps;
-  $('rate').innerHTML = `<b>${esc(planetName().toUpperCase())}</b><br><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? `<br>+${fmt(other)}/s elsewhere` : ''}<br>tap: <b>${fmt(E.tapPower(S))}</b>`;
+  const other = E.totalPerSec(S) - f.sps, sh = pl.ship;
+  $('rate').innerHTML = `<b>${esc(planetName().toUpperCase())}</b><br><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? `<br>+${fmt(other)}/s elsewhere` : ''}<br>tap: <b>${fmt(E.tapPower(S))}</b>${E.autoCutRate(S) ? `<br>cutter: <b>${fmt(E.autoCutRate(S))}</b>/s` : ''}`;
+  $('rate').hidden = $('buffs').hidden = Scene.inside();
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
-  $('buffs').innerHTML = S.buffs.map(b => `<div class="buff">${esc(b.n)} ${Math.ceil((b.until - Date.now()) / 1000)}s</div>`).join('');
-  const ok = (el, yes) => { el.disabled = !yes; el.classList.toggle('ok', yes); };
-  if (tab === 'drones') document.querySelectorAll('#drones [data-h]').forEach(el => {
-    const id = el.dataset.h, o = E.own(S, id), n = bulk === 'max' ? Math.max(1, E.maxBuy(S, id, o, S.credits)) : +bulk, c = E.helperCost(S, id, o, n), y = S.credits >= c;
-    el.querySelector('.cost').innerHTML = `<span class="${y ? '' : 'no'}">${n > 1 || bulk === 'max' ? 'x' + n + ' ' : ''}${fmt(c)} cr</span>`;
-    el.querySelector('.own').textContent = o;
-    el.querySelector('.rt').textContent = `${fmt(E.helperRate(S, id))}/s each${o ? ' · ' + fmt(o * E.helperRate(S, id)) + '/s total' : ''}`;
-    ok(el, y);
-  });
-  if (tab === 'ups') document.querySelectorAll('#ups [data-u]').forEach(el => { const y = S.credits >= E.U[el.dataset.u].cost; ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); });
-  if (tab === 'station') document.querySelectorAll('#mods [data-m]').forEach(el => { const id = el.dataset.m, c = E.moduleCost(S, id, E.lv(S, id)); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); });
-  if (tab === 'lab') document.querySelectorAll('#lab [data-r]').forEach(el => { const y = S.parts >= E.R[el.dataset.r].cost; ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); });
-  if (tab === 'map') {
-    document.querySelectorAll('#map [data-p]').forEach(el => ok(el, S.charts >= E.D.perks.find(p => p.id === el.dataset.p).cost));
-    document.querySelectorAll('#map [data-pr]').forEach(el => { const p = +el.dataset.pr; el.textContent = `${fmt(E.scrapPerSec(S, p))} scrap/s · ${fmt(S.planets[p].scrap)} kept`; });
+  $('buffs').innerHTML = (sh && sh.boss !== undefined && !Scene.inside() ? `<div class="buff boss">${esc(E.D.bosses[sh.boss].n)} leaves in ${Math.ceil((sh.until - Date.now()) / 1000)}s</div>` : '') + S.buffs.map(b => `<div class="buff">${esc(b.n)}: ${b.mult ? 'drones x' + b.mult : 'taps x' + b.tap} · ${Math.ceil((b.until - Date.now()) / 1000)}s</div>`).join('');
+  const live = currentScreen()[3]; if (live) live();
+  // dots: something to do in a menu
+  const can = {
+    'yard:ups': openUps().some(u => S.credits >= u.cost),
+    'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))),
+    'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
+    'station:crew': S.feat.crew && S.recruits.length > 0 && S.crew.length < E.beds(S) && S.credits >= E.hireCost(S),
+    'lab:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
+    'lab:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
+    'fleet:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
+    'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || S.exps.length < E.expShips(S)),
+    'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
+    'trade:daily': S.daily.goals.some(g => !g.done && E.dailyProgress(S, g) >= g.a),
+  };
+  for (const t in SCREENS) {
+    const b = document.querySelector(`#tabs [data-t="${t}"]`); b.hidden = !tabOpen(t);
+    const any = SCREENS[t].some(sc => can[t + ':' + sc[0]] && subOpen(t, sc));
+    b.querySelector('.dot').hidden = !any || tab === t;
   }
-  // tab dots
-  const dot = (t, on) => { const d = document.querySelector(`#tabs [data-t="${t}"] .dot`); if (d) d.hidden = !on || tab === t; };
-  dot('ups', openUps().some(u => S.credits >= u.cost));
-  dot('station', E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))));
-  dot('lab', E.D.research.some(r => E.researchOpen(S, r) && S.parts >= r.cost));
-  dot('map', E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1));
-  document.querySelector('#tabs [data-t="lab"]').hidden = !(S.partsEver > 0 || S.warps > 0);
-  document.querySelector('#tabs [data-t="map"]').hidden = !(S.reached > 1 || E.canTravel(S) || S.warps > 0 || E.moduleUnlocked(S, 'drive', 0));
-}
-
-// structure changes (what rows exist) only when something meaningful changed
-let structKey = '';
-function structure() {
-  const pl = E.P(S);
-  const key = [tab, bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
-    openUps().map(u => u.id).join(), Object.keys(S.research).length, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), tab === 'map' ? E.chartsPotential(S) : 0,
-    tab === 'log' ? Object.keys(S.ach).length + ':' + S.shipsEver : 0, tab === 'lab' ? S.parts : 0].join('|');
-  if (key === structKey && !dirty) return;
-  structKey = key; dirty = false;
-  ({ drones: drawDrones, ups: drawUps, station: drawMods, lab: drawLab, map: drawMap, log: drawLog })[tab]();
+  document.querySelectorAll('#sub button').forEach(b => { b.querySelector('.dot').hidden = !can[tab + ':' + b.dataset.s] || sub[tab] === b.dataset.s; });
 }
 
 // ---------- events ----------
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = icon(im.dataset.icon); });
-function showTab(t) {
-  tab = t; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
-  document.querySelectorAll('.tab').forEach(x => { x.hidden = x.id !== 't-' + tab; }); $('panel').scrollTop = 0; dirty = true;
-}
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); });
-$('bulk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; bulk = b.dataset.n; document.querySelectorAll('#bulk button').forEach(x => x.classList.toggle('on', x === b)); dirty = true; });
-$('panel').addEventListener('click', e => {
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); });
+$('sub').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.h) buyHelper(b.dataset.h);
-  else if (b.dataset.u) buyUpgrade(b.dataset.u);
-  else if (b.dataset.m) buildModule(b.dataset.m);
-  else if (b.dataset.r) buyResearch(b.dataset.r);
-  else if (b.dataset.p) buyPerk(b.dataset.p);
-  else if (b.dataset.go) goTo(+b.dataset.go);
-  else if (b.dataset.travel) travel();
+  sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
+  if (tab === 'station' && b.dataset.s === 'inside' && !Scene.inside()) Scene.enter();
+});
+$('view').addEventListener('change', e => {
+  const a = e.target.dataset.assign; if (!a) return;
+  const c = S.crew.find(x => x.id === +a); if (c) { c.at = +e.target.value; E.touch(S); dirty = true; toast(`${esc(c.n)} moves to ${esc(planetName(c.at))}.`, faceKey(c)); }
+});
+$('view').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset, now = Date.now();
+  if (d.gch !== undefined) { guideChap = d.gch || null; if (guideChap) { const first = { start: 'basics', grow: 'drones', people: 'crew', lab: 'lab', space: 'planets', trade: 'contracts', long: 'ach' }[guideChap]; guideOpen.add(first); } dirty = true; structKey = ''; $('panel').scrollTop = 0; }
+  else if (d.n) { bulk = d.n; dirty = true; }
+  else if (d.h) buyHelper(d.h);
+  else if (d.u) buyUpgrade(d.u);
+  else if (d.m) buildModule(d.m);
+  else if (d.r) buyResearch(d.r);
+  else if (d.deep) buyDeep();
+  else if (d.p) buyPerk(d.p);
+  else if (d.go) goTo(+d.go);
+  else if (d.travel) travel();
+  else if (d.goIn) goInside();
+  else if (d.leave) goOutside();
+  else if (d.deck) roomAction('deck');
+  else if (d.room) roomAction('room', d.room);
+  else if (d.rup) roomAction('rup');
+  else if (d.rclr) roomAction('rclr');
+  else if (d.hire) { const m = E.hire(S, +d.hire); if (m) { toast(`<b>${esc(m.n)}</b> joins the crew (${E.ROLE[m.role].n}).`, faceKey(m)); dirty = true; } }
+  else if (d.dismiss) { const c = S.crew.find(x => x.id === +d.dismiss); if (c) modal(`<h2>Let ${esc(c.n)} go?</h2><p>They leave the crew for good, with all their levels.</p>`, 'Let go', () => { E.dismiss(S, c.id); dirty = true; }, 'Keep them'); }
+  else if (d.reroll) { if (E.refreshRecruits(S, now, Math.random, now >= S.recruitAt)) dirty = true; }
+  else if (d.craft) { if (E.startCraft(S, d.craft, now)) { toast(`Crafting a ${esc(E.RC[d.craft].n)}…`, 'gear:' + d.craft); dirty = true; } }
+  else if (d.eq) { E.equip(S, +d.eq); dirty = true; }
+  else if (d.gscrap) { const g = S.gear.find(x => x.id === +d.gscrap); if (g) modal(`<h2>Scrap this ${esc(E.D.quality[g.q].n)} ${esc(E.RC[g.r].n)}?</h2><p>You get back ${fmt(Math.floor((g.cost || 0) * E.D.craft.salvage))} alloy.</p>`, 'Scrap it', () => { E.scrapGear(S, g.id); dirty = true; }, 'Keep it'); }
+  else if (d.launch) { if (E.launch(S, d.launch, now)) { toast(`Ship launched to <b>${esc(E.D.dests.find(x => x.id === d.launch).n)}</b>.`, 'spr:rocket'); dirty = true; } }
+  else if (d.collect) collectExp(+d.collect);
+  else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); dirty = true; } }
+  else if (d.daily) { const r = E.claimDaily(S, +d.daily); if (r) { toast(`Daily goal: +${fmt(r.credits)} credits and ${r.parts} rare parts.`, 'spr:calendar'); if (r.crate) { toast(`All three done! Streak: <b>${r.streak}</b> day${r.streak > 1 ? 's' : ''}.`, 'spr:star'); relicToast(r.crate, 'Daily crate'); } dirty = true; } }
+  else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
   else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
   else if (b.id === 'bWipe') modal('<h2>Erase everything?</h2><p>This deletes your save on this device. It cannot be undone.</p>', 'Erase', () => { Save.wipe(); S = E.fresh(); afterMove(); Save.store(S); }, 'Keep my save');
 });
+function collectExp(i) {
+  const e = S.exps[i]; if (!e) return;
+  const name = E.D.dests.find(x => x.id === e.d).n, r = E.collect(S, i);
+  if (!r) return;
+  toast(`Back from <b>${esc(name)}</b>: ${lootText(r)}`, 'spr:rocket');
+  relicToast(r.relic, name);
+  if (r.recruit) toast(`They brought back a survivor: <b>${esc(r.recruit.n)}</b> wants to join (see Crew).`, faceKey(r.recruit));
+  dirty = true;
+}
+function marketTrade(k, side, f) {
+  const have = k === 'scrap' ? E.P(S).scrap : S[k];
+  let amt = side === 'sell' ? have * f : S.credits * f / E.price(S, k, true);
+  if (k === 'parts') amt = Math.floor(amt);
+  if (amt <= 0) { toast(side === 'sell' ? 'Nothing to sell.' : 'Not enough credits for even one.'); return; }
+  const before = S.credits;
+  if (E.trade(S, k, amt, side === 'buy')) toast(side === 'sell' ? `Sold ${fmt(amt)} ${RES[k] || 'scrap'} for ${fmt(S.credits - before)} credits.` : `Bought ${fmt(amt)} ${RES[k]} for ${fmt(before - S.credits)} credits.`, 'spr:graph');
+  dirty = true;
+}
 function syncShare() { $('share').value = Math.round(E.P(S).sellShare * 100); $('shareTxt').textContent = $('share').value + '%'; }
 $('share').addEventListener('input', () => { E.P(S).sellShare = $('share').value / 100; $('shareTxt').textContent = $('share').value + '%'; });
 syncShare();
@@ -286,27 +304,50 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Save.
 window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); Save.store(S); toast('Saved.'); } });
 
 // ---------- the loop ----------
-let last = performance.now(), slow = 0, saveT = 0;
+let last = performance.now(), slow = 0, saveT = 0, sysT = 0;
 const seenUnlock = new Set(E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).map(m => S.at + m.id));
-function loop(now) {
-  const dt = Math.min(0.25, (now - last) / 1000); last = now;
-  E.tick(S, dt);
+const told = new Set();
+function loop(nowMs) {
+  const dt = Math.min(0.25, (nowMs - last) / 1000); last = nowMs;
+  const now = Date.now();
+  E.tick(S, dt, now);
   ensureShip();
-  if (S.perks.auto) { autoAcc += dt * 4; while (autoAcc >= 1) { autoAcc--; const i = randomLiveSection(); if (i >= 0) cutSection(i, undefined, undefined, true); } }
+  if (S.perks.auto) { autoAcc += dt * 4; while (autoAcc >= 1) { autoAcc--; const i = cutterTarget(); if (i >= 0) cutSection(i, undefined, undefined, true); } }
   const acr = E.autoCutRate(S);
-  if (acr) { cutAcc += dt * acr; while (cutAcc >= 1) { cutAcc--; const i = randomLiveSection(); if (i >= 0) cutSection(i); } }
+  if (acr) {
+    cutAcc += dt * acr; fxAcc += dt;
+    let fired = -1;
+    while (cutAcc >= 1) { cutAcc--; const i = cutterTarget(); if (i >= 0) { fired = i; cutSection(i); } ensureShip(); }
+    if (fired >= 0 && fxAcc > 0.09) { fxAcc = 0; Scene.autoCutFx(fired); }
+  }
   podTimer += dt;
   if (podTimer > E.podGap(S) * (0.7 + Math.random() * 0.6) && !Scene.hasPod() && S.scrapEver > 50) { podTimer = 0; Scene.spawnPod(pickPod()); }
   Scene.frame(S, dt);
-  slow += dt; saveT += dt;
+  slow += dt; saveT += dt; sysT += dt;
+  if (sysT > 1) { sysT = 0; systems(now); }
   if (slow > 0.2) {
     slow = 0;
-    for (const a of E.ACH) if (!S.ach[a.id] && a.t(S)) { S.ach[a.id] = 1; toast(`<b>${esc(a.n)}</b> · ${esc(a.d)} (+1%)`, a.icon || 'spr:medal'); }
+    for (const a of E.ACH) if (!S.ach[a.id] && a.t(S)) { S.ach[a.id] = 1; E.touch(S); toast(`<b>${esc(a.n)}</b> · ${esc(a.d)} (+1%)`, a.icon || 'spr:medal'); }
     for (const m of E.D.modules) if (!seenUnlock.has(S.at + m.id) && E.moduleUnlocked(S, m.id)) { seenUnlock.add(S.at + m.id); toast(`New station slot: <b>${esc(m.n)}</b>. See the Station tab.`, 'mod:' + m.id); }
     structure(); refresh();
   }
   if (saveT > 10) { saveT = 0; Save.store(S); }
   requestAnimationFrame(loop);
 }
+// once a second: everything with a timer
+function systems(now) {
+  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull' }[k]); dirty = true; });
+  E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
+  if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
+  E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
+  S.exps.forEach(e => { const k = e.d + e.start; if (now >= e.end && !told.has(k)) { told.add(k); toast(`A ship is home from <b>${esc(E.D.dests.find(x => x.id === e.d).n)}</b>. Collect it in Fleet.`, 'spr:rocket'); dirty = true; } });
+  const ct = E.contractTick(S, now); if (ct && (ct.added || ct.expired)) dirty = true;
+  if (E.dailyTick(S, now)) { toast('New daily goals are up (Trade tab).', 'spr:calendar'); dirty = true; }
+  const b = E.bossTick(S, now);
+  if (b === 'spawn') { const sh = E.P(S).ship; toast(`<b>${esc(E.D.bosses[sh.boss].n)}</b> drifting past! You have ${E.D.boss.time} seconds to cut it apart.`, 'spr:skull'); Scene.resetShip(); }
+  if (b === 'gone') { toast('The boss wreck drifted away.', 'spr:skull'); Scene.resetShip(); }
+}
 requestAnimationFrame(loop);
 if (!S.tapsEver) setTimeout(() => toast('Tap the ship to cut it up for scrap!', 'spr:scrap'), 600);
+// guide topics stay open or shut while the list redraws
+$('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.g) d.open ? guideOpen.add(d.dataset.g) : guideOpen.delete(d.dataset.g); }, true);

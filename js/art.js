@@ -4,6 +4,7 @@ const PAL = {
   k: '#0b0d1a', g: '#3b4252', G: '#6b7387', w: '#c9d1e0', W: '#ffffff',
   o: '#f08a24', y: '#ffd34d', r: '#e2453c', R: '#8c2232', b: '#2a6fdb', B: '#173a7a',
   c: '#4fd6e8', p: '#9b5cff', P: '#4d2a8a', n: '#7a4a32', N: '#b5733f', l: '#3fbf5a', L: '#a6f06a', s: '#1d2135',
+  f: '#f2c9a0', h: '#3a2418', m: '#2a3048', t: '#141826',
 };
 
 // sprites face right. '.' is empty. Rows may be different lengths.
@@ -32,7 +33,57 @@ const SPR = {
   lock: ['.kkk.', 'k...k', 'kkkkk', 'kGwGk', 'kGGGk', 'kkkkk'],
   flask: ['..kkk..', '..kwk..', '..kwk..', '.kwwwk.', 'kLLLLLk', 'kLlLLlk', 'kLLLlLk', '.kkkkk.'],
   parts: ['.k.k.k.', 'kckckck', '.kcWck.', 'kcWWWck', '.kcWck.', 'kckckck', '.k.k.k.'],
+  // new drones
+  hive: ['....kkkk.......', '..kkGGGGkk.....', '.kGwwGGGGGkk...', 'kGcGGGGGGGGGkk.', 'kGGGGyGyGyGGGGo', '.kkGGGGGGGGkkk.', '...kkkkkkkk....'],
+  forge: ['..kkkkk..', '.kooyook.', 'koyWWWyok', 'kyWWWWWyk', 'koyWWWyok', '.kooyook.', '..kkkkk..'],
+  // menu icons
+  person: ['..hhh..', '.hfffh.', '.kfkfk.', '..fff..', '.kbbbk.', 'kbbybbk', '.kb.bk.'],
+  wrench: ['.kk....', 'kwGk...', '.kGk...', '..kGk..', '...kGk.', '....kGk', '.....kk'],
+  rocket: ['...k...', '..kWk..', '..kck..', '.kwwwk.', '.kwrwk.', 'kkwwwkk', '.yo.oy.'],
+  paper: ['kkkkk.', 'kwwwkk', 'kwggwk', 'kwwwwk', 'kwggwk', 'kwwwwk', 'kkkkkk'],
+  skull: ['.kkkkk.', 'kwwwwwk', 'kwrwrwk', 'kwwwwwk', '.kwkwk.', '.kwwwk.', '..kkk..'],
+  calendar: ['krkkrk', 'kkkkkk', 'kwwwwk', 'kwgrwk', 'kwwwwk', 'kkkkkk'],
+  graph: ['k......', 'k....L.', 'k...L.L', 'k.L.L..', 'kL.L...', 'k......', 'kkkkkkk'],
+  cutbot: ['.kkk.', 'kGcGk', 'kwGGk', '.kkk.', '..o..'],
+  bolt: ['..yk', '.yk.', 'yyyk', '.yk.', 'yk..'],
+  crate: ['kkkkkkk', 'kNnNnNk', 'kkkkkkk', 'kNnNnNk', 'kNnNnNk', 'kkkkkkk'],
+  // gear
+  arm: ['kk.....', 'kGk....', '.kGkkk.', '..kGGGk', '...k.wk', '.....kk'],
+  plate: ['kkkkkk', 'kcwcck', 'kccwck', 'kcwcck', 'kkkkkk'],
+  chip: ['.k.k.k.', 'kkkkkkk', 'kgLgggk', 'kggLggk', 'kgggLgk', 'kkkkkkk', '.k.k.k.'],
+  lance: ['......y', '.....oy', '....ko.', '...kGk.', '..kGk..', '.kGk...', 'kkk....'],
+  antenna: ['k.....k', '.k...k.', '..k.k..', '...c...', '...k...', '..kGk..', '.kkkkk.'],
+  sieve: ['kkkkkkk', 'kGkGkGk', '.kGkGk.', '..kck..', '...c...', '..c.c..'],
+  radar: ['..kkk..', '.k...k.', 'k..c..k', 'k.cWc.k', 'k..c..k', '.k.k.k.', '..kkk..'],
+  // relics: six sets of four
+  navy0: ['.b...b.', '.bk.kb.', '..bkb..', '.kyyyk.', 'kyyWyyk', 'kyyoyyk', '.kyyyk.'],
+  navy1: ['..ooo..', '.oWwWo.', 'owwrwwo', 'owwkwwo', 'owwbwwo', '.oWwwo.', '..ooo..'],
+  navy2: ['kbbbbb.', 'kbWbWb.', 'kbbrbb.', 'kbbbbb.', 'k......', 'k......', 'k......'],
+  navy3: ['...r...', '.rrkrr.', '.r.k.r.', 'rkkWkkr', '.r.k.r.', '.rrkrr.', '...r...'],
+  guild0: ['.......', '..kkkk.', '.kyWyyk', 'kyyyyok', 'koooook', 'kkkkkk.', '.......'],
+  guild1: ['kkkkkk.', 'kcccck.', 'kcWcck.', 'kcccck.', 'kwggwk.', 'kwwwwk.', 'kkkkkk.'],
+  guild2: ['..rrr..', '.rRRRr.', 'rRryrRr', 'rRyyyRr', 'rRryrRr', '.rRRRr.', '..rrr..'],
+  guild3: ['..kkk..', '.kyyyk.', 'kyoWoyk', 'kyWoWyk', 'kyoWoyk', '.kyyyk.', '..kkk..'],
+  core0: ['..kkk..', '.koyok.', 'koyWyok', 'koyyyok', 'krooork', '.krrrk.', '..kkk..'],
+  core1: ['.kkkkk.', '.kNNNk.', '.knnnk.', '.koook.', '.kyyyk.', '.kgggk.', '.kkkkk.'],
+  core2: ['...k...', '..kyk..', '.koyWk.', '.koyyk.', '.krook.', '..krk..', '...k...'],
+  core3: ['.kkkkk.', 'kgGGGgk', 'kGoGoGk', 'kGGoGGk', 'kGoGoGk', 'kgGGGgk', '.kkkkk.'],
+  alien0: ['.kkkkk.', 'kLLLLLk', 'kLWLlLk', 'kLlLLLk', 'kLLLlLk', 'kLLLLLk', '.kkkkk.'],
+  alien1: ['k......', 'kck....', 'kcpk...', 'kcccck.', 'kcWcpck', 'kccccck', 'kkkkkkk'],
+  alien2: ['.......', '..kkk..', '.kpppk.', 'kpLWLpk', '.kpppk.', '..kkk..', '.......'],
+  alien3: ['..kkk..', '.kGGGk.', 'kGpGpGk', 'kGGpGGk', 'kGpGpGk', '.kGGGk.', '..kkk..'],
+  pirate0: ['......r', '.....rk', '....rk.', '...rk..', '.ork...', '.yo....', 'k.k....'],
+  pirate1: ['.kkkkk.', 'kwwwwwk', 'kwkwkwk', 'kwwwwwk', '.kwkwk.', '..kkk..', '.......'],
+  pirate2: ['.......', 'kkkkkkk', 'kyLyLyk', 'kLyyyLk', 'kyLyLyk', 'kkkkkkk', '.k.k.k.'],
+  pirate3: ['.....kk', '....kwk', '...kGk.', '..kGk..', '.knk...', 'knk....', 'kk.....'],
+  explorer0: ['kooo...', 'koyoo.o', 'kooooo.', 'koo.o..', 'k......', 'k......', 'k......'],
+  explorer1: ['.kkkkk.', 'knNNNNk', 'knwwwNk', 'knNNNNk', 'knwwwNk', 'knNNNNk', '.kkkkk.'],
+  explorer2: ['..kkk..', '.kGGGk.', 'kGcccGk', 'kGcWcGk', 'kGGGGGk', 'kNkkkNk', '.......'],
+  explorer3: ['...y...', '..yoy..', '...r...', '..krk..', '..krk..', '..kwk..', '..kkk..'],
 };
+// gear recipe -> its little picture; crew role -> suit colour
+const GEAR_SPR = { servo: 'arm', plating: 'plate', chip: 'chip', edge: 'torch', lance: 'lance', antenna: 'antenna', sifter: 'sieve', smelter: 'alloy', detector: 'radar', whistle: 'pod' };
+const ROLE_COL = { cutter: 'o', engineer: 'y', pilot: 'b', trader: 'l', scientist: 'w', scav: 'p' };
 
 function drawSprite(ctx, name, x, y, flip = false, pal = PAL, alpha = 1) {
   const rows = SPR[name]; if (!rows) return;
@@ -58,7 +109,7 @@ const FONT = {
   'S': '011100010001110', 'p': '000110101110100', 'O': '111101101101111', 'D': '110101101101110', 'G': '011100101101011', 'L': '100100100100111',
   'R': '110101110101101', 'A': '010101111101101', 'C': '011100100100011', 'E': '111100110100111', 'F': '111100110100100', 'H': '101101111101101',
   'I': '111010010010111', 'N': '110101101101101', 'P': '110101110100100', 'U': '101101101101111', 'V': '101101101101010', 'W': '101101111111101',
-  'Y': '101101010010010', '!': '010010010000010', ' ': '000000000000000', '/': '001001010100100', '-': '000000111000000', 'J': '001001001101111',
+  'Y': '101101010010010', '<': '001010100010001', '>': '100010001010100', ':': '000010000010000', 'Z': '111001010100111', 'X': '101101010101101', 'K': '101101110101101', '!': '010010010000010', ' ': '000000000000000', '/': '001001010100100', '-': '000000111000000', 'J': '001001001101111',
 };
 function drawText(ctx, str, x, y, col = '#fff', shadow = '#0b0d1a') {
   str = String(str);
@@ -244,6 +295,14 @@ function icon(key) {
   const [kind, id, tier] = key.split(':');
   const center = name => { const [w, h] = sprSize(name), sc = Math.max(1, Math.min(3, Math.floor(20 / Math.max(w, h)))); ctx.save(); ctx.translate(12 - w * sc / 2, 12 - h * sc / 2); ctx.scale(sc, sc); drawSprite(ctx, name, 0, 0); ctx.restore(); };
   if (kind === 'ship' || kind === 'planet') { const src = kind === 'ship' ? Scene.shipIcon(id) : Scene.planetIcon(+id), sc = Math.max(1, Math.floor(22 / Math.max(src.width, src.height))), w = src.width * Math.min(sc, 22 / src.width), h = src.height * Math.min(sc, 22 / src.width); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, Math.round(12 - w / 2), Math.round(12 - h / 2), Math.round(w), Math.round(h)); }
+  else if (kind === 'room') { const src = Interior.roomIcon(id); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, 0, 0); }
+  else if (kind === 'role' || kind === 'face') {
+    const [, , skin, hair] = key.split(':'), pal = { ...PAL, b: PAL[ROLE_COL[id]] || PAL.b, f: skin || PAL.f, h: hair || PAL.h };
+    if (id === 'engineer' || id === 'pilot') pal.y = PAL.k; // badge colour that shows on a yellow or blue suit
+    ctx.save(); ctx.translate(12 - 7 * 3 / 2, 12 - 7 * 3 / 2); ctx.scale(3, 3); drawSprite(ctx, 'person', 0, 0, false, pal); ctx.restore();
+  }
+  else if (kind === 'gear') center(GEAR_SPR[id] || 'wrench');
+  else if (kind === 'relic') center(id);
   else if (kind === 'mod') { const a = MOD_ART[id], [bx, by, bw, bh] = a.box, sc = Math.max(1, Math.min(2, Math.floor(22 / Math.max(bw, bh)))); ctx.save(); ctx.translate(12 - (bx + bw / 2) * sc, 12 - (by + bh / 2) * sc); ctx.scale(sc, sc); a.back && a.back(ctx, 0, 0, 3, 0); a.draw(ctx, 0, 0, 3, 0); ctx.restore(); }
   else center(id);
   if (tier !== undefined) { // a little rank badge

@@ -12,15 +12,16 @@
     { id: 'tether',n: 'Gravity Tether',   d: 'Reels wrecks in from three orbits away.',          cost: 3.3e8,  rate: 44000 },
     { id: 'crawl', n: 'Wreck Crawler',    d: 'Walks across hulls, eating as it goes.',           cost: 5.1e9,  rate: 260000 },
     { id: 'rake',  n: 'Singularity Rake', d: 'A pocket black hole on a very long stick.',        cost: 7.5e10, rate: 1.6e6 },
+    { id: 'hive',  n: 'Hive Carrier',     d: 'A mothership that launches its own little drones.', cost: 1.1e12, rate: 1e7 },
+    { id: 'forge', n: 'Star Forge',       d: 'Melts whole wrecks in the heart of a captive sun.', cost: 1.6e13, rate: 6.2e7 },
   ];
 
-  // Station modules: built with kept scrap (and credits, later alloy). Each has a fixed slot on the station.
-  // Unlocked by total scrap ever salvaged this run ("levels" of the yard).
+  // Station modules: built with kept scrap (and credits, later alloy). Each has a fixed slot on the outside of the station.
   const modules = [
     { id: 'solar',   n: 'Solar Wings',    unlock: 400,    cost: { scrap: 250, credits: 100 },         max: 5, d: 'Power for the yard.', fx: 'All drones +25% per level.' },
     { id: 'dock',    n: 'Docking Clamp',  unlock: 6e3,    cost: { scrap: 4e3, credits: 2e3 },         max: 5, d: 'Grabs passing derelicts.', fx: 'Derelict pods come 20% more often and pay 50% more per level.' },
     { id: 'foundry', n: 'Foundry',        unlock: 8e4,    cost: { scrap: 5e4, credits: 3e4 },         max: 5, d: 'Melts kept scrap into alloy.', fx: 'Turns 4% of kept scrap into alloy per level (40 scrap = 1 alloy).' },
-    { id: 'hab',     n: 'Hab Ring',       unlock: 1e6,    cost: { scrap: 6e5, credits: 4e5, alloy: 200 }, max: 5, d: 'Bunks for a bigger crew.', fx: 'Each tap also salvages 2% of your scrap/sec per level.' },
+    { id: 'hab',     n: 'Hab Ring',       unlock: 1e6,    cost: { scrap: 6e5, credits: 4e5, alloy: 200 }, max: 5, d: 'Bunks for a bigger crew.', fx: 'Each tap also salvages 2% of your scrap/sec per level; +1 crew bed per level.' },
     { id: 'scanner', n: 'Deep Scanner',   unlock: 1.5e7,  cost: { scrap: 8e6, credits: 6e6, alloy: 2e3 }, max: 5, d: 'Finds the juicy bits.', fx: 'Ship sections pay double per level; drones +10% per level.' },
     { id: 'fab',     n: 'Fab Lab',        unlock: 2.5e8,  cost: { scrap: 1.2e8, credits: 9e7, alloy: 2e4 }, max: 5, d: 'Prints parts buyers love.', fx: 'Credits per scrap +30% per level.' },
     { id: 'drive',   n: 'Jump Drive',     unlock: 3e9,    cost: { scrap: 1.5e9, credits: 1e9, alloy: 2e5 }, max: 5, d: 'Folds space. Mostly safely.', fx: 'Opens the route to the next planet (on the last planet: a warp to a new galaxy). This station +10% per level.' },
@@ -30,10 +31,10 @@
 
   // Upgrades are generated: helper tiers, tap tools, recycler presses.
   const upgrades = [];
-  const tierAt = [10, 25, 50, 100, 150];
-  const tierCost = [12, 120, 1500, 25000, 4e5];
-  const tierName = ['Tuned', 'Reinforced', 'Overclocked', 'Military', 'Alien-tech'];
-  helpers.forEach((h, i) => tierAt.forEach((at, t) => upgrades.push({
+  const tierAt = [10, 25, 50, 100, 150, 200, 300, 400];
+  const tierCost = [12, 120, 1500, 25000, 4e5, 1e7, 5e8, 4e10];
+  const tierName = ['Tuned', 'Reinforced', 'Overclocked', 'Military', 'Alien-tech', 'Quantum', 'Void-forged', 'Starborn'];
+  helpers.forEach(h => tierAt.forEach((at, t) => upgrades.push({
     id: h.id + t, kind: 'helper', target: h.id, need: { own: [h.id, at] }, cost: h.cost * tierCost[t],
     n: tierName[t] + ' ' + h.n, d: h.n + ' salvage x2', tier: t,
   })));
@@ -41,9 +42,13 @@
    ['Plasma Cutter', 'Taps also salvage 1% of scrap/sec', 600, 0.01, 0],
    ['Diamond Saw', 'Taps also salvage 2% of scrap/sec', 6e4, 0.02, 0],
    ['Fusion Torch', 'Taps also salvage 3% of scrap/sec', 6e6, 0.03, 0],
-   ['Quantum Shears', 'Taps also salvage 5% of scrap/sec', 6e8, 0.05, 0]]
-    .forEach(([n, d, cost, pct, flat], t) => upgrades.push({ id: 'tap' + t, kind: 'tap', n, d, cost, pct, flat, tier: t, need: { taps: [0, 50, 300, 1000, 3000][t] } }));
-  [['Scrap Compactor', 250], ['Magnetic Sorter', 2.5e4], ['Arc Furnace', 2.5e6], ['Market Uplink', 2.5e8], ['Galactic Exchange', 2.5e10]]
+   ['Quantum Shears', 'Taps also salvage 5% of scrap/sec', 6e8, 0.05, 0],
+   ['Graviton Hammer', 'Taps also salvage 8% of scrap/sec', 6e11, 0.08, 0],
+   ['Star Splitter', 'Taps also salvage 12% of scrap/sec', 6e15, 0.12, 0],
+   ['Entropy Blade', 'Taps also salvage 20% of scrap/sec', 6e20, 0.2, 0]]
+    .forEach(([n, d, cost, pct, flat], t) => upgrades.push({ id: 'tap' + t, kind: 'tap', n, d, cost, pct, flat, tier: t, need: { taps: [0, 50, 300, 1000, 3000, 6000, 10000, 16000][t] } }));
+  [['Scrap Compactor', 250], ['Magnetic Sorter', 2.5e4], ['Arc Furnace', 2.5e6], ['Market Uplink', 2.5e8], ['Galactic Exchange', 2.5e10],
+   ['Hyperlane Brokers', 2.5e14], ['Quantum Ledger', 2.5e19], ['Infinite Bazaar', 2.5e25]]
     .forEach(([n, cost], t) => upgrades.push({ id: 'sell' + t, kind: 'sell', n, d: 'Credits per scrap x1.5', cost, tier: t, need: { credAll: cost / 2 } }));
 
   // Derelict pods drifting past: tap one for a reward.
@@ -53,16 +58,21 @@
     { id: 'frenzy',n: 'Torch frenzy', w: 2, d: 'Taps x10 for 15 seconds', tap: 10, time: 15 },
   ];
 
-  // Planets: each galaxy has five. Every planet gets its own station that keeps working when you leave.
-  // Drones there salvage planetRate^i times more but cost planetCost^i times more, so each new planet pays better.
+  // Planets: each galaxy has ten. Every planet gets its own station that keeps working when you leave.
+  // Drones there salvage planetRate^i times more but cost planetCost^i times more.
   const planets = [
-    { id: 'rust',  n: 'Rustbelt',  d: 'The home yard. A rusty gas giant ringed with junk.', bonus: {}, bt: 'No special bonus' },
-    { id: 'frost', n: 'Frostline', d: 'An ice world. Cold metal cracks clean.', bonus: { alloy: 2 }, bt: 'Alloy x2 here' },
-    { id: 'verd',  n: 'Verdance',  d: 'A jungle moon. Smugglers lose cargo here.', bonus: { pods: 2 }, bt: 'Pods twice as often here' },
-    { id: 'cind',  n: 'Cinder',    d: 'A lava world. Old warships drift in its heat.', bonus: { section: 2 }, bt: 'Ship sections pay x2 here' },
-    { id: 'umbra', n: 'Umbral',    d: 'A violet giant at the galaxy rim. Capital ships come here to die.', bonus: { parts: 2 }, bt: 'Rare parts x2 here' },
+    { id: 'rust',  n: 'Rustbelt',    d: 'The home yard. A rusty gas giant ringed with junk.', bonus: {}, bt: '' },
+    { id: 'frost', n: 'Frostline',   d: 'An ice world. Cold metal cracks clean.', bonus: { alloy: 2 }, bt: 'Alloy x2 here' },
+    { id: 'verd',  n: 'Verdance',    d: 'A jungle moon. Smugglers lose cargo here.', bonus: { pods: 2 }, bt: 'Pods twice as often here' },
+    { id: 'cind',  n: 'Cinder',      d: 'A lava world. Old warships drift in its heat.', bonus: { section: 2 }, bt: 'Ship sections pay x2 here' },
+    { id: 'umbra', n: 'Umbral',      d: 'A violet giant. Capital ships come here to die.', bonus: { parts: 2 }, bt: 'Rare parts x2 here' },
+    { id: 'salt',  n: 'Saltmere',    d: 'A grey ocean world under the busiest trade lanes.', bonus: { credits: 2 }, bt: 'Credits per scrap x2 here' },
+    { id: 'glass', n: 'Glasshollow', d: 'A cracked crystal moon full of old shrines.', bonus: { relic: 2 }, bt: 'Relics twice as likely here' },
+    { id: 'gale',  n: 'Galeheart',   d: 'A storm giant. Its winds fling wrecks into orbit.', bonus: { xp: 2 }, bt: 'Crew here level up twice as fast' },
+    { id: 'bone',  n: 'Bonefield',   d: 'A pale dead world circled by a graveyard of fleets.', bonus: { boss: 2 }, bt: 'Boss wrecks twice as often here' },
+    { id: 'last',  n: 'Lastlight',   d: 'The last planet before the dark. Its sun is going out.', bonus: { drones: 3 }, bt: 'Drones x3 here' },
   ];
-  const planetRate = 1e7, planetCost = 1.7e8;
+  const planetRate = 1e7, planetCost = 7e8;
   const galaxies = ['Cinder Reach', 'Pale Spiral', 'Hollow Cluster', 'Gilded Veil', 'Shattered Wheel', 'Last Lantern'];
 
   // Ships to scrap. Bigger classes come in sections: tap any section to cut it loose; each pays something different.
@@ -80,30 +90,41 @@
     { id: 'cruiser',  n: 'Cruiser',      secs: ['engine', 'hull', 'reactor', 'bridge'] },
     { id: 'warship',  n: 'Warship',      secs: ['engine', 'turret', 'reactor', 'hull', 'bridge'] },
     { id: 'capital',  n: 'Capital Ship', secs: ['engine', 'engine', 'cargo', 'reactor', 'turret', 'bridge'] },
+    { id: 'carrier',  n: 'Carrier',      secs: ['engine', 'hull', 'cargo', 'reactor', 'hull', 'turret', 'bridge'] },
+    { id: 'titan',    n: 'Titan',        secs: ['engine', 'engine', 'reactor', 'turret', 'cargo', 'reactor', 'bridge'] },
   ];
+  // Boss wrecks: huge derelicts that drift past on a timer. Cut them apart before they leave.
+  const bosses = [
+    { id: 'dread', n: 'Dreadnought',    secs: ['engine', 'engine', 'turret', 'reactor', 'turret', 'hull', 'bridge'] },
+    { id: 'ark',   n: 'Colony Ark',     secs: ['engine', 'cargo', 'cargo', 'hull', 'reactor', 'cargo', 'bridge'] },
+    { id: 'hulk',  n: 'Leviathan Hulk', secs: ['engine', 'reactor', 'hull', 'hull', 'reactor', 'turret', 'bridge'] },
+  ];
+  const boss = { time: 75, gapMin: 540, gapMax: 900, secPay: 4, donePay: 3 };
 
-  // Research: four branches, bought in order with rare parts. Resets when you warp.
+  // Research: branches bought in order with rare parts. Most projects can be researched several times (max = levels).
+  // Each level costs `grow` times the last. The next project in a branch opens once the one before has its first level.
+  const rc = [10, 50, 300, 1500, 6000, 25000];
   const research = [
-    { id: 'c1', br: 'Cutting', n: 'Focused Lasers',    cost: 5,  d: 'Taps cut 2 points off a section instead of 1.' },
-    { id: 'c2', br: 'Cutting', n: 'Auto-Cutter',       cost: 25,  d: 'A cutter arm cuts the ship once a second.' },
-    { id: 'c3', br: 'Cutting', n: 'Section Scanner',   cost: 120, d: 'Ship sections pay x2.' },
-    { id: 'c4', br: 'Cutting', n: 'Demolition Charges',cost: 500, d: 'Finishing a ship pays x3; the auto-cutter works 3 times as fast.' },
-    { id: 'd1', br: 'Drones',  n: 'Swarm Logic',       cost: 5,  d: 'All drones +50%.' },
-    { id: 'd2', br: 'Drones',  n: 'Bulk Fabrication',  cost: 25,  d: 'Drones cost 20% less.' },
-    { id: 'd3', br: 'Drones',  n: 'Overdrive Cores',   cost: 120, d: 'All drones x2.' },
-    { id: 'd4', br: 'Drones',  n: 'Hive Mind',         cost: 500, d: 'All drones x3.' },
-    { id: 't1', br: 'Trade',   n: 'Trade Routes',      cost: 5,  d: 'Credits per scrap x1.5.' },
-    { id: 't2', br: 'Trade',   n: 'Alloy Smelting',    cost: 25,  d: 'Alloy x2.' },
-    { id: 't3', br: 'Trade',   n: 'Pod Magnet',        cost: 120, d: 'Pods come twice as often and pay x2.' },
-    { id: 't4', br: 'Trade',   n: 'Market Monopoly',   cost: 500, d: 'Credits per scrap x3.' },
-    { id: 'f1', br: 'Fleet',   n: 'Salvage Claims',    cost: 5,  d: 'Ship sections are 25% easier to cut.' },
-    { id: 'f2', br: 'Fleet',   n: 'Rare Finds',        cost: 25, d: 'Rare parts x2.' },
-    { id: 'f3', br: 'Fleet',   n: 'Deep Space Sonar',  cost: 120, d: 'Bigger ships show up one class early.' },
-    { id: 'f4', br: 'Fleet',   n: 'Graveyard Charts',  cost: 500, d: 'Every ship you finish adds +1% to all drones (up to +100%).' },
-  ];
+    ['c', 'Cutting', [['Focused Lasers', 'Taps cut +1 point off a section per level.', 5], ['Auto-Cutter', 'A cutter drone cuts the ship once a second per level.', 10],
+      ['Section Scanner', 'Ship sections pay +100% per level.', 5], ['Demolition Charges', 'Finishing a ship pays +100% per level.', 5],
+      ['Arc Splitter', 'Tap damage x1.5 per level.', 3], ['Breach AI', 'The cutter drone works 50% faster per level.', 5]]],
+    ['d', 'Drones', [['Swarm Logic', 'All drones +25% per level.', 5], ['Bulk Fabrication', 'Drones cost 10% less per level.', 5], ['Overdrive Cores', 'All drones x1.25 per level.', 5],
+      ['Hive Mind', 'All drones x1.3 per level.', 5], ['Quantum Drones', 'All drones x1.5 per level.', 3], ['Self-Replication', 'Drones cost 15% less per level.', 3]]],
+    ['t', 'Trade', [['Trade Routes', 'Credits per scrap +25% per level.', 5], ['Alloy Smelting', 'Alloy x1.5 per level.', 5], ['Pod Magnet', 'Pods come 50% more often and pay 50% more per level.', 3],
+      ['Market Monopoly', 'Credits per scrap x1.3 per level.', 5], ['Futures Desk', 'Market trades have no fee; contracts pay x2.', 1], ['Interstellar Bank', 'Credits per scrap x1.5 per level.', 3]]],
+    ['f', 'Fleet', [['Salvage Claims', 'Ship sections 15% easier to cut per level.', 3], ['Rare Finds', 'Rare parts +50% per level.', 5], ['Deep Space Sonar', 'Bigger ships show up one class early per level.', 2],
+      ['Graveyard Charts', 'Every ship you finish adds +1% to all drones per level (up to +100% per level).', 3], ['Wreck Magnet', 'Boss wrecks come 50% more often and pay 50% more per level.', 3], ['Ghost Fleet', 'Bigger ships one more class early; finishing a ship pays x2.', 1]]],
+    ['r', 'Crew', [['Bunk Stacking', '+1 crew bed per level.', 3], ['Field Training', 'Crew level up 30% faster per level.', 5], ['Specialists', 'Crew bonuses +10% per level.', 5],
+      ['Veterans', 'Crew can reach 5 more levels per level.', 2], ['Academy', 'New recruits start 2 levels higher per level.', 3], ['Legends', 'Crew bonuses x1.5; +2 crew beds.', 1]]],
+    ['e', 'Expeditions', [['Long-range Tanks', 'Expeditions 8% faster per level.', 5], ['Spare Hull', '+1 expedition ship per level.', 3], ['Deep Survey', 'Expedition loot +40% per level.', 5],
+      ['Relic Hunters', 'Relics on expeditions 50% more likely per level.', 3], ['Warp Sails', 'Expeditions 15% faster per level.', 3], ['Armada', '+2 expedition ships; loot x2.', 1]]],
+  ].flatMap(([p, br, list]) => list.map(([n, d, max], i) => ({ id: p + (i + 1), br, n, d, max, cost: rc[i] })));
+  const researchGrow = 4;
+  // repeatable research for when the tree is done
+  const deep = { n: 'Salvage Theory', d: 'All drones x1.12 per level (it stacks). Can be researched again and again.', cost: 2000, grow: 1.5 };
 
-  // Prestige: warp to a new galaxy from the last planet. Keep star charts, perks and achievements.
-  const jump = { chartFrom: 30, chartPerDecade: 5, chartBonus: 0.05 }; // charts = 5 per power of ten of scrap past 1e30 this galaxy
+  // Prestige: warp to a new galaxy from the last planet. Keep star charts, perks, crew, gear and relics.
+  const jump = { chartFrom: 64, chartPerDecade: 4, chartBonus: 0.05 }; // charts = 4 per power of ten of scrap past 1e64 this galaxy
   const perks = [
     { id: 'auto',   n: 'Autotap Drone', cost: 3,  d: 'Taps the ship 4 times a second for you.' },
     { id: 'seed',   n: 'Startup Grant', cost: 5,  d: 'Start each galaxy with 500 credits and 5 rare parts.' },
@@ -112,10 +133,136 @@
     { id: 'offline',n: 'Night Shift',   cost: 20, d: 'Offline salvage at 100% instead of 50%, up to 12 hours.' },
     { id: 'cargo',  n: 'Parts Broker',  cost: 30, d: 'Rare parts x2.' },
     { id: 'charts', n: 'Star Cartographer', cost: 40, d: 'Star charts give +8% each instead of +5%.' },
+    { id: 'decks',  n: 'Prefab Decks',  cost: 50, d: 'Every new station starts with 2 decks open inside.' },
+    { id: 'fleet',  n: 'Standing Fleet',cost: 60, d: '+2 expedition ships.' },
   ];
+
+  // ---- inside the station: rooms you place in the deck slots ----
+  // need: which feature must be open before the room can be built
+  const rooms = [
+    { id: 'bunk',     n: 'Crew Bunks',     d: 'Beds, lockers and a lot of snoring.',      fx: '+1 crew bed per level.', need: 'interior' },
+    { id: 'reactor',  n: 'Reactor Room',   d: 'A humming core that powers its neighbours.', fx: "This station's drones +15% per level. Rooms beside, above and below it are powered (+50% effect).", need: 'interior' },
+    { id: 'refinery', n: 'Refinery',       d: 'Pipes, vats and a smell you get used to.',  fx: "This station's alloy +30% per level.", need: 'interior' },
+    { id: 'storage',  n: 'Cold Storage',   d: 'Racks of frozen crates.',                   fx: 'Offline salvage lasts +1 hour per level.', need: 'interior' },
+    { id: 'mess',     n: 'Mess Hall',      d: 'Hot food, loud stories.',                   fx: 'Crew at this station level up 25% faster per level.', need: 'crew' },
+    { id: 'workbay',  n: 'Work Bay',       d: 'Benches, vices and a big welding arm.',     fx: '+1 workshop bench; crafting 10% faster per level.', need: 'workshop' },
+    { id: 'hangar',   n: 'Hangar',         d: 'Room for one more expedition ship.',        fx: '+1 expedition ship; expedition loot +10% per level.', need: 'expeditions' },
+    { id: 'science',  n: 'Science Lab',    d: 'Scopes, samples and blinking screens.',     fx: 'Rare parts +5% per level.', need: 'lab' },
+    { id: 'trade',    n: 'Trade Office',   d: 'Screens full of buyers and sellers.',        fx: '+1 contract slot; contract rewards +15% per level.', need: 'contracts' },
+    { id: 'gallery',  n: 'Relic Gallery',  d: 'Glass cases for the strange things you find.', fx: 'Relic bonuses +5% per level.', need: 'museum' },
+  ];
+  const interior = { decks: 5, perDeck: 3, roomMax: 5, roomCost: { scrap: 1500, credits: 800 }, roomGrow: 2, levelGrow: 6, deckCost: { scrap: 1e4, credits: 5e3 }, deckGrow: 40, power: 1.5 };
+
+  // ---- crew ----
+  const roles = [
+    { id: 'cutter',    n: 'Cutter',    per: 0.025, d: 'Taps salvage +2.5% per level.' },
+    { id: 'engineer',  n: 'Engineer',  per: 0.02, d: 'Drones at their station +2% per level.' },
+    { id: 'pilot',     n: 'Pilot',     per: 0.015, d: 'Expedition loot +1.5% and 0.5% faster per level.' },
+    { id: 'trader',    n: 'Trader',    per: 0.015, d: 'Credits per scrap +1.5% per level.' },
+    { id: 'scientist', n: 'Scientist', per: 0.01, d: 'Rare parts +1% per level.' },
+    { id: 'scav',      n: 'Scavenger', per: 0.02, d: 'Relic finds +2% per level.' },
+  ];
+  const firstNames = ['Mara', 'Joss', 'Tavi', 'Rook', 'Ines', 'Bram', 'Kesh', 'Lio', 'Nadia', 'Orrin', 'Pell', 'Quill', 'Rena', 'Sol', 'Tamsin', 'Uri', 'Vera', 'Wex', 'Yara', 'Zed', 'Ada', 'Cato', 'Dove', 'Fen', 'Gus', 'Hollis', 'Ivo', 'Juno', 'Kit', 'Lark'];
+  const lastNames = ['Voss', 'Kade', 'Marlow', 'Okoro', 'Pike', 'Reyes', 'Strand', 'Tull', 'Vance', 'Wren', 'Ashby', 'Brask', 'Cole', 'Drey', 'Embry', 'Falk', 'Grell', 'Hale', 'Iver', 'Jarro', 'Kell', 'Lund', 'Moss', 'Nyx', 'Orr', 'Quist', 'Rusk', 'Sato', 'Thorn', 'Ulm'];
+  const crewCfg = { maxBeds: 12, baseBeds: 1, maxLevel: 20, xpBase: 90, xpPow: 1.6, recruitEvery: 900, hireSec: 120, hireGrow: 1.6 };
+
+  // ---- workshop: craft gear from alloy and rare parts ----
+  const gearSlots = { rig: { n: 'Drone rig', count: 3 }, tool: { n: 'Cutter', count: 1 }, gadget: { n: 'Station gadget', count: 2 } };
+  const recipes = [
+    { id: 'servo',    n: 'Servo Arms',     slot: 'rig',    key: 'drones',  base: 0.1,  at: 0, d: 'All drones' },
+    { id: 'plating',  n: 'Nano Plating',   slot: 'rig',    key: 'drones',  base: 0.15,  at: 2, d: 'All drones' },
+    { id: 'chip',     n: 'Overclock Chip', slot: 'rig',    key: 'drones',  base: 0.2, at: 5, d: 'All drones' },
+    { id: 'edge',     n: 'Plasma Edge',    slot: 'tool',   key: 'tap',     base: 0.5,  at: 0, d: 'Tap salvage' },
+    { id: 'lance',    n: 'Thermal Lance',  slot: 'tool',   key: 'section', base: 0.4,  at: 3, d: 'Section pay' },
+    { id: 'antenna',  n: 'Market Antenna', slot: 'gadget', key: 'credits', base: 0.2,  at: 0, d: 'Credits per scrap' },
+    { id: 'sifter',   n: 'Parts Sifter',   slot: 'gadget', key: 'parts',   base: 0.2,  at: 1, d: 'Rare parts' },
+    { id: 'smelter',  n: 'Smelter Core',   slot: 'gadget', key: 'alloy',   base: 0.3,  at: 1, d: 'Alloy' },
+    { id: 'detector', n: 'Relic Detector', slot: 'gadget', key: 'relic',   base: 0.3,  at: 4, d: 'Relic finds' },
+    { id: 'whistle',  n: 'Pod Whistle',    slot: 'gadget', key: 'pods',    base: 0.2,  at: 2, d: 'Pod frequency' },
+  ];
+  const quality = [
+    { n: 'Common', m: 1, w: 60, c: '#c9d1e0' },
+    { n: 'Rare', m: 1.6, w: 30, c: '#4fd6e8' },
+    { n: 'Epic', m: 2.5, w: 9, c: '#9b5cff' },
+    { n: 'Legendary', m: 4, w: 1, c: '#ffd34d' },
+  ];
+  const craft = { alloySec: 240, alloyMin: 50, parts: 4, partsPerTier: 3, time: 90, tierBonus: 0.3, salvage: 0.4 };
+
+  // ---- expeditions: send ships out to far wrecks; they come back with loot ----
+  // x, y = place on the star chart (160 x 110). time in seconds. loot = how much of each thing.
+  const dests = [
+    { id: 'ringfield', n: 'Ring Field',       x: 26,  y: 82, time: 300,   tier: 0, loot: { credits: 1, alloy: .5 },            relic: .04, d: 'Loose hulls tumbling in the home ring.' },
+    { id: 'yard',      n: 'Old Shipyard',     x: 52,  y: 62, time: 900,   tier: 0, loot: { credits: 1.2, parts: .6 },          relic: .08, d: 'An abandoned yard with half-built frames.' },
+    { id: 'convoy',    n: 'Lost Convoy',      x: 30,  y: 36, time: 1800,  tier: 1, loot: { credits: 1.5, alloy: 1 },           relic: .12, recruit: .3, d: 'A freight convoy that never arrived.' },
+    { id: 'relay',     n: 'Dead Relay',       x: 70,  y: 22, time: 3600,  tier: 2, loot: { credits: 1, parts: 1.2 },           relic: .2,  d: 'A silent relay station. Its parts still work.' },
+    { id: 'grave',     n: 'Fleet Graveyard',  x: 96,  y: 48, time: 7200,  tier: 3, loot: { credits: 1.4, alloy: 1.5, parts: 1 }, relic: .3, d: 'Hundreds of warships, frozen mid-battle.' },
+    { id: 'nebula',    n: 'Ion Nebula',       x: 120, y: 80, time: 10800, tier: 4, loot: { alloy: 2.5, parts: 1 },             relic: .3,  d: 'The gas eats paint. And sensors. And patience.' },
+    { id: 'ark',       n: 'Drifting Ark',     x: 132, y: 30, time: 14400, tier: 5, loot: { credits: 2, parts: 1.5 },           relic: .45, recruit: .6, d: 'A colony ship still full of sleepers.' },
+    { id: 'ruins',     n: 'Alien Ruins',      x: 104, y: 12, time: 21600, tier: 6, loot: { parts: 2.5 },                       relic: .8,  d: 'Not built by anyone we know.' },
+    { id: 'rift',      n: 'The Rift',         x: 146, y: 62, time: 28800, tier: 7, loot: { credits: 3, alloy: 2, parts: 2 },   relic: .6,  d: 'A tear in space. Things fall through it.' },
+    { id: 'void',      n: 'Edge of the Void', x: 150, y: 96, time: 43200, tier: 9, loot: { credits: 4, alloy: 3, parts: 3 },   relic: 1,   d: 'Where the map ends. Bring snacks.' },
+  ];
+  const expCfg = { credSec: 0.12, alloySec: 0.3, partsPer600: 0.5 };
+
+  // ---- contracts: jobs from buyers, with a timer ----
+  const contractKinds = [
+    { k: 'alloy', n: 'Deliver {a} alloy', deliver: 'alloy', w: 3 },
+    { k: 'scrap', n: 'Deliver {a} kept scrap from {p}', deliver: 'scrap', w: 2 },
+    { k: 'sec',   n: 'Cut off {a} {t} sections', w: 4, min: 4, max: 12 },
+    { k: 'ships', n: 'Scrap {a} ships', w: 3, min: 3, max: 8 },
+    { k: 'big',   n: 'Scrap {a} cruisers or bigger', w: 2, min: 1, max: 4 },
+    { k: 'pods',  n: 'Catch {a} derelict pods', w: 2, min: 1, max: 3 },
+    { k: 'taps',  n: 'Cut ships {a} times', w: 2, min: 100, max: 400 },
+  ];
+  const contractCfg = { slots: 3, every: 420, life: [900, 2400], paySec: [60, 180], partsChance: .4, relicChance: .1 };
+
+  // ---- daily goals ----
+  const dailyPool = [
+    { k: 'sec', n: 'Cut off {a} ship sections', a: 150 },
+    { k: 'ships', n: 'Scrap {a} ships', a: 25 },
+    { k: 'pods', n: 'Catch {a} derelict pods', a: 4 },
+    { k: 'taps', n: 'Cut ships {a} times', a: 600 },
+    { k: 'exps', n: 'Finish {a} expeditions', a: 2, need: 'expeditions' },
+    { k: 'crafts', n: 'Craft {a} gear', a: 2, need: 'workshop' },
+    { k: 'contracts', n: 'Complete {a} contracts', a: 2, need: 'contracts' },
+    { k: 'bosses', n: 'Defeat {a} boss wreck', a: 1, need: 'boss' },
+    { k: 'trades', n: 'Make {a} market trades', a: 3, need: 'market' },
+  ];
+  const dailyCfg = { goals: 3, paySec: 600, streakBonus: 0.02, streakMax: 20 };
+
+  // ---- market: prices drift up and down ----
+  const market = { fee: 0.1, alloyBase: 30, partsSec: 900, partsMin: 500 };
+
+  // ---- relics: found in wrecks, on expeditions and in bosses. Duplicates level them up. Full sets give a bonus. ----
+  const relicSets = [
+    { id: 'navy',     n: 'Old Navy',       key: 'drones',  per: 0.03, items: ['Captain\'s Medal', 'Brass Compass', 'Fleet Ensign', 'Gun Sight'] },
+    { id: 'guild',    n: 'Merchant Guild', key: 'credits', per: 0.04, items: ['Gold Ingot', 'Ledger Tablet', 'Guild Seal', 'Trade Coin'] },
+    { id: 'core',     n: 'Deep Core',      key: 'alloy',   per: 0.05, items: ['Molten Pearl', 'Core Sample', 'Heat Crystal', 'Smelter Rune'] },
+    { id: 'alien',    n: 'Alien Tech',     key: 'parts',   per: 0.05, items: ['Glowing Cube', 'Star Map Shard', 'Bio Lens', 'Hum Stone'] },
+    { id: 'pirate',   n: 'Pirate Haul',    key: 'tap',     per: 0.08, items: ['Laser Cutlass', 'Skull Helmet', 'Treasure Chip', 'Spy Glass'] },
+    { id: 'explorer', n: 'Lost Explorers', key: 'exp',     per: 0.06, items: ['Torn Flag', 'Field Journal', 'Old Helmet', 'Signal Flare'] },
+  ];
+  const relics = relicSets.flatMap(s => s.items.map((n, i) => ({ id: s.id + i, set: s.id, n })));
+  const relicCfg = { maxLevel: 5, setBonus: 0.5, secChance: 0.004 };
+
+  // when each part of the game opens up (checked by the game; once open it stays open)
+  const features = {
+    interior:    { n: 'Station interior', d: 'Tap your station to go inside and build rooms.' },
+    crew:        { n: 'Crew', d: 'Hire crew in the Station tab. They level up and give bonuses.' },
+    daily:       { n: 'Daily goals', d: 'Three goals a day in the Trade tab. Keep a streak going.' },
+    contracts:   { n: 'Contracts', d: 'Buyers post jobs in the Trade tab.' },
+    expeditions: { n: 'Expeditions', d: 'Send ships out to far wrecks from the Fleet tab.' },
+    workshop:    { n: 'Workshop', d: 'Craft gear from alloy and rare parts in the Lab tab.' },
+    lab:         { n: 'Lab', d: 'Spend rare parts on research.' },
+    market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
+    museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
+    boss:        { n: 'Boss wrecks', d: 'Huge wrecks drift past now and then. Cut them up before they leave.' },
+  };
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, research, jump, perks, start };
+  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, bosses, boss, research, researchGrow, deep, jump, perks,
+    rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
+    relicSets, relics, relicCfg, features, start };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

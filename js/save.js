@@ -1,7 +1,7 @@
 // Scrapyard Orbit - saving. Every save carries a version number; MIGRATE upgrades old saves instead of wiping them.
 const Save = (() => {
   const KEY = 'scrapyard-orbit';
-  const VERSION = 2;
+  const VERSION = 3;
   // MIGRATE[n] turns a version-n save into a version n+1 save. Add one whenever the save shape changes.
   const MIGRATE = {
     // v1 had one station; it becomes the first planet's station
@@ -10,6 +10,11 @@ const Save = (() => {
       return { v: 1, credits: d.credits || 0, alloy: d.alloy || 0, parts: 0, credAll: d.credAll || 0, scrapEver: d.scrapEver || 0, galaxyScrap: d.scrapAll || 0,
         tapsEver: d.tapsEver || 0, ups: d.ups || {}, perks: d.perks || {}, ach: d.ach || {}, charts: d.charts || 0, chartsEver: d.chartsEver || 0,
         shipsEver: d.wrecksEver || 0, pods: d.pods || 0, planets: [pl], at: 0, reached: 1, last: d.last, created: d.created, seen: d.seen || {} };
+    },
+    // v2 stations had no inside: give each one empty decks
+    2: d => {
+      d.planets.forEach(pl => { pl.rooms = pl.rooms || new Array(E.SLOTS).fill(null); pl.decks = pl.decks || 1; pl.held = null; });
+      return d;
     },
   };
 

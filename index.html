@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#070816">
 <title>Scrapyard Orbit</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 <div id="app">
@@ -28,21 +32,17 @@
   </section>
 
   <main id="panel">
-    <div class="tab" id="t-drones"><div class="bulk" id="bulk"><button data-n="1" class="on">x1</button><button data-n="10">x10</button><button data-n="100">x100</button><button data-n="max">Max</button></div><div id="drones"></div></div>
-    <div class="tab" id="t-ups" hidden><div id="ups"></div></div>
-    <div class="tab" id="t-station" hidden><div id="mods"></div></div>
-    <div class="tab" id="t-lab" hidden><div id="lab"></div></div>
-    <div class="tab" id="t-map" hidden><div id="map"></div></div>
-    <div class="tab" id="t-log" hidden><div id="log"></div></div>
+    <div id="sub" hidden></div>
+    <div id="view"></div>
   </main>
 
   <nav id="tabs">
-    <button data-t="drones" class="on"><img class="ico" data-icon="spr:drone" alt=""><span>Drones</span></button>
-    <button data-t="ups"><img class="ico" data-icon="spr:torch" alt=""><span>Upgrades</span><i class="dot" hidden></i></button>
+    <button data-t="yard" class="on"><img class="ico" data-icon="spr:drone" alt=""><span>Yard</span><i class="dot" hidden></i></button>
     <button data-t="station"><img class="ico" data-icon="mod:solar" alt=""><span>Station</span><i class="dot" hidden></i></button>
     <button data-t="lab" hidden><img class="ico" data-icon="spr:flask" alt=""><span>Lab</span><i class="dot" hidden></i></button>
-    <button data-t="map" hidden><img class="ico" data-icon="planet:0" alt=""><span>Map</span><i class="dot" hidden></i></button>
-    <button data-t="log"><img class="ico" data-icon="spr:medal" alt=""><span>Log</span></button>
+    <button data-t="fleet" hidden><img class="ico" data-icon="spr:rocket" alt=""><span>Fleet</span><i class="dot" hidden></i></button>
+    <button data-t="trade" hidden><img class="ico" data-icon="spr:credits" alt=""><span>Trade</span><i class="dot" hidden></i></button>
+    <button data-t="log"><img class="ico" data-icon="spr:medal" alt=""><span>Log</span><i class="dot" hidden></i></button>
   </nav>
 </div>
 <div id="toasts"></div>
@@ -50,9 +50,14 @@
 
 <script src="js/data.js"></script>
 <script src="js/econ.js"></script>
+<script src="js/systems.js"></script>
 <script src="js/art.js"></script>
+<script src="js/interior.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/save.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/screens.js"></script>
 <script src="js/main.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

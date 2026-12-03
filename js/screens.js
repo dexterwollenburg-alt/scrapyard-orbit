@@ -1,0 +1,327 @@
+// Scrapyard Orbit - the lists under the scene: one draw function per screen (builds the rows) and one live function (updates numbers).
+// Helpers shared with main.js live here because this file loads first.
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid', 'Sxd', 'Spd', 'Ocd', 'Nod', 'Vg', 'Uvg', 'Dvg', 'Tvg', 'Qavg', 'Qivg', 'Sxvg', 'Spvg', 'Ocvg', 'Novg', 'Tg'];
+function fmt(n) {
+  if (!isFinite(n)) return '∞';
+  if (n < 0) return '-' + fmt(-n);
+  if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toString();
+  const e = Math.min(SUF.length - 1, Math.floor(Math.log10(n) / 3)), v = n / 1000 ** e;
+  return e >= SUF.length - 1 && v >= 1000 ? n.toExponential(2) : (v < 100 ? v.toFixed(v < 10 ? 2 : 1) : Math.floor(v)) + SUF[e];
+}
+const pct = v => (v >= 10 ? fmt(v * 100) : Math.round(v * 100)) + '%';
+function dur(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  if (sec >= 3600) return Math.floor(sec / 3600) + 'h ' + String(Math.floor(sec / 60) % 60).padStart(2, '0') + 'm';
+  if (sec >= 60) return Math.floor(sec / 60) + 'm ' + String(sec % 60).padStart(2, '0') + 's';
+  return sec + 's';
+}
+const RES = { scrap: 'scrap', credits: 'credits', alloy: 'alloy', parts: 'parts' };
+const costHtml = (cost, p) => Object.entries(cost).map(([r, v]) => `<span class="${E.wallet(S, r, p) >= v ? '' : 'no'}">${fmt(v)} ${RES[r]}</span>`).join(' + ');
+const planetName = (p = S.at) => E.D.planets[p].n;
+const bar = (f, cls = '') => `<span class="bar ${cls}"><i style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%"></i></span>`;
+const faceKey = c => `face:${c.role}:${c.skin}:${c.hair}`;
+const qualCol = q => E.D.quality[q].c;
+function rowHtml(attrs, ico, name, desc, right, extra = '') {
+  return `<button class="row" ${attrs}>${iconImg(ico)}<span><b>${esc(name)}</b><small>${desc}</small>${extra}</span><span class="r">${right}</span></button>`;
+}
+const card = (ico, name, desc, right = '', extra = '', cls = '') => `<div class="row ${cls}">${iconImg(ico)}<span><b>${esc(name)}</b><small>${desc}</small>${extra}</span><span class="r">${right}</span></div>`;
+const ok = (el, yes) => { el.disabled = !yes; el.classList.toggle('ok', yes); };
+
+// ================= YARD =================
+function drawDrones() {
+  const list = E.D.helpers, firstLocked = list.findIndex((h, i) => !E.own(S, h.id) && i > 0 && !E.own(S, list[i - 1].id));
+  return `<div class="bulk" id="bulk">${['1', '10', '100', 'max'].map(n => `<button data-n="${n}" class="${bulk === n ? 'on' : ''}">${n === 'max' ? 'Max' : 'x' + n}</button>`).join('')}</div>` +
+    (S.reached > 1 ? `<p class="note">Drones for the <b>${esc(planetName())}</b> station.</p>` : '') + list.map((h, i) => {
+    if (firstLocked >= 0 && i > firstLocked) return '';
+    if (i === firstLocked) return card('spr:lock', 'Unknown signal…', `Buy a ${esc(list[i - 1].n)} first`, '', '', 'myst');
+    return rowHtml(`data-h="${h.id}"`, 'spr:' + h.id, h.n, esc(h.d), `<span class="own">${E.own(S, h.id)}</span><span class="cost"></span>`, '<small class="rt"></small>');
+  }).join('');
+}
+function liveDrones() {
+  document.querySelectorAll('#view [data-h]').forEach(el => {
+    const id = el.dataset.h, o = E.own(S, id), n = bulk === 'max' ? Math.max(1, E.maxBuy(S, id, o, S.credits)) : +bulk, c = E.helperCost(S, id, o, n), y = S.credits >= c;
+    el.querySelector('.cost').innerHTML = `<span class="${y ? '' : 'no'}">${n > 1 || bulk === 'max' ? 'x' + n + ' ' : ''}${fmt(c)} cr</span>`;
+    el.querySelector('.own').textContent = o;
+    el.querySelector('.rt').textContent = `${fmt(E.helperRate(S, id))}/s each${o ? ' · ' + fmt(o * E.helperRate(S, id)) + '/s total' : ''}`;
+    ok(el, y);
+  });
+}
+const openUps = () => E.D.upgrades.filter(u => E.upgradeOpen(S, u)).sort((a, b) => a.cost - b.cost);
+const upIcon = u => (u.kind === 'helper' ? `spr:${u.target}:${u.tier}` : u.kind === 'tap' ? (u.tier ? 'spr:torch:' + u.tier : 'spr:glove:0') : 'spr:press:' + u.tier);
+function drawUps() {
+  const open = openUps(), got = E.D.upgrades.filter(u => S.ups[u.id]).length;
+  return (open.length ? open.map(u => rowHtml(`data-u="${u.id}"`, upIcon(u), u.n, esc(u.d), `<span class="cost">${fmt(u.cost)} cr</span>`)).join('')
+    : '<p class="note">No upgrades right now. Buy more drones and keep cutting to find new ones.</p>') + `<p class="note">${got} of ${E.D.upgrades.length} upgrades owned. Upgrades help every station.</p>`;
+}
+function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => { const y = S.credits >= E.U[el.dataset.u].cost; ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); }); }
+
+// ================= STATION =================
+function drawMods() {
+  let shownLocked = false;
+  const pl = E.D.planets[S.at];
+  return (S.feat.interior ? `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>` : '') +
+    `<p class="note">The outside of the <b>${esc(pl.n)}</b> station. ${S.at ? esc(pl.bt) + '. ' : ''}Modules bolt onto fixed slots. Build them with this station's kept scrap: lower the sell slider to keep more.</p>` + E.D.modules.map(m => {
+    const l = E.lv(S, m.id);
+    if (!E.moduleUnlocked(S, m.id)) {
+      if (shownLocked) return ''; shownLocked = true;
+      return card('spr:lock', 'Empty slot', `Salvage ${fmt(m.unlock * E.pRate(S.at))} scrap at this station to unlock (${fmt(E.P(S).scrapAll)} so far)`, '', '', 'myst');
+    }
+    const lv = `<span class="lvl">${Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
+    if (l >= m.max) return card('mod:' + m.id, m.n, esc(m.fx), 'MAX', lv, 'done');
+    return rowHtml(`data-m="${m.id}"`, 'mod:' + m.id, m.n + (l ? '' : ' (new!)'), esc(l ? m.fx : m.d + ' ' + m.fx), '', lv + '<small class="cost mcost"></small>');
+  }).join('');
+}
+function liveMods() { document.querySelectorAll('#view [data-m]').forEach(el => { const id = el.dataset.m, c = E.moduleCost(S, id, E.lv(S, id)); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); }); }
+
+function roomLevelDots(l) { return `<span class="lvl">${Array.from({ length: E.D.interior.roomMax }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`; }
+function drawInside() {
+  if (!Scene.inside()) return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
+    <p class="note">Tap the middle of your station in the scene, or this button, to go inside. Build rooms in any slot you like: you choose the layout.</p>` + roomSummary();
+  const pl = E.P(S), sel = Scene.selected();
+  let html = `<div class="btns"><button data-leave="1">◀ Back outside</button></div>`;
+  if (sel === 'deck') {
+    const c = E.deckCost(S);
+    html += `<h3>Open deck ${pl.decks + 1}</h3><p class="note">Cut open the next sealed deck: 3 more room slots.</p>` + rowHtml('data-deck="1"', 'spr:crate', 'Open deck ' + (pl.decks + 1), 'Three more slots for rooms.', '', '<small class="cost mcost" data-cost="deck"></small>');
+  } else if (typeof sel === 'number') {
+    const r = pl.rooms[sel], where = `Deck ${E.deckOf(sel) + 1}, slot ${E.colOf(sel) + 1}`;
+    if (!r) {
+      html += `<h3>Build a room · ${where}</h3><p class="note">Rooms beside, above or below a Reactor Room are <b>powered</b> (+50% effect). Every room you add makes the next one cost more.</p>` +
+        E.D.rooms.map(rm => E.roomOpen(S, rm.id)
+          ? rowHtml(`data-room="${rm.id}"`, 'room:' + rm.id, rm.n, esc(rm.d + ' ' + rm.fx), '', '<small class="cost mcost" data-cost="room"></small>')
+          : card('spr:lock', rm.n, 'Opens with ' + esc(E.D.features[rm.need].n.toLowerCase()) + '.', '', '', 'myst')).join('');
+    } else {
+      const rm = E.RM[r.t], pw = r.t !== 'reactor' && E.powered(pl, sel);
+      html += `<h3>${esc(rm.n)} · ${where}</h3>` + card('room:' + r.t, rm.n + ' · level ' + r.l, esc(rm.fx) + (pw ? ' <b class="pw">Powered: +50%.</b>' : ''), '', roomLevelDots(r.l)) +
+        (r.l < E.D.interior.roomMax ? rowHtml('data-rup="1"', 'spr:wrench', 'Upgrade to level ' + (r.l + 1), 'More of the same effect.', '', '<small class="cost mcost" data-cost="rup"></small>') : '<p class="note">This room is at its highest level.</p>') +
+        `<div class="btns"><button data-rclr="1" class="warn">Clear this room</button></div>`;
+    }
+  } else html += `<p class="note">Tap an empty slot (the blinking +) to build a room, a room to upgrade it, or <b>Open deck</b> for more space.</p>` + roomSummary();
+  return html;
+}
+function roomSummary() {
+  const pl = E.P(S), n = pl.rooms.filter(Boolean).length;
+  return `<h3>Rooms at ${esc(planetName())} · ${n} built · ${pl.decks} of ${E.D.interior.decks} decks open</h3>` + (n ? pl.rooms.map((r, i) => r ? card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, `Deck ${E.deckOf(i) + 1}. ${esc(E.RM[r.t].fx)}`, '', '', 'slim') : '').join('') : '<p class="note">No rooms yet.</p>');
+}
+function liveInside() {
+  const pl = E.P(S), sel = Scene.selected();
+  document.querySelectorAll('#view [data-cost]').forEach(el => {
+    const k = el.dataset.cost, btn = el.closest('button');
+    const c = k === 'deck' ? E.deckCost(S) : k === 'room' ? E.roomCost(S, btn.dataset.room, 0) : E.roomCost(S, pl.rooms[sel].t, pl.rooms[sel].l);
+    el.innerHTML = costHtml(c); ok(btn, E.canPay(S, c));
+  });
+}
+
+function drawCrew() {
+  const beds = E.beds(S), cost = E.hireCost(S);
+  const opts = c => S.planets.map((_, p) => `<option value="${p}" ${c.at === p ? 'selected' : ''}>${esc(planetName(p))}</option>`).join('');
+  return `<p class="note">Crew level up over time and help every station. Engineers only help the station they live on. Beds: <b>${S.crew.length} / ${beds}</b> (build Crew Bunks inside, or level the Hab Ring, for more).</p>` +
+    (S.crew.length ? S.crew.map(c => `<div class="row crew">${iconImg(faceKey(c))}<span><b>${esc(c.n)}</b><small>${E.ROLE[c.role].n} · level <b>${c.lvl}</b>${c.lvl >= E.crewMax(S) ? ' (max)' : ''} · ${esc(E.ROLE[c.role].d)}</small>
+      <small>${bar(c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl), 'xp')} <span data-xp="${c.id}"></span></small>
+      ${S.planets.length > 1 ? `<small>Lives at <select data-assign="${c.id}">${opts(c)}</select></small>` : ''}</span><span class="r"><button class="x" data-dismiss="${c.id}" title="Let go">✕</button></span></div>`).join('') : '<p class="note">No crew yet. Hire someone below.</p>') +
+    `<h3>Recruits <small data-recruit-time></small></h3>` + (S.recruits.length ? S.recruits.map(r => rowHtml(`data-hire="${r.id}"`, faceKey(r), r.n, `${E.ROLE[r.role].n} · level ${r.lvl} · ${esc(E.ROLE[r.role].d)}`, `<span class="cost">${fmt(cost)} cr</span>`)).join('') : '<p class="note">Nobody looking for work right now.</p>') +
+    `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>`;
+}
+function liveCrew() {
+  const full = S.crew.length >= E.beds(S), cost = E.hireCost(S);
+  document.querySelectorAll('#view [data-hire]').forEach(el => { ok(el, !full && S.credits >= cost); el.querySelector('.cost').textContent = full ? 'no bed' : fmt(cost) + ' cr'; });
+  document.querySelectorAll('#view [data-xp]').forEach(el => { const c = S.crew.find(x => x.id === +el.dataset.xp); if (!c) return; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round((c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl)) * 100) + '%'; el.textContent = c.lvl >= E.crewMax(S) ? '' : `next level in ${dur((E.xpNeed(c.lvl) - c.xp) / E.xpRate(S, c))}`; });
+  const rt = document.querySelector('#view [data-recruit-time]'); if (rt) rt.textContent = `· new faces in ${dur((S.recruitAt - Date.now()) / 1000)}`;
+  const rr = document.querySelector('#view [data-reroll]'); if (rr) rr.disabled = Date.now() < S.recruitAt;
+}
+
+// ================= LAB =================
+function drawLab() {
+  const brs = [...new Set(E.D.research.map(r => r.br))];
+  return `<p class="note">Research uses ${iconImg('spr:parts')} rare parts: cut reactors and bridges off big ships to find them. Most projects can be researched again for more. The next project in a branch opens after one level of the one before. Research resets when you warp.</p>
+    <p>${iconImg('spr:parts')} <b data-parts>${fmt(S.parts)}</b> rare parts · ${E.researchLevels(S)} levels researched</p>` +
+    brs.map(br => `<h3>${esc(br)}</h3><div class="tree">` + E.D.research.filter(r => r.br === br).map((r, k) => {
+      const l = E.rl(S, r.id), open = E.researchOpen(S, r), dots = `<span class="lvl">${Array.from({ length: r.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
+      if (l >= r.max) return card('spr:flask', r.n, esc(r.d), 'DONE', dots, 'done');
+      if (!open) return card('spr:lock', r.n, esc(r.d), `<span class="cost no">${fmt(E.researchCost(S, r))} parts</span>`, dots, 'myst');
+      return rowHtml(`data-r="${r.id}"`, 'spr:flask', r.n + (l ? ` (level ${l + 1})` : ''), esc(r.d), `<span class="cost">${fmt(E.researchCost(S, r))} parts</span>`, dots);
+    }).join('') + '</div>').join('') +
+    (E.deepOpen(S) ? `<h3>Endless</h3>` + rowHtml('data-deep="1"', 'spr:chart', E.D.deep.n + ' (level ' + (S.deep + 1) + ')', esc(E.D.deep.d) + ` Now x${(1.12 ** S.deep).toFixed(2)}.`, `<span class="cost">${fmt(E.deepCost(S))} parts</span>`)
+      : `<p class="note">Research 24 levels to open ${E.D.deep.n}, which never runs out.</p>`);
+}
+function liveLab() {
+  const p = document.querySelector('#view [data-parts]'); if (p) p.textContent = fmt(S.parts);
+  document.querySelectorAll('#view [data-r]').forEach(el => { const y = S.parts >= E.researchCost(S, E.R[el.dataset.r]); ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); });
+  const d = document.querySelector('#view [data-deep]'); if (d) { const y = S.parts >= E.deepCost(S); ok(d, y); d.querySelector('.cost').classList.toggle('no', !y); }
+}
+
+function drawWorkshop() {
+  const c = E.craftCost(S), b = E.benches(S), slots = E.D.gearSlots, now = Date.now();
+  const on = slot => S.gear.filter(g => g.eq && E.RC[g.r].slot === slot).length;
+  const bon = E.bonuses(S), gearOnly = {}; S.gear.forEach(g => { if (g.eq) gearOnly[E.RC[g.r].key] = (gearOnly[E.RC[g.r].key] || 0) + g.v; });
+  return `<p class="note">Craft gear from alloy and rare parts. Each piece comes out Common, Rare, Epic or Legendary. Equip the best ones: ${Object.entries(slots).map(([k, v]) => `${v.n} <b>${on(k)}/${v.count}</b>`).join(', ')}. Gear is kept when you warp. Better gear can be crafted from planets further out.</p>` +
+    `<h3>Benches ${S.crafting.length} / ${b}</h3>` + (S.crafting.length ? S.crafting.map((k, i) => card('gear:' + k.r, E.RC[k.r].n, 'Crafting…', '', `<small>${bar((now - k.start) / (k.end - k.start))} <span data-craft-t="${i}"></span></small>`)).join('') : '<p class="note">Every bench is free.</p>') +
+    `<h3>Recipes <small>${fmt(c.alloy)} alloy + ${c.parts} parts · ${dur(E.craftTime(S))} each</small></h3>` +
+    E.D.recipes.map(r => E.recipeOpen(S, r) ? rowHtml(`data-craft="${r.id}"`, 'gear:' + r.id, r.n, `${E.D.gearSlots[r.slot].n} · ${esc(r.d)} +${pct(r.base * (1 + E.D.craft.tierBonus * E.craftTier(S)))} (common) to +${pct(r.base * (1 + E.D.craft.tierBonus * E.craftTier(S)) * 4)} (legendary)`, `<span class="cost">Craft</span>`)
+      : card('spr:lock', r.n, `Opens once you reach ${esc(planetName(r.at))}.`, '', '', 'myst')).join('') +
+    `<h3>Storeroom ${S.gear.length} / ${E.GEAR_MAX}</h3>` + (S.gear.length ? S.gear.slice().sort((a, b) => (b.eq - a.eq) || b.v - a.v).map(g => {
+      const r = E.RC[g.r], q = E.D.quality[g.q];
+      return `<div class="row gear ${g.eq ? 'eq' : ''}" style="--q:${q.c}">${iconImg('gear:' + g.r)}<span><b style="color:${q.c}">${esc(q.n)} ${esc(r.n)}</b><small>${E.D.gearSlots[r.slot].n} · ${esc(r.d)} +${pct(g.v)}</small></span>
+        <span class="r"><button data-eq="${g.id}">${g.eq ? 'Take off' : 'Equip'}</button><button class="x" data-gscrap="${g.id}" title="Scrap for alloy">✕</button></span></div>`;
+    }).join('') : '<p class="note">Nothing crafted yet.</p>') +
+    (Object.keys(gearOnly).length ? `<p class="note">Equipped gear: ${Object.entries(gearOnly).map(([k, v]) => `${k} +${pct(v)}`).join(', ')}.</p>` : '');
+}
+function liveWorkshop() {
+  const c = E.craftCost(S), y = S.alloy >= c.alloy && S.parts >= c.parts && S.crafting.length < E.benches(S) && S.gear.length + S.crafting.length < E.GEAR_MAX;
+  document.querySelectorAll('#view [data-craft]').forEach(el => ok(el, y));
+  const now = Date.now();
+  document.querySelectorAll('#view [data-craft-t]').forEach(el => { const k = S.crafting[+el.dataset.craftT]; if (!k) return; el.textContent = dur((k.end - now) / 1000) + ' left'; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(Math.min(1, (now - k.start) / (k.end - k.start)) * 100) + '%'; });
+}
+
+// ================= FLEET =================
+function drawMap() {
+  const rows = E.D.planets.map((pl, i) => {
+    const txt = esc(pl.d) + (i ? ' ' + esc(pl.bt) + '.' : '');
+    if (i === S.at) return card('planet:' + i, pl.n + ' · you are here', txt, 'HERE', `<small class="pr" data-pr="${i}"></small>`, 'here');
+    if (i < S.reached) return rowHtml(`data-go="${i}"`, 'planet:' + i, pl.n, txt, '<span class="cost">Fly</span>', `<small class="pr" data-pr="${i}"></small>`);
+    if (i === S.reached && E.canTravel(S)) return rowHtml('data-travel="1"', 'planet:' + i, pl.n + ' (new!)', txt, '<span class="cost">Fly</span>');
+    if (i === S.reached) return card('spr:lock', pl.n, `Build the Jump Drive at ${esc(E.D.planets[i - 1].n)} to fly here.`, '', '', 'myst');
+    return '';
+  }).join('');
+  const g = E.chartsPotential(S), can = E.canWarp(S);
+  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
+  return `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>
+    <p class="note">Each planet keeps its own station, and every station keeps earning while you're elsewhere. Build a Jump Drive to open the route to the next planet.</p>${rows}
+    <h3>Warp</h3>
+    <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. Stations and research start over; crew, gear, relics and perks come with you. You earn star charts from the scrap salvaged this galaxy. Each chart gives every drone +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% for good.</p>
+    <p>${iconImg('spr:chart')} You have <b>${S.charts}</b> chart${S.charts === 1 ? '' : 's'}.${S.galaxyScrap && can ? ` Warping now would give <b>${g}</b>.` : ''}</p>
+    <button class="big" id="warpBtn" ${can && g >= 1 ? '' : 'disabled'}>${warpTxt}</button>
+    ${S.chartsEver || can ? '<h3>Perks (spend charts)</h3>' + E.D.perks.map(p => S.perks[p.id] ? card('spr:star', p.n, esc(p.d), 'OWNED', '', 'done')
+    : rowHtml(`data-p="${p.id}"`, 'spr:star', p.n, esc(p.d), `<span class="cost">${p.cost} charts</span>`)).join('') : ''}`;
+}
+function liveMap() {
+  document.querySelectorAll('#view [data-p]').forEach(el => ok(el, S.charts >= E.D.perks.find(p => p.id === el.dataset.p).cost));
+  document.querySelectorAll('#view [data-pr]').forEach(el => { const p = +el.dataset.pr; el.textContent = `${fmt(E.scrapPerSec(S, p))} scrap/s · ${fmt(S.planets[p].scrap)} kept`; });
+}
+
+function drawExps() {
+  const n = E.expShips(S);
+  return `<canvas id="chart" width="160" height="110"></canvas>
+    <p class="note">Send ships to far wrecks. They come back with loot even while you're away: tap <b>Collect</b> when they're home. Ships: <b>${S.exps.length} / ${n}</b> out (build Hangars inside for more).</p>` +
+    (S.exps.length ? `<h3>Out there</h3>` + S.exps.map((e, i) => { const d = E.D.dests.find(x => x.id === e.d); return `<div class="row">${iconImg('spr:rocket')}<span><b>${esc(d.n)}</b><small>${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('') : '') +
+    `<h3>Destinations</h3>` + E.D.dests.map(d => E.destOpen(S, d)
+      ? rowHtml(`data-launch="${d.id}"`, 'spr:rocket', d.n, `${esc(d.d)} ${dur(E.expTime(S, d))} · ${lootText(E.expPreview(S, d))}`, `<span class="cost">Launch</span>`)
+      : card('spr:lock', d.n, `Reach ${esc(planetName(Math.min(E.LAST, d.tier)))} to find the way.`, '', '', 'myst')).join('');
+}
+function lootText(L) {
+  const b = [];
+  if (L.credits) b.push(fmt(L.credits) + ' cr'); if (L.alloy) b.push(fmt(L.alloy) + ' alloy'); if (L.parts) b.push(fmt(L.parts) + ' parts');
+  if (L.relic) b.push(Math.round(L.relic * 100) + '% relic'); if (L.recruit) b.push(Math.round(L.recruit * 100) + '% recruit');
+  return b.join(' · ');
+}
+function liveExps() {
+  const now = Date.now(), full = S.exps.length >= E.expShips(S);
+  document.querySelectorAll('#view [data-launch]').forEach(el => { const busy = S.exps.some(e => e.d === el.dataset.launch); ok(el, !full && !busy); el.querySelector('.cost').textContent = busy ? 'Out' : full ? 'No ship' : 'Launch'; });
+  document.querySelectorAll('#view [data-exp-t]').forEach(el => { const e = S.exps[+el.dataset.expT]; if (!e) return; const f = (now - e.start) / (e.end - e.start); el.textContent = now >= e.end ? 'Home!' : dur((e.end - now) / 1000) + ' left'; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(Math.min(1, f) * 100) + '%'; });
+  document.querySelectorAll('#view [data-collect]').forEach(el => { const e = S.exps[+el.dataset.collect]; ok(el, e && now >= e.end); });
+  drawChart();
+}
+// the star chart: home on the left, routes to every known wreck, ships flying out and back
+function drawChart() {
+  const cv = $('chart'); if (!cv) return;
+  const c = cv.getContext('2d'), t = performance.now() / 1000, now = Date.now(), hx = 8, hy = 100;
+  c.fillStyle = '#070816'; c.fillRect(0, 0, 160, 110);
+  for (let i = 0; i < 50; i++) px(c, i % 7 ? 'g' : 'w', (i * 67) % 160, (i * 31) % 110);
+  E.D.dests.forEach(d => {
+    const open = E.destOpen(S, d);
+    if (open) for (let k = 0; k < 24; k++) { if ((k + Math.floor(t * 4)) % 3) continue; const q = k / 24; px(c, 'B', hx + (d.x - hx) * q, hy + (d.y - hy) * q); }
+    const col = open ? ['L', 'c', 'y', 'o', 'p'][Math.min(4, Math.floor(d.tier / 2))] : 'g';
+    px(c, 'k', d.x - 2, d.y - 2, 5, 5); px(c, col, d.x - 1, d.y - 1, 3, 3); if (open && blink(t, .8, d.x)) px(c, 'W', d.x, d.y);
+  });
+  px(c, 'k', hx - 3, hy - 3, 7, 7); px(c, 'G', hx - 2, hy - 2, 5, 5); px(c, 'c', hx - 1, hy - 1, 3, 3);
+  S.exps.forEach(e => {
+    const d = E.D.dests.find(x => x.id === e.d), f = Math.min(1, (now - e.start) / (e.end - e.start)), q = f < .5 ? f * 2 : 2 - f * 2;
+    const x = hx + (d.x - hx) * q, y = hy + (d.y - hy) * q;
+    px(c, 'k', x - 2, y - 1, 5, 3); px(c, 'w', x - 1, y, 3, 1); px(c, f < .5 ? 'o' : 'y', f < .5 ? x - 2 : x + 2, y);
+    if (now >= e.end && blink(t, 2)) px(c, 'L', hx - 4, hy - 6, 9, 1);
+  });
+  drawText(c, 'HOME', hx - 2, hy - 10, '#8a93a8');
+}
+
+// ================= TRADE =================
+function drawContracts() {
+  return `<p class="note">Buyers post jobs here. Finish them before the timer runs out. Slots: <b>${S.contracts.length} / ${E.contractSlots(S)}</b> (a Trade Office inside adds more). <span data-next-contract></span></p>` +
+    (S.contracts.length ? S.contracts.map(c => {
+      const deliver = c.k === 'alloy' || c.k === 'scrap', ic = c.k === 'alloy' ? 'spr:alloy' : c.k === 'scrap' ? 'spr:scrap' : c.k === 'pods' ? 'spr:pod' : c.k === 'taps' ? 'spr:glove' : c.k === 'sec' ? 'spr:torch' : 'spr:paper';
+      const pay = [fmt(c.credits) + ' cr', c.parts ? c.parts + ' parts' : '', c.relic ? 'a relic' : ''].filter(Boolean).join(' + ');
+      return `<div class="row">${iconImg(ic)}<span><b>${esc(E.contractText(c))}</b><small>Pays ${pay}</small><small>${bar(0)} <span data-con="${c.id}"></span></small></span><span class="r"><button data-claim="${c.id}">${deliver ? 'Deliver' : 'Claim'}</button></span></div>`;
+    }).join('') : '<p class="note">No jobs posted right now.</p>');
+}
+function liveContracts() {
+  const now = Date.now();
+  document.querySelectorAll('#view [data-con]').forEach(el => {
+    const c = S.contracts.find(x => x.id === +el.dataset.con); if (!c) return;
+    const p = E.contractProgress(S, c), b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(p / c.a * 100) + '%';
+    el.textContent = `${fmt(p)} / ${fmt(c.a)} · ${now < c.end ? dur((c.end - now) / 1000) + ' left' : 'time up'}`;
+  });
+  document.querySelectorAll('#view [data-claim]').forEach(el => { const c = S.contracts.find(x => x.id === +el.dataset.claim); ok(el, c && E.contractReady(S, c)); });
+  const nx = document.querySelector('#view [data-next-contract]'); if (nx) nx.textContent = S.contracts.length < E.contractSlots(S) ? `Next job in ${dur((S.contractAt - now) / 1000)}.` : '';
+}
+function drawDaily() {
+  const dl = S.daily, pay = E.dailyPay(S);
+  return `<p class="note">Three small goals a day. Each pays ${fmt(pay.credits)} credits and ${pay.parts} rare parts. Finish all three for a relic crate and +1 day on your streak. Every streak day gives all drones +${Math.round(E.D.dailyCfg.streakBonus * 100)}% (up to ${E.D.dailyCfg.streakMax} days); missing a day resets it.</p>
+    <p>${iconImg('spr:calendar')} Streak: <b>${dl.streak || 0}</b> day${dl.streak === 1 ? '' : 's'} (+${Math.round(Math.min(E.D.dailyCfg.streakMax, dl.streak || 0) * E.D.dailyCfg.streakBonus * 100)}% drones) · new goals in <span data-day-left></span></p>` +
+    dl.goals.map((g, i) => `<div class="row ${g.done ? 'done' : ''}">${iconImg(g.done ? 'spr:star' : 'spr:calendar')}<span><b>${esc(E.dailyText(g))}</b><small>${bar(0)} <span data-dg="${i}"></span></small></span><span class="r">${g.done ? 'DONE' : `<button data-daily="${i}">Claim</button>`}</span></div>`).join('');
+}
+function liveDaily() {
+  document.querySelectorAll('#view [data-dg]').forEach(el => { const g = S.daily.goals[+el.dataset.dg]; const p = E.dailyProgress(S, g); el.textContent = `${fmt(p)} / ${g.a}`; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(p / g.a * 100) + '%'; });
+  document.querySelectorAll('#view [data-daily]').forEach(el => { const g = S.daily.goals[+el.dataset.daily]; ok(el, E.dailyProgress(S, g) >= g.a); });
+  const dl = document.querySelector('#view [data-day-left]'); if (dl) { const n = new Date(), mid = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); dl.textContent = dur((mid - n) / 1000); }
+}
+const MK = [['alloy', 'Alloy', 'spr:alloy'], ['parts', 'Rare parts', 'spr:parts'], ['scrap', 'Kept scrap', 'spr:scrap']];
+function drawMarket() {
+  return `<p class="note">Prices drift up and down over the day. Sell when the price is high, buy when it is low. Every trade has a ${Math.round(E.fee(S) * 100)}% fee. Kept scrap is sold from the ${esc(planetName())} station.</p>` +
+    MK.map(([k, n, ic]) => `<div class="mk">${iconImg(ic)}<span><b>${n}</b> <small data-mkh="${k}"></small><canvas data-spark="${k}" width="96" height="22"></canvas></span>
+      <span class="btns"><button data-mk="${k}:sell:.25">Sell 25%</button><button data-mk="${k}:sell:1">Sell all</button>${k === 'scrap' ? '' : `<button data-mk="${k}:buy:.1">Buy (10% of credits)</button>`}</span></div>`).join('');
+}
+function liveMarket() {
+  const now = Date.now();
+  MK.forEach(([k]) => {
+    const idx = E.priceIdx(k, now), h = document.querySelector(`#view [data-mkh="${k}"]`), have = k === 'scrap' ? E.P(S).scrap : S[k];
+    if (h) h.innerHTML = `you have ${fmt(have)} · sells for <b>${fmt(E.price(S, k, false, now))}</b> cr each · <span class="${idx >= 1 ? 'up' : 'down'}">${idx >= 1 ? '▲' : '▼'} ${Math.round(idx * 100)}%</span>`;
+    const cv = document.querySelector(`#view [data-spark="${k}"]`); if (cv) {
+      const c = cv.getContext('2d'), hist = E.history(k, now); c.fillStyle = '#0b0d1a'; c.fillRect(0, 0, 96, 22); px(c, 'g', 0, 11, 96, 1);
+      hist.forEach((v, i) => { const y = Math.round(21 - (v - .4) / 1.5 * 20); px(c, v >= 1 ? 'L' : 'r', i * 2, y, 2, 1); });
+    }
+  });
+  document.querySelectorAll('#view [data-mk]').forEach(el => { const [k, side] = el.dataset.mk.split(':'); const have = k === 'scrap' ? E.P(S).scrap : S[k]; el.disabled = side === 'sell' ? have < (k === 'parts' ? 1 : 1e-9) : S.credits <= 0; });
+}
+
+// ================= LOG =================
+function drawRelics() {
+  const rb = E.relicBonus(S);
+  return `<p class="note">Relics turn up when you cut ships (bigger ships, better odds), on expeditions, in boss wrecks, from contracts and from daily crates. Finding one again levels it up (up to ${E.D.relicCfg.maxLevel}). A full set of four gives +${Math.round(E.D.relicCfg.setBonus * 100)}%. A Relic Gallery inside boosts them all. Relics are kept when you warp.</p>` +
+    E.D.relicSets.map(set => {
+      const have = set.items.filter((_, i) => S.relics[set.id + i]).length;
+      return `<h3>${esc(set.n)} <small>${have}/4 · ${set.key} +${pct(rb[set.key] || 0)} in all${have === 4 ? ' · set complete!' : ''}</small></h3><div class="relics">` +
+        set.items.map((n, i) => { const l = S.relics[set.id + i] || 0; return `<div class="relic ${l ? '' : 'no'}" title="${esc(n)}">${iconImg(l ? 'relic:' + set.id + i : 'spr:lock')}<small>${l ? esc(n) : '???'}</small>${l ? `<span class="lvl">${Array.from({ length: 5 }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('')}</span>` : ''}</div>`; }).join('') + '</div>';
+    }).join('');
+}
+function drawAch() {
+  const n = Object.keys(S.ach).length;
+  return `<h3>Achievements ${n} / ${E.ACH.length} (+${n}% drones)</h3><div class="ach">` +
+    E.ACH.map(a => `<div class="${S.ach[a.id] ? '' : 'no'}" title="${esc(a.n + ': ' + a.d)}">${iconImg(a.icon || 'spr:medal')}</div>`).join('') + '</div><p class="note">Hold or hover an icon to see what it is for.</p>';
+}
+function drawStats() {
+  const cls = E.D.ships.filter(c => S.classDone[c.id]).map(c => `${c.n} ${S.classDone[c.id]}`).join(' · '), cn = k => fmt(S.cnt[k] || 0);
+  return `<h3>Stats</h3><p class="note">Scrap salvaged in all: ${fmt(S.scrapEver)}<br>This galaxy: ${fmt(S.galaxyScrap)}<br>Taps: ${fmt(S.tapsEver)} · Ships scrapped: ${fmt(S.shipsEver)} · Sections cut: ${fmt(S.sectionsEver)}<br>${cls ? 'By class: ' + cls + '<br>' : ''}Boss wrecks: ${cn('bosses')} · Pods: ${S.pods} · Expeditions: ${cn('exps')} · Contracts: ${cn('contracts')}<br>Gear crafted: ${cn('crafts')} · Market trades: ${cn('trades')} · Rare parts found: ${fmt(S.partsEver)} · Warps: ${S.warps}</p>
+    <h3>Save</h3><p class="note">The game saves itself every few seconds in this browser. Copy the save code to move it to another device.</p>
+    <div class="btns"><button id="bSave">Save now</button><button id="bExport">Copy save code</button><button id="bImport">Load save code</button><button id="bWipe" class="warn">Erase save</button></div>
+    <textarea id="saveTxt" placeholder="Save code appears here, or paste one to load" hidden></textarea>`;
+}
+
+// the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
+const SCREENS = {
+  yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
+  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew]],
+  lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
+  fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions]],
+  trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market]],
+  log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
+};

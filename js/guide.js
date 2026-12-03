@@ -1,0 +1,186 @@
+// Scrapyard Orbit - the in-game guide (Log > Guide). Numbers come from the game tables, so the guide stays right when they change.
+const guideOpen = new Set(['basics']);
+let guideChap = null; // which chapter is open, null = the chapter list
+const OPENS = {
+  interior: 'Opens when you build your first station module.',
+  crew: 'Opens when you build your first room inside the station.',
+  daily: 'Opens when you have scrapped 3 ships.',
+  contracts: 'Opens when you have scrapped 10 ships.',
+  expeditions: 'Opens when you have salvaged 20K scrap in all.',
+  lab: 'Opens when you find your first rare parts.',
+  workshop: 'Opens when you have found 5 rare parts.',
+  market: 'Opens when you first make alloy (build a Foundry).',
+  museum: 'Opens when you find your first relic.',
+  boss: 'Opens when you have scrapped your first Freighter.',
+};
+function drawGuide() {
+  const D = E.D, pc = v => Math.round(v * 100) + '%';
+  const li = items => '<ul class="gl">' + items.map(x => `<li>${x}</li>`).join('') + '</ul>';
+  const it = (ico, name, text) => `<div class="gi">${iconImg(ico)}<span><b>${esc(name)}</b><small>${text}</small></span></div>`;
+  const T = {};
+  const sec = (id, ico, title, feat, body) => {
+    const shut = feat && !S.feat[feat];
+    return T[id] = `<details data-g="${id}" ${guideOpen.has(id) ? 'open' : ''}><summary>${iconImg(ico)}<b>${title}</b>${shut ? '<em>locked</em>' : ''}</summary>
+      <div class="gb">${feat ? `<p class="gopen ${shut ? 'no' : ''}">${shut ? OPENS[feat] : 'Open. ' + OPENS[feat].replace('Opens', 'It opened')}</p>` : ''}${body}</div></details>`;
+  };
+  const tierTxt = [10, 25, 50, 100, 150, 200, 300, 400].join(', ');
+  void (
+
+  sec('basics', 'spr:scrap', 'The basics', null, `<p>You run a salvage station in orbit. Wrecked ships drift up to it and you cut them apart for <b>scrap</b>.</p>` + li([
+    '<b>Tap a ship section</b> to cut it. Each tap salvages some scrap and cuts a little off the section. When a section is cut loose it pays a bonus.',
+    '<b>Drones</b> (Yard tab) salvage scrap every second, even when you are not tapping.',
+    '<b>The sell slider</b> under the picture splits your scrap: the share you sell turns into <b>credits</b> at once, the rest is <b>kept scrap</b>. Credits buy drones and upgrades. Kept scrap builds station modules and rooms. Slide it to whatever you need right now.',
+    'Kept scrap belongs to the station it was made at. Credits, alloy and rare parts are shared by all your stations.',
+    'The box in the top-right shows this station\'s scrap per second, your tap power, and the cutter drone\'s speed once you have one.',
+    'Orange dots on tabs mean there is something you can afford or collect there.',
+  ])) +
+
+  sec('ships', 'ship:cruiser', 'Ships and sections', null, `<p>Every ship is made of sections. Each kind of section pays something different when it breaks off:</p>` +
+    li(Object.values(D.sections).map(x => `<b>${x.n}</b>: ${x.pays}`)) +
+    `<p>When the last section breaks, the whole ship is scrapped and pays a big bonus. A new one drifts in straight away.</p>` + li([
+      `Ship classes, smallest to biggest: ${D.ships.map(c => c.n).join(', ')}. Bigger ships have more sections and pay more.`,
+      'The first 15 ships at your home planet are Shuttles. After that, bigger classes start to turn up. Each new planet lets bigger ships through.',
+      'Ships get tougher the more you scrap at a station, but they pay more too, because section pay grows with your scrap per second.',
+      'Tap a section to make it the target: the cutter drone and the Autotap perk work on the section you last tapped.',
+      'With a Signal Beacon module, rare <b>gold wrecks</b> appear. Their sections pay x5.',
+    ])) +
+
+  sec('drones', 'spr:drone', 'Drones', null, `<p>Drones are bought with credits at the station you are at, and work there forever. Each one costs 15% more than the last. Use x1, x10, x100 or Max to buy many at once.</p>` +
+    D.helpers.map(h => it('spr:' + h.id, h.n, `${fmt(h.rate)} scrap/s each at Rustbelt · first one costs ${fmt(h.cost)} credits`)).join('') +
+    `<p>New drone types show up in the list once you can almost afford them. On later planets drones salvage much more but cost much more (see Planets).</p>`) +
+
+  sec('ups', 'spr:torch', 'Upgrades', null, li([
+    `<b>Drone tiers</b>: when you own ${tierTxt} of one drone type, a tier upgrade opens for it. Each tier doubles that drone's salvage.`,
+    `<b>Cutting tools</b> (${D.upgrades.filter(u => u.kind === 'tap').map(u => u.n).join(', ')}) make every tap salvage more. Most add a share of your scrap per second to each tap, so taps keep up with your drones. They open as you tap more.`,
+    `<b>Recycler presses</b> (${D.upgrades.filter(u => u.kind === 'sell').map(u => u.n).join(', ')}) each give x1.5 credits per scrap you sell. They open as you earn more credits.`,
+    'Upgrades are shared by all your stations, and are lost when you warp to a new galaxy.',
+  ])) +
+
+  sec('pods', 'spr:pod', 'Derelict pods', null, `<p>Small pods drift past the station about every ${Math.round(E.podGap(S))} seconds right now. Tap one before it floats away. What's inside is random:</p>` +
+    D.derelicts.map(d => it('spr:pod', d.n, d.id === 'cargo' ? `Credits worth about ${Math.round(60 * E.podPay(S))} seconds of selling, straight away.` : `${d.mult ? `All drones salvage x${d.mult}` : `Every tap salvages x${d.tap}`} for ${Math.round(d.time * E.podPay(S))} seconds. Shown top-left while it lasts.`)).join('') +
+    `<p>More pods: the Docking Clamp module, the Pod Magnet research, the Pod Whistle gadget, the Pod Lure perk, and the planet Verdance.</p>`) +
+
+  sec('modules', 'mod:solar', 'Station modules', null, `<p>Modules bolt onto the outside of the station (Station tab, Outside). They cost kept scrap and credits, and later alloy. Each can be built up to level 5, and each level costs ${D.moduleCostGrowth}x the last. A module's slot appears once that station has salvaged enough scrap. Every station builds its own modules.</p>` +
+    D.modules.map(m => it('mod:' + m.id, m.n, esc(m.fx))).join('') +
+    `<p>The <b>Jump Drive</b> is how you reach the next planet, and on the last planet it lets you warp to a new galaxy.</p>`) +
+
+  sec('inside', 'room:reactor', 'Inside the station: rooms', 'interior', `<p>Tap your station (or Station tab, Inside) to zoom inside. You see its decks from the side. Each deck has ${D.interior.perDeck} room slots.</p>` + li([
+    'Tap an empty slot (the blinking +) and pick a room to build in it. Tap a built room to upgrade it (up to level 5) or clear it.',
+    `You start with 1 deck open. Cut open more with the OPEN DECK plate, up to ${D.interior.decks}. Each deck costs a lot more than the one before.`,
+    'Every room you build makes the next room cost more, so plan where you put them.',
+    '<b>Power</b>: a room right beside, above or below a Reactor Room is powered and works 50% better (a lightning bolt shows on it). Put your best rooms around a reactor.',
+    'Reactor Rooms, Refineries and Mess Halls only help the station they are in. Every other room counts toward your whole game, whichever station it is in.',
+    'Crew walk around inside the rooms of the station they live at.',
+  ]) + D.rooms.map(r => it('room:' + r.id, r.n, esc(r.fx) + (r.need !== 'interior' ? ` <i>(needs ${esc(D.features[r.need].n)})</i>` : ''))).join('')) +
+
+  sec('crew', 'spr:person', 'Crew', 'crew', `<p>Hire crew in Station, Crew. Each one has a role and gets better as they level up.</p>` + li([
+    `<b>Beds</b> limit how many crew you can have: 1 to start, +1 per Crew Bunks level and Hab Ring level (up to ${D.crewCfg.maxBeds}), plus research.`,
+    `Three recruits are on offer at a time. New ones arrive every ${D.crewCfg.recruitEvery / 60} minutes, or pay to see new ones early. Each hire costs more than the last.`,
+    `Crew gain experience every second, even offline, and level up on their own. Normal max level is ${D.crewCfg.maxLevel}; the Veterans research raises it. Each level takes longer than the last.`,
+    'Level up faster with a Mess Hall where they live, the Field Training research, and the planet Galeheart.',
+    'Once you have several stations, choose where each crew member lives. Engineers only help the station they live at; every other role helps everywhere.',
+    'Crew stay with you when you warp to a new galaxy.',
+  ]) + D.roles.map(r => it('role:' + r.id, r.n, esc(r.d))).join('')) +
+
+  sec('lab', 'spr:flask', 'Rare parts and research', 'lab', `<p><b>Rare parts</b> come from Reactor and Bridge sections, finishing big ships, boss wrecks, expeditions, contracts and daily goals. Spend them in Lab, Research.</p>` + li([
+    'Research comes in 6 branches. In each branch, the next project opens once the one before it has at least one level.',
+    `Most projects can be bought several times (the dots show levels). Each level costs ${D.researchGrow}x the last.`,
+    `When you have ${24} research levels in a galaxy, <b>${D.deep.n}</b> opens: ${esc(D.deep.d)}`,
+    'Research is lost when you warp, but every galaxy after the first gives more rare parts.',
+  ]) + [...new Set(D.research.map(r => r.br))].map(br => `<p class="gsub">${esc(br)}</p>` + li(D.research.filter(r => r.br === br).map(r => `<b>${esc(r.n)}</b> (up to ${r.max}): ${esc(r.d)}`))).join('')) +
+
+  sec('cutter', 'spr:cutbot', 'The cutter drone', 'lab', li([
+    'The Auto-Cutter research (Cutting branch) gives you a cutter drone. It flies around the ship, firing its beam at a section.',
+    'Each level adds one cut per second, up to 10. Breach AI makes it 50% faster per level.',
+    'It works on the section you last tapped, then moves on to the next section left.',
+    'Its cuts do not salvage scrap the way taps do: they break sections faster, so sections and ships pay their bonuses sooner.',
+  ])) +
+
+  sec('workshop', 'spr:wrench', 'Workshop and gear', 'workshop', `<p>Craft gear in Lab, Workshop, from alloy and rare parts. Crafting takes a while; you can do other things meanwhile.</p>` + li([
+    `Gear has a quality, rolled when it finishes: ${D.quality.map(q => `<b style="color:${q.c}">${q.n}</b> (${q.w}% chance, x${q.m} power)`).join(', ')}.`,
+    'Gear made after you reach more planets is stronger (its tier is shown). Some recipes only open on later planets.',
+    `Equip it into slots: ${Object.values(D.gearSlots).map(g => `${g.count} ${g.n}`).join(', ')}. If a slot is full, equipping swaps out the weakest piece there.`,
+    `You can store up to 30 pieces. Scrap a piece (the ✕) to get back ${pc(D.craft.salvage)} of the alloy it cost.`,
+    'More benches (craft more at once) and faster crafting come from Work Bay rooms. Gear stays with you when you warp.',
+  ]) + D.recipes.map(r => it('gear:' + r.id, r.n, `${esc(D.gearSlots[r.slot].n)} · ${esc(r.d)} +${pc(r.base)} at Common${r.at ? ` · opens at ${esc(D.planets[r.at].n)}` : ''}`)).join('')) +
+
+  sec('planets', 'planet:1', 'Planets and travel', null, `<p>There are ${D.planets.length} planets in each galaxy. Build a Jump Drive at your newest planet to open the route to the next one (Fleet, Map).</p>` + li([
+    'Each new planet starts a brand new station from nothing. Your old stations keep salvaging while you are away, and you can fly back any time.',
+    `Drones on each planet salvage ${fmt(D.planetRate)}x more than on the one before, and cost ${fmt(D.planetCost)}x more.`,
+    'Each planet has a bonus that only works there:',
+  ]) + D.planets.map((p, i) => it('planet:' + i, p.n, esc(p.bt || 'No bonus. The home yard.'))).join('')) +
+
+  sec('boss', 'spr:skull', 'Boss wrecks', 'boss', li([
+    `Every ${Math.round(D.boss.gapMin / 60)} to ${Math.round(D.boss.gapMax / 60)} minutes a huge boss wreck drifts in and pushes your ship aside. It has a red outline and a timer bar.`,
+    `You have ${D.boss.time} seconds to cut it apart. Its sections pay x${D.boss.secPay}, finishing it pays x${D.boss.donePay}, and relics are 3x as likely.`,
+    'If time runs out it drifts away. Either way your normal ship comes back.',
+    `Bosses: ${D.bosses.map(b => b.n).join(', ')}. More often with the Wreck Magnet research and on Bonefield.`,
+  ])) +
+
+  sec('exps', 'spr:rocket', 'Expeditions', 'expeditions', `<p>Send ships to far wrecks in Fleet, Expeditions. They come back after a set time with credits, alloy, rare parts, and maybe a relic or a new recruit. Tap Collect when they are home. They keep flying while you are offline.</p>` + li([
+    'You start with 1 ship. More come from Hangar rooms, research and the Standing Fleet perk.',
+    'Further places take longer but pay more, and some open only after you reach more planets. Loot grows with your income.',
+    'Pilots, the Expeditions research branch and Hangars make trips faster and richer.',
+  ]) + D.dests.map(d => it('spr:rocket', d.n, `${esc(d.d)} ${Math.round(d.time / 60) >= 60 ? (d.time / 3600) + ' h' : Math.round(d.time / 60) + ' min'} · ${Object.keys(d.loot).join(', ')} · relic ${pc(d.relic)}${d.recruit ? ' · may bring a recruit' : ''}${d.tier ? ` · opens at ${esc(D.planets[Math.min(d.tier, D.planets.length - 1)].n)}` : ''}`)).join('')) +
+
+  sec('contracts', 'spr:paper', 'Contracts', 'contracts', li([
+    `Buyers post jobs in Trade, Contracts: deliver alloy or kept scrap, cut sections, scrap ships, catch pods, and so on. You can have ${D.contractCfg.slots} at a time (more with Trade Office rooms).`,
+    `A new one is posted about every ${D.contractCfg.every / 60} minutes. Each has a time limit; if it runs out, the contract is gone.`,
+    'Progress counts from when the contract was posted. Delivery jobs take the goods when you claim.',
+    'Rewards are credits worth a few minutes of income, sometimes rare parts, and now and then a relic.',
+  ])) +
+
+  sec('daily', 'spr:calendar', 'Daily goals and streak', 'daily', li([
+    `Every day you get ${D.dailyCfg.goals} small goals in Trade, Daily. Each one pays credits and rare parts.`,
+    'Finish all three in a day for a relic crate, and your streak goes up by one.',
+    `Every streak day gives all drones +${pc(D.dailyCfg.streakBonus)}, up to ${D.dailyCfg.streakMax} days. Miss a whole day and the streak starts again.`,
+    'The day changes at midnight on your device.',
+  ])) +
+
+  sec('market', 'spr:graph', 'Market', 'market', li([
+    'Sell scrap, alloy and rare parts for credits in Trade, Market, or buy alloy and rare parts with credits.',
+    'Prices drift up and down through the day; the little line shows the last few hours. Sell when the arrow is green and high, buy when it is low.',
+    `Every trade has a ${pc(D.market.fee)} fee (the Futures Desk research removes it).`,
+    'Kept scrap is sold from the station you are at.',
+  ])) +
+
+  sec('relics', 'relic:navy0', 'Relics', 'museum', `<p>Relics are rare finds from cutting ships (bigger ships, better odds), boss wrecks, expeditions, contracts and daily crates. See them in Log, Relics.</p>` + li([
+    `There are ${D.relicSets.length} sets of 4. Each relic gives a bonus; finding one you already have levels it up, to level ${D.relicCfg.maxLevel}. After that, duplicates turn into rare parts.`,
+    `A full set of 4 gives +${pc(D.relicCfg.setBonus)} on top.`,
+    'Relic Gallery rooms make every relic stronger. Relics stay with you when you warp.',
+  ]) + D.relicSets.map(r => it('relic:' + r.id + '0', r.n, `${r.items.join(', ')} · ${esc({ drones: 'all drones', credits: 'credits per scrap', alloy: 'alloy', parts: 'rare parts', tap: 'tap salvage', exp: 'expedition loot' }[r.key])} +${pc(r.per)} each per level`)).join('')) +
+
+  sec('ach', 'spr:medal', 'Achievements', null, li([
+    `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
+    'Achievements are kept when you warp.',
+  ])) +
+
+  sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Fleet, Map). It is a fresh start that makes you stronger.</p>` + li([
+    'You lose every station, room, drone, upgrade, research level, credit, alloy and rare part.',
+    'You keep achievements, perks, star charts, crew, gear, relics and your daily streak.',
+    `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,
+    `Each star chart gives all drones +${pc(D.jump.chartBonus)}. You can spend them on perks below, but spent charts stop giving the bonus, so choose what is worth it.`,
+    'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',
+  ]) + D.perks.map(p => it('spr:chart', p.n, `${p.cost} charts · ${esc(p.d)}`)).join('')) +
+
+  sec('offline', 'spr:star', 'Offline and saving', null, li([
+    `While the game is closed, your drones keep salvaging at ${pc(D.start.offlineRate)} speed for up to ${D.start.offlineHours} hours (Night Shift perk: full speed, 12 hours; Cold Storage rooms add more hours).`,
+    'Crew keep levelling and expeditions keep flying while you are away. Pod boosts and boss wrecks do not wait.',
+    'The game saves by itself every few seconds in this browser. Use Copy save code (Log, Stats & save) to move your game to another device.',
+  ])));
+  const CH = [
+    ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, offline and saving', ['basics', 'ships', 'pods', 'offline']],
+    ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules and rooms', ['drones', 'ups', 'modules', 'inside']],
+    ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
+    ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
+    ['space', 'spr:rocket', 'Out in space', 'Planets, boss wrecks and expeditions', ['planets', 'boss', 'exps']],
+    ['trade', 'spr:credits', 'Trade', 'Contracts, daily goals and the market', ['contracts', 'daily', 'market']],
+    ['long', 'spr:chart', 'The long game', 'Achievements, warping, star charts and perks', ['ach', 'warp']],
+  ];
+  const ch = CH.find(c => c[0] === guideChap);
+  if (!ch) return `<p class="note">Everything the game does, in ${CH.length} chapters. Pick one to read it.</p>` +
+    CH.map(c => `<button class="row gch" data-gch="${c[0]}">${iconImg(c[1])}<span><b>${c[2]}</b><small>${c[3]}</small></span><span class="r">${c[4].length} topics ›</span></button>`).join('');
+  const i = CH.indexOf(ch), prev = CH[i - 1], next = CH[i + 1];
+  return `<div class="btns gnav"><button data-gch="">◀ All chapters</button></div><h3>${ch[2]}</h3>` + ch[4].map(id => T[id]).join('') +
+    `<div class="btns gnav">${prev ? `<button data-gch="${prev[0]}">◀ ${prev[2]}</button>` : ''}${next ? `<button data-gch="${next[0]}">${next[2]} ▶</button>` : ''}</div>`;
+}

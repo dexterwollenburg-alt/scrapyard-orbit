@@ -1,22 +1,28 @@
 // Scrapyard Orbit - game maths. Pure functions over the state, shared by the game and tools/sim.js.
-// State: global wallet (credits, alloy, rare parts) + one station per planet (its own kept scrap, drones, modules, ship).
+// State: global wallet (credits, alloy, rare parts) + one station per planet (its own kept scrap, drones, modules, rooms, ship).
 (function (root) {
   const D = typeof module !== 'undefined' ? require('./data.js') : root.DATA;
   const H = Object.fromEntries(D.helpers.map(h => [h.id, h]));
   const M = Object.fromEntries(D.modules.map(m => [m.id, m]));
   const U = Object.fromEntries(D.upgrades.map(u => [u.id, u]));
   const R = Object.fromEntries(D.research.map(r => [r.id, r]));
-  const GROW = 1.15, LAST = D.planets.length - 1;
+  const RM = Object.fromEntries(D.rooms.map(r => [r.id, r]));
+  const RC = Object.fromEntries(D.recipes.map(r => [r.id, r]));
+  const RL = Object.fromEntries(D.relics.map(r => [r.id, r]));
+  const GROW = 1.15, LAST = D.planets.length - 1, SLOTS = D.interior.decks * D.interior.perDeck;
 
   function newPlanet(s) {
-    return { scrap: 0, scrapAll: 0, own: {}, mods: s && s.perks && s.perks.wings ? { solar: 1 } : {}, sellShare: D.start.sellShare, ship: null, ships: 0, seed: 1 };
+    return { scrap: 0, scrapAll: 0, own: {}, mods: s && s.perks && s.perks.wings ? { solar: 1 } : {}, sellShare: D.start.sellShare, ship: null, held: null, ships: 0, seed: 1,
+      rooms: new Array(SLOTS).fill(null), decks: s && s.perks && s.perks.decks ? 2 : 1 };
   }
   function fresh() {
     const s = {
-      v: 2, credits: 0, alloy: 0, parts: 0, credAll: 0, scrapEver: 0, galaxyScrap: 0,
-      tapsEver: 0, ups: {}, research: {}, perks: {}, ach: {}, classDone: {},
+      v: 3, credits: 0, alloy: 0, parts: 0, credAll: 0, scrapEver: 0, galaxyScrap: 0,
+      tapsEver: 0, ups: {}, research: {}, deep: 0, perks: {}, ach: {}, classDone: {},
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
       shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
+      feat: {}, cnt: {}, relics: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, gear: [], gearId: 1, crafting: [],
+      exps: [], contracts: [], contractAt: 0, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
     };
     s.planets.push(newPlanet(s));
     return s;
@@ -26,13 +32,83 @@
   const own = (s, id, p = s.at) => P(s, p).own[id] || 0;
   const ownMax = (s, id) => Math.max(...s.planets.map(pl => pl.own[id] || 0));
   const lv = (s, id, p = s.at) => P(s, p).mods[id] || 0;
-  const rs = (s, id) => !!s.research[id];
+  const rl = (s, id) => +s.research[id] || 0; // research level
+  const rs = (s, id) => rl(s, id) > 0;
   const pb = (p, key) => D.planets[p].bonus[key] || 1; // planet bonus
   const buff = (s, key) => s.buffs.reduce((m, b) => (b[key] ? m * b[key] : m), 1);
   const pRate = p => D.planetRate ** p, pCost = p => D.planetCost ** p;
+  const count = (s, key, n = 1) => { s.cnt[key] = (s.cnt[key] || 0) + n; };
+
+  // ---- rooms inside a station ----
+  const deckOf = i => Math.floor(i / D.interior.perDeck), colOf = i => i % D.interior.perDeck;
+  function powered(pl, i) {
+    const d = deckOf(i), c = colOf(i), at = (dd, cc) => { if (dd < 0 || dd >= D.interior.decks || cc < 0 || cc >= D.interior.perDeck) return null; return pl.rooms[dd * D.interior.perDeck + cc]; };
+    return [[d, c - 1], [d, c + 1], [d - 1, c], [d + 1, c]].some(([a, b]) => { const r = at(a, b); return r && r.t === 'reactor'; });
+  }
+  // a room type's strength at one station: levels added up, powered rooms count 1.5x
+  function roomLv(s, id, p = s.at) {
+    const pl = P(s, p); if (!pl || !pl.rooms) return 0;
+    let t = 0; pl.rooms.forEach((r, i) => { if (r && r.t === id) t += r.l * (id !== 'reactor' && powered(pl, i) ? D.interior.power : 1); });
+    return t;
+  }
+  const roomAll = (s, id) => s.planets.reduce((t, _, p) => t + roomLv(s, id, p), 0);
+  const roomCount = (s, id) => s.planets.reduce((t, pl) => t + (pl.rooms || []).filter(r => r && r.t === id).length, 0);
+  const roomsHere = (s, p = s.at) => P(s, p).rooms.filter(Boolean).length;
+  // building a new room costs more the more rooms the station has; levels cost 6x each
+  function roomCost(s, id, level, p = s.at) {
+    const I = D.interior, k = pRate(p) * I.roomGrow ** roomsHere(s, p) * I.levelGrow ** level, out = {};
+    for (const r in I.roomCost) out[r] = I.roomCost[r] * k;
+    return out;
+  }
+  function deckCost(s, p = s.at) {
+    const I = D.interior, k = pRate(p) * I.deckGrow ** (P(s, p).decks - 1), out = {};
+    for (const r in I.deckCost) out[r] = I.deckCost[r] * k;
+    return out;
+  }
+
+  // ---- crew ----
+  const crewMult = s => (1 + 0.1 * rl(s, 'r3')) * (rs(s, 'r6') ? 1.5 : 1);
+  const crewMax = s => (D.crewCfg.maxLevel + 5 * rl(s, 'r4'));
+  const beds = s => Math.min(D.crewCfg.maxBeds, D.crewCfg.baseBeds + Math.floor(roomAll(s, 'bunk')) + s.planets.reduce((t, _, p) => t + lv(s, 'hab', p), 0)) + rl(s, 'r1') + (rs(s, 'r6') ? 2 : 0);
+  const xpNeed = L => D.crewCfg.xpBase * L ** D.crewCfg.xpPow;
+  const ROLE = Object.fromEntries(D.roles.map(r => [r.id, r]));
+  const ROLE_KEY = { cutter: 'tap', pilot: 'exp', trader: 'credits', scientist: 'parts', scav: 'relic' };
+  const crewBonus = c => ROLE[c.role].per * c.lvl;
+  const engineers = (s, p) => s.crew.reduce((t, c) => t + (c.role === 'engineer' && c.at === p ? crewBonus(c) : 0), 0) * crewMult(s);
+
+  // ---- relics ----
+  function relicBonus(s) {
+    const out = {}, gal = 1 + 0.05 * roomAll(s, 'gallery');
+    for (const set of D.relicSets) {
+      let t = 0, full = true;
+      set.items.forEach((_, i) => { const l = s.relics[set.id + i] || 0; if (!l) full = false; t += l * set.per; });
+      if (full) t *= 1 + D.relicCfg.setBonus;
+      out[set.key] = (out[set.key] || 0) + t * gal;
+    }
+    return out;
+  }
+  // every global bonus in one place: crew, equipped gear, relics, daily streak. Each is "+x" (0.5 = +50%).
+  function bonuses(s) {
+    const b = { drones: 0, tap: 0, credits: 0, parts: 0, alloy: 0, relic: 0, exp: 0, section: 0, pods: 0 };
+    const cm = crewMult(s);
+    s.crew.forEach(c => { const k = ROLE_KEY[c.role]; if (k) b[k] += crewBonus(c) * cm; });
+    s.gear.forEach(g => { if (g.eq) b[RC[g.r].key] += g.v; });
+    const rb = relicBonus(s); for (const k in rb) b[k] += rb[k];
+    b.drones += D.dailyCfg.streakBonus * Math.min(D.dailyCfg.streakMax, s.daily.streak || 0);
+    return b;
+  }
+  // asked for many times a frame: cached until something calls touch(s) or a moment passes
+  let bCache = null, bState = null, bTime = 0;
+  const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  function bonus(s, key) {
+    const now = clock();
+    if (bState !== s || !bCache || now - bTime > 500 || s._dirty) { bCache = bonuses(s); bState = s; bTime = now; s._dirty = false; }
+    return bCache[key] || 0;
+  }
+  const touch = s => { s._dirty = true; };
 
   // ---- drones ----
-  const costMult = (s, p) => pCost(p) * (rs(s, 'd2') ? 0.8 : 1);
+  const costMult = (s, p) => pCost(p) * 0.9 ** rl(s, 'd2') * 0.85 ** rl(s, 'd6');
   function helperCost(s, id, owned, n = 1, p = s.at) {
     const c = H[id].cost * costMult(s, p) * GROW ** owned;
     return c * (GROW ** n - 1) / (GROW - 1);
@@ -44,22 +120,23 @@
   const helperMult = (s, id) => 2 ** D.upgrades.filter(u => u.kind === 'helper' && u.target === id && s.ups[u.id]).length;
   const chartBonus = s => (s.perks.charts ? 0.08 : D.jump.chartBonus);
   function prodMult(s, p = s.at) {
-    return pRate(p) * (1 + 0.25 * lv(s, 'solar', p)) * (1 + 0.1 * lv(s, 'scanner', p)) * 1.5 ** lv(s, 'beacon', p) * (1 + 0.1 * lv(s, 'drive', p))
+    return pRate(p) * pb(p, 'drones') * (1 + 0.25 * lv(s, 'solar', p)) * (1 + 0.1 * lv(s, 'scanner', p)) * 1.5 ** lv(s, 'beacon', p) * (1 + 0.1 * lv(s, 'drive', p))
       * (1 + chartBonus(s) * s.charts) * (1 + 0.01 * Object.keys(s.ach).length) * buff(s, 'mult')
-      * (rs(s, 'd1') ? 1.5 : 1) * (rs(s, 'd3') ? 2 : 1) * (rs(s, 'd4') ? 3 : 1) * (rs(s, 'f4') ? 1 + Math.min(1, 0.01 * s.shipsEver) : 1);
+      * (1 + 0.25 * rl(s, 'd1')) * 1.25 ** rl(s, 'd3') * 1.3 ** rl(s, 'd4') * 1.5 ** rl(s, 'd5') * (1 + rl(s, 'f4') * Math.min(1, 0.01 * s.shipsEver))
+      * 1.12 ** s.deep * (1 + 0.15 * roomLv(s, 'reactor', p)) * (1 + engineers(s, p)) * (1 + bonus(s, 'drones'));
   }
   const helperRate = (s, id, p = s.at) => H[id].rate * helperMult(s, id) * prodMult(s, p);
-  const scrapPerSec = (s, p = s.at) => D.helpers.reduce((t, h) => t + own(s, h.id, p) * helperRate(s, h.id, p), 0);
+  const scrapPerSec = (s, p = s.at) => { const m = prodMult(s, p); return D.helpers.reduce((t, h) => t + own(s, h.id, p) * H[h.id].rate * helperMult(s, h.id) * m, 0); };
   const totalPerSec = s => s.planets.reduce((t, _, p) => t + scrapPerSec(s, p), 0);
   const creditsPerScrap = (s, p = s.at) => D.start.creditsPerScrap * 1.5 ** D.upgrades.filter(u => u.kind === 'sell' && s.ups[u.id]).length
-    * (1 + 0.3 * lv(s, 'fab', p)) * (rs(s, 't1') ? 1.5 : 1) * (rs(s, 't4') ? 3 : 1);
+    * (1 + 0.3 * lv(s, 'fab', p)) * (1 + 0.25 * rl(s, 't1')) * 1.3 ** rl(s, 't4') * 1.5 ** rl(s, 't6') * pb(p, 'credits') * (1 + bonus(s, 'credits'));
   const foundryShare = (s, p = s.at) => Math.min(0.5, 0.04 * lv(s, 'foundry', p));
-  const alloyMult = (s, p = s.at) => D.start.alloyPerScrap * pb(p, 'alloy') * (rs(s, 't2') ? 2 : 1);
+  const alloyMult = (s, p = s.at) => D.start.alloyPerScrap * pb(p, 'alloy') * 1.5 ** rl(s, 't2') * (1 + 0.3 * roomLv(s, 'refinery', p)) * (1 + bonus(s, 'alloy'));
 
   function tapPower(s) {
     let flat = D.start.tap, pct = 0.02 * lv(s, 'hab');
     D.upgrades.forEach(u => { if (u.kind === 'tap' && s.ups[u.id]) { flat += u.flat; pct += u.pct; } });
-    return (flat * pRate(s.at) ** 0.5 + pct * scrapPerSec(s)) * buff(s, 'tap');
+    return (flat * pRate(s.at) ** 0.5 + pct * scrapPerSec(s)) * buff(s, 'tap') * (1 + bonus(s, 'tap'));
   }
 
   // Every scrap gained is split: a share is sold for credits, the rest is kept by that planet's station (some melted to alloy).
@@ -75,6 +152,13 @@
     const pl = P(s, p), sps = scrapPerSec(s, p), sold = sps * pl.sellShare, kept = sps - sold, melt = kept * foundryShare(s, p);
     return { sps, credits: sold * creditsPerScrap(s, p), kept: kept - melt, alloy: melt * alloyMult(s, p) };
   }
+  // income across every station, used to size rewards and prices. Credits are counted as if half were sold,
+  // so moving the sell slider does not change what contracts and expeditions pay.
+  function incomes(s) {
+    const o = { credits: 0, alloy: 0, sps: 0 };
+    s.planets.forEach((_, p) => { const sps = scrapPerSec(s, p); o.sps += sps; o.credits += sps * 0.5 * creditsPerScrap(s, p); o.alloy += sps * 0.5 * Math.max(0.04, foundryShare(s, p)) * alloyMult(s, p); });
+    return o;
+  }
   function tick(s, dt, now = Date.now()) {
     s.buffs = s.buffs.filter(b => b.until > now);
     s.planets.forEach((_, p) => gain(s, scrapPerSec(s, p) * dt, p));
@@ -84,32 +168,60 @@
   function shipClass(s, p, rnd) {
     const pl = P(s, p);
     if (p === 0 && pl.ships < 15 && !s.galaxy) return 0;
-    const top = Math.min(D.ships.length - 1, p + 1 + (rs(s, 'f3') ? 1 : 0) + Math.min(1, s.galaxy));
+    const top = Math.min(D.ships.length - 1, 1 + Math.floor(p * 0.7) + rl(s, 'f3') + rl(s, 'f6') + Math.min(1, s.galaxy));
     const w = Array.from({ length: top + 1 }, (_, k) => (k + 1) ** 1.6), tot = w.reduce((a, b) => a + b);
     let r = rnd() * tot; for (let k = 0; k <= top; k++) if ((r -= w[k]) < 0) return k;
     return top;
   }
+  const baseHp = (s, pl, cls) => D.start.wreckHp * (1 + Math.sqrt(pl.ships) * 0.6) * (1 - 0.15 * rl(s, 'f1')) * (cls ? 0.6 + cls * 0.1 : 1);
   function newShip(s, p = s.at, rnd = Math.random) {
     const pl = P(s, p), cls = shipClass(s, p, rnd), C = D.ships[cls];
-    const base = D.start.wreckHp * (1 + Math.sqrt(pl.ships) * 0.6) * (rs(s, 'f1') ? 0.75 : 1) * (cls ? 0.6 + cls * 0.1 : 1);
+    const base = baseHp(s, pl, cls);
     pl.seed++;
     const gold = lv(s, 'beacon', p) > 0 && rnd() < 0.08 + 0.02 * lv(s, 'beacon', p);
     pl.ship = { cls, seed: pl.seed, gold, secs: C.secs.map(t => { const hp = Math.max(4, Math.round(base * (t === 'reactor' || t === 'bridge' ? 1.3 : 1))); return { t, hp, max: hp }; }) };
     return pl.ship;
   }
-  const sectionValue = (s, p = s.at) => Math.max(30 * tapPower(s), 12 * scrapPerSec(s, p)) * 2 ** lv(s, 'scanner', p) * (rs(s, 'c3') ? 2 : 1) * pb(p, 'section') * (P(s, p).ship && P(s, p).ship.gold ? 5 : 1);
-  const partsMult = (s, p = s.at) => (rs(s, 'f2') ? 2 : 1) * (s.perks.cargo ? 2 : 1) * pb(p, 'parts') * (1 + s.galaxy);
-  const cutDamage = s => (rs(s, 'c1') ? 2 : 1);
-  const autoCutRate = s => (rs(s, 'c2') ? (rs(s, 'c4') ? 3 : 1) : 0);
+  // boss wrecks: arrive on a timer, push the normal ship aside, and leave if you are too slow
+  const bossGap = (s, rnd = Math.random) => (D.boss.gapMin + rnd() * (D.boss.gapMax - D.boss.gapMin)) / (1 + 0.5 * rl(s, 'f5')) / pb(s.at, 'boss');
+  function spawnBoss(s, now = Date.now(), rnd = Math.random) {
+    const pl = P(s), b = Math.floor(rnd() * D.bosses.length), B = D.bosses[b];
+    const per = Math.max(10, Math.round((150 * cutDamage(s) + 50 * autoCutRate(s)) / B.secs.length));
+    pl.held = pl.ship; pl.seed++;
+    pl.ship = { cls: D.ships.length - 1, boss: b, seed: pl.seed + 1000, gold: false, until: now + D.boss.time * 1000, secs: B.secs.map(t => ({ t, hp: per, max: per })) };
+    return pl.ship;
+  }
+  function bossGone(s, now = Date.now()) {
+    const pl = P(s), sh = pl.ship;
+    if (!sh || sh.boss === undefined || now < sh.until) return false;
+    pl.ship = pl.held; pl.held = null; return true;
+  }
+  const sectionValue = (s, p = s.at) => {
+    const sh = P(s, p).ship;
+    return Math.max(30 * tapPower(s), 12 * scrapPerSec(s, p)) * 2 ** lv(s, 'scanner', p) * (1 + rl(s, 'c3')) * pb(p, 'section') * (1 + bonus(s, 'section'))
+      * (sh && sh.gold ? 5 : 1) * (sh && sh.boss !== undefined ? D.boss.secPay * (1 + 0.5 * rl(s, 'f5')) : 1);
+  };
+  const partsMult = (s, p = s.at) => (1 + 0.5 * rl(s, 'f2')) * (s.perks.cargo ? 2 : 1) * pb(p, 'parts') * (1 + s.galaxy) * (1 + 0.05 * roomAll(s, 'science')) * (1 + bonus(s, 'parts'));
+  const relicMult = (s, p = s.at) => pb(p, 'relic') * (1 + bonus(s, 'relic'));
+  const cutDamage = s => (1 + rl(s, 'c1')) * 1.5 ** rl(s, 'c5');
+  const autoCutRate = s => rl(s, 'c2') * 1.5 ** rl(s, 'c6'); // cuts per second
+
+  // relics: a random one; duplicates level it up (a maxed one turns into rare parts instead)
+  function rollRelic(s, rnd = Math.random) {
+    const r = D.relics[Math.floor(rnd() * D.relics.length)], l = s.relics[r.id] || 0;
+    if (l >= D.relicCfg.maxLevel) { const pts = 10 * (1 + s.reached); s.parts += pts; s.partsEver += pts; return { id: r.id, maxed: true, parts: pts }; }
+    s.relics[r.id] = l + 1; touch(s);
+    return { id: r.id, level: l + 1 };
+  }
 
   // cut a section; returns what it paid when it breaks off (and whether the whole ship is done)
-  function cut(s, i, dmg = cutDamage(s), p = s.at) {
+  function cut(s, i, dmg = cutDamage(s), p = s.at, rnd = Math.random) {
     const pl = P(s, p), sh = pl.ship; if (!sh) return null;
     const sec = sh.secs[i]; if (!sec || sec.hp <= 0) return null;
     sec.hp = Math.max(0, sec.hp - dmg);
     if (sec.hp > 0) return { hit: true };
     const v = sectionValue(s, p), out = { broke: sec.t, scrap: 0, credits: 0, alloy: 0, parts: 0 };
-    const cls = sh.cls;
+    const cls = sh.cls, isBoss = sh.boss !== undefined;
     if (sec.t === 'hull') out.scrap = v;
     if (sec.t === 'cargo') out.credits = v * creditsPerScrap(s, p);
     if (sec.t === 'engine') { out.alloy = v * alloyMult(s, p) * 4; out.scrap = v * 0.3; }
@@ -118,12 +230,21 @@
     if (sec.t === 'bridge') { out.parts = Math.round(Math.ceil(cls / 2) * partsMult(s, p)); out.scrap = v * 0.8; }
     if (out.scrap) gain(s, out.scrap, p);
     s.credits += out.credits; s.credAll += out.credits; s.alloy += out.alloy; s.parts += out.parts; s.partsEver += out.parts;
-    s.sectionsEver++;
+    s.sectionsEver++; count(s, 'sec'); count(s, 'sec_' + sec.t);
+    if (s.feat.interior && rnd() < D.relicCfg.secChance * (cls + 1) * relicMult(s, p) * (isBoss ? 3 : 1)) out.relic = rollRelic(s, rnd);
     if (sh.secs.every(x => x.hp <= 0)) {
-      out.done = true; out.bonus = v * sh.secs.length * (rs(s, 'c4') ? 3 : 1) * (cls ? 1 : 0.4);
+      out.done = true; out.bonus = v * sh.secs.length * (1 + rl(s, 'c4')) * (rs(s, 'f6') ? 2 : 1) * (cls ? 1 : 0.4) * (isBoss ? D.boss.donePay : 1);
       gain(s, out.bonus, p);
-      pl.ships++; s.shipsEver++; s.classDone[D.ships[cls].id] = (s.classDone[D.ships[cls].id] || 0) + 1;
-      pl.ship = null;
+      if (isBoss) {
+        out.boss = D.bosses[sh.boss].n; count(s, 'bosses');
+        const pts = Math.round(5 * (1 + p) * partsMult(s, p)); s.parts += pts; s.partsEver += pts; out.parts += pts;
+        out.relic = rollRelic(s, rnd);
+        pl.ship = pl.held; pl.held = null;
+      } else {
+        pl.ships++; s.shipsEver++; count(s, 'ships'); if (cls >= 2) count(s, 'big');
+        s.classDone[D.ships[cls].id] = (s.classDone[D.ships[cls].id] || 0) + 1;
+        pl.ship = null;
+      }
     }
     return out;
   }
@@ -147,11 +268,16 @@
     if (n.credAll !== undefined) return s.credAll >= n.credAll || s.chartsEver > 0;
     return true;
   }
+  // can the next level of this project be bought? (the one before it in the branch needs a level first)
   function researchOpen(s, r) {
-    if (s.research[r.id]) return false;
+    if (rl(s, r.id) >= r.max) return false;
     const br = D.research.filter(x => x.br === r.br), i = br.indexOf(r);
-    return i === 0 || !!s.research[br[i - 1].id];
+    return i === 0 || rl(s, br[i - 1].id) > 0;
   }
+  const researchCost = (s, r) => Math.round(r.cost * D.researchGrow ** rl(s, r.id));
+  const researchLevels = s => Object.values(s.research).reduce((t, v) => t + (+v || 0), 0);
+  const deepCost = s => Math.round(D.deep.cost * D.deep.grow ** s.deep);
+  const deepOpen = s => researchLevels(s) >= 24;
 
   // ---- travel and warp ----
   const canTravel = s => s.reached <= LAST && lv(s, 'drive', s.reached - 1) > 0;
@@ -159,43 +285,71 @@
   const canWarp = s => s.reached > LAST && lv(s, 'drive', LAST) > 0;
   const chartsPotential = s => Math.max(0, Math.floor(D.jump.chartPerDecade * (Math.log10(s.galaxyScrap + 1) - D.jump.chartFrom)));
   const chartsFor = s => (canWarp(s) ? chartsPotential(s) : 0);
+  // warp: a new galaxy. Keep perks, achievements, crew, gear, relics and what has been unlocked; stations and research start over.
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
-    for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone']) keep[k] = s[k];
+    for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
+      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily']) keep[k] = s[k];
+    keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
     keep.planets = [newPlanet(keep)];
+    touch(keep);
     return keep;
   }
 
   // pods (seconds between them)
-  const podGap = s => (120 / (1 + 0.2 * lv(s, 'dock'))) / (s.perks.lure ? 2 : 1) / (rs(s, 't3') ? 2 : 1) / pb(s.at, 'pods');
-  const podPay = s => (1 + 0.5 * lv(s, 'dock')) * (rs(s, 't3') ? 2 : 1);
+  const podGap = s => (120 / (1 + 0.2 * lv(s, 'dock'))) / (s.perks.lure ? 2 : 1) / (1 + 0.5 * rl(s, 't3')) / pb(s.at, 'pods') / (1 + bonus(s, 'pods'));
+  const podPay = s => (1 + 0.5 * lv(s, 'dock')) * (1 + 0.5 * rl(s, 't3'));
   const galaxyName = g => D.galaxies[g % D.galaxies.length] + (g >= D.galaxies.length ? ' ' + (Math.floor(g / D.galaxies.length) + 1) : '');
 
   // ---- achievements: each gives +1% to all drones ----
   const ACH = [];
-  [1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e15, 1e18, 1e21].forEach((v, i) =>
+  [1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e15, 1e18, 1e21, 1e25, 1e30, 1e40, 1e50, 1e60, 1e70].forEach((v, i) =>
     ACH.push({ id: 'sc' + i, n: 'Scrap pile ' + (i + 1), d: 'Salvage ' + v.toExponential(0).replace('e+', 'e') + ' scrap in all', t: s => s.scrapEver >= v }));
-  D.helpers.forEach(h => [1, 50, 100].forEach(c =>
+  D.helpers.forEach(h => [1, 50, 100, 200].forEach(c =>
     ACH.push({ id: h.id + 'x' + c, n: (c === 1 ? 'First ' : c + ' ') + h.n + (c === 1 ? '' : 's'), d: 'Own ' + c + ' ' + h.n + ' at one station', t: s => ownMax(s, h.id) >= c, icon: 'spr:' + h.id })));
-  [[100, 'Busy thumbs'], [1000, 'Sore thumbs'], [10000, 'Thumbs of steel']].forEach(([c, n], i) =>
+  [[100, 'Busy thumbs'], [1000, 'Sore thumbs'], [10000, 'Thumbs of steel'], [50000, 'Thumbs of legend']].forEach(([c, n], i) =>
     ACH.push({ id: 'tap' + i, n, d: 'Cut ships ' + c + ' times', t: s => s.tapsEver >= c, icon: 'spr:glove' }));
-  [[1, 'Cracked open'], [10, 'Hull breaker'], [100, 'Ship wrecker'], [1000, 'Scrap legend']].forEach(([c, n], i) =>
+  [[1, 'Cracked open'], [10, 'Hull breaker'], [100, 'Ship wrecker'], [1000, 'Scrap legend'], [5000, 'Fleet eater']].forEach(([c, n], i) =>
     ACH.push({ id: 'wr' + i, n, d: 'Finish ' + c + ' ship' + (c > 1 ? 's' : ''), t: s => s.shipsEver >= c, icon: 'spr:scrap' }));
   D.ships.slice(1).forEach(c => ACH.push({ id: 'cls' + c.id, n: c.n + ' down', d: 'Scrap a whole ' + c.n, t: s => (s.classDone[c.id] || 0) > 0, icon: 'ship:' + c.id }));
-  [[1, 'Finders keepers'], [10, 'Pod collector'], [50, 'Pod hoarder']].forEach(([c, n], i) =>
+  [[1, 'Finders keepers'], [10, 'Pod collector'], [50, 'Pod hoarder'], [250, 'Pod magnet']].forEach(([c, n], i) =>
     ACH.push({ id: 'pod' + i, n, d: 'Catch ' + c + ' derelict pod' + (c > 1 ? 's' : ''), t: s => s.pods >= c, icon: 'spr:pod' }));
   D.modules.forEach(m => ACH.push({ id: 'm' + m.id, n: m.n + ' online', d: 'Build the ' + m.n, t: s => s.planets.some((_, p) => lv(s, m.id, p) > 0), icon: 'mod:' + m.id }));
-  D.planets.slice(1).forEach((pl, i) => ACH.push({ id: 'pl' + pl.id, n: 'Welcome to ' + pl.n, d: 'Reach ' + pl.n, t: s => s.reached >= i + 2 || s.warps > 0, icon: 'planet:' + (i + 1) }));
-  [[1, 'First research'], [8, 'Lab rat'], [16, 'Mad scientist']].forEach(([c, n], i) =>
-    ACH.push({ id: 'rs' + i, n, d: 'Finish ' + c + ' research project' + (c > 1 ? 's' : '') + ' in one galaxy', t: s => Object.keys(s.research).length >= c, icon: 'spr:flask' }));
+  D.planets.slice(1).forEach((pl, i) => ACH.push({ id: 'pl' + pl.id, n: 'Welcome to ' + pl.n, d: 'Reach ' + pl.n, t: s => s.reached >= i + 2, icon: 'planet:' + (i + 1) }));
+  [[1, 'First research'], [24, 'Lab rat'], [80, 'Mad scientist']].forEach(([c, n], i) =>
+    ACH.push({ id: 'rs' + i, n, d: 'Research ' + c + ' level' + (c > 1 ? 's' : '') + ' in one galaxy', t: s => researchLevels(s) >= c, icon: 'spr:flask' }));
   [[1, 'First warp'], [5, 'Galaxy hopper'], [20, 'Universe tourist']].forEach(([c, n], i) =>
     ACH.push({ id: 'j' + i, n, d: 'Warp ' + c + ' time' + (c > 1 ? 's' : ''), t: s => s.warps >= c, icon: 'spr:chart' }));
+  const cn = (s, k) => s.cnt[k] || 0;
+  [[1, 'Interior decorator', 'Build a room inside a station'], [10, 'Architect', 'Build 10 rooms'], [30, 'Space city', 'Build 30 rooms']].forEach(([c, n, d], i) =>
+    ACH.push({ id: 'room' + i, n, d, t: s => s.planets.reduce((t, pl) => t + pl.rooms.filter(Boolean).length, 0) >= c, icon: 'room:bunk' }));
+  [[1, 'Hired hand', 'Hire your first crew member'], [5, 'Full crew', 'Have 5 crew'], [10, 'Big family', 'Have 10 crew']].forEach(([c, n, d], i) =>
+    ACH.push({ id: 'crew' + i, n, d, t: s => s.crew.length >= c, icon: 'spr:person' }));
+  ACH.push({ id: 'crewlv', n: 'Veteran', d: 'Get a crew member to level 20', t: s => s.crew.some(c => c.lvl >= 20), icon: 'spr:person' });
+  [[1, 'Tinkerer'], [10, 'Craftsman'], [50, 'Master smith']].forEach(([c, n], i) =>
+    ACH.push({ id: 'craft' + i, n, d: 'Craft ' + c + ' gear', t: s => cn(s, 'crafts') >= c, icon: 'spr:wrench' }));
+  ACH.push({ id: 'legend', n: 'Shiny!', d: 'Craft a legendary item', t: s => cn(s, 'legend') > 0, icon: 'spr:wrench' });
+  [[1, 'Explorer'], [10, 'Pathfinder'], [50, 'Star wanderer']].forEach(([c, n], i) =>
+    ACH.push({ id: 'exp' + i, n, d: 'Finish ' + c + ' expedition' + (c > 1 ? 's' : ''), t: s => cn(s, 'exps') >= c, icon: 'spr:rocket' }));
+  [[1, 'Contractor'], [10, 'Reliable'], [50, 'Trusted supplier']].forEach(([c, n], i) =>
+    ACH.push({ id: 'con' + i, n, d: 'Complete ' + c + ' contract' + (c > 1 ? 's' : ''), t: s => cn(s, 'contracts') >= c, icon: 'spr:paper' }));
+  [[1, 'Giant slayer'], [10, 'Boss breaker'], [50, 'Wreck of wrecks']].forEach(([c, n], i) =>
+    ACH.push({ id: 'boss' + i, n, d: 'Defeat ' + c + ' boss wreck' + (c > 1 ? 's' : ''), t: s => cn(s, 'bosses') >= c, icon: 'spr:skull' }));
+  [[1, 'Curious find'], [12, 'Collector'], [24, 'Curator']].forEach(([c, n], i) =>
+    ACH.push({ id: 'rel' + i, n, d: 'Find ' + c + ' different relic' + (c > 1 ? 's' : ''), t: s => Object.keys(s.relics).length >= c, icon: 'relic:navy0' }));
+  [[3, 'Regular'], [7, 'Week streak'], [20, 'Habit']].forEach(([c, n], i) =>
+    ACH.push({ id: 'day' + i, n, d: 'Reach a ' + c + ' day daily streak', t: s => (s.daily.streak || 0) >= c, icon: 'spr:calendar' }));
+  [[1, 'First trade'], [25, 'Day trader'], [200, 'Market maker']].forEach(([c, n], i) =>
+    ACH.push({ id: 'trd' + i, n, d: 'Make ' + c + ' market trade' + (c > 1 ? 's' : ''), t: s => cn(s, 'trades') >= c, icon: 'spr:graph' }));
 
-  const E = { D, H, M, U, R, ACH, LAST, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, helperCost, maxBuy, helperMult, helperRate, prodMult,
-    scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, tick, shipClass, newShip, sectionValue, partsMult, cutDamage,
-    autoCutRate, cut, moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, canTravel, travelNew, canWarp, chartsPotential, chartsFor, warp,
-    podGap, podPay, galaxyName };
+  const E = { D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
+    deckOf, colOf, powered, roomLv, roomAll, roomCount, roomsHere, roomCost, deckCost,
+    crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
+    rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
+    shipClass, newShip, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut,
+    moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, deepCost, deepOpen,
+    canTravel, travelNew, canWarp, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;
 })(this);
