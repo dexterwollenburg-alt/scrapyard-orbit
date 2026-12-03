@@ -17,7 +17,7 @@ const Dots = (() => {
 (function away() {
   const sec = (Date.now() - S.last) / 1000;
   if (sec < 60) return;
-  const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomAll(S, 'storage');
+  const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomFx(S, 'storage');
   const cap = hours * 3600, rate = S.perks.offline ? 1 : E.D.start.offlineRate;
   const used = Math.min(sec, cap), before = { scrap: S.planets.reduce((t, p) => t + p.scrap, 0), credits: S.credits, alloy: S.alloy };
   S.buffs = [];
@@ -68,6 +68,7 @@ const relicName = r => E.RL[r.id].n;
 function relicToast(r, from) {
   if (!r) return;
   if (r.maxed) toast(`${esc(from)}: ${esc(relicName(r))} again, but it is maxed. +${r.parts} rare parts instead.`, 'relic:' + r.id);
+  else if (r.shard) toast(`${esc(from)}: <b>${esc(relicName(r))}</b> shard ${r.shard} / ${r.need} toward level ${r.level + 1}`, 'relic:' + r.id);
   else toast(`${esc(from)}: relic <b>${esc(relicName(r))}</b>${r.level > 1 ? ' is now level ' + r.level : ' found!'}`, 'relic:' + r.id);
   dirty = true;
 }
@@ -360,7 +361,7 @@ function roomAction(kind, id) {
 
 // ---------- menus ----------
 function show(t, s) {
-  tab = t; if (s) sub[t] = s;
+  tab = t; if (s) sub[t] = s; document.body.dataset.tab = t; // the sell slider shows only where you spend: Yard and Station
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
   $('panel').scrollTop = 0; dirty = true; structKey = '';
 }
@@ -393,6 +394,18 @@ function structure() {
   structKey = key; dirty = false;
   drawSub();
   $('view').innerHTML = sc[2]();
+  foldIntro(tab + '.' + sc[0]);
+}
+// the long explanation at the top of a screen folds into "How this works": open the first time you visit, then shut unless you open it
+const introSeen = (() => { try { return JSON.parse(localStorage.getItem('scrapyardOrbit.intro')) || {}; } catch (e) { return {}; } })();
+function foldIntro(k) {
+  const p = $('view').firstElementChild;
+  if (!p || p.tagName !== 'P' || !p.classList.contains('note') || p.textContent.length < 140) return;
+  const d = document.createElement('details'); d.className = 'intro';
+  d.innerHTML = '<summary>How this works</summary>'; p.replaceWith(d); d.append(p);
+  d.open = introSeen[k] !== 0;
+  if (introSeen[k] === undefined) { introSeen[k] = 0; try { localStorage.setItem('scrapyardOrbit.intro', JSON.stringify(introSeen)); } catch (e) {} }
+  d.firstChild.addEventListener('click', () => { introSeen[k] = d.open ? 0 : 1; try { localStorage.setItem('scrapyardOrbit.intro', JSON.stringify(introSeen)); } catch (e) {} });
 }
 
 // live numbers in the lists (cheap, a few times a second)
@@ -619,7 +632,7 @@ const Notify = (() => {
     if (S.pet && S.pet.box.length < E.D.petCfg.box) out.push([S.pet.next + (E.D.petCfg.box - S.pet.box.length - 1) * E.D.petCfg.every * 1000, 'Toy box full', `${S.pet.n} has found lots of things. Come and collect them!`, 'pet' + S.pet.next]);
     if (S.feat.stories && !S.story && S.storyAt > now && S.crew.length) out.push([S.storyAt, 'Crew story', 'Someone on your crew wants a word. See Station, Crew.', 'story' + S.storyAt]);
     S.crafting.forEach(c => { if (c.end > now) out.push([c.end, 'Crafting done', `Your ${E.RC[c.r].n} is ready in the Workshop.`, 'craft' + c.end]); });
-    const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomAll(S, 'storage');
+    const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomFx(S, 'storage');
     if (E.totalPerSec(S) > 0) out.push([now + hours * 3600e3, 'Storage full', `Your drones have worked ${hours} hours and their holds are full. Come back to keep salvaging.`, 'full']);
     if (S.feat.daily) { const m = new Date(now); m.setHours(24, 0, 5, 0); out.push([+m, 'New daily goals', 'Three new goals are up in the Trade tab. Keep your streak going!', 'daily']); }
     return out;

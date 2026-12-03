@@ -52,7 +52,7 @@
   const genericFree = s => s.exps.filter(e => !e.ship).length < baseShips(s);
   const canLaunch = s => !!nextShip(s) || genericFree(s);
   const expShips = s => baseShips(s) + yard(s).filter(shipReady).length;
-  const expTime = (s, d, sh) => baseTime(s, d) / (1 + (sh ? shipStats(sh).speed : 0));
+  const expTime = (s, d, sh) => Math.max(d.time * 0.4, baseTime(s, d) / (1 + (sh ? shipStats(sh).speed : 0))); // never more than 2.5x faster in all
   function expPreview(s, d, sh) {
     const p = basePreview(s, d); if (!sh) return p;
     const st = shipStats(sh), m = k => 1 + st.all + st[k];
@@ -63,7 +63,7 @@
     const d = D.dests.find(x => x.id === did);
     if (!d || !E.destOpen(s, d) || s.exps.some(e => e.d === did)) return false;
     const sh = nextShip(s); if (!sh && !genericFree(s)) return false;
-    s.exps.push({ d: did, start: now, end: now + expTime(s, d, sh) * 1000, loot: expPreview(s, d, sh), ship: sh ? sh.id : undefined });
+    s.exps.push({ d: did, start: now, end: now + expTime(s, d, sh) * 1000, loot: expPreview(s, d, sh), inc: E.incomes(s), ship: sh ? sh.id : undefined });
     return sh || true;
   }
 

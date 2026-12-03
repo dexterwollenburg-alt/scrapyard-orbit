@@ -72,7 +72,10 @@
     { id: 'bone',  n: 'Bonefield',   d: 'A pale dead world circled by a graveyard of fleets.', bonus: { boss: 2 }, bt: 'Boss wrecks twice as often here' },
     { id: 'last',  n: 'Lastlight',   d: 'The last planet before the dark. Its sun is going out.', bonus: { drones: 3 }, bt: 'Drones x3 here' },
   ];
-  const planetRate = 1e7, planetCost = 7e8;
+  // from the third planet on, drone prices grow only as fast as what drones make (before, each planet was 70x harder than the
+  // last and the game stalled around the sixth)
+  // galaxyCost: every warp makes drones and modules this much dearer, so the kept bonuses do not make each new galaxy a walk
+  const planetRate = 1e7, planetCost = 7e8, costKnee = 2, costLate = 5e7, galaxyCost = 100;
   const galaxies = ['Cinder Reach', 'Pale Spiral', 'Hollow Cluster', 'Gilded Veil', 'Shattered Wheel', 'Last Lantern'];
 
   // Ships to scrap. Bigger classes come in sections: tap any section to cut it loose; each pays something different.
@@ -336,7 +339,7 @@
   ];
   const firstNames = ['Mara', 'Joss', 'Tavi', 'Rook', 'Ines', 'Bram', 'Kesh', 'Lio', 'Nadia', 'Orrin', 'Pell', 'Quill', 'Rena', 'Sol', 'Tamsin', 'Uri', 'Vera', 'Wex', 'Yara', 'Zed', 'Ada', 'Cato', 'Dove', 'Fen', 'Gus', 'Hollis', 'Ivo', 'Juno', 'Kit', 'Lark'];
   const lastNames = ['Voss', 'Kade', 'Marlow', 'Okoro', 'Pike', 'Reyes', 'Strand', 'Tull', 'Vance', 'Wren', 'Ashby', 'Brask', 'Cole', 'Drey', 'Embry', 'Falk', 'Grell', 'Hale', 'Iver', 'Jarro', 'Kell', 'Lund', 'Moss', 'Nyx', 'Orr', 'Quist', 'Rusk', 'Sato', 'Thorn', 'Ulm'];
-  const crewCfg = { maxBeds: 12, baseBeds: 1, maxLevel: 20, xpBase: 90, xpPow: 1.6, recruitEvery: 900, hireSec: 120, hireGrow: 1.6 };
+  const crewCfg = { maxBeds: 12, baseBeds: 1, maxLevel: 20, xpBase: 90, xpPow: 1.6, recruitEvery: 900, hireSec: 120, hireGrow: 1.35 };
 
   // ---- workshop: craft gear from alloy and rare parts ----
   const gearSlots = { rig: { n: 'Drone rig', count: 3 }, tool: { n: 'Cutter', count: 1 }, gadget: { n: 'Station gadget', count: 2 } };
@@ -415,7 +418,7 @@
     { id: 'explorer', n: 'Lost Explorers', key: 'exp',     per: 0.06, items: ['Torn Flag', 'Field Journal', 'Old Helmet', 'Signal Flare'] },
   ];
   const relics = relicSets.flatMap(s => s.items.map((n, i) => ({ id: s.id + i, set: s.id, n })));
-  const relicCfg = { maxLevel: 5, setBonus: 0.5, secChance: 0.004 };
+  const relicCfg = { maxLevel: 5, setBonus: 0.5, secChance: 0.001, find: 0.25 }; // find: scales relic odds from wrecks and expeditions
 
   // when each part of the game opens up (checked by the game; once open it stays open)
   const features = {
@@ -464,7 +467,7 @@
     { id: 'hub',     n: 'Freight Port', d: 'A launch tower. Little freighters come and go all day.', fx: 'One trade route per level: ships goods from this town to any planet that pays well.', jobs: 2, need: 'freight' },
   ];
   const colony = { plots: 8, maxLevel: 4, startPop: 2, padHomes: 2, growSec: 150, settleChance: 0.5,
-    foundSec: 240, foundMin: 250, foundGrow: 1.8, buildSec: 60, buildMin: 100, buildGrow: 1.16, power: 1.5,
+    foundSec: 240, foundMin: 250, foundGrow: 1.45, buildSec: 60, buildMin: 100, buildGrow: 1.16, power: 1.5,
     hazardEvery: [300, 600], hazardChance: 0.6 };
 
   // ---- shipwright: build your own ships from the sections you cut. Every section cut leaves a spare of its type. ----
@@ -624,7 +627,7 @@
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
+  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;

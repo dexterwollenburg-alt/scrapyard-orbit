@@ -74,7 +74,7 @@ function drawGuide() {
     `You start with 1 deck open. Cut open more with the OPEN DECK plate, up to ${D.interior.decks}. Each deck costs a lot more than the one before.`,
     'Every room you build makes the next room cost more, so plan where you put them.',
     '<b>Power</b>: a room right beside, above or below a Reactor Room is powered and works 50% better (a lightning bolt shows on it). Put your best rooms around a reactor.',
-    'Reactor Rooms, Refineries and Mess Halls only help the station they are in. Every other room counts toward your whole game, whichever station it is in.',
+    'Reactor Rooms, Refineries and Mess Halls only help the station they are in. Every other room counts toward your whole game, whichever station it is in. Past 15 of one kind (counting power), each extra one adds less.',
     'Crew walk around inside the rooms of the station they live at.',
   ]) + D.rooms.map(r => it('room:' + r.id, r.n, esc(r.fx) + (r.need !== 'interior' ? ` <i>(needs ${esc(D.features[r.need].n)})</i>` : ''))).join('')) +
 
@@ -120,12 +120,12 @@ function drawGuide() {
     'Gear made after you reach more planets is stronger (its tier is shown). Some recipes only open on later planets.',
     `Equip it into slots: ${Object.values(D.gearSlots).map(g => `${g.count} ${g.n}`).join(', ')}. If a slot is full, equipping swaps out the weakest piece there.`,
     `You can store up to 30 pieces. Scrap a piece (the ✕) to get back ${pc(D.craft.salvage)} of the alloy it cost.`,
-    'More benches (craft more at once) and faster crafting come from Work Bay rooms. Gear stays with you when you warp.',
+    'More benches (up to 3 extra) and faster crafting come from Work Bay rooms. Gear stays with you when you warp.',
   ]) + D.recipes.map(r => it('gear:' + r.id, r.n, `${esc(D.gearSlots[r.slot].n)} · ${esc(r.d)} +${pc(r.base)} at Common${r.at ? ` · opens at ${esc(D.planets[r.at].n)}` : ''}`)).join('')) +
 
   sec('planets', 'planet:1', 'Planets and travel', null, `<p>There are ${D.planets.length} planets in each galaxy. Build a Jump Drive at your newest planet to open the route to the next one (Fleet, Map).</p>` + li([
     'Each new planet starts a brand new station from nothing. Your old stations keep salvaging while you are away, and you can fly back any time.',
-    `Drones on each planet salvage ${fmt(D.planetRate)}x more than on the one before, and cost ${fmt(D.planetCost)}x more.`,
+    `Drones on each planet salvage ${fmt(D.planetRate)}x more than on the one before. They cost ${fmt(D.planetCost)}x more on the next two planets, then ${fmt(D.costLate)}x more on each one after.`,
     'Each planet has a bonus that only works there:',
   ]) + D.planets.map((p, i) => it('planet:' + i, p.n, esc(p.bt || 'No bonus. The home yard.'))).join('')) +
 
@@ -137,9 +137,9 @@ function drawGuide() {
   ])) +
 
   sec('exps', 'spr:rocket', 'Expeditions', 'expeditions', `<p>Send ships to far wrecks in Fleet, Expeditions. They come back after a set time with credits, alloy, rare parts, and maybe a relic or a new recruit. Tap Collect when they are home. They keep flying while you are offline.</p>` + li([
-    'You start with 1 ship. More come from Hangar rooms, research and the Standing Fleet perk.',
+    'You start with 1 ship. More come from Hangar rooms (up to 3), research and the Standing Fleet perk.',
     'Further places take longer but pay more, and some open only after you reach more planets. Loot grows with your income.',
-    'Pilots, the Expeditions research branch and Hangars make trips faster and richer.',
+    'Pilots, the Expeditions research branch and Hangars make trips faster (at most 2.5x) and richer. If your income has dropped by the time a ship comes home, for example after a warp, its credits and alloy shrink to match.',
   ]) + D.dests.map(d => it('spr:rocket', d.n, `${esc(d.d)} ${Math.round(d.time / 60) >= 60 ? (d.time / 3600) + ' h' : Math.round(d.time / 60) + ' min'} · ${Object.keys(d.loot).join(', ')} · relic ${pc(d.relic)}${d.recruit ? ' · may bring a recruit' : ''}${d.tier ? ` · opens at ${esc(D.planets[Math.min(d.tier, D.planets.length - 1)].n)}` : ''}`)).join('')) +
 
   sec('contracts', 'spr:paper', 'Contracts', 'contracts', li([
@@ -171,7 +171,7 @@ function drawGuide() {
   ])) +
 
   sec('relics', 'relic:navy0', 'Relics', 'museum', `<p>Relics are rare finds from cutting ships (bigger ships, better odds), boss wrecks, expeditions, contracts and daily crates. See them in Log, Relics.</p>` + li([
-    `There are ${D.relicSets.length} sets of 4. Each relic gives a bonus; finding one you already have levels it up, to level ${D.relicCfg.maxLevel}. After that, duplicates turn into rare parts.`,
+    `There are ${D.relicSets.length} sets of 4. Each relic gives a bonus; finding one you already have adds a shard. Level 1 to 2 needs 2 shards, 2 to 3 needs 3, and so on up to level ${D.relicCfg.maxLevel}. After that, duplicates turn into rare parts.`,
     `A full set of 4 gives +${pc(D.relicCfg.setBonus)} on top.`,
     'Relic Gallery rooms make every relic stronger. Relics stay with you when you warp.',
   ]) + D.relicSets.map(r => it('relic:' + r.id + '0', r.n, `${r.items.join(', ')} · ${esc({ drones: 'all drones', credits: 'credits per scrap', alloy: 'alloy', parts: 'rare parts', tap: 'tap salvage', exp: 'expedition loot' }[r.key])} +${pc(r.per)} each per level`)).join('')) +
@@ -241,6 +241,7 @@ function drawGuide() {
     `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,
     `Each star chart gives all drones +${pc(D.jump.chartBonus)}. You can spend them on perks below, but spent charts stop giving the bonus, so choose what is worth it.`,
     'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',
+    `Drones and modules cost ${fmt(D.galaxyCost)}x more in each new galaxy, so your kept bonuses speed you up without skipping the trip.`,
   ]) + D.perks.map(p => it('spr:chart', p.n, `${p.cost} charts · ${esc(p.d)}`)).join('')) +
 
   sec('offline', 'spr:star', 'Offline and saving', null, li([

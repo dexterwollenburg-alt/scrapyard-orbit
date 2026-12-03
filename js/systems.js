@@ -79,12 +79,12 @@
   const GEAR_MAX = 30; // how much gear the storeroom holds
   const craftTier = s => s.reached - 1;
   const recipeOpen = (s, r) => r.at <= craftTier(s);
-  const benches = s => 1 + E.roomCount(s, 'workbay');
+  const benches = s => 1 + Math.min(3, E.roomCount(s, 'workbay'));
   function craftCost(s) {
     const t = craftTier(s), inc = E.incomes(s);
     return { alloy: nice(Math.max(D.craft.alloyMin * (1 + t), D.craft.alloySec * inc.alloy)), parts: D.craft.parts + D.craft.partsPerTier * t };
   }
-  const craftTime = s => D.craft.time * (1 + 0.5 * craftTier(s)) / (1 + 0.1 * E.roomAll(s, 'workbay'));
+  const craftTime = s => D.craft.time * (1 + 0.5 * craftTier(s)) / (1 + 0.1 * E.roomFx(s, 'workbay'));
   function startCraft(s, rid, now = Date.now()) {
     const r = E.RC[rid]; if (!r || !recipeOpen(s, r) || s.crafting.length >= benches(s) || s.gear.length + s.crafting.length >= GEAR_MAX) return false;
     const c = craftCost(s); if (s.alloy < c.alloy || s.parts < c.parts) return false;
@@ -117,28 +117,33 @@
   }
 
   // ---- expeditions ----
-  const expShips = s => 1 + E.roomCount(s, 'hangar') + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0);
+  const expShips = s => 1 + Math.min(3, E.roomCount(s, 'hangar')) + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0);
   const destOpen = (s, d) => d.tier <= s.reached - 1 + Math.min(2, s.galaxy);
   const pilotSpeed = s => Math.min(0.5, 0.005 * s.crew.reduce((t, c) => t + (c.role === 'pilot' ? c.lvl : 0), 0));
-  const expTime = (s, d) => d.time * (1 - 0.08 * E.rl(s, 'e1')) * 0.85 ** E.rl(s, 'e5') * (1 - pilotSpeed(s));
-  const expLoot = s => (1 + E.bonus(s, 'exp')) * (1 + 0.1 * E.roomAll(s, 'hangar')) * (1 + 0.4 * E.rl(s, 'e3')) * (E.rs(s, 'e6') ? 2 : 1);
+  const expTime = (s, d) => d.time * Math.max(0.4, (1 - 0.08 * E.rl(s, 'e1')) * 0.85 ** E.rl(s, 'e5') * (1 - pilotSpeed(s))); // at most 2.5x faster
+  const expLoot = s => (1 + E.bonus(s, 'exp')) * (1 + 0.1 * E.roomFx(s, 'hangar')) * (1 + 0.4 * E.rl(s, 'e3')) * (E.rs(s, 'e6') ? 2 : 1);
+  // credits and alloy grow with the square root of the loot bonus (like rare parts), so a pile of bonuses cannot outrun the drones
+  const lootSoft = m => Math.sqrt(m);
   function expPreview(s, d) {
     const inc = E.incomes(s), m = expLoot(s), C = D.expCfg, L = d.loot;
     return {
-      credits: L.credits ? Math.max(100 * (1 + d.tier), d.time * inc.credits * C.credSec * L.credits * m) : 0,
-      alloy: L.alloy ? Math.max(20 * (1 + d.tier), d.time * inc.alloy * C.alloySec * L.alloy * m) : 0,
+      credits: L.credits ? Math.max(100 * (1 + d.tier), d.time * inc.credits * C.credSec * L.credits * lootSoft(m)) : 0,
+      alloy: L.alloy ? Math.max(20 * (1 + d.tier), d.time * inc.alloy * C.alloySec * L.alloy * lootSoft(m)) : 0,
       parts: L.parts ? Math.max(1, Math.round(d.time / 600 * C.partsPer600 * (1 + d.tier) * L.parts * E.partsMult(s) * m ** 0.5)) : 0,
       relic: Math.min(1, d.relic * E.relicMult(s) * (1 + 0.5 * E.rl(s, 'e4'))), recruit: d.recruit || 0,
     };
   }
   function launch(s, did, now = Date.now()) {
     const d = D.dests.find(x => x.id === did); if (!d || !destOpen(s, d) || s.exps.length >= expShips(s) || s.exps.some(e => e.d === did)) return false;
-    s.exps.push({ d: did, start: now, end: now + expTime(s, d) * 1000, loot: expPreview(s, d) });
+    s.exps.push({ d: did, start: now, end: now + expTime(s, d) * 1000, loot: expPreview(s, d), inc: E.incomes(s) });
     return true;
   }
   function collect(s, i, now = Date.now(), rnd = Math.random) {
     const e = s.exps[i]; if (!e || now < e.end) return null;
-    const L = e.loot, out = { d: e.d, credits: L.credits, alloy: L.alloy, parts: L.parts };
+    // credits and alloy were worked out from your income at launch; if it has dropped since (a warp), they shrink with it
+    const now_ = E.incomes(s), k = (have, was) => (was > 0 ? Math.min(1, have / was) : 1);
+    const L = { ...e.loot }; if (e.inc) { L.credits *= k(now_.credits, e.inc.credits); L.alloy *= k(now_.alloy, e.inc.alloy); }
+    const out = { d: e.d, credits: L.credits, alloy: L.alloy, parts: L.parts };
     s.credits += L.credits; s.credAll += L.credits; s.alloy += L.alloy; s.parts += L.parts; s.partsEver += L.parts;
     if (rnd() < L.relic) out.relic = E.rollRelic(s, rnd);
     if (rnd() < L.recruit) { const r = makeRecruit(s, rnd); r.lvl += 2; s.recruits.unshift(r); s.recruits = s.recruits.slice(0, 5); out.recruit = r; }
@@ -160,7 +165,7 @@
     if (K.k === 'alloy') c.a = nice(Math.max(20, 180 * inc.alloy));
     else if (K.k === 'scrap') { c.a = nice(Math.max(100, 200 * E.flows(s).kept)); c.p = s.at; }
     else { c.a = Math.round(K.min + rnd() * (K.max - K.min)); if (K.k === 'sec') c.t = pick(types, rnd); c.base = s.cnt[CKEY[K.k](c)] || 0; }
-    const pay = (C.paySec[0] + rnd() * (C.paySec[1] - C.paySec[0])) * (1 + 0.15 * E.roomAll(s, 'trade')) * (E.rs(s, 't5') ? 2 : 1);
+    const pay = (C.paySec[0] + rnd() * (C.paySec[1] - C.paySec[0])) * (1 + 0.15 * E.roomFx(s, 'trade')) * (E.rs(s, 't5') ? 2 : 1);
     c.credits = nice(Math.max(100, pay * inc.credits)) * (K.k === 'alloy' || K.k === 'scrap' ? 1.5 : 1);
     if (rnd() < C.partsChance) c.parts = 2 + 2 * (s.reached - 1);
     if (rnd() < C.relicChance) c.relic = true;

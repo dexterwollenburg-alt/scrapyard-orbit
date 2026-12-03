@@ -59,6 +59,9 @@ function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => {
 
 // ================= STATION =================
 // station style: paint jobs, decorations, drone paint and trails (looks only). Keepsakes drop from unique wrecks.
+// a folding group: title row always shown, body only when open; remembers each group's state while the game runs
+const grpOpen = {};
+const grp = (k, title, body, open = false) => `<details class="grp" ${(grpOpen[k] ?? open) ? 'open' : ''} ontoggle="grpOpen['${k}']=this.open"><summary><h3>${title}</h3></summary>${body}</details>`;
 function drawStyle() {
   const st = E.styleOf(S), steel = ['#6b7387', '#3b4252', '#c9d1e0'], cx = S.codex || {}, D = E.D.style;
   const sw = cols => `<span class="sw">${cols.map(x => `<i style="background:${PAL[x] || x}"></i>`).join('')}</span>`;
@@ -74,11 +77,11 @@ function drawStyle() {
   const { used } = E.decorSlots(S), have = list => list.filter(x => x.uq && E.styleOwned(S, Object.keys(E.STYLE_LIST).find(k => E.STYLE_LIST[k] === list), x.id)).length;
   const keeps = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + have(l), 0), keepAll = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + l.filter(x => x.uq).length, 0);
   let h = `<p class="note">Make your station and drones yours. All of this is for looks only, kept forever (even when you warp) and shown at every station. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
-  h += `<h3>Station paint</h3>` + D.paints.map(p => row('paint', p, sw(p.c || steel), st.paint === p.id, own => pick(own, st.paint === p.id, 'your station'))).join('');
-  h += `<h3>Decorations</h3><p class="note">Room for ${E.D.style.topSlots} on top (${used.top} up), ${E.D.style.hangSlots} hanging below (${used.hang} up), one on the hub's cap and the string lights.</p>` +
-    D.decor.map(d => { const own = E.styleOwned(S, 'decor', d.id), on = own && st.decor[d.id]; return row('decor', d, iconImg('decor:' + d.id), on, o => o ? (on ? 'Tap to take it down.' : 'Tap to put it up.') : ''); }).join('');
-  h += `<h3>Drone paint</h3>` + D.dpaints.map(p => row('dpaint', p, sw(p.c || steel), st.drone === p.id, own => pick(own, st.drone === p.id, 'your drones'))).join('');
-  h += `<h3>Drone trails</h3>` + D.trails.map(p => row('trail', p, sw(p.c.slice(0, 3)), st.trail === p.id, own => pick(own, st.trail === p.id, 'your drones'))).join('');
+  h += grp('paint', 'Station paint', D.paints.map(p => row('paint', p, sw(p.c || steel), st.paint === p.id, own => pick(own, st.paint === p.id, 'your station'))).join(''), true);
+  h += grp('decor', 'Decorations', `<p class="note">Room for ${E.D.style.topSlots} on top (${used.top} up), ${E.D.style.hangSlots} hanging below (${used.hang} up), one on the hub's cap and the string lights.</p>` +
+    D.decor.map(d => { const own = E.styleOwned(S, 'decor', d.id), on = own && st.decor[d.id]; return row('decor', d, iconImg('decor:' + d.id), on, o => o ? (on ? 'Tap to take it down.' : 'Tap to put it up.') : ''); }).join(''));
+  h += grp('dpaint', 'Drone paint', D.dpaints.map(p => row('dpaint', p, sw(p.c || steel), st.drone === p.id, own => pick(own, st.drone === p.id, 'your drones'))).join(''));
+  h += grp('trail', 'Drone trails', D.trails.map(p => row('trail', p, sw(p.c.slice(0, 3)), st.trail === p.id, own => pick(own, st.trail === p.id, 'your drones'))).join(''));
   return h;
 }
 function liveStyle() { document.querySelectorAll('#view [data-cost]').forEach(b => { b.disabled = S.credits < +b.dataset.cost; }); }
@@ -192,12 +195,13 @@ function drawLab() {
   const brs = [...new Set(E.D.research.map(r => r.br))];
   return `<p class="note">Research uses ${iconImg('spr:parts')} rare parts: cut reactors and bridges off big ships to find them. Most projects can be researched again for more. The next project in a branch opens after one level of the one before. Research resets when you warp.</p>
     <p>${iconImg('spr:parts')} <b data-parts>${fmt(S.parts)}</b> rare parts · ${E.researchLevels(S)} levels researched</p>` +
-    brs.map(br => `<h3>${esc(br)}</h3><div class="tree">` + E.D.research.filter(r => r.br === br).map((r, k) => {
+    brs.map(br => { const all = E.D.research.filter(r => r.br === br), done = all.filter(r => E.rl(S, r.id) >= r.max);
+      return `<h3>${esc(br)} <small>${done.length} / ${all.length} done</small></h3>` + (done.length ? `<p class="note done-list">✓ ${done.map(r => esc(r.n)).join(', ')}</p>` : '') + `<div class="tree">` + all.map((r, k) => {
       const l = E.rl(S, r.id), open = E.researchOpen(S, r), dots = `<span class="lvl">${Array.from({ length: r.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
-      if (l >= r.max) return card('spr:flask', r.n, esc(r.d), 'DONE', dots, 'done');
-      if (!open) return card('spr:lock', r.n, esc(r.d), `<span class="cost no">${fmt(E.researchCost(S, r))} parts</span>`, dots, 'myst');
+      if (l >= r.max) return '';
+      if (!open) { const shut = all.filter(x => !E.researchOpen(S, x) && E.rl(S, x.id) < x.max); return shut[0] !== r ? '' : card('spr:lock', r.n, esc(r.d) + (shut.length > 1 ? ` <i>(${shut.length - 1} more after this)</i>` : ''), `<span class="cost no">${fmt(E.researchCost(S, r))} parts</span>`, dots, 'myst'); }
       return rowHtml(`data-r="${r.id}"`, 'spr:flask', r.n + (l ? ` (level ${l + 1})` : ''), esc(r.d), `<span class="cost">${fmt(E.researchCost(S, r))} parts</span>`, dots);
-    }).join('') + '</div>').join('') +
+    }).join('') + '</div>'; }).join('') +
     (E.deepOpen(S) ? `<h3>Endless</h3>` + rowHtml('data-deep="1"', 'spr:chart', E.D.deep.n + ' (level ' + (S.deep + 1) + ')', esc(E.D.deep.d) + ` Now x${(1.12 ** S.deep).toFixed(2)}.`, `<span class="cost">${fmt(E.deepCost(S))} parts</span>`)
       : `<p class="note">Research 24 levels to open ${E.D.deep.n}, which never runs out.</p>`);
 }
@@ -215,13 +219,16 @@ function drawWorkshop() {
     `<h3>Benches ${S.crafting.length} / ${b}</h3>` + (S.crafting.length ? S.crafting.map((k, i) => card('gear:' + k.r, E.RC[k.r].n, 'Crafting…', '', `<small>${bar((now - k.start) / (k.end - k.start))} <span data-craft-t="${i}"></span></small>`)).join('') : '<p class="note">Every bench is free.</p>') +
     `<h3>Recipes <small>${fmt(c.alloy)} alloy + ${c.parts} parts · ${dur(E.craftTime(S))} each</small></h3>` +
     E.D.recipes.map(r => E.recipeOpen(S, r) ? rowHtml(`data-craft="${r.id}"`, 'gear:' + r.id, r.n, `${E.D.gearSlots[r.slot].n} · ${esc(r.d)} +${pct(r.base * (1 + E.D.craft.tierBonus * E.craftTier(S)))} (common) to +${pct(r.base * (1 + E.D.craft.tierBonus * E.craftTier(S)) * 4)} (legendary)`, `<span class="cost">Craft</span>`)
-      : card('spr:lock', r.n, `Opens once you reach ${esc(planetName(r.at))}.`, '', '', 'myst')).join('') +
-    `<h3>Storeroom ${S.gear.length} / ${E.GEAR_MAX}</h3>` + (S.gear.length ? S.gear.slice().sort((a, b) => (b.eq - a.eq) || b.v - a.v).map(g => {
+      : '').join('') + (() => { const shut = E.D.recipes.filter(r => !E.recipeOpen(S, r)); return shut.length ? `<p class="note">${iconImg('spr:lock')} ${shut.length} more recipe${shut.length > 1 ? 's' : ''} open on later planets (next at ${esc(planetName(Math.min(...shut.map(r => r.at))))}).</p>` : ''; })() +
+    `<h3>Storeroom ${S.gear.length} / ${E.GEAR_MAX}</h3>` + (S.gear.length ? gearRows(S.gear.filter(g => g.eq)) + (S.gear.some(g => !g.eq) ? grp('spare', `Spare pieces <small>${S.gear.filter(g => !g.eq).length}</small>`, gearRows(S.gear.filter(g => !g.eq))) : '') : '<p class="note">Nothing crafted yet.</p>') +
+    (Object.keys(gearOnly).length ? `<p class="note">Equipped gear: ${Object.entries(gearOnly).map(([k, v]) => `${k} +${pct(v)}`).join(', ')}.</p>` : '');
+}
+function gearRows(list) {
+  return list.slice().sort((a, b) => (b.eq - a.eq) || b.v - a.v).map(g => {
       const r = E.RC[g.r], q = E.D.quality[g.q];
       return `<div class="row gear ${g.eq ? 'eq' : ''}" style="--q:${q.c}">${iconImg('gear:' + g.r)}<span><b style="color:${q.c}">${esc(q.n)} ${esc(r.n)}</b><small>${E.D.gearSlots[r.slot].n} · ${esc(r.d)} +${pct(g.v)}</small></span>
         <span class="r"><button data-eq="${g.id}">${g.eq ? 'Take off' : 'Equip'}</button><button class="x" data-gscrap="${g.id}" title="Scrap for alloy">✕</button></span></div>`;
-    }).join('') : '<p class="note">Nothing crafted yet.</p>') +
-    (Object.keys(gearOnly).length ? `<p class="note">Equipped gear: ${Object.entries(gearOnly).map(([k, v]) => `${k} +${pct(v)}`).join(', ')}.</p>` : '');
+    }).join('');
 }
 function liveWorkshop() {
   const c = E.craftCost(S), y = S.alloy >= c.alloy && S.parts >= c.parts && S.crafting.length < E.benches(S) && S.gear.length + S.crafting.length < E.GEAR_MAX;
@@ -381,7 +388,7 @@ function drawRelics() {
     E.D.relicSets.map(set => {
       const have = set.items.filter((_, i) => S.relics[set.id + i]).length;
       return `<h3>${esc(set.n)} <small>${have}/4 · ${set.key} +${pct(rb[set.key] || 0)} in all${have === 4 ? ' · set complete!' : ''}</small></h3><div class="relics">` +
-        set.items.map((n, i) => { const l = S.relics[set.id + i] || 0; return `<div class="relic ${l ? '' : 'no'}" title="${esc(n)}">${iconImg(l ? 'relic:' + set.id + i : 'spr:lock')}<small>${l ? esc(n) : '???'}</small>${l ? `<span class="lvl">${Array.from({ length: 5 }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('')}</span>` : ''}</div>`; }).join('') + '</div>';
+        set.items.map((n, i) => { const l = S.relics[set.id + i] || 0; return `<div class="relic ${l ? '' : 'no'}" title="${esc(n)}">${iconImg(l ? 'relic:' + set.id + i : 'spr:lock')}<small>${l ? esc(n) : '???'}</small>${l ? `<span class="lvl">${Array.from({ length: 5 }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('')}</span>${l < 5 && (S.relicBits || {})[set.id + i] ? `<small class="shard">${S.relicBits[set.id + i]} / ${l + 1} shards</small>` : ''}` : ''}</div>`; }).join('') + '</div>';
     }).join('');
 }
 function drawAch() {
@@ -399,7 +406,7 @@ function drawCodex() {
   h += `<p class="note">Every wreck is a ship type. Scrap one to log it here. Unique wrecks are rare, pay triple and have a story. Log every type in a group for a permanent bonus.</p>`;
   const setHead = id => { const set = E.CODEX_SETS.find(c => c.id === id), have = E.setHave(S, set), done = have === set.ids.length; return `<p class="cxc ${done ? 'done' : ''}">${esc(set.n)} ${have}/${set.ids.length} <span>${done ? '✓ ' : 'Set bonus: '}${esc(set.d)}</span></p>`; };
   h += `<h3>Ship types ${nReg} / ${reg.length}</h3>`;
-  for (const c of E.D.ships) h += setHead(c.id) + `<div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div>';
+  for (const c of E.D.ships) { const set = E.CODEX_SETS.find(x => x.id === c.id), have = E.setHave(S, set); h += `<details class="grp cxg" ${(grpOpen['cx' + c.id] ?? false) ? 'open' : ''} ontoggle="grpOpen['cx${c.id}']=this.open"><summary>${setHead(c.id)}</summary><div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div></details>'; }
   h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3>` + setHead('uniques') + `<div class="cxs">` + E.D.uniques.map(u => { const lk = E.lootOf(u.id), got = lk && E.styleOwned(S, lk.kind, lk.id); return card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}<br>Keepsake: ${got ? `<b>${esc(lk.n)}</b> ✓` : '???'}<br>Owner: ${facTag(E.OWNER[u.id])}`, cx[u.id]); }).join('') + '</div>';
   h += `<h3>Boss wrecks</h3>` + setHead('bosses') + `<div class="cxs">` + E.D.bosses.map(b => card('boss.' + b.id, 'spr:skull', b.n, times('boss.' + b.id), cx['boss.' + b.id])).join('') + '</div>';
   return h;

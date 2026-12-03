@@ -21,7 +21,7 @@
       tapsEver: 0, ups: {}, research: {}, deep: 0, perks: {}, ach: {}, classDone: {},
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
       codex: {}, shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
-      feat: {}, cnt: {}, relics: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, gear: [], gearId: 1, crafting: [],
+      feat: {}, cnt: {}, relics: {}, relicBits: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, gear: [], gearId: 1, crafting: [],
       exps: [], contracts: [], contractAt: 0, eventAt: 0, hazAt: 0, style: { paint: 'steel', own: { steel: 1 }, decor: {} }, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
     };
     s.planets.push(newPlanet(s));
@@ -36,7 +36,7 @@
   const rs = (s, id) => rl(s, id) > 0;
   const pb = (p, key) => D.planets[p].bonus[key] || 1; // planet bonus
   const buff = (s, key) => s.buffs.reduce((m, b) => (b[key] ? m * b[key] : m), 1);
-  const pRate = p => D.planetRate ** p, pCost = p => D.planetCost ** p;
+  const pRate = p => D.planetRate ** p, pCost = p => D.planetCost ** Math.min(p, D.costKnee) * D.costLate ** Math.max(0, p - D.costKnee);
   const count = (s, key, n = 1) => { s.cnt[key] = (s.cnt[key] || 0) + n; };
 
   // ---- rooms inside a station ----
@@ -52,6 +52,10 @@
     return t;
   }
   const roomAll = (s, id) => s.planets.reduce((t, _, p) => t + roomLv(s, id, p), 0);
+  // rooms that help everywhere (hangar, science, gallery, trade, storage, workbay): about one well-built station's worth
+  // (15 levels) counts in full, past that each extra level counts less, so ten stations full of hangars are not ten times better
+  const ROOM_SOFT = 15;
+  const roomFx = (s, id) => { const x = roomAll(s, id); return x <= ROOM_SOFT ? x : ROOM_SOFT + Math.sqrt(x - ROOM_SOFT); };
   const roomCount = (s, id) => s.planets.reduce((t, pl) => t + (pl.rooms || []).filter(r => r && r.t === id).length, 0);
   const roomsHere = (s, p = s.at) => P(s, p).rooms.filter(Boolean).length;
   // building a new room costs more the more rooms the station has; levels cost 6x each
@@ -78,7 +82,7 @@
 
   // ---- relics ----
   function relicBonus(s) {
-    const out = {}, gal = 1 + 0.05 * roomAll(s, 'gallery');
+    const out = {}, gal = 1 + 0.05 * roomFx(s, 'gallery');
     for (const set of D.relicSets) {
       let t = 0, full = true;
       set.items.forEach((_, i) => { const l = s.relics[set.id + i] || 0; if (!l) full = false; t += l * set.per; });
@@ -111,7 +115,8 @@
   const touch = s => { s._dirty = true; };
 
   // ---- drones ----
-  const costMult = (s, p) => pCost(p) * 0.9 ** rl(s, 'd2') * 0.85 ** rl(s, 'd6');
+  const galCost = s => D.galaxyCost ** (s.galaxy || 0);
+  const costMult = (s, p) => pCost(p) * galCost(s) * 0.9 ** rl(s, 'd2') * 0.85 ** rl(s, 'd6');
   function helperCost(s, id, owned, n = 1, p = s.at) {
     const c = H[id].cost * costMult(s, p) * GROW ** owned;
     return c * (GROW ** n - 1) / (GROW - 1);
@@ -222,16 +227,20 @@
     return Math.max(30 * tapPower(s), 12 * scrapPerSec(s, p)) * 2 ** lv(s, 'scanner', p) * (1 + rl(s, 'c3')) * pb(p, 'section') * (1 + bonus(s, 'section'))
       * buff(s, 'sec') * (sh && sh.gold ? 5 : 1) * (sh && sh.boss !== undefined ? D.boss.secPay * (1 + 0.5 * rl(s, 'f5')) : 1);
   };
-  const partsMult = (s, p = s.at) => (1 + 0.5 * rl(s, 'f2')) * (s.perks.cargo ? 2 : 1) * pb(p, 'parts') * (1 + s.galaxy) * (1 + 0.05 * roomAll(s, 'science')) * (1 + bonus(s, 'parts'));
-  const relicMult = (s, p = s.at) => pb(p, 'relic') * (1 + bonus(s, 'relic'));
+  const partsMult = (s, p = s.at) => (1 + 0.5 * rl(s, 'f2')) * (s.perks.cargo ? 2 : 1) * pb(p, 'parts') * (1 + s.galaxy) * (1 + 0.05 * roomFx(s, 'science')) * (1 + bonus(s, 'parts'));
+  const relicMult = (s, p = s.at) => D.relicCfg.find * pb(p, 'relic') * (1 + bonus(s, 'relic'));
   const cutDamage = s => (1 + rl(s, 'c1')) * 1.5 ** rl(s, 'c5');
   const autoCutRate = s => rl(s, 'c2') * 1.5 ** rl(s, 'c6'); // cuts per second
 
-  // relics: a random one; duplicates level it up (a maxed one turns into rare parts instead)
+  // relics: a random one; duplicates add shards that level it up (a maxed one turns into rare parts instead)
   function rollRelic(s, rnd = Math.random) {
     const r = D.relics[Math.floor(rnd() * D.relics.length)], l = s.relics[r.id] || 0;
     if (l >= D.relicCfg.maxLevel) { const pts = 10 * (1 + s.reached); s.parts += pts; s.partsEver += pts; return { id: r.id, maxed: true, parts: pts }; }
-    s.relics[r.id] = l + 1; touch(s);
+    // a duplicate is a shard: level n -> n+1 needs n+1 finds of the same relic (15 finds to max one)
+    if (!s.relicBits) s.relicBits = {};
+    const bits = (s.relicBits[r.id] || 0) + 1, need = l + 1;
+    if (l > 0 && bits < need) { s.relicBits[r.id] = bits; touch(s); return { id: r.id, shard: bits, need, level: l }; }
+    s.relicBits[r.id] = 0; s.relics[r.id] = l + 1; touch(s);
     return { id: r.id, level: l + 1 };
   }
 
@@ -367,11 +376,11 @@
 
   // ---- station modules ----
   function moduleCost(s, id, level, p = s.at) {
-    const m = M[id], k = D.moduleCostGrowth ** level * pRate(p), out = {};
+    const m = M[id], k = D.moduleCostGrowth ** level * pRate(p) * galCost(s), out = {};
     for (const r in m.cost) out[r] = m.cost[r] * k;
     return out;
   }
-  const moduleUnlocked = (s, id, p = s.at) => P(s, p).scrapAll >= M[id].unlock * pRate(p);
+  const moduleUnlocked = (s, id, p = s.at) => P(s, p).scrapAll >= M[id].unlock * pRate(p) * galCost(s);
   const wallet = (s, r, p = s.at) => (r === 'scrap' ? P(s, p).scrap : s[r] || 0);
   const canPay = (s, cost, p = s.at) => Object.entries(cost).every(([r, v]) => wallet(s, r, p) >= v);
   const pay = (s, cost, p = s.at) => Object.entries(cost).forEach(([r, v]) => { if (r === 'scrap') P(s, p).scrap -= v; else s[r] -= v; });
@@ -405,7 +414,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
@@ -484,7 +493,7 @@
     ACH.push({ id: 'pop' + i, n, d: `Have ${c} colonists`, t: s => nPop(s) >= c, icon: 'col:dome' }));
 
   const E = { cn: (s, k) => s.cnt[k] || 0, D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
-    deckOf, colOf, powered, roomLv, roomAll, roomCount, roomsHere, roomCost, deckCost,
+    deckOf, colOf, powered, roomLv, roomAll, roomFx, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
