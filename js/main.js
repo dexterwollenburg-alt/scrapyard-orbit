@@ -1,6 +1,6 @@
 // Scrapyard Orbit - the game: loop, cutting ships, pods, buying, menus, and everything the buttons do.
 let S = Save.load() || E.fresh();
-let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', lab: 'research', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'town' };
+let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'galaxy' };
 let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 // the orange "something to do" dots on the menus can be hidden for a while (Log, Stats & save)
 const Dots = (() => {
@@ -91,7 +91,7 @@ function cutSection(i, x, y, tapped) {
   if (r.alloy) bits.push(fmt(r.alloy) + ' AL');
   if (r.parts) bits.push(fmt(r.parts) + ' PARTS');
   Scene.sectionFx(i, '+' + bits.join(' '), r.parts ? '#c58bff' : r.credits ? '#ffd34d' : r.alloy ? '#7fd8ff' : '#a6f06a');
-  if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in the <b>Lab</b>.', 'spr:parts');
+  if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in <b>Yard, Research</b>.', 'spr:parts');
   if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
   if (r.cargo) cargoToast(r.cargo);
   if (r.loot) { Sfx.play('fanfare'); toast(`<b>Keepsake!</b> The ${esc(E.MODEL[sh.model].n)} left behind <b>${esc(r.loot.n)}</b> (${{ paint: 'station paint', decor: 'decoration', dpaint: 'drone paint', trail: 'drone trail' }[r.loot.kind]}). Find it in Station, Style.`, r.loot.kind === 'decor' ? 'decor:' + r.loot.id : 'spr:star', 7000); }
@@ -167,7 +167,7 @@ function meteorHit(x, y) { const v = E.rockValue(S, 'meteor'); E.gain(S, v); E.c
 function debrisShot(x, y, auto) { const v = E.rockValue(S, 'debris'); E.gain(S, v); E.count(S, 'debris'); Sfx.play(auto ? 'zap' : 'crack'); Scene.float('+' + fmt(v), x, y, '#a6f06a'); }
 function debrisHit() {
   const d = E.debrisHit(S); Sfx.play('thud'); dirty = true;
-  toast(`Debris hit the station! Drones at ${Math.round((1 - d) * 100)}% for a minute.${E.rl(S, 's1') ? '' : ' Research <b>Shielding</b> in the Lab to soften it.'}`, 'spr:skull');
+  toast(`Debris hit the station! Drones at ${Math.round((1 - d) * 100)}% for a minute.${E.rl(S, 's1') ? '' : ' Research <b>Shielding</b> (Yard, Research) to soften it.'}`, 'spr:skull');
 }
 
 // ---------- pods ----------
@@ -206,7 +206,7 @@ Scene.init($('scene'), {
     if (h === 'back') { goOutside(); return; }
     if (routePick && routePick.g) { if (E.canReach(S, h)) pickRouteTo(h); else toast(`You can't reach ${esc(planetName(h))} yet.`, 'planet:' + h); return; }
     if (h !== galSel) { galSel = h; Sfx.play('blip'); dirty = true; }
-    if (tab !== 'galaxy') show('galaxy', 'map');
+    if (tab !== 'colony' || sub.colony !== 'galaxy') show('colony', 'galaxy');
   },
   onInside: h => {
     if (h === 'back') { goOutside(); return; }
@@ -217,11 +217,19 @@ Scene.init($('scene'), {
 ensureShip();
 function goInside() { Scene.enter('station'); show('station', 'inside'); Sfx.play('whoosh'); }
 // the Galaxy tab: the whole galaxy in the picture
-function goGalaxy() { if (Scene.view() !== 'galaxy') { Scene.enter('galaxy'); Sfx.play('whoosh'); } show('galaxy', 'map'); }
+function goGalaxy() { if (Scene.view() !== 'galaxy') { Scene.enter('galaxy'); Sfx.play('whoosh'); } show('colony', 'galaxy'); }
 // the last step of a new trade route: where to sell (from the list, or a tap on a planet in the galaxy view)
 function pickRouteTo(q) {
   if (routePick && routePick.g) { const r = E.addRoute(S, routePick.p, routePick.g, q); if (r) { Sfx.play('build'); toast(`New trade route: <b>${esc(E.G[r.g].n)}</b> from ${esc(E.town(r.p).town)} to <b>${esc(planetName(r.q))}</b>.`, 'col:hub'); galSel = q; } }
   routePick = null; dirty = true;
+}
+// the Planets tab: Galaxy shows the whole galaxy in the picture; Town and Goods show the town on the ground
+function goPlanets(sb = sub.colony) {
+  const open = SCREENS.colony.filter(sc => subOpen('colony', sc)).map(sc => sc[0]);
+  if (!open.includes(sb)) sb = open[0];
+  const want = sb === 'galaxy' ? 'galaxy' : 'colony';
+  if (Scene.view() !== want) { Scene.enter(want); Sfx.play('whoosh'); }
+  show('colony', sb);
 }
 function goColony() { if (Scene.view() !== 'colony') { Scene.enter('colony'); Sfx.play('whoosh'); } show('colony', 'town'); }
 
@@ -378,8 +386,8 @@ function structure() {
     tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
-    tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
-    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'galaxy' ? galSel + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
+    tab === 'yard' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
+    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
@@ -410,8 +418,8 @@ function refresh() {
     'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
     'station:pet': !!S.feat.mascot && (!S.pet || S.pet.box.length >= E.D.petCfg.box),
     'station:crew': !!S.story || S.feat.crew && S.recruits.length > 0 && S.crew.length < E.beds(S) && S.credits >= E.hireCost(S),
-    'lab:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
-    'lab:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
+    'yard:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
+    'yard:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
     'fleet:op': E.opReady(S),
     'fleet:weekly': !!S.feat.weekly && !(S.week && S.week.wk === E.weekNo() && S.week.clears),
     'fleet:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
@@ -438,13 +446,14 @@ document.addEventListener('focusout', () => setTimeout(unscroll, 300));
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = icon(im.dataset.icon); });
 // tabs switch as the finger goes down (not when it lifts), which feels instant on a phone
 const press = e => e.button === 0 || e.pointerType !== 'mouse';
-$('tabs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && press(e)) { Sfx.play('tab'); if (b.dataset.t === 'colony') goColony(); else if (b.dataset.t === 'galaxy') goGalaxy(); else show(b.dataset.t); redrawNow(); } });
+$('tabs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && press(e)) { Sfx.play('tab'); if (b.dataset.t === 'colony') goPlanets(); else show(b.dataset.t); redrawNow(); } });
 // a soft click for every other button (purchases add their own sound on top)
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#tabs, #sub')) Sfx.play(b.disabled ? 'no' : 'click'); }, true);
 $('sub').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b || !press(e)) return;
   Sfx.play('click'); sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
   if (tab === 'station' && b.dataset.s === 'inside' && Scene.view() !== 'station') Scene.enter('station');
+  if (tab === 'colony') goPlanets(b.dataset.s);
   redrawNow();
 });
 // redraw the menus on the same frame as the tap, instead of waiting for the next list update
@@ -517,7 +526,7 @@ $('view').addEventListener('click', e => {
   else if (d.gsel !== undefined) { galSel = +d.gsel; dirty = true; }
   else if (d.galaxy) goGalaxy();
   else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(); }
-  else if (d.tradego) { if (Scene.view() !== 'colony') { Scene.enter('colony'); Sfx.play('whoosh'); } show('colony', 'trade'); }
+  else if (d.tradego) goPlanets('trade');
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
@@ -542,7 +551,7 @@ $('view').addEventListener('click', e => {
 // lost cargo from a wreck: where it went
 function cargoToast(c) {
   const g = E.G[c.g], what = `<b>${c.n} ${esc(g.n)}</b>`;
-  const where = c.down ? `sent down to the warehouse in <b>${esc(E.town(S.at).town)}</b>` : c.up ? 'stowed in the station hold (Colony, Trade)' : '';
+  const where = c.down ? `sent down to the warehouse in <b>${esc(E.town(S.at).town)}</b>` : c.up ? 'stowed in the station hold (Planets, Goods)' : '';
   Sfx.play('chime');
   toast(`Lost cargo! ${what}${where ? ' ' + where : ''}.${c.lost ? ` No room for ${c.lost === c.n ? 'it' : c.lost}: build a Warehouse${E.colony(S, S.at) ? '' : ' in a town on this planet'}.` : ''}`, 'col:store', 5000);
   dirty = true;

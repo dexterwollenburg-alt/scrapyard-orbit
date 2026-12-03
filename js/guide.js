@@ -87,7 +87,7 @@ function drawGuide() {
     'Crew stay with you when you warp to a new galaxy.',
   ]) + D.roles.map(r => it('role:' + r.id, r.n, esc(r.d))).join('')) +
 
-  sec('lab', 'spr:flask', 'Rare parts and research', 'lab', `<p><b>Rare parts</b> come from Reactor and Bridge sections, finishing big ships, boss wrecks, expeditions, contracts and daily goals. Spend them in Lab, Research.</p>` + li([
+  sec('lab', 'spr:flask', 'Rare parts and research', 'lab', `<p><b>Rare parts</b> come from Reactor and Bridge sections, finishing big ships, boss wrecks, expeditions, contracts and daily goals. Spend them in Yard, Research.</p>` + li([
     'Research comes in 6 branches. In each branch, the next project opens once the one before it has at least one level.',
     `Most projects can be bought several times (the dots show levels). Each level costs ${D.researchGrow}x the last.`,
     `When you have ${24} research levels in a galaxy, <b>${D.deep.n}</b> opens: ${esc(D.deep.d)}`,
@@ -115,7 +115,7 @@ function drawGuide() {
     `Every find raises its friendship (up to ${D.petCfg.maxLvl}); each level makes finds ${Math.round(D.petCfg.lvlMult * 100)}% bigger. Your pet comes with you when you warp.`,
   ])) +
 
-  sec('workshop', 'spr:wrench', 'Workshop and gear', 'workshop', `<p>Craft gear in Lab, Workshop, from alloy and rare parts. Crafting takes a while; you can do other things meanwhile.</p>` + li([
+  sec('workshop', 'spr:wrench', 'Workshop and gear', 'workshop', `<p>Craft gear in Yard, Workshop, from alloy and rare parts. Crafting takes a while; you can do other things meanwhile.</p>` + li([
     `Gear has a quality, rolled when it finishes: ${D.quality.map(q => `<b style="color:${q.c}">${q.n}</b> (${q.w}% chance, x${q.m} power)`).join(', ')}.`,
     'Gear made after you reach more planets is stronger (its tier is shown). Some recipes only open on later planets.',
     `Equip it into slots: ${Object.values(D.gearSlots).map(g => `${g.count} ${g.n}`).join(', ')}. If a slot is full, equipping swaps out the weakest piece there.`,
@@ -160,8 +160,8 @@ function drawGuide() {
     `Each town's <b>Extractors</b> dig up its planet's good (one crate every ${D.trade.mineSec / 60} minutes per level of output) into the town's <b>Warehouse</b>. Without a Warehouse there is only a shed for ${D.trade.shed}; each Warehouse level stores ${D.trade.store} more.`,
     `Wrecks sometimes carry <b>lost cargo</b> (cargo sections most often, boss wrecks ${D.trade.bossMult}x as often): ${D.goods.filter(g => g.wreck).map(g => g.n.toLowerCase()).join(', ')}. It goes straight down to the Warehouse on the planet you are at, or waits in the station hold (room for ${D.trade.hold}). The cargo lift sends the hold down as soon as there is room.`,
     `Every planet has its own prices. It pays about x${D.trade.want} for the three goods it wants, and only x${D.trade.own} for its own good. Prices drift, and every ${D.trade.rushMin} minutes one planet has a <b>rush</b> on one good (x${D.trade.rush}). Selling a lot in one place makes the price there sag; it recovers by half every ${D.trade.satHalf / 60} minutes.`,
-    `Sell by hand in <b>Colony, Trade</b> (at the planet the goods are on, ${pc(D.trade.localFee)} fee), or build a <b>Freight Port</b>: each level runs one trade route that ships a crate every ${D.trade.routeSec} seconds to any planet you pick, and sells it there (${pc(D.trade.fee)} fee plus ${pc(D.trade.feePerJump)} for every planet away). Routes keep working while the game is closed.`,
-    'The <b>Galaxy</b> tab shows the whole galaxy: every planet, your towns and your routes. Tap a planet to see what it harvests, what it pays well for and what sells best there right now. Set up and stop trade routes there too; when picking where a route sells, you can tap the planet on the map.',
+    `Sell by hand in <b>Planets, Goods</b> (at the planet the goods are on, ${pc(D.trade.localFee)} fee), or build a <b>Freight Port</b>: each level runs one trade route that ships a crate every ${D.trade.routeSec} seconds to any planet you pick, and sells it there (${pc(D.trade.fee)} fee plus ${pc(D.trade.feePerJump)} for every planet away). Routes keep working while the game is closed.`,
+    '<b>Planets, Galaxy</b> shows the whole galaxy: every planet, your towns and your routes. Tap a planet to see what it harvests, what it pays well for and what sells best there right now. Set up and stop trade routes there too; when picking where a route sells, you can tap the planet on the map.',
   ])) +
   sec('market', 'spr:graph', 'Market', 'market', li([
     'Sell scrap, alloy and rare parts for credits in Trade, Market, or buy alloy and rare parts with credits.',
@@ -188,7 +188,7 @@ function drawGuide() {
     D.events.list.map(e => it('spr:star', e.n, `${esc(e.d)} Lasts ${e.time} seconds.`)).join('')) +
   sec('hazards', 'spr:skull', 'Debris on the deeper planets', null, `<p>From <b>${D.planets[D.hazard.from].n}</b> on, wrecks break up and chunks fly at your station about every 1 to 2 minutes. Each has a blinking red light and a dotted line to the station. Tap it to shoot it down for scrap.</p>` + li([
     `If it hits, drones at that station lose ${pc(D.hazard.dmg)} of their speed for ${D.hazard.time} seconds (more on deeper planets, up to ${pc(D.hazard.dmgMax)}). Another hit refreshes the damage; it does not stack.`,
-    'Research <b>Shielding</b> in the Lab: Deflector Plating softens hits, Point Defense shoots some down by itself, Scrap Nets make shot-down debris pay more.',
+    'Research <b>Shielding</b> (Yard, Research): Deflector Plating softens hits, Point Defense shoots some down by itself, Scrap Nets make shot-down debris pay more.',
   ])) +
   sec('codex', 'spr:paper', 'The Codex', null, li([
     `Every wreck is a ship type: ${E.D.ships.reduce((t, c) => t + c.models.length, 0)} kinds across the classes, each with its own paint. Log, Codex shows which you have scrapped and how often, and the ship you are cutting right now.`,
@@ -253,7 +253,7 @@ function drawGuide() {
     ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, crates, offline and saving', ['basics', 'ships', 'pods', 'crates', 'offline']],
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'stories', 'mascot', 'workshop', 'relics']],
-    ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
+    ['lab', 'spr:flask', 'Research', 'Rare parts, research and the cutter drone', ['lab', 'cutter']],
     ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, the weekly wreck, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'weekly', 'exps', 'shipwright']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals, the market and galactic trade', ['contracts', 'factions', 'daily', 'market', 'freight']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],

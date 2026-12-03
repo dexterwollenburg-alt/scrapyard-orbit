@@ -248,7 +248,7 @@ function planetCard(i) {
     h += `<dt>Best now</dt><dd>${top.map(x => `${goodName(x.g)} <b class="${x.idx >= 1 ? 'up' : 'down'}">${pct(x.idx)}</b>`).join(', ')}</dd>`;
     const r = E.rushAt(S, now); if (r.q === i) h += `<dt class="warn">Rush!</dt><dd>${goodName(r.g)} sells for x${TR.rush} more here for ${dur((r.end - now) / 1000)}.</dd>`;
   }
-  h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in the Colony tab.' : 'None.'}</dd>`;
+  h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
   h += `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`;
   const btns = (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (seen || col ? `<button data-gtown="${i}">${col ? 'Land at ' + esc(T.town) : 'Colony'}</button>` : '') + (F ? '<button data-tradego="1">Trade</button>' : '');
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
@@ -358,7 +358,7 @@ function drawMarket() {
   return `<p class="note">Prices drift up and down over the day. Sell when the price is high, buy when it is low. Every trade has a ${Math.round(E.fee(S) * 100)}% fee. Kept scrap is sold from the ${esc(planetName())} station.</p>` +
     MK.map(([k, n, ic]) => `<div class="mk">${iconImg(ic)}<span><b>${n}</b> <small data-mkh="${k}"></small><canvas data-spark="${k}" width="96" height="22"></canvas></span>
       <span class="btns"><button data-mk="${k}:sell:.25">Sell 25%</button><button data-mk="${k}:sell:1">Sell all</button>${k === 'scrap' ? '' : `<button data-mk="${k}:buy:.1">Buy (10% of credits)</button>`}</span></div>`).join('') +
-    (S.feat.freight ? `<h3>Galactic goods at ${esc(planetName())}</h3><p class="note">What a crate of each good sells for at this planet right now. Every planet has its own prices: see the Galaxy tab, and sell in Colony, Trade.</p><div class="gboard">${E.D.goods.map(g => `<span>${iconImg(goodIcon(g.id))}<i>${esc(g.n)}</i><small data-gb="${g.id}"></small></span>`).join('')}</div><div class="btns"><button data-tradego="1">Open Colony, Trade</button><button data-galaxy="1">Galaxy view</button></div>` : '');
+    (S.feat.freight ? `<h3>Galactic goods at ${esc(planetName())}</h3><p class="note">What a crate of each good sells for at this planet right now. Every planet has its own prices: see Planets, Galaxy, and sell in Planets, Goods.</p><div class="gboard">${E.D.goods.map(g => `<span>${iconImg(goodIcon(g.id))}<i>${esc(g.n)}</i><small data-gb="${g.id}"></small></span>`).join('')}</div><div class="btns"><button data-tradego="1">Open Planets, Goods</button><button data-galaxy="1">Galaxy view</button></div>` : '');
 }
 function liveMarket() {
   const now = Date.now();
@@ -480,7 +480,7 @@ function liveColony() {
   if (n && c && c.pop < E.homes(c)) n.textContent = `Next colonist in ${Math.max(1, Math.ceil((c.next - Date.now()) / 1000))}s.`;
 }
 
-// ---- the trade network (Colony, Trade): the hold, each town's warehouse, routes ----
+// ---- the trade network (Planets, Goods): the hold, each town's warehouse, routes ----
 function tradeKey() {
   return JSON.stringify([Object.keys(S.hold || {}), E.colonyList(S).map(p => { const c = E.colony(S, p); return [Object.keys(c.goods || {}), E.routeSlots(S, p), E.storeCap(c)]; }), E.routes(S).map(r => r.id + E.routeState(S, r)), routePick, S.at]);
 }
@@ -541,13 +541,13 @@ function drawGalaxy() {
   let h = Scene.view() !== 'galaxy' ? `<button class="big" data-galaxy="1">${iconImg('planet:4')} Show the galaxy</button>` : '';
   if (routePick) return h + routePicker();
   h += planetCard(galSel === null ? S.at : galSel);
-  if (!S.feat.freight) return h + `<p class="note">Found a town in the Colony tab to start trading between planets.</p>`;
+  if (!S.feat.freight) return h + `<p class="note">Found a town (Planets, Town) to start trading between planets.</p>`;
   const rs = E.routes(S), free = E.colonyList(S).filter(p => rs.filter(r => r.p === p).length < E.routeSlots(S, p));
   h += `<h3>Trade routes · ${rs.length}</h3>` + (rs.length ? rs.map(x => card('col:hub', `${E.G[x.g].n}: ${E.town(x.p).town} to ${planetName(x.q)}`, `<span data-rt="${x.id}"></span>`, `<button data-rstop="${x.id}" class="warn">Stop</button>`)).join('')
     : `<p class="note">No routes yet. Each level of a <b>Freight Port</b> in a town runs one route: it ships that town's goods to the planet you pick and sells them there, even while you are away.</p>`);
   h += free.map(p => `<button class="big" data-rnew="${p}">+ New route from ${esc(E.town(p).town)}</button>`).join('');
-  if (!E.colonyList(S).some(p => E.routeSlots(S, p))) h += `<p class="note">Build a Freight Port in one of your towns (Colony, Town) to run routes.</p>`;
-  return h + `<div class="btns"><button data-tradego="1">Warehouses (Colony, Trade)</button></div>`;
+  if (!E.colonyList(S).some(p => E.routeSlots(S, p))) h += `<p class="note">Build a Freight Port in one of your towns (Planets, Town) to run routes.</p>`;
+  return h + `<div class="btns"><button data-tradego="1">Warehouses (Planets, Goods)</button></div>`;
 }
 const liveGalaxy = () => liveTrade();
 
@@ -751,11 +751,9 @@ function liveOp() {
 
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
 const SCREENS = {
-  yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
+  yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps], ['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
-  colony: [['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Trade', drawTrade, liveTrade, s => s.feat.freight]],
-  galaxy: [['map', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony]],
-  lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
+  colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],
   log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
