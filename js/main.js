@@ -266,7 +266,7 @@ $('sub').addEventListener('click', e => {
   sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
   if (tab === 'station' && b.dataset.s === 'inside' && !Scene.inside()) Scene.enter();
 });
-$('view').addEventListener('input', e => { const k = e.target.dataset.snd; if (k) { Sfx.set(k, +e.target.value / 100); Sfx.play(k === 'vol' ? 'buy' : 'toast'); } });
+$('view').addEventListener('input', e => { const k = e.target.dataset.snd; if (k) { Sfx.set(k, +e.target.value / 100); if (k === 'vol') Sfx.play('buy'); } });
 $('view').addEventListener('change', e => {
   const a = e.target.dataset.assign; if (!a) return;
   const c = S.crew.find(x => x.id === +a); if (c) { c.at = +e.target.value; E.touch(S); dirty = true; toast(`${esc(c.n)} moves to ${esc(planetName(c.at))}.`, faceKey(c)); }
@@ -306,7 +306,7 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
-  else if (d.zoom) { S.zoom = +d.zoom; fitScene(); dirty = true; }
+  else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
   else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
   else if (b.id === 'bWipe') modal('<h2>Erase everything?</h2><p>This deletes your save on this device. It cannot be undone.</p>', 'Erase', () => { Save.wipe(); S = E.fresh(); afterMove(); Save.store(S); }, 'Keep my save');
@@ -405,10 +405,11 @@ requestAnimationFrame(loop);
 if (!S.tapsEver) setTimeout(() => toast('Tap the ship to cut it up for scrap!', 'spr:scrap'), 600);
 // guide topics stay open or shut while the list redraws
 $('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.g) d.open ? guideOpen.add(d.dataset.g) : guideOpen.delete(d.dataset.g); }, true);
-// fill the screen from side to side; S.zoom makes the ships, station and pods bigger (the camera moves in)
+// fill the screen from side to side; S.sizes grows the ships, station, pods and drones (the sky stays the same)
 function fitScene() {
   const c = $('scene'), st = $('stage'); c.style.width = c.style.height = '';
   const dpr = window.devicePixelRatio || 1;
-  Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.zoom || 1);
+  if (!S.sizes) { const z = S.zoom || 1; S.sizes = { ship: z, station: z, pod: z, drone: z }; } // older saves had one size for all
+  Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.sizes);
 }
 window.addEventListener('resize', fitScene); fitScene();

@@ -1,5 +1,5 @@
 {
-  "build": 3,
-  "date": "2026-12-03 08:26",
-  "note": "Tap to start + title card sounds, hold to tap, one message at a time at the bottom of the picture"
+  "build": 4,
+  "date": "2026-12-03 08:32",
+  "note": "Separate sizes for ships, station, pods and drones (sky stays the same); background music with its own volume"
 }

@@ -30,7 +30,7 @@ const Scene = (() => {
   let bg, PAD = 0, CW = W; // the world is drawn CW wide; the 160-wide play area sits in the middle, PAD from the left
   // the camera: outside, the screen shows a VW x VH window of the world starting at (CX0, CY0), so zooming in makes every
   // pixel bigger; inside the station the whole world height is shown. PY = where the planet sits (it moves up when zoomed).
-  let VW = W, VH = H, CX0 = 0, CY0 = 0, PY = 282, ZOOM = 1, kIn = 1, kOut = 1, dprNow = 1, viewIn = null, wcv, vctx;
+  let VW = W, VH = H, CX0 = 0, CY0 = 0, PY = 282, Z = { ship: 1, station: 1, pod: 1, drone: 1 }, kIn = 1, kOut = 1, dprNow = 1, viewIn = null, wcv, vctx;
   let dust = null;
   const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   // purple space dust: three slow waves added together; where they pile up high enough there is dust (dithered).
@@ -182,6 +182,13 @@ const Scene = (() => {
     const ox = Math.round(cx - (1 - k) * 110 + Math.sin(t * .4) * 1.5), oy = Math.round(WY + 4 + Math.sin(t * .6) * 1.5);
     art.cx = cx;
     art.ox = ox; art.oy = oy;
+    // grown ships stay inside the picture: pushed right off the left edge and down off the top
+    const hw = art.total / 2 + 4, top = art.hmax / 2 + (boss ? 16 : 11), cy0 = WY + 4;
+    const zs = Z.ship, gx = cx - hw * zs < viewL() + 1 ? viewL() + 1 + hw * zs - cx : 0, gy = cy0 - top * zs < CY0 + 2 ? CY0 + 2 + top * zs - cy0 : 0;
+    shipM = { ax: cx, ay: cy0, bx: cx + gx, by: cy0 + gy, z: zs };
+    mapped(shipM, () => drawShipArt(S, ship, art, ox, oy, cx, k, boss));
+  }
+  function drawShipArt(S, ship, art, ox, oy, cx, k, boss) {
     const frenzy = E.buff(S, 'tap') > 1;
     // spine joining the sections
     if (art.secs.length > 1) { px(ctx, 'k', ox + art.secs[0].dx + 3, oy - 2, art.total - 6, 4); px(ctx, 'g', ox + art.secs[0].dx + 3, oy - 1, art.total - 6, 2); }
@@ -217,6 +224,9 @@ const Scene = (() => {
   const cutter = { x: WX, y: WY - 20, beam: 0, tx: 0, ty: 0 };
   function drawCutter(S) {
     if (!E.autoCutRate(S) || !art || art.ox === undefined) return;
+    mapped(shipM, () => drawCutterArt());
+  }
+  function drawCutterArt() {
     const rx = art.total / 2 + 9, ry = art.hmax / 2 + 9, a = t * 1.3;
     const x = art.ox + Math.cos(a) * rx, y = art.oy + Math.sin(a) * ry;
     cutter.x += (x - cutter.x) * .2; cutter.y += (y - cutter.y) * .2;
@@ -229,8 +239,56 @@ const Scene = (() => {
     px(ctx, blink(t, 4) ? 'r' : 'R', cutter.x + 2, cutter.y);
   }
 
+
+  // ---- object sizes (the Sizes setting): the ships, station, pods and drones each have their own size, each grown
+  // around its own spot, while the sky, planet and sun stay as they are. A map m = { ax, ay, bx, by } sends a point
+  // (x, y) of normal-size art to (bx + (x - ax) * z, by + (y - ay) * z).
+  const ID = { ax: 0, ay: 0, bx: 0, by: 0, z: 1 };
+  let shipM = ID, staM = ID, podM = ID;
+  const mapPt = (m, x, y) => [m.bx + (x - m.ax) * m.z, m.by + (y - m.ay) * m.z];
+  const unmap = (m, x, y) => [m.ax + (x - m.bx) / m.z, m.ay + (y - m.by) / m.z];
+  // a stand-in for the canvas that moves and grows every pixel rectangle; edges land on whole pixels so nothing blurs
+  function mapCtx(real, m) {
+    const X = x => Math.round(m.bx + (x - m.ax) * m.z), Y = y => Math.round(m.by + (y - m.ay) * m.z);
+    const rect = (x, y, w, h) => { const x0 = X(x), y0 = Y(y); return [x0, y0, Math.max(1, X(x + w) - x0), Math.max(1, Y(y + h) - y0)]; };
+    return {
+      set fillStyle(v) { real.fillStyle = v; }, get fillStyle() { return real.fillStyle; },
+      set globalAlpha(v) { real.globalAlpha = v; }, get globalAlpha() { return real.globalAlpha; },
+      set imageSmoothingEnabled(v) { real.imageSmoothingEnabled = v; }, get imageSmoothingEnabled() { return real.imageSmoothingEnabled; },
+      fillRect(x, y, w, h) { real.fillRect(...rect(x, y, w, h)); },
+      drawImage(img, ...a) {
+        if (a.length === 2) real.drawImage(img, ...rect(a[0], a[1], img.width, img.height));
+        else if (a.length === 4) real.drawImage(img, ...rect(...a));
+        else real.drawImage(img, a[0], a[1], a[2], a[3], ...rect(a[4], a[5], a[6], a[7]));
+      },
+    };
+  }
+  function mapped(m, fn) {
+    if (m.z === 1 && m.ax === m.bx && m.ay === m.by) return fn();
+    const keep = ctx; ctx = mapCtx(keep, m); try { fn(); } finally { ctx = keep; }
+  }
+  // the station's outline (from its module boxes), so it can be kept inside the picture when grown
+  let staBox = null;
+  function stationBox() {
+    if (staBox) return staBox;
+    let l = -14, r = 14, tp = -18, b = 18;
+    for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of SLOT[id]) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
+    l = Math.min(l, -41); r = Math.max(r, 41);
+    return (staBox = { l, r, t: tp, b });
+  }
+  const viewL = () => CX0 - PAD + 1, viewR = () => CX0 - PAD + VW - 1, viewB = () => CY0 + VH - 1;
+
   // ---- the station ----
   function drawStation(S) {
+    // grown station stays inside the picture and below the ship
+    const bx_ = stationBox(); let sx = HX, sy = HY;
+    const zt = Z.station;
+    if (sx + bx_.r * zt > viewR()) sx = viewR() - bx_.r * zt; if (sx + bx_.l * zt < viewL()) sx = (viewL() - bx_.l * zt + sx) / 2;
+    if (sy + bx_.b * zt > viewB() - 2) sy = viewB() - 2 - bx_.b * zt;
+    staM = { ax: HX, ay: HY, bx: Math.round(sx), by: Math.round(sy), z: zt };
+    mapped(staM, () => drawStationArt(S));
+  }
+  function drawStationArt(S) {
     const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
@@ -246,14 +304,25 @@ const Scene = (() => {
 
   // ---- drones flying salvage runs ----
   const PERIOD = { claw: 5, drone: 6, tug: 8, net: 9, crew: 7, barge: 14, tether: 0, swarm: 0, crawl: 0, rake: 0, hive: 16, forge: 20 };
+  // a drone between the station (w = 0) and the ship (w = 1) is placed by a blend of the two maps
+  const blendM = (x, y, w) => { const [a, b] = mapPt(staM, x, y), [c, d] = mapPt(shipM, x, y); return { ax: x, ay: y, bx: a + (c - a) * w, by: b + (d - b) * w, z: Z.drone }; };
   function drawDrones(S) {
+    const keep = ctx;
+    const dot = (c, x, y, w) => mapped(blendM(x, y, w), () => px(ctx, c, x, y));
+    const spr = (name, x, y, flip, w) => mapped(blendM(x, y, w), () => drawSprite(ctx, name, x, y, flip));
     const wx = art && art.ox !== undefined ? art.ox : WX, wy = art && art.oy !== undefined ? art.oy : WY, half = art ? art.total / 2 : 12;
     E.D.helpers.forEach((h, hi) => {
       const n = E.own(S, h.id); if (!n) return;
-      if (h.id === 'tether') { for (let i = 0; i < 40; i++) { const q = ((i / 40) + t * .3) % 1; if (i % 3) continue; px(ctx, 'c', HX - 22 + (wx + 6 - (HX - 22)) * q, HY - 19 + (wy + 4 - (HY - 19)) * q); } drawSprite(ctx, 'tether', HX - 25, HY - 22); return; }
-      if (h.id === 'swarm') { const cnt = Math.min(40, n * 4); for (let i = 0; i < cnt; i++) { const a = t * (1 + i % 3 * .3) + i * 2.4, r = half * .7 + (i * 7) % 10; px(ctx, i % 4 ? 'p' : 'L', wx + Math.cos(a) * r, wy + Math.sin(a * 1.3) * r * .4); } return; }
-      if (h.id === 'crawl') { const k = Math.min(3, n), span = half * 2 - 8; for (let i = 0; i < k; i++) { const q = (t * 3 + i * 9) % span; drawSprite(ctx, 'crawl', wx - half + 4 + q, wy - 12 + (i % 2) * 18, Math.floor((t * 3 + i * 9) / span) % 2 === 1); } return; }
-      if (h.id === 'rake') { const a = t * .9, rx = half + 8; const x = wx + Math.cos(a) * rx, y = wy + Math.sin(a) * 9; drawSprite(ctx, 'rake', x - 4, y - 2, Math.cos(a) > 0); for (let i = 1; i < 6; i++) px(ctx, 'P', wx + Math.cos(a - i * .12) * rx, wy + Math.sin(a - i * .12) * 9); return; }
+      if (h.id === 'tether') { for (let i = 0; i < 40; i++) { const q = ((i / 40) + t * .3) % 1; if (i % 3) continue; dot('c', HX - 22 + (wx + 6 - (HX - 22)) * q, HY - 19 + (wy + 4 - (HY - 19)) * q, q); } spr('tether', HX - 25, HY - 22, false, 0); return; }
+      if (['swarm', 'crawl', 'rake'].includes(h.id)) { shipHelper(h, n, wx, wy, half); return; }
+    });
+    function shipHelper(h, n, wx, wy, half) {
+      if (h.id === 'swarm') { const cnt = Math.min(40, n * 4); for (let i = 0; i < cnt; i++) { const a = t * (1 + i % 3 * .3) + i * 2.4, r = half * .7 + (i * 7) % 10; dot(i % 4 ? 'p' : 'L', wx + Math.cos(a) * r, wy + Math.sin(a * 1.3) * r * .4, 1); } return; }
+      if (h.id === 'crawl') { const k = Math.min(3, n), span = half * 2 - 8; for (let i = 0; i < k; i++) { const q = (t * 3 + i * 9) % span; spr('crawl', wx - half + 4 + q, wy - 12 + (i % 2) * 18, Math.floor((t * 3 + i * 9) / span) % 2 === 1, 1); } return; }
+      if (h.id === 'rake') { const a = t * .9, rx = half + 8; const x = wx + Math.cos(a) * rx, y = wy + Math.sin(a) * 9; spr('rake', x - 4, y - 2, Math.cos(a) > 0, 1); for (let i = 1; i < 6; i++) dot('P', wx + Math.cos(a - i * .12) * rx, wy + Math.sin(a - i * .12) * 9, 1); return; }
+    }
+    E.D.helpers.forEach((h, hi) => {
+      const n = E.own(S, h.id); if (!n || ['tether', 'swarm', 'crawl', 'rake'].includes(h.id)) return;
       const k = Math.min(3, n), per = PERIOD[h.id], [sw, sh] = sprSize(h.id);
       for (let i = 0; i < k; i++) {
         const p = (t / per + i / k + hi * .137) % 1, back = p >= .5, q = back ? (p - .5) * 2 : p * 2, e = q < .5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2;
@@ -262,8 +331,9 @@ const Scene = (() => {
         const arc = (hi % 2 ? -1 : 1) * (8 + hi * 2) * Math.sin(Math.PI * q);
         const x = x0 + (x1 - x0) * e - sw / 2, y = y0 + (y1 - y0) * e + arc - sh / 2;
         const flip = x1 > x0;
-        drawSprite(ctx, h.id, x, y, !flip);
-        if (back) px(ctx, 'o', flip ? x - 1 : x + sw, y + sh / 2);
+        const w = back ? 1 - e : e;
+        spr(h.id, x, y, !flip, w);
+        if (back) dot('o', flip ? x - 1 : x + sw, y + sh / 2, w);
       }
     });
   }
@@ -275,16 +345,22 @@ const Scene = (() => {
     pod.x += pod.vx / 60;
     if (pod.x > W + PAD + 10) { pod = null; return; }
     const y = pod.y + Math.sin(t * 2) * 2;
+    const pcx = pod.x + 7, pcy = pod.y + 5; podM = { ax: pcx, ay: pcy, bx: pcx, by: Math.max(pcy, CY0 + 4 + 8 * Z.pod), z: Z.pod };
+    mapped(podM, () => drawPodArt(y));
+    pod.cy = y;
+  }
+  function drawPodArt(y) {
     if (!podArt) { podArt = document.createElement('canvas'); podArt.width = 7; podArt.height = 5; drawSprite(podArt.getContext('2d'), 'pod', 0, 0); }
     if (blink(t, 3)) { ctx.globalAlpha = .4; px(ctx, 'y', pod.x - 3, y - 3, 20, 16); ctx.globalAlpha = 1; }
     ctx.imageSmoothingEnabled = false; ctx.drawImage(podArt, Math.round(pod.x), Math.round(y), 14, 10);
     px(ctx, blink(t, 4) ? 'y' : 'o', pod.x + 6, y - 2, 2, 2);
-    pod.cy = y;
   }
 
   function drawFx() {
-    for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; if (--p.life <= 0) { parts.splice(i, 1); continue; } px(ctx, p.c, p.x, p.y); }
-    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35; if (--f.life <= 0) { floats.splice(i, 1); continue; } const L0 = Math.max(1, CX0 - PAD + 1), R0 = Math.min(W, CX0 - PAD + VW) - 1; drawText(ctx, f.text, Math.round(Math.max(L0, Math.min(R0 - textWidth(f.text), f.x - textWidth(f.text) / 2))), Math.round(f.y), f.col); }
+    // bits fly in normal-size space and are drawn through the map they were made with (mostly the ship's)
+    for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; if (--p.life <= 0) { parts.splice(i, 1); continue; } const m = p.m || shipM, [x, y] = mapPt(m, p.x, p.y), z = Math.max(1, Math.round(m.z)); px(ctx, p.c, x, y, z, z); }
+    // floating numbers stay normal size (they are easy to read) and are kept inside the picture
+    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35; if (--f.life <= 0) { floats.splice(i, 1); continue; } const [fx, fy] = f.m === false ? [f.x, f.y] : mapPt(f.m || shipM, f.x, f.y), L0 = Math.max(viewL(), 1 - PAD), R0 = viewR(); drawText(ctx, f.text, Math.round(Math.max(L0, Math.min(R0 - textWidth(f.text), fx - textWidth(f.text) / 2))), Math.round(Math.max(CY0 + 1, fy)), f.col); }
   }
 
   function frame(S, dt) {
@@ -348,7 +424,7 @@ const Scene = (() => {
   }
 
   // ---- events from the game ----
-  function burst(x, y, n, cols, spd = 1.2) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = Math.random() * spd; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 20 + Math.random() * 25, c: cols[i % cols.length] }); } }
+  function burst(x, y, n, cols, spd = 1.2, m = shipM) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = Math.random() * spd; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 20 + Math.random() * 25, c: cols[i % cols.length], m }); } }
   function explodeSection(i, strength = 1) {
     if (!art || !art.secs[i]) return;
     const s = art.secs[i];
@@ -369,28 +445,31 @@ const Scene = (() => {
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
         if (mode !== 'out') { if (mode === 'in' && lastS) { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } return; }
-        if (pod && Math.abs(x - (pod.x + 7)) < 15 && Math.abs(y - (pod.cy + 5)) < 13) { burst(pod.x + 7, pod.cy + 5, 30, ['y', 'o', 'W'], 1.6); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
-        const i = sectionAt(x, y);
+        const [qx, qy] = unmap(podM, x, y);
+        if (pod && Math.abs(qx - (pod.x + 7)) < 15 && Math.abs(qy - (pod.cy + 5)) < 13) { burst(pod.x + 7, pod.cy + 5, 30, ['y', 'o', 'W'], 1.6, podM); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
+        const [sx, sy] = unmap(shipM, x, y), [hx, hy] = unmap(staM, x, y);
+        const i = sectionAt(sx, sy);
         if (i >= 0) {
-          cb.onTap(x, y, i);
+          cb.onTap(sx, sy, i);
           if (cb.holdTap && cb.holdTap()) {
             stopHold(); try { cv.setPointerCapture(e.pointerId); } catch (_) { }
             hold = { id: e.pointerId, e, timer: setInterval(() => {
               if (mode !== 'out') return stopHold();
-              const [hx, hy] = toWorld(hold.e), j = sectionAt(hx, hy); if (j >= 0) cb.onTap(hx, hy, j);
+              const [wx, wy] = toWorld(hold.e), [ux, uy] = unmap(shipM, wx, wy), j = sectionAt(ux, uy); if (j >= 0) cb.onTap(ux, uy, j);
             }, 500) };
           }
         }
-        else if (Math.abs(x - HX) < 14 && Math.abs(y - HY) < 18) cb.onStation();
+        else if (Math.abs(hx - HX) < 14 && Math.abs(hy - HY) < 18) cb.onStation();
       });
     },
     frame: render,
     // fit the screen: h = picture height and sw = stage width in device pixels; zoom 1 = whole scene, 1.5 = everything 50% bigger.
     // Every art pixel gets a whole number of screen pixels when that costs little, so pixels stay even.
-    setView(h, sw, dpr, zoom = 1) {
+    setView(h, sw, dpr, sizes = {}) {
+      Object.assign(Z, { ship: 1, station: 1, pod: 1, drone: 1 }, sizes);
       const snap = k => { const w = Math.floor(k); return w >= 1 && (k - w) / k <= 0.12 ? w : k; };
-      dprNow = dpr; ZOOM = zoom;
-      kIn = snap(h / H); kOut = snap(h * zoom / H);
+      dprNow = dpr;
+      kIn = snap(h / H); kOut = kIn; // the camera never zooms; sizes only grow the objects
       const cw = Math.max(W, Math.round(Math.min(Math.ceil(sw / kIn), 300) / 2) * 2);
       VH = Math.min(H, Math.round(H * kIn / kOut)); VW = Math.min(cw, Math.ceil(sw / kOut)); // same picture height at every zoom
       CY0 = Math.max(0, Math.min(6, H - VH)); PY = 282 - Math.round((H - CY0 - VH) * 0.6);
@@ -417,7 +496,7 @@ const Scene = (() => {
     spawnPod(kind) { pod = { x: CX0 - PAD - 16, y: CY0 + 4 + Math.random() * 10, vx: 10 + Math.random() * 4, kind }; },
     hasPod: () => !!pod,
     clearPod() { pod = null; },
-    float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80 }); },
+    float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80, m: false }); },
     secCenter,
     // little pictures for the lists
     shipIcon(clsId) {

@@ -3,11 +3,11 @@
 // and the crew working inside the station. Settings (on, effects volume, ambience volume) live in localStorage.
 const Sfx = (() => {
   const KEY = 'scrapyardOrbit.sound';
-  let pref = { on: true, vol: 0.7, amb: 0.5 };
+  let pref = { on: true, vol: 0.7, amb: 0.5, mus: 0.35 };
   try { Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) { }
   const savePref = () => { try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch (_) { } };
 
-  let ac = null, master, fxBus, ambBus, noiseBuf, hum = null;
+  let ac = null, master, fxBus, ambBus, musBus, noiseBuf, hum = null;
   const R = Math.random, now = () => ac.currentTime;
 
   function unlock() {
@@ -19,6 +19,7 @@ const Sfx = (() => {
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(master);
       fxBus = ac.createGain(); fxBus.connect(comp);
       ambBus = ac.createGain(); ambBus.connect(comp);
+      musBus = ac.createGain(); musBus.connect(comp);
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
       apply();
@@ -31,6 +32,7 @@ const Sfx = (() => {
     master.gain.value = pref.on ? 1 : 0;
     fxBus.gain.value = pref.vol * 0.9;
     ambBus.gain.value = pref.amb * 0.8;
+    musBus.gain.value = pref.mus * 0.9;
   }
 
   // ---------- building blocks ----------
@@ -127,10 +129,111 @@ const Sfx = (() => {
     else if (k < 0.85) { tone('triangle', 90, 55, 0.12, 0.06, 0, ambBus); noise(0.15, 0.05, 'lowpass', 900, 200, 0.02, 1, ambBus); }
     else { tone('triangle', 70, 60, 0.05, 0.04, 0, ambBus); tone('triangle', 75, 62, 0.05, 0.04, 0.42, ambBus); }
   }
+
+  // ---------- music ----------
+  // "Orbit Salvage": a 48-bar chiptune song (about two minutes at 96 BPM) composed once from a fixed seed, so it is the
+  // same song every time: intro, verse A, verse B, verse A again, a quiet bridge, a big last chorus, outro, then loops.
+  const BPM = 96, STEP = 60 / BPM / 4; // a sixteenth note
+  const CH = { // pad notes, bass root, scale of chord tones for the tunes
+    Am: [[57, 60, 64], 45], F: [[57, 60, 65], 41], C: [[55, 60, 64], 36], G: [[55, 59, 62], 43],
+    Dm: [[57, 62, 65], 38], Em: [[55, 59, 64], 40], E: [[56, 59, 64], 40],
+  };
+  const SECTIONS = [
+    { n: 'intro', bars: ['Am', 'Am', 'F', 'F'], drums: 0, lead: 0, arp: 1 },
+    { n: 'A', bars: ['Am', 'F', 'C', 'G', 'Am', 'F', 'G', 'E'], drums: 1, lead: 1, arp: 2 },
+    { n: 'B', bars: ['F', 'G', 'Em', 'Am', 'F', 'G', 'E', 'E'], drums: 2, lead: 1, arp: 2 },
+    { n: 'A2', bars: ['Am', 'F', 'C', 'G', 'Am', 'F', 'G', 'E'], drums: 1, lead: 1, arp: 2, same: 'A', up: 1 },
+    { n: 'bridge', bars: ['Dm', 'Am', 'Dm', 'E', 'F', 'C', 'G', 'G'], drums: 3, lead: 0, arp: 3 },
+    { n: 'C', bars: ['Am', 'F', 'C', 'G', 'Dm', 'F', 'E', 'E'], drums: 2, lead: 1, arp: 2 },
+    { n: 'outro', bars: ['Am', 'F', 'Am', 'Am'], drums: 0, lead: 0, arp: 1 },
+  ];
+  const SCALE = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
+  let song = null;
+  function compose() {
+    let q = 20260; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    const bars = [];
+    const phrase = (chs) => { // a two-bar tune over two chords: eighth notes mostly, a few sixteenths and long notes
+      const out = []; let pos = 0, idx = 9 + Math.floor(r() * 4);
+      while (pos < 32) {
+        const tones = CH[chs[pos < 16 ? 0 : 1]][0].map(n => n % 12), onBeat = pos % 4 === 0;
+        let len = r() < 0.15 ? 1 : r() < 0.75 ? 2 : r() < 0.7 ? 4 : 6; if (pos + len > 32) len = 32 - pos;
+        if (r() < (onBeat ? 0.08 : 0.22)) { out.push({ at: pos, n: null }); pos += len; continue; }
+        idx = Math.max(3, Math.min(SCALE.length - 2, idx + [-2, -1, -1, 0, 1, 1, 2][Math.floor(r() * 7)]));
+        if (onBeat) { let best = idx, d = 99; for (let k = 2; k < SCALE.length; k++) if (tones.includes(SCALE[k] % 12) && Math.abs(k - idx) < d) { d = Math.abs(k - idx); best = k; } idx = best; }
+        out.push({ at: pos, n: SCALE[idx], len }); pos += len;
+      }
+      const last = out[out.length - 1]; if (last.n) last.len = Math.max(last.len, 4);
+      return out;
+    };
+    const tunes = {};
+    for (const sec of SECTIONS) {
+      let ph = [];
+      if (sec.lead) {
+        if (sec.same && tunes[sec.same]) ph = tunes[sec.same].map((p, i) => i === 3 ? phrase(sec.bars.slice(6, 8)) : p);
+        else { const p1 = phrase(sec.bars.slice(0, 2)), p2 = phrase(sec.bars.slice(2, 4)), p3 = phrase(sec.bars.slice(6, 8)); ph = [p1, p2, p1.map(x => ({ ...x })), p3]; }
+        tunes[sec.n] = ph;
+      }
+      sec.bars.forEach((c, b) => bars.push({ c, sec, b, lead: sec.lead ? { ph: ph[b >> 1], half: b & 1 } : null }));
+    }
+    return { bars, len: bars.length * 16 * STEP };
+  }
+  let mNext = 0, mStep = 0, echo = null;
+  function musicFx() { // a soft echo for the arpeggio and lead
+    const d = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter(), wet = ac.createGain();
+    d.delayTime.value = STEP * 3; fb.gain.value = 0.32; lp.type = 'lowpass'; lp.frequency.value = 2200; wet.gain.value = 0.5;
+    d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(musBus);
+    return d;
+  }
+  function note(type, f, at, dur, vol, out = musBus, attack = 0.006, release = 0.08) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + attack);
+    g.gain.setValueAtTime(vol, at + Math.max(attack, dur - release)); g.gain.linearRampToValueAtTime(0.0001, at + dur);
+    o.connect(g); g.connect(out); if (out !== musBus) g.connect(musBus); o.start(at); o.stop(at + dur + 0.05);
+  }
+  function hit(kind, at, vol) {
+    if (kind === 'k') { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, at); o.frequency.exponentialRampToValueAtTime(42, at + 0.12); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18); o.connect(g); g.connect(musBus); o.start(at); o.stop(at + 0.2); return; }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; f.type = kind === 'h' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'h' ? 7000 : 1800; f.Q.value = kind === 'h' ? 1 : 0.8;
+    const len = kind === 'h' ? 0.04 : 0.13;
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    s.connect(f); f.connect(g); g.connect(musBus); s.start(at, Math.random()); s.stop(at + len + 0.02);
+  }
+  const hz = m => 440 * 2 ** ((m - 69) / 12);
+  function playStep(i, at) {
+    const bar = song.bars[Math.floor(i / 16) % song.bars.length], st = i % 16, [pad, root] = CH[bar.c], sec = bar.sec;
+    // pad: the chord held for the bar, soft and slow
+    if (st === 0) pad.forEach(n => note('triangle', hz(n), at, 16 * STEP, 0.022, musBus, 0.35, 0.5));
+    // bass: a syncopated pulse on the root, octave jump at the end of the bar
+    const bassHits = sec.drums === 3 ? [0, 8] : sec.drums ? [0, 3, 6, 8, 11, 14] : [0, 8];
+    if (bassHits.includes(st)) { const m = root + (st === 14 ? 12 : 0); note('triangle', hz(m), at, STEP * (st === 0 ? 3 : 2), 0.09); note('square', hz(m), at, STEP * 1.5, 0.018); }
+    // arpeggio through the chord, an octave up, into the echo
+    const arpEvery = sec.arp === 1 ? 4 : sec.arp === 3 ? 2 : 1;
+    if (st % arpEvery === 0) { const seq = [0, 1, 2, 1, 2, 0, 1, 2], n = pad[seq[(st / arpEvery) % seq.length]] + 12; note('square', hz(n), at, STEP * 0.9, sec.arp === 2 ? 0.012 : 0.016, echo); }
+    // drums: kick, snare, hats (none in the intro and outro, half-time in the bridge)
+    if (sec.drums) {
+      const half = sec.drums === 3;
+      if (half ? st === 0 : st === 0 || st === 8 || (sec.drums === 2 && st === 10)) hit('k', at, 0.32);
+      if (half ? st === 8 : st === 4 || st === 12) hit('s', at, 0.09);
+      if (!half && (sec.drums === 2 ? st % 2 === 0 : st % 4 === 2)) hit('h', at, st % 4 === 2 ? 0.05 : 0.03);
+      if (bar.b === bar.sec.bars.length - 1 && st >= 12 && sec.drums === 2) hit('s', at, 0.05); // a little fill into the next part
+    }
+    // lead tune
+    if (bar.lead && bar.lead.ph) for (const nt of bar.lead.ph) if (nt.n && nt.at === st + bar.lead.half * 16) note('square', hz(nt.n + (sec.up ? 0 : 0)), at, nt.len * STEP * 0.92, 0.03, echo, 0.01, 0.05);
+  }
+  function music() {
+    if (!pref.on || pref.mus <= 0) { mNext = 0; return; }
+    if (!song) song = compose();
+    if (!echo) echo = musicFx();
+    const t = now();
+    if (mNext < t) mNext = t + 0.1; // (re)start or after the page was hidden: carry on from here
+    while (mNext < t + 0.4) { playStep(mStep, mNext); mStep = (mStep + 1) % (song.bars.length * 16); mNext += STEP; }
+  }
   // st: { inside, drones (how many salvage drones are out), splash }
   function tick(dt, st = {}) {
     if (!ac || ac.state !== 'running') return;
     if (!hum) startHum();
+    if (!st.splash) music();
     const quiet = !pref.on || st.splash;
     if (st.inside !== wasInside) {
       wasInside = st.inside; const t = now();
@@ -145,7 +248,7 @@ const Sfx = (() => {
 
   return {
     play, tick, unlock,
-    get on() { return pref.on; }, get vol() { return pref.vol; }, get amb() { return pref.amb; },
+    get on() { return pref.on; }, get vol() { return pref.vol; }, get amb() { return pref.amb; }, get mus() { return pref.mus; },
     set(k, v) { pref[k] = v; savePref(); apply(); },
   };
 })();

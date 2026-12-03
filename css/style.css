@@ -196,3 +196,6 @@ button.x { color: var(--red); }
 
 label.snd { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
 label.snd input { flex: 1; }
+.sizeRow { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.sizeRow > span { width: 64px; font-size: 13px; }
+.sizeRow .bulk { flex: 1; margin: 0; }
