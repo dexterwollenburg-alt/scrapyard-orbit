@@ -1,5 +1,5 @@
 {
-  "build": 8,
-  "date": "2026-12-03 08:51",
-  "note": "Snappier: menus redraw on tap, background paints 6x faster, smooth motion at 120 Hz; studio card starts black, letters upright"
+  "build": 9,
+  "date": "2026-12-03 08:56",
+  "note": "Tabs switch on touch-down, smooth toast fades, speed meter in Stats & save"
 }

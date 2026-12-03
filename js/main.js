@@ -258,13 +258,16 @@ function refresh() {
 
 // ---------- events ----------
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = icon(im.dataset.icon); });
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { Sfx.play('tab'); show(b.dataset.t); } });
+// tabs switch as the finger goes down (not when it lifts), which feels instant on a phone
+const press = e => e.button === 0 || e.pointerType !== 'mouse';
+$('tabs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && press(e)) { Sfx.play('tab'); show(b.dataset.t); redrawNow(); } });
 // a soft click for every other button (purchases add their own sound on top)
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#tabs')) Sfx.play(b.disabled ? 'no' : 'click'); }, true);
-$('sub').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#tabs, #sub')) Sfx.play(b.disabled ? 'no' : 'click'); }, true);
+$('sub').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b || !press(e)) return;
+  Sfx.play('click'); sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
   if (tab === 'station' && b.dataset.s === 'inside' && !Scene.inside()) Scene.enter();
+  redrawNow();
 });
 // redraw the menus on the same frame as the tap, instead of waiting for the next list update
 const redrawNow = () => { structure(); refresh(); slow = 0; };
@@ -309,6 +312,7 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
+  else if (d.meter !== undefined) { Meter.toggle(); structKey = ''; }
   else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
   else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
@@ -359,10 +363,32 @@ async function checkUpdate(btn) {
 
 // ---------- the loop ----------
 let bossKey = (() => { const sh = E.P(S).ship; return sh && sh.boss !== undefined ? sh.seed + ':' + sh.until : ''; })();
+// speed meter (Log > Stats & save): frames a second, the slowest frame, and how long the game's own code takes per frame
+const Meter = (() => {
+  let on = localStorage.getItem('scrapyardOrbit.meter') === '1', el = null, n = 0, acc = 0, worst = 0, js = 0, jsWorst = 0, stalls = 0;
+  const show = () => { if (on && !el) { el = document.createElement('div'); el.id = 'meter'; document.body.appendChild(el); } if (!on && el) { el.remove(); el = null; } };
+  // a long task = the page was busy for more than 50 ms without drawing (the browser reports these itself)
+  try { new PerformanceObserver(l => { stalls += l.getEntries().length; }).observe({ type: 'longtask' }); } catch (e) { }
+  show();
+  return {
+    get on() { return on; },
+    toggle() { on = !on; localStorage.setItem('scrapyardOrbit.meter', on ? '1' : '0'); show(); },
+    frame(dt, jsMs) {
+      if (!on) return;
+      n++; acc += dt; worst = Math.max(worst, dt); js += jsMs; jsWorst = Math.max(jsWorst, jsMs);
+      if (acc >= 1) {
+        el.textContent = `${Math.round(n / acc)} fps  slowest ${Math.round(worst * 1000)} ms
+game code ${(js / n).toFixed(1)} ms (max ${jsWorst.toFixed(0)})  stalls ${stalls}`;
+        n = acc = worst = js = jsWorst = 0; stalls = 0;
+      }
+    },
+  };
+})();
 let last = performance.now(), slow = 0, saveT = 0, sysT = 0;
 const seenUnlock = new Set(E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).map(m => S.at + m.id));
 const told = new Set();
 function loop(nowMs) {
+  const jsStart = performance.now();
   const dt = Math.min(0.25, (nowMs - last) / 1000); last = nowMs;
   const now = Date.now();
   E.tick(S, dt, now);
@@ -389,6 +415,7 @@ function loop(nowMs) {
     structure(); refresh();
   }
   if (saveT > 10) { saveT = 0; Save.store(S); }
+  Meter.frame(dt, performance.now() - jsStart);
   requestAnimationFrame(loop);
 }
 // once a second: everything with a timer

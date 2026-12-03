@@ -330,6 +330,8 @@ function drawStats() {
     <label class="snd">Effects <input type="range" min="0" max="100" value="${Math.round(Sfx.vol * 100)}" data-snd="vol"></label>
     <label class="snd">Ambience <input type="range" min="0" max="100" value="${Math.round(Sfx.amb * 100)}" data-snd="amb"></label>
     <label class="snd">Music <input type="range" min="0" max="100" value="${Math.round(Sfx.mus * 100)}" data-snd="mus"></label>
+    <h3>Speed meter</h3><p class="note">Shows frames per second in the top corner. If the game feels slow, turn it on and note the numbers.</p>
+    <div class="bulk"><button data-meter="1" class="${Meter.on ? 'on' : ''}">${Meter.on ? 'Meter on' : 'Meter off'}</button></div>
     <h3>Sizes</h3><p class="note">Make things bigger so they are easier to tap. The sky, planet and sun always stay the same; inside the station always shows every deck.</p>
     ${[['ship', 'Ships'], ['station', 'Station'], ['pod', 'Pods'], ['drone', 'Drones']].map(([k, n]) => `<div class="sizeRow"><span>${n}</span><div class="bulk">${[1, 1.25, 1.5, 1.75].map(z => `<button data-size="${k}:${z}" class="${((S.sizes || {})[k] || 1) === z ? 'on' : ''}">${z * 100}%</button>`).join('')}</div></div>`).join('')}
     <h3>Developer</h3><p class="note">Version: build <b id="buildTxt">${BUILD.build || '?'}</b>${BUILD.date ? ` (${esc(BUILD.date)})` : ''}. The button saves your game, asks GitHub for the newest version, and reloads into it if there is one.</p>
