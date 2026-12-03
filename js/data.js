@@ -422,6 +422,7 @@
     lab:         { n: 'Lab', d: 'Spend rare parts on research.' },
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
     museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
+    shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Colony tab. They stay when you warp.' },
     boss:        { n: 'Boss wrecks', d: 'Huge wrecks drift past now and then. Cut them up before they leave.' },
   };
@@ -453,10 +454,31 @@
     foundSec: 240, foundMin: 250, foundGrow: 1.8, buildSec: 60, buildMin: 100, buildGrow: 1.16, power: 1.5,
     hazardEvery: [300, 600], hazardChance: 0.6 };
 
+  // ---- shipwright: build your own ships from the sections you cut. Every section cut leaves a spare of its type. ----
+  // A finished ship flies expeditions as an extra ship; each fitted section adds its strength to that ship's trips.
+  const wright = { berths: 3, spareBase: 2, keelSec: 300, keelMin: 400,
+    stats: {
+      hull:    { all: 0.05,    t: 'loot +5%' },
+      cargo:   { credits: 0.25, t: 'credits +25%' },
+      engine:  { speed: 0.15,  t: 'speed +15%' },
+      reactor: { alloy: 0.25,  t: 'alloy +25%' },
+      turret:  { credits: 0.1, alloy: 0.1, t: 'credits and alloy +10%' },
+      bridge:  { parts: 0.25,  t: 'rare parts +25%' },
+      armor:   { all: 0.08,    t: 'loot +8%' },
+      tank:    { speed: 0.08, credits: 0.08, t: 'speed and credits +8%' },
+      sensor:  { relic: 0.3,   t: 'relic chance +30%' },
+      solar:   { alloy: 0.12, speed: 0.05, t: 'alloy +12%, speed +5%' },
+      habitat: { recruit: 0.15, t: 'recruit chance +15%' },
+      hangar:  { all: 0.12,    t: 'loot +12%' },
+    },
+    names: ['Second Chance', 'Rust Bucket', 'Lucky Bolt', 'Patchwork', 'Hand-Me-Down', 'Old Faithful', 'Spare Parts', 'Junk Comet', 'Weld Line', 'No Refunds',
+      'Scrapwing', 'Duct Tape Dawn', 'Last Rivet', 'Borrowed Time', 'Bolt Bucket', 'Sixth Try', 'Good Enough', 'Tin Lizzie', 'Mostly Airtight', 'Sparky'],
+  };
+
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

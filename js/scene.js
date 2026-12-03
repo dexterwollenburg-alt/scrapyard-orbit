@@ -729,6 +729,13 @@ const Scene = (() => {
       a.secs.forEach(s => s.pix.forEach(p => { g.fillStyle = PAL[p.c] || p.c; g.fillRect(1 + a.total / 2 + s.dx + p.x, 1 + a.hmax / 2 + s.dy + p.y, 1, 1); }));
       return c;
     },
+    // a ship from the shipyard: its fitted sections in its chosen paint and shape; empty slots show as faint outlines
+    yardPic(sh) {
+      const a = buildShipArt({ cls: Math.max(1, sh.cls), model: sh.model || undefined, seed: 11 + sh.id, gold: false, secs: sh.secs.map(t => ({ t: t || 'hull' })) });
+      const c = document.createElement('canvas'); c.width = a.total + 2; c.height = a.hmax + 2; const g = c.getContext('2d');
+      a.secs.forEach((s, i) => { const empty = !sh.secs[i]; s.pix.forEach(p => { if (empty && (p.x + p.y) % 2) return; g.fillStyle = empty ? '#3b4252' : PAL[p.c] || p.c; g.fillRect(1 + a.total / 2 + s.dx + p.x, 1 + a.hmax / 2 + s.dy + p.y, 1, 1); }); });
+      return c;
+    },
     planetIcon(i) {
       const L = PLANET_LOOK[i % PLANET_LOOK.length], c = document.createElement('canvas'); c.width = c.height = 22; const g = c.getContext('2d');
       for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) {

@@ -257,6 +257,7 @@
     if (out.scrap) gain(s, out.scrap, p);
     s.credits += out.credits; s.credAll += out.credits; s.alloy += out.alloy; s.parts += out.parts; s.partsEver += out.parts;
     s.sectionsEver++; count(s, 'sec'); count(s, 'sec_' + sec.t);
+    s.spares = s.spares || {}; s.spares[sec.t] = (s.spares[sec.t] || 0) + (isBoss ? 3 : 1); // a spare part for the shipyard
     if (s.feat.interior && rnd() < D.relicCfg.secChance * (cls + 1) * relicMult(s, p) * (isBoss ? 3 : 1) * (sec.t === 'habitat' ? 3 : 1)) out.relic = rollRelic(s, rnd);
     if (!out.crate && s.shipsEver >= D.crate.minShips && rnd() < (sec.t === 'cargo' ? D.crate.cargo : D.crate.chance)) out.crate = true;
     if (sh.secs.every(x => x.hp <= 0)) {
@@ -403,7 +404,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
@@ -461,6 +462,8 @@
   [[1, 'First trade'], [25, 'Day trader'], [200, 'Market maker']].forEach(([c, n], i) =>
     ACH.push({ id: 'trd' + i, n, d: 'Make ' + c + ' market trade' + (c > 1 ? 's' : ''), t: s => cn(s, 'trades') >= c, icon: 'spr:graph' }));
 
+  [[1, 'Shipwright', 'Finish a ship in the Shipyard'], [3, 'Fleet admiral', 'Finish 3 ships in the Shipyard']].forEach(([c, n, d], i) =>
+    ACH.push({ id: 'wright' + i, n, d, t: s => cn(s, 'shipsBuilt') >= c, icon: 'spr:wrench' }));
   const nCol = s => Object.keys(s.colonies || {}).length, nPop = s => Object.values(s.colonies || {}).reduce((t, c) => t + c.pop, 0);
   [[1, 'Homesteader', 'Found a colony'], [3, 'Settler', 'Found 3 colonies'], [10, 'Planet hopper', 'Found a colony on all ten planets']].forEach(([c, n, d], i) =>
     ACH.push({ id: 'col' + i, n, d, t: s => nCol(s) >= c, icon: 'col:dome' }));

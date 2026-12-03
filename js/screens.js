@@ -227,10 +227,10 @@ function liveMap() {
 function drawExps() {
   const n = E.expShips(S);
   return `<canvas id="chart" width="160" height="110"></canvas>
-    <p class="note">Send ships to far wrecks. They come back with loot even while you're away: tap <b>Collect</b> when they're home. Ships: <b>${S.exps.length} / ${n}</b> out (build Hangars inside for more).</p>` +
-    (S.exps.length ? `<h3>Out there</h3>` + S.exps.map((e, i) => { const d = E.D.dests.find(x => x.id === e.d); return `<div class="row">${iconImg('spr:rocket')}<span><b>${esc(d.n)}</b><small>${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('') : '') +
+    <p class="note">Send ships to far wrecks. They come back with loot even while you're away: tap <b>Collect</b> when they're home. Ships: <b>${S.exps.length} / ${n}</b> out (build Hangars inside, or your own ships in the Shipyard, for more).${E.nextShip(S) ? ` Next to fly: <b>${esc(E.nextShip(S).n)}</b>.` : ''}</p>` +
+    (S.exps.length ? `<h3>Out there</h3>` + S.exps.map((e, i) => { const d = E.D.dests.find(x => x.id === e.d); const ys = e.ship && E.yardShip(S, e.ship); return `<div class="row">${iconImg('spr:rocket')}<span><b>${esc(d.n)}${ys ? ' · ' + esc(ys.n) : ''}</b><small>${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('') : '') +
     `<h3>Destinations</h3>` + E.D.dests.map(d => E.destOpen(S, d)
-      ? rowHtml(`data-launch="${d.id}"`, 'spr:rocket', d.n, `${esc(d.d)} ${dur(E.expTime(S, d))} · ${lootText(E.expPreview(S, d))}`, `<span class="cost">Launch</span>`)
+      ? rowHtml(`data-launch="${d.id}"`, 'spr:rocket', d.n, `${esc(d.d)} ${dur(E.expTime(S, d, E.nextShip(S)))} · ${lootText(E.expPreview(S, d, E.nextShip(S)))}`, `<span class="cost">Launch</span>`)
       : card('spr:lock', d.n, `Reach ${esc(planetName(Math.min(E.LAST, d.tier)))} to find the way.`, '', '', 'myst')).join('');
 }
 function lootText(L) {
@@ -240,7 +240,7 @@ function lootText(L) {
   return b.join(' · ');
 }
 function liveExps() {
-  const now = Date.now(), full = S.exps.length >= E.expShips(S);
+  const now = Date.now(), full = !E.canLaunch(S);
   document.querySelectorAll('#view [data-launch]').forEach(el => { const busy = S.exps.some(e => e.d === el.dataset.launch); ok(el, !full && !busy); el.querySelector('.cost').textContent = busy ? 'Out' : full ? 'No ship' : 'Launch'; });
   document.querySelectorAll('#view [data-exp-t]').forEach(el => { const e = S.exps[+el.dataset.expT]; if (!e) return; const f = (now - e.start) / (e.end - e.start); el.textContent = now >= e.end ? 'Home!' : dur((e.end - now) / 1000) + ' left'; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(Math.min(1, f) * 100) + '%'; });
   document.querySelectorAll('#view [data-collect]').forEach(el => { const e = S.exps[+el.dataset.collect]; ok(el, e && now >= e.end); });
@@ -421,13 +421,67 @@ function liveColony() {
   if (n && c && c.pop < E.homes(c)) n.textContent = `Next colonist in ${Math.max(1, Math.ceil((c.next - Date.now()) / 1000))}s.`;
 }
 
+// ---- the shipyard: your own ships, built from spare sections ----
+let yardSel = null, yardSlot = null;
+const PICS = {};
+function yardImg(sh, k = 2) {
+  const key = sh.secs.join('.') + '|' + sh.model + '|' + sh.id + '|' + sh.cls;
+  if (!PICS[key]) { const c = Scene.yardPic(sh); PICS[key] = { url: c.toDataURL(), w: c.width, h: c.height }; }
+  const p = PICS[key]; return `<img class="shippic" src="${p.url}" style="width:${p.w * k}px;height:${p.h * k}px" alt="">`;
+}
+const secName = t => E.D.sections[t].n;
+function statText(sh) {
+  const st = E.shipStats(sh), b = [];
+  if (st.speed) b.push(`speed +${pct(st.speed)}`); if (st.all) b.push(`all loot +${pct(st.all)}`);
+  ['credits', 'alloy', 'parts'].forEach(k => { if (st[k]) b.push(`${k === 'parts' ? 'rare parts' : k} +${pct(st[k])}`); });
+  if (st.relic) b.push(`relic chance +${pct(st.relic)}`); if (st.recruit) b.push(`recruit chance +${pct(st.recruit)}`);
+  return b.join(' · ') || 'no sections fitted yet';
+}
+function shipState(sh) {
+  const e = S.exps.find(x => x.ship === sh.id);
+  if (e) return `Out to ${esc(E.D.dests.find(d => d.id === e.d).n)}.`;
+  const left = sh.secs.filter(t => !t).length;
+  return left ? `In the yard: ${left} empty slot${left > 1 ? 's' : ''} to fill.` : 'Home and ready to fly.';
+}
+function drawYard() {
+  const W = E.D.wright, yard = S.yard || [], sh = yardSel !== null ? E.yardShip(S, yardSel) : null;
+  const sp = Object.keys(E.D.sections).filter(t => E.spare(S, t) > 0);
+  const spares = `<p class="note">Spares: ${sp.length ? sp.map(t => `${esc(secName(t))} <b>${fmt(E.spare(S, t))}</b>`).join(' · ') : 'none yet. Every section you cut leaves one.'}</p>`;
+  if (sh) {
+    const busy = E.shipBusy(S, sh), m = sh.model ? E.MODEL[sh.model] : null;
+    let html = `<div class="btns"><button data-ysel="">◀ All ships</button></div>
+      <div class="shipview">${yardImg(sh, 3)}</div>
+      <h3>${esc(sh.n)} · ${esc(E.D.ships[sh.cls].n)} frame</h3><p class="note">${statText(sh)}. ${shipState(sh)}</p>
+      <div class="btns"><button data-yname="1">Rename</button><button data-ypaint="-1">◀ Paint</button><button data-ypaint="1">Paint ▶</button></div>
+      <p class="note">Paint and shape: <b>${m ? esc(m.n) : 'bare metal'}</b> (any ship type in your Codex).</p>${spares}`;
+    if (busy) return html + '<p class="note">It is out on an expedition. Refit it when it is home.</p>';
+    html += `<h3>Sections · ${fmt(E.fitCost(sh))} spares each</h3>` + sh.secs.map((t, k) => {
+      const on = yardSlot === k;
+      return `<button class="row ${on ? 'sel' : ''}" data-yslot="${k}">${iconImg('spr:wrench')}<span><b>Slot ${k + 1}: ${t ? esc(secName(t)) : 'empty'}</b><small>${t ? esc(W.stats[t].t) : 'Tap to fit a section.'}</small></span><span class="r">${on ? '▼' : ''}</span></button>` +
+        (on ? Object.keys(W.stats).map(x => rowHtml(`data-yfit="${x}"`, 'spr:scrap', secName(x), esc(W.stats[x].t) + ` · you have ${fmt(E.spare(S, x))}`, x === t ? 'Fitted' : '')).join('') : '');
+    }).join('') + `<div class="btns"><button data-yscrap="1" class="warn">Scrap this ship</button></div>`;
+    return html;
+  }
+  let html = `<p class="note">Build your own ships from the sections you cut. Lay a keel, fill every slot with spare sections, then it flies expeditions as an extra ship. Its sections make the trips faster or richer. Ships stay when you warp.</p>` + spares;
+  if (yard.length) html += `<h3>Your ships · ${yard.length} / ${W.berths} berths</h3>` + yard.map(x => `<button class="row yardrow" data-ysel="${x.id}">${yardImg(x)}<span><b>${esc(x.n)}</b><small>${esc(E.D.ships[x.cls].n)} frame. ${statText(x)}.</small><small>${shipState(x)}</small></span></button>`).join('');
+  if (yard.length < W.berths) html += `<h3>Lay a new keel</h3>` + E.frames(S).map(f => f.open
+    ? rowHtml(`data-keel="${f.cls}"`, 'ship:' + f.id, f.n + ' frame', `${f.slots} section slots.`, '', `<small class="cost mcost" data-cost="keel${f.cls}"></small>`)
+    : card('spr:lock', f.n + ' frame', `Scrap a ${esc(f.n)} to learn its frame.`, '', '', 'myst')).join('');
+  return html;
+}
+function liveYard() {
+  document.querySelectorAll('#view [data-keel]').forEach(b => { const c = E.keelCost(S, +b.dataset.keel), el = b.querySelector('[data-cost]'); el.innerHTML = costHtml(c); ok(b, E.canPay(S, c)); });
+  const sh = yardSel !== null ? E.yardShip(S, yardSel) : null;
+  if (sh) document.querySelectorAll('#view [data-yfit]').forEach(b => ok(b, E.spare(S, b.dataset.yfit) >= E.fitCost(sh) && sh.secs[yardSlot] !== b.dataset.yfit));
+}
+
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
 const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
   colony: [['town', 'Town', drawColony, liveColony, s => s.feat.colony]],
   lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
-  fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions]],
+  fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market]],
   log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
 };

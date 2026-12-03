@@ -219,3 +219,9 @@ label.snd input { flex: 1; }
 .colp button { padding: 3px 0; }
 .colp button img { width: 22px; height: 22px; }
 .colp button:not(.has) img { opacity: .45; }
+/* shipyard */
+.shippic { image-rendering: pixelated; display: block; }
+.shipview { display: grid; place-items: center; padding: 10px 0; background: var(--ink); border: 2px solid var(--line); margin: 6px 0; }
+.row.yardrow { grid-template-columns: 84px 1fr; }
+.row.yardrow .shippic { max-width: 84px; height: auto !important; justify-self: center; }
+.row.sel { border-color: var(--orange); }

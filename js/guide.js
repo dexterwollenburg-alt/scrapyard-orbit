@@ -179,6 +179,12 @@ function drawGuide() {
     `On ${D.planets[D.hazard.from].n} and deeper, storms sometimes knock a building out. Land there and tap it to fix it. Deflector Plating research makes storms rarer.`,
     'Each planet digs up its own good with Extractors:',
   ]) + D.colonyTowns.slice(0, D.planets.length).map((t, p) => it('planet:' + p, `${t.town} · ${D.planets[p].n}`, `${esc(t.good)}: ${t.key === 'section' ? 'ship sections pay' : t.key === 'exp' ? 'expedition loot' : t.key === 'pods' ? 'pods come' : t.key === 'relic' ? 'relic finds' : t.key === 'tap' ? 'taps' : t.key} +${pc(t.per)} per level, everywhere.`)).join('')) +
+  sec('shipwright', 'spr:wrench', 'The Shipyard', null, `<p>Once expeditions are open and you have scrapped a Freighter, <b>Fleet, Shipyard</b> lets you build your own ships. They stay when you warp.</p>` + li([
+    'Every section you cut leaves a <b>spare</b> of its type (boss sections leave 3).',
+    `Lay a keel on the frame of any ship class you have scrapped (bigger frames have more slots), then fill each slot with spares: ${D.wright.spareBase} + the frame's size per slot. You have ${D.wright.berths} berths.`,
+    'A finished ship is an <b>extra expedition ship</b>. Your best free ship always flies first, and its sections change the trip:',
+    'Pick its paint and shape from any ship type in your Codex, unique wrecks included. Swap sections any time it is home.',
+  ]) + Object.entries(D.wright.stats).map(([t, st]) => it('spr:scrap', D.sections[t].n, esc(st.t))).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
     `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
@@ -203,7 +209,7 @@ function drawGuide() {
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
-    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, boss wrecks and expeditions', ['planets', 'colonies', 'events', 'hazards', 'boss', 'exps']],
+    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, boss wrecks and expeditions', ['planets', 'colonies', 'events', 'hazards', 'boss', 'exps', 'shipwright']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, daily goals and the market', ['contracts', 'daily', 'market']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];
