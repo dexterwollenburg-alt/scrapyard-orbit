@@ -142,11 +142,22 @@ function drawCrew() {
   const beds = E.beds(S), cost = E.hireCost(S);
   const opts = c => S.planets.map((_, p) => `<option value="${p}" ${c.at === p ? 'selected' : ''}>${esc(planetName(p))}</option>`).join('');
   return `<p class="note">Crew level up over time and help every station. Engineers only help the station they live on. Beds: <b>${S.crew.length} / ${beds}</b> (build Crew Bunks inside, or level the Hab Ring, for more).</p>` +
-    (S.crew.length ? S.crew.map(c => `<div class="row crew">${iconImg(faceKey(c))}<span><b>${esc(c.n)}</b><small>${E.ROLE[c.role].n} · level <b>${c.lvl}</b>${c.lvl >= E.crewMax(S) ? ' (max)' : ''} · ${esc(E.ROLE[c.role].d)}</small>
+    storyCard() +
+    (S.crew.length ? S.crew.map(c => `<div class="row crew">${iconImg(faceKey(c))}<span><b>${esc(c.n)}${c.trait ? ` <i class="trait">${esc(E.traitName(c))}</i>` : ''}</b><small>${E.ROLE[c.role].n} · level <b>${c.lvl}</b>${c.lvl >= E.crewMax(S) ? ' (max)' : ''} · ${esc(E.ROLE[c.role].d)}${c.trait ? ` Title: x${E.D.storyCfg.traitMult}.` : ''}</small>
       <small>${bar(c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl), 'xp')} <span data-xp="${c.id}"></span></small>
       ${S.planets.length > 1 ? `<small>Lives at <select data-assign="${c.id}">${opts(c)}</select></small>` : ''}</span><span class="r"><button class="x" data-dismiss="${c.id}" title="Let go">✕</button></span></div>`).join('') : '<p class="note">No crew yet. Hire someone below.</p>') +
     `<h3>Recruits <small data-recruit-time></small></h3>` + (S.recruits.length ? S.recruits.map(r => rowHtml(`data-hire="${r.id}"`, faceKey(r), r.n, `${E.ROLE[r.role].n} · level ${r.lvl} · ${esc(E.ROLE[r.role].d)}`, `<span class="cost">${fmt(cost)} cr</span>`)).join('') : '<p class="note">Nobody looking for work right now.</p>') +
-    `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>`;
+    `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>` + storyLog();
+}
+// a crew member with something to tell you: their face, the story, two choices
+function storyCard() {
+  const st = E.storyOf(S), c = E.storyCrew(S); if (!st || !c) return '';
+  return `<div class="story">${iconImg(faceKey(c))}<div><b>${esc(c.n)}</b> <small>${E.ROLE[c.role].n}</small><p>${esc(E.storyText(st.t, c))}</p>
+    <div class="btns">${st.opts.map((o, k) => `<button data-story="${k}">${esc(o.n)}${E.optOdds(o) ? `<small>${E.optOdds(o)}</small>` : ''}</button>`).join('')}</div></div></div>`;
+}
+function storyLog() {
+  const L = S.storyLog || []; if (!L.length) return '';
+  return `<h3>Crew stories</h3>` + L.map(x => `<p class="note tale"><b>${esc(x.n)}</b>: ${esc(x.q)} <i>You said “${esc(x.a)}”.</i> ${esc(x.r)}</p>`).join('');
 }
 function liveCrew() {
   const full = S.crew.length >= E.beds(S), cost = E.hireCost(S);

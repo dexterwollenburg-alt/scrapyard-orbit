@@ -1,6 +1,6 @@
 // Pacing check: a simple greedy player. Run: node tools/sim.js [hours] [taps per second]
 // It cuts ships, builds modules and rooms everywhere, hires crew, crafts gear, runs expeditions and contracts, travels as soon as it can.
-const E = require('../js/ops.js');
+const E = require('../js/stories.js');
 const D = E.D;
 if (process.env.PC) D.planetCost = +process.env.PC; if (process.env.PR) D.planetRate = +process.env.PR;
 const hours = +(process.argv[2] || 12), tps = +(process.argv[3] || 3);

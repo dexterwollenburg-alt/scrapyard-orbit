@@ -12,6 +12,7 @@ const OPENS = {
   market: 'Opens when you first make alloy (build a Foundry).',
   museum: 'Opens when you find your first relic.',
   boss: 'Opens when you have scrapped your first Freighter.',
+  stories: 'Opens when you hire your first crew member.',
 };
 function drawGuide() {
   const D = E.D, pc = v => Math.round(v * 100) + '%';
@@ -95,6 +96,13 @@ function drawGuide() {
     'Each level adds one cut per second, up to 10. Breach AI makes it 50% faster per level.',
     'It works on the section you last tapped, then moves on to the next section left.',
     'Its cuts do not salvage scrap the way taps do: they break sections faster, so sections and ships pay their bonuses sooner.',
+  ])) +
+
+  sec('stories', 'spr:person', 'Crew stories', 'stories', `<p>Every ${D.storyCfg.every[0] / 60} to ${D.storyCfg.every[1] / 60} minutes, one of your crew comes to you with something: a stowaway cat, a strange crystal, a dare. It waits at the top of <b>Station, Crew</b> until you answer.</p>` + li([
+    'Pick one of two choices. Most pay credits, alloy, rare parts or a bit of experience; a few can find a relic or a survivor who wants to join.',
+    'Choices marked <b>likely</b>, <b>risky</b> or <b>long shot</b> can go wrong. When they do, you still get a little something.',
+    `Some stories give that crew member a title, like ${D.traits.slice(0, 3).map(t => '“' + t.n + '”').join(', ')}. A titled crew member’s bonus is x${D.storyCfg.traitMult}. Each can hold one title.`,
+    'Stories for their own job come up more often. The last few stories are kept at the bottom of the Crew screen.',
   ])) +
 
   sec('workshop', 'spr:wrench', 'Workshop and gear', 'workshop', `<p>Craft gear in Lab, Workshop, from alloy and rare parts. Crafting takes a while; you can do other things meanwhile.</p>` + li([
@@ -219,7 +227,7 @@ function drawGuide() {
   const CH = [
     ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, crates, offline and saving', ['basics', 'ships', 'pods', 'crates', 'offline']],
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
-    ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
+    ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'stories', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
     ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'exps', 'shipwright']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals and the market', ['contracts', 'factions', 'daily', 'market']],

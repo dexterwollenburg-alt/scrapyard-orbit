@@ -428,6 +428,7 @@
     lab:         { n: 'Lab', d: 'Spend rare parts on research.' },
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
     museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
+    stories:     { n: 'Crew stories', d: 'Your crew will come to you with things now and then: Station, Crew.' },
     ops:         { n: 'Salvage operations', d: 'Once a day a giant derelict parks nearby for a day: Fleet, Operation.' },
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Colony tab. They stay when you warp.' },
@@ -504,10 +505,74 @@
   const ops = { stages: ['Outer plating', 'Inner decks', 'Reactor core', 'The vault'], work: [300, 500, 700, 1000], crewSec: 30, hours: 24,
     pay: [{ credits: 180, alloy: 120 }, { credits: 360, parts: 1 }, { alloy: 600, parts: 2 }, { credits: 900, parts: 4, relics: 2, crates: 3 }] };
 
+  // ---- crew stories: now and then a crew member brings you something. Two choices; credits/alloy are seconds of income,
+  // parts scale with how far you have come, xp is levels' worth. A trait is a title that makes their role bonus x1.25. ----
+  const traits = [
+    { id: 'bold',   n: 'the Bold' }, { id: 'ace', n: 'Ace' }, { id: 'tough', n: 'the Tough' }, { id: 'mentor', n: 'Mentor' },
+    { id: 'lucky',  n: 'Lucky' }, { id: 'sharp', n: 'Sharp' }, { id: 'ghost', n: 'Ghost-touched' }, { id: 'cat', n: 'Cat Whisperer' },
+  ];
+  const storyCfg = { first: [120, 300], every: [600, 1500], noRepeat: 8, traitMult: 1.25, log: 5 };
+  const stories = [
+    { id: 'cat', t: '{n} found a cat living in the cargo bay. It hisses at everyone except {n}.',
+      opts: [{ n: 'Keep it', win: { t: 'The cat moves into {n}’s bunk. Nobody dares argue.', trait: 'cat' } },
+             { n: 'Drop it at a colony', win: { t: 'The colonists love it and pay a finder’s fee.', credits: 240 } }] },
+    { id: 'torch', role: ['cutter'], t: '{n} wants to cut a hull with the torch turned all the way up.',
+      opts: [{ n: 'Let them', chance: 0.6, win: { t: 'It works! {n} goes through armour like butter.', trait: 'bold', alloy: 200 }, miss: { t: 'Singed eyebrows. Nothing else. {n} learned something, at least.', xp: 0.3 } },
+             { n: 'Safety first', win: { t: '{n} sulks, then practises on scrap all night.', xp: 0.5 } }] },
+    { id: 'drone', role: ['engineer'], t: '{n} rebuilt a dead drone from spare bits. It flies. Mostly.',
+      opts: [{ n: 'Strip it for metal', win: { t: 'Good alloy in those old servos.', alloy: 400 } },
+             { n: 'Sell it', win: { t: 'A trader buys it, wobble and all.', credits: 300 } }] },
+    { id: 'storm', role: ['pilot'], t: '{n} spotted a shortcut through an ion storm.',
+      opts: [{ n: 'Fly it', chance: 0.5, win: { t: '{n} threads the storm and finds a drifting cache.', trait: 'ace', relic: 1 }, miss: { t: 'Too rough. {n} turns back with a few loose parts.', parts: 1 } },
+             { n: 'Go around', win: { t: 'The long way. {n} logs the storm for next time.', xp: 0.5 } }] },
+    { id: 'maps', role: ['trader'], t: 'A merchant offers {n} “genuine” star maps. {n} smells a deal.',
+      opts: [{ n: 'Haggle hard', chance: 0.7, win: { t: '{n} sells the maps on for three times the price.', credits: 600, trait: 'sharp' }, miss: { t: 'The merchant leaves in a huff. No harm done.', xp: 0.2 } },
+             { n: 'Walk away', win: { t: 'Probably fake anyway. {n} buys a round of drinks instead.', xp: 0.4 } }] },
+    { id: 'crystal', role: ['scientist'], t: '{n} found a strange crystal in a wreck’s lab. It is warm.',
+      opts: [{ n: 'Study it', win: { t: 'It is full of tiny circuits. {n} pulls them out.', parts: 3 } },
+             { n: 'Sell it', win: { t: 'The Guild pays well for oddities.', credits: 400 } }] },
+    { id: 'knock', role: ['scav'], t: '{n} hears knocking from inside a sealed locker on a wreck.',
+      opts: [{ n: 'Open it', chance: 0.5, win: { t: 'Nobody inside. Just an old treasure, and a cold draught.', relic: 1, trait: 'ghost' }, miss: { t: 'A loose pipe. {n} laughs, a bit too loudly.', xp: 0.3 } },
+             { n: 'Leave it shut', win: { t: 'The knocking stops. Nobody talks about it.', xp: 0.2 } }] },
+    { id: 'party', t: 'It is {n}’s birthday. The crew wants to throw a party.',
+      opts: [{ n: 'Throw a party', win: { t: 'Cake made of ration bars. {n} has never been happier.', xp: 1 } },
+             { n: 'Back to work', win: { t: 'A quiet shift. A little extra in the till.', credits: 180 } }] },
+    { id: 'cards', t: '{n} won the station card game. The pot is a box of “junk”.',
+      opts: [{ n: 'Open the box', win: { t: 'Not junk at all: rare parts, wrapped in socks.', parts: 2 } },
+             { n: 'Sell the box', win: { t: 'Someone pays good money without looking inside.', credits: 300 } }] },
+    { id: 'distress', t: 'A faint distress call. {n} wants to answer it.',
+      opts: [{ n: 'Answer it', chance: 0.6, win: { t: 'A survivor in an escape pod! They want to join (see Recruits).', recruit: 1 }, miss: { t: 'Only an old beacon on a loop. {n} brings back its battery.', alloy: 200 } },
+             { n: 'Ignore it', win: { t: '{n} does not talk much for a day.' } }] },
+    { id: 'teach', t: '{n} has been teaching the newer crew in the evenings.',
+      opts: [{ n: 'Give them time for it', win: { t: 'The whole station gets sharper. They call {n} “Mentor” now.', trait: 'mentor' } },
+             { n: 'Pay a bonus', win: { t: '{n} spends it on a new welding mask.', xp: 0.5 } }] },
+    { id: 'music', t: '{n} found an old music box in a wreck. It still plays.',
+      opts: [{ n: 'Keep it in the mess', win: { t: 'Meals have a tune now. Everyone works a little happier.', xp: 0.6 } },
+             { n: 'Sell to a collector', win: { t: 'Collectors pay silly money for these.', credits: 450 } }] },
+    { id: 'vent', role: ['cutter', 'engineer'], t: 'A drone jammed deep in a reactor vent. {n} could crawl in after it.',
+      opts: [{ n: 'Crawl in', chance: 0.7, win: { t: '{n} comes out sooty and grinning, with the drone and its cargo.', parts: 2, trait: 'tough' }, miss: { t: 'Too tight. {n} backs out with a few scrapes.', xp: 0.3 } },
+             { n: 'Write it off', win: { t: 'The drone is scrapped for metal.', alloy: 150 } }] },
+    { id: 'carve', t: '{n} carved a tiny ship out of scrap. It is really good.',
+      opts: [{ n: 'Hang it in the mess', win: { t: 'The crew salutes it every morning.', xp: 0.5 } },
+             { n: 'Sell it', win: { t: 'A colonist buys it for their kid.', credits: 250 } }] },
+    { id: 'race', role: ['pilot', 'trader'], t: 'A corsair dares {n} to a race round the moon, for money.',
+      opts: [{ n: 'Race', chance: 0.5, win: { t: '{n} wins by a nose! The corsair pays up, grumbling.', credits: 900, trait: 'ace' }, miss: { t: '{n} loses, but only just. The corsair is impressed.', xp: 0.3 } },
+             { n: 'Decline', win: { t: 'Not worth the fuel. {n} tunes the engines instead.', xp: 0.3 } }] },
+    { id: 'lights', t: 'Strange lights drift past the window. {n} wants to suit up and look.',
+      opts: [{ n: 'Space walk', chance: 0.4, win: { t: 'The lights lead {n} to something very old.', relic: 1, trait: 'lucky' }, miss: { t: 'Just ice catching the sun. {n} grabs some debris anyway.', parts: 1 } },
+             { n: 'Stay inside', win: { t: 'The lights fade. {n} writes about them in the log.', xp: 0.3 } }] },
+    { id: 'coin', role: ['scav', 'scientist'], t: '{n} found a coin from a planet nobody has heard of.',
+      opts: [{ n: 'Keep it for luck', win: { t: '{n} flips it before every job. It seems to work.', trait: 'lucky' } },
+             { n: 'Trade it', win: { t: 'A trader swaps it for a crate of parts.', parts: 2 } }] },
+    { id: 'still', t: 'Somebody built a still in the air ducts. {n} knows who.',
+      opts: [{ n: 'Shut it down', win: { t: 'The copper pipe is good alloy.', alloy: 250 } },
+             { n: 'Look the other way', win: { t: 'Fizzy fuel for everyone on Friday. The crew owes {n} one.', xp: 0.6 } }] },
+  ];
+
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

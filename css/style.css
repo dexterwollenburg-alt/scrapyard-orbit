@@ -227,3 +227,11 @@ label.snd input { flex: 1; }
 .row.sel { border-color: var(--orange); }
 /* salvage operation */
 #opcv { width: 100%; image-rendering: pixelated; display: block; background: #070816; border: 2px solid var(--line); touch-action: manipulation; cursor: crosshair; margin-bottom: 6px; }
+/* crew stories */
+.story { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 12px; padding: 10px; border: 2px solid var(--orange); background: var(--panel2); }
+.story > img { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.story p { margin: 6px 0 8px; font-weight: normal; }
+.story .btns { margin: 0; }
+.story .btns button small { display: block; font-size: 10px; opacity: .7; }
+.trait { font-style: normal; font-size: 11px; color: var(--yellow); }
+.note.tale i { opacity: .8; }
