@@ -351,3 +351,12 @@ requestAnimationFrame(loop);
 if (!S.tapsEver) setTimeout(() => toast('Tap the ship to cut it up for scrap!', 'spr:scrap'), 600);
 // guide topics stay open or shut while the list redraws
 $('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.g) d.open ? guideOpen.add(d.dataset.g) : guideOpen.delete(d.dataset.g); }, true);
+// keep the pixel art sharp and even: every art pixel gets the same whole number of screen pixels
+function fitScene() {
+  const c = $('scene'); c.style.width = c.style.height = '';
+  const dpr = window.devicePixelRatio || 1, w = c.getBoundingClientRect().width * dpr;
+  const k = Math.max(1, Math.floor(w / 160));
+  if ((w - 160 * k) / w > 0.12) return; // on low-density screens snapping would shrink it too much
+  c.style.width = 160 * k / dpr + 'px'; c.style.height = 200 * k / dpr + 'px';
+}
+window.addEventListener('resize', fitScene); fitScene();
