@@ -122,15 +122,36 @@ const Galaxy = (() => {
   // ---- the layout: a sun in the middle and the orbits round it ----
   let pos = [], sun = [0, 0], orbit = [];
   const seen = (S, i) => i < S.reached || !!E.colony(S, i);
-  function layout(pad, cw, now) {
-    const N = E.D.planets.length, cx = Math.round(-pad + cw / 2), cy = 108, Rx = cw / 2 - 14, Ry = Math.min(Rx * 0.85, H / 2 - 20), r0 = 27;
-    sun = [cx, cy];
-    orbit = []; pos = [];
+  // how much room each planet needs round its middle (rings, moons and debris included)
+  const room = i => { const P = SHAPE[i % SHAPE.length]; return Math.max(P.r, P.ring ? P.ring.out : 0, P.moons ? P.moons[0][0] + 1 : 0, P.moonOf ? 9 : 0, P.debris ? P.r + 4 : 0); };
+  // where on its orbit each planet starts: picked once per screen size so every planet stays as far from the others (and
+  // the sun) as it can. They all turn together, slowly, so the gaps between them never close up.
+  let spread = null, spreadKey = '';
+  function spreadOut(N, rx, ry) {
+    const key = rx.join() + '|' + ry.join(); if (spread && spreadKey === key) return spread;
+    const ang = [], PH = [0, 1.05, 2.1, 3.14, 4.19, 5.24];
     for (let i = 0; i < N; i++) {
-      const f = (r0 + i * (Rx - r0) / (N - 1)) / Rx, rx = Rx * f, ry = Ry * f;
-      const period = 240 * Math.pow(f * Rx / r0, 1.5), a = i * 2.39996 + 0.6 + (now / 1000) * (2 * Math.PI / period);
-      orbit.push([rx, ry]); pos.push([Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry)]);
+      let bestA = 0, bestS = -1e9;
+      for (let s = 0; s < 96; s++) {
+        const a = s / 96 * Math.PI * 2; let worst = 1e9;
+        for (const ph of PH) {
+          const x = Math.cos(a + ph) * rx[i], y = Math.sin(a + ph) * ry[i];
+          worst = Math.min(worst, Math.hypot(x, y) - room(i) - 13);
+          for (let j = 0; j < i; j++) worst = Math.min(worst, Math.hypot(x - Math.cos(ang[j] + ph) * rx[j], y - Math.sin(ang[j] + ph) * ry[j]) - room(i) - room(j));
+        }
+        if (worst > bestS) { bestS = worst; bestA = a; }
+      }
+      ang.push(bestA);
     }
+    spread = ang; spreadKey = key; return ang;
+  }
+  function layout(pad, cw, now) {
+    const N = E.D.planets.length, cx = Math.round(-pad + cw / 2), cy = 110, Rx = cw / 2 - 12, Ry = Math.min(Rx * 0.9, H / 2 - 16), r0 = 26;
+    sun = [cx, cy]; orbit = []; pos = [];
+    const rx = [], ry = [];
+    for (let i = 0; i < N; i++) { const f = (r0 + i * (Rx - r0) / (N - 1)) / Rx; rx.push(Rx * f); ry.push(Ry * f); orbit.push([Rx * f, Ry * f]); }
+    const ang = spreadOut(N, rx, ry), turn = (now / 1000) * (2 * Math.PI / 1200); // one slow turn every 20 minutes
+    for (let i = 0; i < N; i++) pos.push([Math.round(cx + Math.cos(ang[i] + turn) * rx[i]), Math.round(cy + Math.sin(ang[i] + turn) * ry[i])]);
   }
   // the background: deep space, faint dust and far stars (drawn once per size)
   let back = null, backKey = '';
@@ -199,8 +220,8 @@ const Galaxy = (() => {
   // what a tap means: 'back', a planet number, or null
   function hit(x, y) {
     if (x < 28 && y < 13) return 'back';
-    let best = null, bd = 1e9; pos.forEach(([px_, py], i) => { const d = Math.hypot(x - px_, y - py), reach = Math.max(9, SHAPE[i % SHAPE.length].r + 5); if (d < reach && d < bd) { bd = d; best = i; } });
+    let best = null, bd = 1e9; pos.forEach(([px_, py], i) => { const d = Math.hypot(x - px_, y - py), reach = Math.max(14, room(i) + 4); if (d < reach && d - room(i) * 0.3 < bd) { bd = d - room(i) * 0.3; best = i; } });
     return best;
   }
-  return { draw, hit, icon };
+  return { draw, hit, icon, spots: () => pos };
 })();
