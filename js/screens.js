@@ -308,6 +308,20 @@ function drawAch() {
   return `<h3>Achievements ${n} / ${E.ACH.length} (+${n}% drones)</h3><div class="ach">` +
     E.ACH.map(a => `<div class="${S.ach[a.id] ? '' : 'no'}" title="${esc(a.n + ': ' + a.d)}">${iconImg(a.icon || 'spr:medal')}</div>`).join('') + '</div><p class="note">Hold or hover an icon to see what it is for.</p>';
 }
+// the Codex: every ship type, unique wreck and boss; ones not found yet are dark shapes
+function drawCodex() {
+  const cx = S.codex || {}, sh = E.P(S).ship, cur = sh ? E.shipName(sh) : '';
+  const card = (id, ico, name, sub, known) => `<div class="cx ${known ? '' : 'no'}">${iconImg(ico)}<div><b>${known ? esc(name) : '???'}</b><small>${known ? sub : 'not found yet'}</small></div></div>`;
+  const times = id => `scrapped ${fmt(cx[id])} time${cx[id] > 1 ? 's' : ''}`;
+  const reg = E.D.ships.flatMap(c => c.models), nReg = reg.filter(m => cx[m.id]).length, nUq = E.D.uniques.filter(u => cx[u.id]).length;
+  let h = `<h3>Now scrapping</h3><div class="cx now">${sh ? iconImg(sh.boss !== undefined ? 'spr:skull' : 'ship:' + (sh.model || E.D.ships[sh.cls].id)) : ''}<div><b>${esc(cur || 'Nothing yet')}</b><small>${sh ? (sh.boss !== undefined ? 'Boss wreck' : E.D.ships[sh.cls].n + (E.MODEL[sh.model] && E.MODEL[sh.model].d ? ' · unique' : '') + (sh.gold ? ' · golden' : '')) : ''}</small></div></div>`;
+  h += `<p class="note">Every wreck is a ship type. Scrap one to log it here. Unique wrecks are rare, pay triple and have a story.</p>`;
+  h += `<h3>Ship types ${nReg} / ${reg.length}</h3>`;
+  for (const c of E.D.ships) h += `<p class="cxc">${esc(c.n)}</p><div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div>';
+  h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3><div class="cxs">` + E.D.uniques.map(u => card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}`, cx[u.id])).join('') + '</div>';
+  h += `<h3>Boss wrecks</h3><div class="cxs">` + E.D.bosses.map(b => card('boss.' + b.id, 'spr:skull', b.n, times('boss.' + b.id), cx['boss.' + b.id])).join('') + '</div>';
+  return h;
+}
 function drawStats() {
   const cls = E.D.ships.filter(c => S.classDone[c.id]).map(c => `${c.n} ${S.classDone[c.id]}`).join(' · '), cn = k => fmt(S.cnt[k] || 0);
   return `<h3>Stats</h3><p class="note">Scrap salvaged in all: ${fmt(S.scrapEver)}<br>This galaxy: ${fmt(S.galaxyScrap)}<br>Taps: ${fmt(S.tapsEver)} · Ships scrapped: ${fmt(S.shipsEver)} · Sections cut: ${fmt(S.sectionsEver)}<br>${cls ? 'By class: ' + cls + '<br>' : ''}Boss wrecks: ${cn('bosses')} · Pods: ${S.pods} · Expeditions: ${cn('exps')} · Contracts: ${cn('contracts')}<br>Gear crafted: ${cn('crafts')} · Market trades: ${cn('trades')} · Rare parts found: ${fmt(S.partsEver)} · Warps: ${S.warps}</p>
@@ -316,8 +330,6 @@ function drawStats() {
     <label class="snd">Effects <input type="range" min="0" max="100" value="${Math.round(Sfx.vol * 100)}" data-snd="vol"></label>
     <label class="snd">Ambience <input type="range" min="0" max="100" value="${Math.round(Sfx.amb * 100)}" data-snd="amb"></label>
     <label class="snd">Music <input type="range" min="0" max="100" value="${Math.round(Sfx.mus * 100)}" data-snd="mus"></label>
-    <h3>Accessibility</h3><p class="note">Hold to tap: keep your finger (or the mouse button) on a ship section and it keeps tapping, once every half second.</p>
-    <div class="bulk"><button data-hold-tap="1" class="${Access.holdTap ? 'on' : ''}">${Access.holdTap ? 'Hold to tap: on' : 'Hold to tap: off'}</button></div>
     <h3>Sizes</h3><p class="note">Make things bigger so they are easier to tap. The sky, planet and sun always stay the same; inside the station always shows every deck.</p>
     ${[['ship', 'Ships'], ['station', 'Station'], ['pod', 'Pods'], ['drone', 'Drones']].map(([k, n]) => `<div class="sizeRow"><span>${n}</span><div class="bulk">${[1, 1.25, 1.5, 1.75].map(z => `<button data-size="${k}:${z}" class="${((S.sizes || {})[k] || 1) === z ? 'on' : ''}">${z * 100}%</button>`).join('')}</div></div>`).join('')}
     <h3>Developer</h3><p class="note">Version: build <b id="buildTxt">${BUILD.build || '?'}</b>${BUILD.date ? ` (${esc(BUILD.date)})` : ''}. The button saves your game, asks GitHub for the newest version, and reloads into it if there is one.</p>
@@ -334,5 +346,5 @@ const SCREENS = {
   lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market]],
-  log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
+  log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
 };

@@ -20,7 +20,7 @@
       v: 3, credits: 0, alloy: 0, parts: 0, credAll: 0, scrapEver: 0, galaxyScrap: 0,
       tapsEver: 0, ups: {}, research: {}, deep: 0, perks: {}, ach: {}, classDone: {},
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
-      shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
+      codex: {}, shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
       feat: {}, cnt: {}, relics: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, gear: [], gearId: 1, crafting: [],
       exps: [], contracts: [], contractAt: 0, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
     };
@@ -174,12 +174,24 @@
     return top;
   }
   const baseHp = (s, pl, cls) => D.start.wreckHp * (1 + Math.sqrt(pl.ships) * 0.6) * (1 - 0.15 * rl(s, 'f1')) * (cls ? 0.6 + cls * 0.1 : 1);
+  // the Codex: every ship model, unique wreck and boss you have scrapped, and how many times
+  const MODEL = {};
+  D.ships.forEach(c => c.models.forEach(m => { MODEL[m.id] = m; }));
+  D.uniques.forEach(u => { MODEL[u.id] = u; });
+  D.bosses.forEach(b => { MODEL['boss.' + b.id] = { id: 'boss.' + b.id, n: b.n, boss: true }; });
+  function logCodex(s, id) { s.codex = s.codex || {}; const first = !s.codex[id]; s.codex[id] = (s.codex[id] || 0) + 1; return first ? MODEL[id] || null : null; }
+  const shipName = sh => !sh ? '' : sh.boss !== undefined ? D.bosses[sh.boss].n : (MODEL[sh.model] || D.ships[sh.cls]).n;
   function newShip(s, p = s.at, rnd = Math.random) {
     const pl = P(s, p), cls = shipClass(s, p, rnd), C = D.ships[cls];
     const base = baseHp(s, pl, cls);
     pl.seed++;
     const gold = lv(s, 'beacon', p) > 0 && rnd() < 0.08 + 0.02 * lv(s, 'beacon', p);
-    pl.ship = { cls, seed: pl.seed, gold, secs: C.secs.map(t => { const hp = Math.max(4, Math.round(base * (t === 'reactor' || t === 'bridge' ? 1.3 : 1))); return { t, hp, max: hp }; }) };
+    // which model: now and then a unique wreck of this class (ones you have not found yet come first)
+    const C2 = D.ships[cls], uq = D.uniques.filter(u => u.cls === C2.id), cx = s.codex || {};
+    let model;
+    if (uq.length && s.shipsEver >= 10 && rnd() < D.uniqueChance) { const fresh = uq.filter(u => !cx[u.id]); const pool = fresh.length ? fresh : uq; model = pool[Math.floor(rnd() * pool.length)].id; }
+    else model = C2.models[Math.floor(rnd() * C2.models.length)].id;
+    pl.ship = { cls, model, seed: pl.seed, gold, secs: C.secs.map(t => { const hp = Math.max(4, Math.round(base * (t === 'reactor' || t === 'bridge' ? 1.3 : 1))); return { t, hp, max: hp }; }) };
     return pl.ship;
   }
   // boss wrecks: arrive on a timer, push the normal ship aside, and leave if you are too slow
@@ -233,16 +245,17 @@
     s.sectionsEver++; count(s, 'sec'); count(s, 'sec_' + sec.t);
     if (s.feat.interior && rnd() < D.relicCfg.secChance * (cls + 1) * relicMult(s, p) * (isBoss ? 3 : 1)) out.relic = rollRelic(s, rnd);
     if (sh.secs.every(x => x.hp <= 0)) {
-      out.done = true; out.bonus = v * sh.secs.length * (1 + rl(s, 'c4')) * (rs(s, 'f6') ? 2 : 1) * (cls ? 1 : 0.4) * (isBoss ? D.boss.donePay : 1);
+      out.done = true; out.bonus = (MODEL[sh.model] && MODEL[sh.model].d ? D.uniquePay : 1) * v * sh.secs.length * (1 + rl(s, 'c4')) * (rs(s, 'f6') ? 2 : 1) * (cls ? 1 : 0.4) * (isBoss ? D.boss.donePay : 1);
       gain(s, out.bonus, p);
       if (isBoss) {
-        out.boss = D.bosses[sh.boss].n; count(s, 'bosses');
+        out.boss = D.bosses[sh.boss].n; count(s, 'bosses'); out.found = logCodex(s, 'boss.' + D.bosses[sh.boss].id);
         const pts = Math.round(5 * (1 + p) * partsMult(s, p)); s.parts += pts; s.partsEver += pts; out.parts += pts;
         out.relic = rollRelic(s, rnd);
         pl.ship = pl.held; pl.held = null;
       } else {
         pl.ships++; s.shipsEver++; count(s, 'ships'); if (cls >= 2) count(s, 'big');
         s.classDone[D.ships[cls].id] = (s.classDone[D.ships[cls].id] || 0) + 1;
+        out.found = logCodex(s, sh.model || D.ships[cls].models[0].id);
         pl.ship = null;
       }
     }
@@ -289,7 +302,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
@@ -314,6 +327,9 @@
   [[1, 'Cracked open'], [10, 'Hull breaker'], [100, 'Ship wrecker'], [1000, 'Scrap legend'], [5000, 'Fleet eater']].forEach(([c, n], i) =>
     ACH.push({ id: 'wr' + i, n, d: 'Finish ' + c + ' ship' + (c > 1 ? 's' : ''), t: s => s.shipsEver >= c, icon: 'spr:scrap' }));
   D.ships.slice(1).forEach(c => ACH.push({ id: 'cls' + c.id, n: c.n + ' down', d: 'Scrap a whole ' + c.n, t: s => (s.classDone[c.id] || 0) > 0, icon: 'ship:' + c.id }));
+  const nReg = D.ships.reduce((t, c) => t + c.models.length, 0), found = (s, pre) => Object.keys(s.codex || {}).filter(k => pre(k)).length;
+  [[10, 'Ship spotter'], [25, 'Wreck historian'], [nReg, 'Complete fleet log']].forEach(([c, n], i) => ACH.push({ id: 'cx' + i, n, d: `Find ${c} ship types (Codex)`, t: s => found(s, k => !k.startsWith('u.') && !k.startsWith('boss.')) >= c, icon: 'spr:paper' }));
+  [[1, 'One of a kind'], [5, 'Collector of oddities'], [D.uniques.length, 'Every last legend']].forEach(([c, n], i) => ACH.push({ id: 'uq' + i, n, d: `Find ${c} unique wreck${c > 1 ? 's' : ''} (Codex)`, t: s => found(s, k => k.startsWith('u.')) >= c, icon: 'spr:star' }));
   [[1, 'Finders keepers'], [10, 'Pod collector'], [50, 'Pod hoarder'], [250, 'Pod magnet']].forEach(([c, n], i) =>
     ACH.push({ id: 'pod' + i, n, d: 'Catch ' + c + ' derelict pod' + (c > 1 ? 's' : ''), t: s => s.pods >= c, icon: 'spr:pod' }));
   D.modules.forEach(m => ACH.push({ id: 'm' + m.id, n: m.n + ' online', d: 'Build the ' + m.n, t: s => s.planets.some((_, p) => lv(s, m.id, p) > 0), icon: 'mod:' + m.id }));
@@ -348,7 +364,7 @@
     deckOf, colOf, powered, roomLv, roomAll, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
-    shipClass, newShip, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut,
+    shipClass, newShip, MODEL, shipName, logCodex, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, deepCost, deepOpen,
     canTravel, travelNew, canWarp, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;

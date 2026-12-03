@@ -93,6 +93,37 @@
     { id: 'carrier',  n: 'Carrier',      secs: ['engine', 'hull', 'cargo', 'reactor', 'hull', 'turret', 'bridge'] },
     { id: 'titan',    n: 'Titan',        secs: ['engine', 'engine', 'reactor', 'turret', 'cargo', 'reactor', 'bridge'] },
   ];
+  // Ship types: every wreck is one of these models of its class, each with its own paint (hull, shadow, highlight).
+  // They fill the Codex (Log tab) as you scrap them.
+  const GREY = ['G', 'g', 'w'], BLUE = ['b', 'B', 'c'], RUST = ['N', 'n', 'f'], ORANGE = ['o', 'n', 'y'], WHITE = ['w', 'G', 'W'],
+    NAVY = ['m', 't', 'G'], RED = ['r', 'R', 'o'], GREEN = ['l', 'm', 'L'], PURPLE = ['p', 'P', 'w'], DARK = ['g', 't', 'G'];
+  const models = {
+    shuttle: [['rust', 'Rust Bucket', GREY], ['courier', 'Courier Skiff', BLUE], ['miner', 'Mining Shuttle', ORANGE], ['medic', 'Ambulance Shuttle', WHITE], ['prison', 'Prison Transport', NAVY]],
+    freight: [['bulk', 'Bulk Hauler', GREY], ['ice', 'Ice Freighter', WHITE], ['ore', 'Ore Barge', RUST], ['tanker', 'Fuel Tanker', ORANGE], ['mail', 'Mail Runner', BLUE]],
+    cruiser: [['patrol', 'Patrol Cruiser', GREY], ['survey', 'Survey Cruiser', GREEN], ['raider', 'Pirate Raider', RED], ['liner', 'Luxury Liner', WHITE], ['lab', 'Science Vessel', PURPLE]],
+    warship: [['frigate', 'Frigate', GREY], ['corvette', 'Corvette', NAVY], ['gunboat', 'Gunboat', RED], ['stealth', 'Stealth Destroyer', DARK], ['missile', 'Missile Boat', ORANGE]],
+    capital: [['battle', 'Battleship', GREY], ['command', 'Command Ship', BLUE], ['factory', 'Factory Ship', RUST], ['hospital', 'Hospital Ship', WHITE], ['warbarge', 'War Barge', RED]],
+    carrier: [['fleet', 'Fleet Carrier', GREY], ['dronec', 'Drone Carrier', GREEN], ['escort', 'Escort Carrier', NAVY], ['colony', 'Colony Carrier', WHITE], ['smuggler', 'Smuggler Carrier', PURPLE]],
+    titan: [['titan', 'Titan', GREY], ['ember', 'Ember Titan', ORANGE], ['void', 'Void Titan', PURPLE], ['frost', 'Frost Titan', WHITE], ['iron', 'Iron Titan', RUST]],
+  };
+  ships.forEach(c => { c.models = models[c.id].map(([id, n, paint]) => ({ id: c.id + '.' + id, n, paint, cls: c.id })); });
+  // Unique wrecks: one of a kind, rare (about 1 ship in 40), pay triple, and each has a story.
+  const uniques = [
+    { id: 'u.kettle', n: 'The Leaky Kettle', cls: 'shuttle', paint: ORANGE, d: 'A tug that boiled its own coolant. Still warm.' },
+    { id: 'u.goodnight', n: 'Goodnight Moon', cls: 'shuttle', paint: NAVY, d: 'Its autopilot only knew lullabies.' },
+    { id: 'u.marigold', n: "Marigold's Last Delivery", cls: 'freight', paint: ['y', 'o', 'W'], d: 'Every crate is addressed to the same house.' },
+    { id: 'u.snack', n: 'The Midnight Snack', cls: 'freight', paint: PURPLE, d: 'A vending-machine freighter. Mostly crisps.' },
+    { id: 'u.flames', n: 'Questionable Decisions', cls: 'cruiser', paint: RED, d: 'Somebody painted flames on the reactor.' },
+    { id: 'u.hymn', n: 'Hymn of Rust', cls: 'cruiser', paint: RUST, d: 'The hull hums in a minor key when you cut it.' },
+    { id: 'u.brick', n: 'Big Brick', cls: 'warship', paint: DARK, d: 'Designed by a committee of bricklayers.' },
+    { id: 'u.polite', n: 'Peaceful Intentions', cls: 'warship', paint: WHITE, d: 'Forty guns and one very polite captain.' },
+    { id: 'u.whale', n: 'Blue Whale', cls: 'capital', paint: BLUE, d: 'The crew swore it sang to passing comets.' },
+    { id: 'u.gravy', n: 'Gravy Train', cls: 'capital', paint: ORANGE, d: 'A battleship refitted as a soup kitchen.' },
+    { id: 'u.nest', n: 'The Nest', cls: 'carrier', paint: GREEN, d: 'Something lived in the hangar. It left.' },
+    { id: 'u.lighthouse', n: 'Lighthouse of Nowhere', cls: 'titan', paint: ['W', 'w', 'y'], d: 'Its lights never went out. Nobody knows who kept them on.' },
+    { id: 'u.afternoon', n: 'The Endless Afternoon', cls: 'titan', paint: PURPLE, d: 'Every clock aboard stopped at 4:15.' },
+  ];
+  const uniqueChance = 0.025, uniquePay = 3;
   // Boss wrecks: huge derelicts that drift past on a timer. Cut them apart before they leave.
   const bosses = [
     { id: 'dread', n: 'Dreadnought',    secs: ['engine', 'engine', 'turret', 'reactor', 'turret', 'hull', 'bridge'] },
@@ -118,6 +149,7 @@
       ['Veterans', 'Crew can reach 5 more levels per level.', 2], ['Academy', 'New recruits start 2 levels higher per level.', 3], ['Legends', 'Crew bonuses x1.5; +2 crew beds.', 1]]],
     ['e', 'Expeditions', [['Long-range Tanks', 'Expeditions 8% faster per level.', 5], ['Spare Hull', '+1 expedition ship per level.', 3], ['Deep Survey', 'Expedition loot +40% per level.', 5],
       ['Relic Hunters', 'Relics on expeditions 50% more likely per level.', 3], ['Warp Sails', 'Expeditions 15% faster per level.', 3], ['Armada', '+2 expedition ships; loot x2.', 1]]],
+    ['h', 'Handling', [['Grip Servos', 'Hold your finger on the ship to keep cutting: 2 taps a second, +1 per level.', 6]]],
   ].flatMap(([p, br, list]) => list.map(([n, d, max], i) => ({ id: p + (i + 1), br, n, d, max, cost: rc[i] })));
   const researchGrow = 4;
   // repeatable research for when the tree is done
@@ -261,7 +293,7 @@
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, bosses, boss, research, researchGrow, deep, jump, perks,
+  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicCfg, features, start };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;

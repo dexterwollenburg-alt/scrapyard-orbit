@@ -150,6 +150,11 @@ function drawGuide() {
     'Relic Gallery rooms make every relic stronger. Relics stay with you when you warp.',
   ]) + D.relicSets.map(r => it('relic:' + r.id + '0', r.n, `${r.items.join(', ')} · ${esc({ drones: 'all drones', credits: 'credits per scrap', alloy: 'alloy', parts: 'rare parts', tap: 'tap salvage', exp: 'expedition loot' }[r.key])} +${pc(r.per)} each per level`)).join('')) +
 
+  sec('codex', 'spr:paper', 'The Codex', null, li([
+    `Every wreck is a ship type: ${E.D.ships.reduce((t, c) => t + c.models.length, 0)} kinds across the classes, each with its own paint. Log, Codex shows which you have scrapped and how often, and the ship you are cutting right now.`,
+    `Unique wrecks (${E.D.uniques.length} of them) are rare one-off ships with their own names and stories. They show up about once in 40 ships after your first 10, pay triple scrap, and ones you have not found come first.`,
+    'Finding ship types and unique wrecks earns achievements. The Codex is kept when you warp.',
+  ])) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
     `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
@@ -175,7 +180,7 @@ function drawGuide() {
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
     ['space', 'spr:rocket', 'Out in space', 'Planets, boss wrecks and expeditions', ['planets', 'boss', 'exps']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, daily goals and the market', ['contracts', 'daily', 'market']],
-    ['long', 'spr:chart', 'The long game', 'Achievements, warping, star charts and perks', ['ach', 'warp']],
+    ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];
   const ch = CH.find(c => c[0] === guideChap);
   if (!ch) return `<p class="note">Everything the game does, in ${CH.length} chapters. Pick one to read it.</p>` +

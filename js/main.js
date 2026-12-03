@@ -85,10 +85,12 @@ function cutSection(i, x, y, tapped) {
   if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
   if (r.done) {
     Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d'); Sfx.play(r.boss ? 'bossGone' : 'ship');
+    if (r.found && !r.found.d && !r.found.boss && S.classDone[E.D.ships[cls].id] === 1 && cls) toast(`First <b>${esc(E.D.ships[cls].n)}</b> scrapped: a <b>${esc(r.found.n)}</b>, logged in the Codex. Bigger ships pay more.`, 'ship:' + r.found.id, 5000);
+    else if (r.found) toast(r.found.d ? `Unique wreck! <b>${esc(r.found.n)}</b>: ${esc(r.found.d)} (triple scrap, see the Codex)` : `New in the Codex: <b>${esc(r.found.n)}</b>`, r.found.boss ? 'spr:skull' : 'ship:' + r.found.id, r.found.d ? 7000 : 3800);
     if (r.boss) toast(`<b>${esc(r.boss)}</b> broken up! +${fmt(r.bonus)} scrap and ${fmt(r.parts)} rare parts.`, 'spr:skull');
     else {
       const C = E.D.ships[cls];
-      if (S.classDone[C.id] === 1 && cls) toast(`First <b>${esc(C.n)}</b> scrapped! Bigger ships pay more.`, 'ship:' + C.id);
+      if (S.classDone[C.id] === 1 && cls && !r.found) toast(`First <b>${esc(C.n)}</b> scrapped! Bigger ships pay more.`, 'ship:' + C.id);
       else if (S.shipsEver === 1) toast('Ship scrapped! Bonus scrap. Another one is drifting in.', 'spr:scrap');
     }
     ensureShip(); dirty = true;
@@ -119,11 +121,9 @@ function pickPod() {
   return E.D.derelicts.find(d => (r -= d.w) < 0).id;
 }
 
-// accessibility settings, kept on this device (not in the save)
-const Access = (() => { let p = { holdTap: true }; try { Object.assign(p, JSON.parse(localStorage.getItem('scrapyardOrbit.access') || '{}')); } catch (_) { } return { get holdTap() { return p.holdTap; }, set(k, v) { p[k] = v; try { localStorage.setItem('scrapyardOrbit.access', JSON.stringify(p)); } catch (_) { } } }; })();
 Scene.init($('scene'), {
   onTap: (x, y, i) => cutSection(i, x, y, true),
-  holdTap: () => Access.holdTap,
+  holdRate: () => { const l = E.rl(S, 'h1'); return l ? l + 1 : 0; }, // Grip Servos research: taps a second while held
   onPod: catchPod,
   onStation: () => { if (!S.feat.interior) { toast('Build a module on your station first. Then you can go inside.', 'mod:solar'); return; } goInside(); },
   onInside: h => {
@@ -275,7 +275,6 @@ $('view').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset, now = Date.now();
   if (d.gch !== undefined) { guideChap = d.gch || null; if (guideChap) { const first = { start: 'basics', grow: 'drones', people: 'crew', lab: 'lab', space: 'planets', trade: 'contracts', long: 'ach' }[guideChap]; guideOpen.add(first); } dirty = true; structKey = ''; $('panel').scrollTop = 0; }
-  else if (d.holdTap !== undefined) { Access.set('holdTap', !Access.holdTap); dirty = true; structKey = ''; }
   else if (d.sndOn !== undefined) { Sfx.set('on', !Sfx.on); Sfx.unlock(); dirty = true; structKey = ''; }
   else if (d.n) { bulk = d.n; dirty = true; }
   else if (d.h) buyHelper(d.h);

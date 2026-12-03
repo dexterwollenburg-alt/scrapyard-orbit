@@ -114,13 +114,15 @@ const Scene = (() => {
 
   // ---- ships: each section is its own little pixel picture, laid out back (left) to front (right) ----
   const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 13], bridge: [14, 12] };
-  function sectionPixels(type, seed, gold) {
+  // paint = { c: [hull, shadow, highlight], gold, clean }
+  function sectionPixels(type, seed, paint) {
+    const gold = paint.gold;
     const r = rng(seed), [w, h] = SEC_SIZE[type], g = [];
     for (let y = 0; y < h; y++) g.push(new Array(w).fill(null));
     const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) g[y][x] = c; };
     const box = (x0, y0, bw, bh, c) => { for (let y = y0; y < y0 + bh; y++) for (let x = x0; x < x0 + bw; x++) set(x, y, c); };
-    const hullC = gold ? ['y', 'o', 'N'] : ['G', 'g', 'w'];
-    const rust = () => { if (gold) return; for (let i = 0; i < 4; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (g[y + dy] && g[y + dy][x + dx] && g[y + dy][x + dx] !== 'k') set(x + dx, y + dy, (x + y) % 2 ? 'n' : 'N'); } };
+    const hullC = paint.c;
+    const rust = () => { if (paint.clean) return; for (let i = 0; i < 4; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (g[y + dy] && g[y + dy][x + dx] && g[y + dy][x + dx] !== 'k') set(x + dx, y + dy, (x + y) % 2 ? 'n' : 'N'); } };
     const cy = Math.floor(h / 2);
     if (type === 'hull') { box(0, 2, w, h - 4, hullC[0]); box(0, 2, w, 1, hullC[2]); box(0, h - 3, w, 1, hullC[1]); for (let x = 3; x < w; x += 5) box(x, 3, 1, h - 6, hullC[1]); for (let x = 1; x < w - 1; x += 3) set(x, cy, r() < .6 ? 'c' : 'k'); }
     if (type === 'cargo') { box(0, cy - 1, w, 2, hullC[1]); const cols = ['r', 'b', 'y', 'l', 'o']; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const c = gold ? 'y' : cols[Math.floor(r() * cols.length)]; box(1 + i * 6, 1 + j * 6, 6, 6, c); box(1 + i * 6, 1 + j * 6, 6, 1, 'W'); box(1 + i * 6 + 5, 1 + j * 6, 1, 6, 'k'); box(1 + i * 6, 1 + j * 6 + 5, 6, 1, 'k'); } }
@@ -139,7 +141,8 @@ const Scene = (() => {
     return { w, h, pix: out, order: out.map((_, i) => i).filter(i => !out[i].o).sort(() => r() - .5) };
   }
   // the shuttle is one ragged hull, like the first wrecks
-  function shuttlePixels(seed, gold) {
+  function shuttlePixels(seed, paint) {
+    const gold = paint.gold;
     const r = rng(seed * 977 + 13), GWd = 30, GH = 20, grid = [];
     for (let y = 0; y < GH; y++) grid.push(new Array(GWd).fill(0));
     const fill = (x0, y0, w, h, v) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x >= 0 && y >= 0 && x < GWd && y < GH) grid[y][x] = v; };
@@ -149,13 +152,13 @@ const Scene = (() => {
     for (let i = 0; i < 1 + Math.floor(r() * 2); i++) { const w = 4 + Math.floor(r() * 5), h = 3 + Math.floor(r() * 3); fill(bx + Math.floor(r() * (bw - w)), r() < .5 ? by - h : by + bh, w, h, 2); }
     fill(bx - 4, by + 2, 4, bh - 4, 3);
     for (let i = 0; i < 3; i++) { const cx = bx + Math.floor(r() * bw), cy = r() < .5 ? by : by + bh - 1, rad = 1 + Math.floor(r() * 2); fill(cx - rad, cy - rad, rad * 2, rad * 2, 0); }
-    const hull = gold ? ['y', 'o', 'N'] : ['G', 'g', 'w'], pix = [];
+    const hull = paint.c, pix = [];
     for (let y = 0; y < GH; y++) for (let x = 0; x < GWd; x++) {
       const v = grid[y][x];
       if (!v) { if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grid[y + dy] && grid[y + dy][x + dx])) pix.push({ x, y, c: 'k', o: 1 }); continue; }
       let c = v === 3 ? 'g' : v === 2 ? hull[1] : hull[0];
       if (y === by && v === 1) c = hull[2];
-      if (!gold && Math.sin(x * .7 + seed) + Math.sin(y * 1.3 + seed * 2) > 1.3) c = (x + y) % 2 ? 'n' : 'N';
+      if (!paint.clean && Math.sin(x * .7 + seed) + Math.sin(y * 1.3 + seed * 2) > 1.3) c = (x + y) % 2 ? 'n' : 'N';
       if (v === 1 && y === by + 2 && x % 4 === 0 && x > bx + 2 && x < bx + bw - 2) c = r() < .7 ? 'c' : 'k';
       if (v === 3 && y === by + 3) c = 'r';
       pix.push({ x, y, c });
@@ -165,8 +168,9 @@ const Scene = (() => {
   function buildShipArt(ship) {
     if (!ship) return null;
     let secs;
-    if (ship.cls === 0) secs = [shuttlePixels(ship.seed, ship.gold)];
-    else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, ship.gold));
+    const m = E.MODEL[ship.model], paint = ship.gold ? { c: ['y', 'o', 'N'], gold: true, clean: true } : { c: (m && m.paint) || ['G', 'g', 'w'], clean: !!(m && m.d) };
+    if (ship.cls === 0) secs = [shuttlePixels(ship.seed, paint)];
+    else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, paint));
     const gap = 1, total = secs.reduce((a, s) => a + s.w, 0) + gap * (secs.length - 1), hmax = Math.max(...secs.map(s => s.h));
     let x = -Math.round(total / 2);
     secs.forEach(s => { s.dx = x; s.dy = -Math.round(s.h / 2); x += s.w + gap; });
@@ -183,7 +187,7 @@ const Scene = (() => {
     art.cx = cx;
     art.ox = ox; art.oy = oy;
     // grown ships stay inside the picture: pushed right off the left edge and down off the top
-    const hw = art.total / 2 + 4, top = art.hmax / 2 + (boss ? 16 : 11), cy0 = WY + 4;
+    const hw = art.total / 2 + 4, top = art.hmax / 2 + (boss ? 11 : 4), cy0 = WY + 4;
     const zs = Z.ship, gx = cx - hw * zs < viewL() + 1 ? viewL() + 1 + hw * zs - cx : 0, gy = cy0 - top * zs < CY0 + 2 ? CY0 + 2 + top * zs - cy0 : 0;
     shipM = { ax: cx, ay: cy0, bx: cx + gx, by: cy0 + gy, z: zs };
     mapped(shipM, () => drawShipArt(S, ship, art, ox, oy, cx, k, boss));
@@ -202,8 +206,8 @@ const Scene = (() => {
       px(ctx, 'k', ox + s.dx, by, bw + 2, 3); px(ctx, 's', ox + s.dx + 1, by + 1, bw, 1); px(ctx, f > .3 ? 'L' : 'o', ox + s.dx + 1, by + 1, Math.ceil(bw * f), 1);
     });
     if (k >= 1) {
-      const name = (boss ? E.D.bosses[ship.boss].n : E.D.ships[ship.cls].n).toUpperCase(), ty = oy - Math.round(art.hmax / 2) - 9;
-      drawText(ctx, name, Math.round(cx - textWidth(name) / 2), ty, boss ? (blink(t, 2) ? '#e2453c' : '#ffd34d') : ship.gold ? '#ffd34d' : '#8a93a8');
+      // no name over the ship (it is in the Codex); a boss shows only its timer
+      const ty = oy - Math.round(art.hmax / 2) - 4;
       if (boss) { // time left before it drifts away
         const f = Math.max(0, (ship.until - Date.now()) / (E.D.boss.time * 1000)), bw = 60;
         px(ctx, 'k', cx - bw / 2 - 1, ty - 5, bw + 2, 3); px(ctx, 's', cx - bw / 2, ty - 4, bw, 1); px(ctx, f > .3 ? 'y' : 'r', cx - bw / 2, ty - 4, Math.ceil(bw * f), 1);
@@ -436,9 +440,9 @@ const Scene = (() => {
       cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d'); cb = callbacks; makeStars(); applyView(false);
       // screen point to world point
       const toWorld = e => { const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height; return [viewIn ? fx * CW - PAD : CX0 + fx * VW - PAD, viewIn ? fy * H : CY0 + fy * VH]; };
-      // hold to tap (an accessibility option): keep a finger on the ship and it taps again every half second
+      // hold to tap (the Grip Servos research): keep a finger on the ship and it keeps tapping
       let hold = null;
-      const stopHold = () => { if (hold) { clearInterval(hold.timer); hold = null; } };
+      const stopHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
       cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open the phone's menu
       cv.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id) hold.e = e; });
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
@@ -451,12 +455,16 @@ const Scene = (() => {
         const i = sectionAt(sx, sy);
         if (i >= 0) {
           cb.onTap(sx, sy, i);
-          if (cb.holdTap && cb.holdTap()) {
+          const rate = cb.holdRate ? cb.holdRate() : 0;
+          if (rate > 0) {
             stopHold(); try { cv.setPointerCapture(e.pointerId); } catch (_) { }
-            hold = { id: e.pointerId, e, timer: setInterval(() => {
-              if (mode !== 'out') return stopHold();
+            hold = { id: e.pointerId, e };
+            const again = () => {
+              if (!hold || mode !== 'out') return stopHold();
               const [wx, wy] = toWorld(hold.e), [ux, uy] = unmap(shipM, wx, wy), j = sectionAt(ux, uy); if (j >= 0) cb.onTap(ux, uy, j);
-            }, 500) };
+              if (hold) hold.timer = setTimeout(again, 1000 / Math.max(1, cb.holdRate()));
+            };
+            hold.timer = setTimeout(again, 1000 / rate);
           }
         }
         else if (Math.abs(hx - HX) < 14 && Math.abs(hy - HY) < 18) cb.onStation();
@@ -499,8 +507,10 @@ const Scene = (() => {
     float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80, m: false }); },
     secCenter,
     // little pictures for the lists
+    // clsId is a class ('freight') or a model ('freight.ice', 'u.snack')
     shipIcon(clsId) {
-      const cls = E.D.ships.findIndex(c => c.id === clsId), a = buildShipArt({ cls, seed: 5 + cls, gold: false, secs: E.D.ships[cls].secs.map(t => ({ t })) });
+      const m = E.MODEL[clsId], cid = m ? m.cls || clsId : clsId;
+      const cls = E.D.ships.findIndex(c => c.id === cid), a = buildShipArt({ cls, model: m ? m.id : undefined, seed: 5 + cls, gold: false, secs: E.D.ships[cls].secs.map(t => ({ t })) });
       const c = document.createElement('canvas'); c.width = a.total + 2; c.height = a.hmax + 2; const g = c.getContext('2d');
       a.secs.forEach(s => s.pix.forEach(p => { g.fillStyle = PAL[p.c] || p.c; g.fillRect(1 + a.total / 2 + s.dx + p.x, 1 + a.hmax / 2 + s.dy + p.y, 1, 1); }));
       return c;
