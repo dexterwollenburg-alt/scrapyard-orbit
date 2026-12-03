@@ -185,6 +185,12 @@ function drawGuide() {
     'A finished ship is an <b>extra expedition ship</b>. Your best free ship always flies first, and its sections change the trip:',
     'Pick its paint and shape from any ship type in your Codex, unique wrecks included. Swap sections any time it is home.',
   ]) + Object.entries(D.wright.stats).map(([t, st]) => it('spr:scrap', D.sections[t].n, esc(st.t))).join('')) +
+  sec('factions', 'spr:paper', 'Factions', null, `<p>Every contract is posted by one of three factions (Trade, Factions). Standing is kept when you warp.</p>` + li([
+    `Finishing a job earns +${D.facCfg.gain} standing with whoever posted it, and costs ${D.facCfg.rivalLoss} with their rival. The Free Traders and Red Corsairs can't stand each other; the Salvage Guild has no rival.`,
+    `Ranks: ${D.facCfg.names.map((n, i) => n + ' ' + D.facCfg.ranks[i]).join(', ')}. Each rank gives that faction's bonus everywhere, for good.`,
+    'Gifts on the way up: a salvage crate at Friend, a relic at Trusted, the faction’s own paint for your station and drones at Honored, and +1 contract slot at Legend.',
+    `Every unique wreck belonged to a faction (the Codex shows whose). Scrapping it costs ${-D.facCfg.uniqueOwner} with the owner and earns +${D.facCfg.uniqueRival} with their rival (+${D.facCfg.uniqueOther} with the rest).`,
+  ]) + D.factions.map(f => it('spr:paper', f.n, `${esc(f.d)} Bonus: ${f.key === 'tap' ? 'taps' : f.key === 'parts' ? 'rare parts' : f.key} +${pc(f.per)} per rank. Likes jobs: ${f.kinds.join(', ')}.`)).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
     `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
@@ -210,7 +216,7 @@ function drawGuide() {
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
     ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, boss wrecks and expeditions', ['planets', 'colonies', 'events', 'hazards', 'boss', 'exps', 'shipwright']],
-    ['trade', 'spr:credits', 'Trade', 'Contracts, daily goals and the market', ['contracts', 'daily', 'market']],
+    ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals and the market', ['contracts', 'factions', 'daily', 'market']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];
   const ch = CH.find(c => c[0] === guideChap);

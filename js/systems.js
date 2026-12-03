@@ -183,7 +183,8 @@
     s.contracts = s.contracts.filter(c => now < c.end || (contractReady(s, c) && c.k !== 'alloy' && c.k !== 'scrap'));
     const expired = before - s.contracts.length;
     let added = null;
-    if (s.contracts.length < contractSlots(s) && now >= s.contractAt) { added = makeContract(s, now, rnd); s.contracts.push(added); s.contractAt = now + D.contractCfg.every * 1000 * (s.contracts.length < 2 ? 0.1 : 1); }
+    // E.makeContract / E.contractSlots: factions.js adds who posted the job and Legend slots
+    if (s.contracts.length < E.contractSlots(s) && now >= s.contractAt) { added = E.makeContract(s, now, rnd); s.contracts.push(added); s.contractAt = now + D.contractCfg.every * 1000 * (s.contracts.length < 2 ? 0.1 : 1); }
     return { expired, added };
   }
   function claimContract(s, id, rnd = Math.random) {

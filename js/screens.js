@@ -64,6 +64,7 @@ function drawStyle() {
   const sw = cols => `<span class="sw">${cols.map(x => `<i style="background:${PAL[x] || x}"></i>`).join('')}</span>`;
   const row = (kind, it, ico, on, onTxt) => {
     const own = E.styleOwned(S, kind, it.id);
+    if (!own && it.fac) { const f = E.FAC[it.fac]; return `<div class="row sty myst">${iconImg('spr:lock')}<span><b>${esc(it.n)}</b><small>A gift from the <b>${esc(f.n)}</b> when you reach Honored (Trade, Factions).</small></span><span class="r"></span></div>`; }
     if (!own && it.uq) { const u = E.MODEL[it.uq]; return `<div class="row sty myst">${iconImg('spr:lock')}<span><b>??? keepsake</b><small>Drops now and then from ${cx[it.uq] ? `the unique wreck <b>${esc(u.n)}</b>` : 'a unique wreck you have not found yet'}.</small></span><span class="r"></span></div>`; }
     const c = own ? 0 : E.styleCost(S, kind, it.id);
     const sub = it.uq ? `<i>Keepsake from ${esc(E.MODEL[it.uq].n)}.</i> ` : '';
@@ -274,7 +275,7 @@ function drawContracts() {
     (S.contracts.length ? S.contracts.map(c => {
       const deliver = c.k === 'alloy' || c.k === 'scrap', ic = c.k === 'alloy' ? 'spr:alloy' : c.k === 'scrap' ? 'spr:scrap' : c.k === 'pods' ? 'spr:pod' : c.k === 'taps' ? 'spr:glove' : c.k === 'sec' ? 'spr:torch' : 'spr:paper';
       const pay = [fmt(c.credits) + ' cr', c.parts ? c.parts + ' parts' : '', c.relic ? 'a relic' : ''].filter(Boolean).join(' + ');
-      return `<div class="row">${iconImg(ic)}<span><b>${esc(E.contractText(c))}</b><small>Pays ${pay}</small><small>${bar(0)} <span data-con="${c.id}"></span></small></span><span class="r"><button data-claim="${c.id}">${deliver ? 'Deliver' : 'Claim'}</button></span></div>`;
+      return `<div class="row">${iconImg(ic)}<span><b>${esc(E.contractText(c))}</b><small>Pays ${pay}${c.f ? ` · ${facTag(c.f)} +${E.D.facCfg.gain}` : ''}</small><small>${bar(0)} <span data-con="${c.id}"></span></small></span><span class="r"><button data-claim="${c.id}">${deliver ? 'Deliver' : 'Claim'}</button></span></div>`;
     }).join('') : '<p class="note">No jobs posted right now.</p>');
 }
 function liveContracts() {
@@ -343,7 +344,7 @@ function drawCodex() {
   const setHead = id => { const set = E.CODEX_SETS.find(c => c.id === id), have = E.setHave(S, set), done = have === set.ids.length; return `<p class="cxc ${done ? 'done' : ''}">${esc(set.n)} ${have}/${set.ids.length} <span>${done ? '✓ ' : 'Set bonus: '}${esc(set.d)}</span></p>`; };
   h += `<h3>Ship types ${nReg} / ${reg.length}</h3>`;
   for (const c of E.D.ships) h += setHead(c.id) + `<div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div>';
-  h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3>` + setHead('uniques') + `<div class="cxs">` + E.D.uniques.map(u => { const lk = E.lootOf(u.id), got = lk && E.styleOwned(S, lk.kind, lk.id); return card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}<br>Keepsake: ${got ? `<b>${esc(lk.n)}</b> ✓` : '???'}`, cx[u.id]); }).join('') + '</div>';
+  h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3>` + setHead('uniques') + `<div class="cxs">` + E.D.uniques.map(u => { const lk = E.lootOf(u.id), got = lk && E.styleOwned(S, lk.kind, lk.id); return card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}<br>Keepsake: ${got ? `<b>${esc(lk.n)}</b> ✓` : '???'}<br>Owner: ${facTag(E.OWNER[u.id])}`, cx[u.id]); }).join('') + '</div>';
   h += `<h3>Boss wrecks</h3>` + setHead('bosses') + `<div class="cxs">` + E.D.bosses.map(b => card('boss.' + b.id, 'spr:skull', b.n, times('boss.' + b.id), cx['boss.' + b.id])).join('') + '</div>';
   return h;
 }
@@ -475,6 +476,21 @@ function liveYard() {
   if (sh) document.querySelectorAll('#view [data-yfit]').forEach(b => ok(b, E.spare(S, b.dataset.yfit) >= E.fitCost(sh) && sh.secs[yardSlot] !== b.dataset.yfit));
 }
 
+// ---- factions ----
+const facTag = id => { const f = E.FAC[id]; return f ? `<i class="fac" style="color:${f.col}">■</i> ${esc(f.n)}` : ''; };
+function drawFactions() {
+  const F = E.D.facCfg;
+  return `<p class="note">Every contract is posted by a faction. Finishing it earns <b>+${F.gain}</b> standing with them, and costs ${F.rivalLoss} with their rival. Each rank gives a bonus everywhere, for good. Standing is kept when you warp.</p>` +
+    E.D.factions.map(f => {
+      const r = E.repOf(S, f.id), k = E.rankOf(S, f.id), nx = E.nextRank(S, f.id), lo = F.ranks[k];
+      const gifts = ['', '', 'a salvage crate', 'a relic', `the ${f.n} paint for your station and drones`, '+1 contract slot'];
+      const next = nx === null ? 'Top rank reached.' : `Next: <b>${F.names[k + 1]}</b> at ${nx} (${gifts[k + 1] ? 'gift: ' + gifts[k + 1] + ', ' : ''}${BONUS_N[f.key] || f.key} +${pct(f.per)}).`;
+      return `<div class="row fac" style="border-left:6px solid ${f.col}">${iconImg('spr:paper')}<span><b>${esc(f.n)} · ${F.names[k]}</b><small>${esc(f.d)}</small>
+        <small>${bar(nx === null ? 1 : (r - lo) / (nx - lo))} ${r} standing</small><small>Now: ${k ? `${BONUS_N[f.key] || f.key} <b>+${pct(f.per * k)}</b>` : 'no bonus yet'}. ${next}</small>
+        <small>${f.rival ? `Rival: ${facTag(f.rival)}.` : 'No rival.'} Owns ${Object.values(E.OWNER).filter(o => o === f.id).length} of the unique wrecks: scrapping one upsets them.</small></span></div>`;
+    }).join('');
+}
+
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
 const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
@@ -482,6 +498,6 @@ const SCREENS = {
   colony: [['town', 'Town', drawColony, liveColony, s => s.feat.colony]],
   lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright]],
-  trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market]],
+  trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],
   log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
 };

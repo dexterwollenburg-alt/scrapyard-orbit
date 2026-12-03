@@ -201,6 +201,9 @@
       { id: 'royal', n: 'Royal Purple', c: ['#7a4ac8', '#40287a', '#c8a8f0'] },
       { id: 'stealth', n: 'Stealth Black', c: ['#2e3240', '#15171f', '#5a6070'] },
       { id: 'gold', n: 'Gold Plate', c: ['#c8a030', '#7a5a18', '#fff0a0'] },
+      { id: 'fac_traders', n: 'Merchant Gold', c: ['#d8b048', '#8a6a20', '#fff0a0'], fac: 'traders' },
+      { id: 'fac_corsairs', n: 'Corsair Black', c: ['#3a3040', '#1a1420', '#e2453c'], fac: 'corsairs' },
+      { id: 'fac_guild', n: 'Guild Teal', c: ['#3a9aa8', '#1f5a64', '#b0f0f0'], fac: 'guild' },
       { id: 'moss', n: 'Hermit Moss', c: ['#6a8a3a', '#3a4a22', '#b0c870'], uq: 'u.hermit' },
       { id: 'bigtop', n: 'Big Top', c: ['#e2453c', '#8c2232', '#fff3e0'], uq: 'u.circus' },
       { id: 'hotrod', n: 'Hot Rod Flames', c: ['#e2662c', '#a8201c', '#ffd34d'], uq: 'u.flames' },
@@ -235,6 +238,9 @@
     // drone paint: the drones' metal (G, g, w); trails: colours of the exhaust they leave flying home
     dpaints: [
       { id: 'factory', n: 'Factory Grey', c: null },
+      { id: 'fac_traders', n: 'Merchant Gold', c: ['#d8b048', '#8a6a20', '#fff0a0'], fac: 'traders' },
+      { id: 'fac_corsairs', n: 'Corsair Black', c: ['#3a3040', '#1a1420', '#e2453c'], fac: 'corsairs' },
+      { id: 'fac_guild', n: 'Guild Teal', c: ['#3a9aa8', '#1f5a64', '#b0f0f0'], fac: 'guild' },
       { id: 'safety', n: 'Safety Yellow', c: ['#e8c040', '#9a7a20', '#fff3b0'] },
       { id: 'racing', n: 'Racing Red', c: ['#d8403a', '#8a2030', '#ffb0a0'] },
       { id: 'ocean', n: 'Ocean Blue', c: ['#3a7ad8', '#1f3a7a', '#a8d0ff'] },
@@ -475,10 +481,20 @@
       'Scrapwing', 'Duct Tape Dawn', 'Last Rivet', 'Borrowed Time', 'Bolt Bucket', 'Sixth Try', 'Good Enough', 'Tin Lizzie', 'Mostly Airtight', 'Sparky'],
   };
 
+  // ---- factions: they post the contracts. Jobs raise your standing with them (and lower it with their rival). ----
+  // Each rank gives key +per everywhere. Unique wrecks each belong to a faction (by turn, in list order).
+  const factions = [
+    { id: 'traders',  n: 'Free Traders',  col: '#ffd34d', key: 'credits', per: 0.05, rival: 'corsairs', kinds: ['alloy', 'scrap', 'pods'], d: 'Merchants who run the busy lanes. They pay on time and hate pirates.' },
+    { id: 'corsairs', n: 'Red Corsairs',  col: '#e2453c', key: 'tap',     per: 0.06, rival: 'traders',  kinds: ['big', 'taps', 'ships'],   d: 'Pirates with a code. Mostly. They respect anyone who cuts big ships fast.' },
+    { id: 'guild',    n: 'Salvage Guild', col: '#4fd6e8', key: 'parts',   per: 0.05, rival: null,       kinds: ['sec', 'ships', 'scrap'],   d: 'Old cutters who know every rivet. Friendly with everyone, impressed by no one.' },
+  ];
+  const facCfg = { ranks: [0, 25, 75, 175, 350, 600], names: ['Stranger', 'Known', 'Friend', 'Trusted', 'Honored', 'Legend'], gain: 10, rivalLoss: 4,
+    uniqueOwner: -4, uniqueRival: 6, uniqueOther: 2 };
+
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

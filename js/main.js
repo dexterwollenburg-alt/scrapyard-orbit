@@ -89,6 +89,7 @@ function cutSection(i, x, y, tapped) {
   }
   if (r.crate) { Scene.spawnCrate(i); if (!E.cn(S, 'crates') && !S.seen.crate) { S.seen.crate = 1; toast('A <b>salvage crate</b> fell out of the wreck! Tap it before it drifts away.', 'spr:crate', 5000); } }
   if (r.done) {
+    if (sh.model && E.OWNER[sh.model]) { const u = E.uniqueRep(S, sh.model); if (u) { const o = E.FAC[u.owner]; toast(`That wreck belonged to the <b>${esc(o.n)}</b>. They are not pleased (${E.D.facCfg.uniqueOwner}); ${o.rival ? esc(E.FAC[o.rival].n) + ' loved it (+' + E.D.facCfg.uniqueRival + ')' : 'the others are amused'}.`, 'spr:paper'); u.changes.forEach(repToasts); } }
     Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d'); Sfx.play(r.boss ? 'bossGone' : 'ship');
     if (r.found && !r.found.d && !r.found.boss && S.classDone[E.D.ships[cls].id] === 1 && cls) toast(`First <b>${esc(E.D.ships[cls].n)}</b> scrapped: a <b>${esc(r.found.n)}</b>, logged in the Codex. Bigger ships pay more.`, 'ship:' + r.found.id, 5000);
     else if (r.found) toast(r.found.d ? `Unique wreck! <b>${esc(r.found.n)}</b>: ${esc(r.found.d)} (triple scrap, see the Codex)` : `New in the Codex: <b>${esc(r.found.n)}</b>`, r.found.boss ? 'spr:skull' : 'ship:' + r.found.id, r.found.d ? 7000 : 3800);
@@ -231,6 +232,20 @@ function doWarp() {
     'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
 }
 function afterMove() { Scene.clearPod(); Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
+
+// faction rank changes and their gifts
+function repToasts(ch) {
+  if (!ch || (!ch.up && !ch.down)) return;
+  ch.gifts.forEach(g => {
+    const f = E.FAC[g.f], n = E.rankName(g.rank);
+    Sfx.play('fanfare');
+    toast(`<b>${esc(f.n)}: ${n}!</b> ${BONUS_N[f.key] || f.key} +${pct(f.per * g.rank)} everywhere.` + (g.crate ? ' They sent a salvage crate.' : '') + (g.relic ? ' They sent a relic.' : '') + (g.paint ? ` Their colours are yours: <b>${esc(E.D.style.paints.find(p => p.fac === g.f).n)}</b> paint for station and drones (Station, Style).` : '') + (g.slot ? ' +1 contract slot.' : ''), 'spr:paper', 7000);
+    if (g.crate) openCrate();
+    if (g.relic) relicToast(g.relic, f.n);
+  });
+  if (ch.up && !ch.gifts.length) toast(`Back to <b>${E.rankName(ch.rank)}</b> standing.`, 'spr:paper');
+  if (ch.down) toast(`Your standing slipped to <b>${E.rankName(ch.rank)}</b>.`, 'spr:paper');
+}
 
 // rooms
 function roomAction(kind, id) {
@@ -382,7 +397,7 @@ $('view').addEventListener('click', e => {
   else if (d.gscrap) { const g = S.gear.find(x => x.id === +d.gscrap); if (g) modal(`<h2>Scrap this ${esc(E.D.quality[g.q].n)} ${esc(E.RC[g.r].n)}?</h2><p>You get back ${fmt(Math.floor((g.cost || 0) * E.D.craft.salvage))} alloy.</p>`, 'Scrap it', () => { E.scrapGear(S, g.id); dirty = true; }, 'Keep it'); }
   else if (d.launch) { const r = E.launch(S, d.launch, now); if (r) { toast(`${r.n ? '<b>' + esc(r.n) + '</b>' : 'Ship'} launched to <b>${esc(E.D.dests.find(x => x.id === d.launch).n)}</b>.`, 'spr:rocket'); dirty = true; } }
   else if (d.collect) collectExp(+d.collect);
-  else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); dirty = true; } }
+  else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.${r.f ? ` ${esc(E.FAC[r.f].n)} +${r.rep}` + (r.rival ? `, ${esc(E.FAC[r.rival].n)} -${E.D.facCfg.rivalLoss}` : '') + '.' : ''}`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); repToasts(r.change); repToasts(r.rivalChange); dirty = true; } }
   else if (d.daily) { const r = E.claimDaily(S, +d.daily); if (r) { toast(`Daily goal: +${fmt(r.credits)} credits and ${r.parts} rare parts.`, 'spr:calendar'); if (r.crate) { toast(`All three done! Streak: <b>${r.streak}</b> day${r.streak > 1 ? 's' : ''}.`, 'spr:star'); relicToast(r.crate, 'Daily crate'); } dirty = true; } }
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
   else if (b.id === 'warpBtn') doWarp();
