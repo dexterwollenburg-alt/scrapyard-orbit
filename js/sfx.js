@@ -24,12 +24,33 @@ const Sfx = (() => {
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
       apply();
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state === 'suspended' && !away()) ac.resume();
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(e => window.addEventListener(e, unlock, { capture: true, passive: true }));
+
+  // silence everything when the game is not in front (another app, the home screen, the screen off), and come back after
+  let blurred = false;
+  const away = () => document.hidden || blurred;
+  function pause() {
+    if (!ac) return;
+    try { master.gain.cancelScheduledValues(0); master.gain.value = 0; } catch (_) { }
+    if (ac.state === 'running') ac.suspend().catch(() => { });
+  }
+  function wake() {
+    if (!ac || away()) return;
+    mNext = 0; // drop the notes queued before we left; the tune carries on from here
+    apply();
+    if (ac.state === 'suspended') ac.resume().catch(() => { });
+  }
+  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : wake()));
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', wake);
+  window.addEventListener('blur', () => { blurred = true; pause(); });
+  window.addEventListener('focus', () => { blurred = false; wake(); });
+
   function apply() {
     if (!ac) return;
-    master.gain.value = pref.on ? 1 : 0;
+    master.gain.value = pref.on && !away() ? 1 : 0;
     fxBus.gain.value = pref.vol * 0.9;
     ambBus.gain.value = pref.amb * 0.8;
     musBus.gain.value = pref.mus * 0.9;
