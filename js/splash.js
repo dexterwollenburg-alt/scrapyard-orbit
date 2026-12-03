@@ -258,9 +258,13 @@
   }
 
   const LEN = [3.9, 4.15, 3.45];
+  // set the studio card up while the Claude card still plays, hidden under it, so the switch has nothing heavy left to do
+  // (measuring the big blackletter font, the full-screen bolt canvas, the first draw of the blurred letters)
+  let prepped = false;
+  function prepStudio() { prepped = true; fitStudio(); drawStudio(0); studio.classList.add('show'); }
   function next() {
     phase++; t0 = performance.now();
-    if (phase === 1) { cv.hidden = true; fitStudio(); drawStudio(0); studio.classList.add('show'); } // letters placed off-screen before the card shows
+    if (phase === 1) { cv.hidden = true; if (!prepped) prepStudio(); } // letters placed off-screen before the card shows
     if (phase === 2) { studio.remove(); cv.hidden = false; sparks.length = 0; root.style.background = '#070816'; }
     if (phase >= 3) finish();
   }
@@ -277,7 +281,7 @@
   function frame(now) {
     const s = (now - t0) / 1000;
     if (phase === -1) drawStart(s);
-    if (phase === 0) drawClaude(s);
+    if (phase === 0) { drawClaude(s); if (!prepped && s > 1.5) prepStudio(); }
     if (phase === 1) drawStudio(s);
     if (phase === 2) drawTitle(s);
     if (phase >= 0 && s > LEN[phase]) next();
@@ -285,7 +289,7 @@
   }
   root.addEventListener('pointerdown', e => { e.preventDefault(); Sfx.unlock(); if (phase === -1) Sfx.play('blip'); next(); });
   if (Sfx.on) phase = -1;
-  window.addEventListener('resize', () => { fitArt(); if (phase === 1) fitStudio(); });
+  window.addEventListener('resize', () => { fitArt(); if (prepped && phase <= 1) fitStudio(); });
   fitArt();
   // wait for the studio font so the card never shows in the wrong letters
   (document.fonts && document.fonts.load ? document.fonts.load('100px RFTannenberg').catch(() => {}) : Promise.resolve())

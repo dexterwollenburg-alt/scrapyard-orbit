@@ -190,7 +190,7 @@ button.x { color: var(--red); }
 @font-face { font-family: 'RFTannenberg'; src: url('../fonts/Tannenberg.ttf') format('truetype'); font-display: block; }
 #splash { position: fixed; inset: 0; z-index: 100; background: #000; display: grid; place-items: center; overflow: hidden; touch-action: none; transition: opacity .5s steps(5); }
 #splash.out { opacity: 0; pointer-events: none; }
-#splashArt { image-rendering: pixelated; flex: none; }
+#splashArt { image-rendering: pixelated; flex: none; position: relative; z-index: 1; } /* over the studio card while it is set up underneath */
 #studio { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
 #studio .tilt { display: flex; flex-direction: column; align-items: center; transform: rotate(-20deg) skewX(-20deg); }
 #studio .tilt i { display: inline-block; font-style: normal; will-change: transform; }
