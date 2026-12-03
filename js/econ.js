@@ -405,7 +405,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
@@ -467,6 +467,8 @@
     ACH.push({ id: 'wright' + i, n, d, t: s => cn(s, 'shipsBuilt') >= c, icon: 'spr:wrench' }));
   [[2, 'Friend of the lanes', 'Reach Friend with any faction'], [4, 'Honored guest', 'Reach Honored with any faction'], [5, 'Living legend', 'Reach Legend with any faction']].forEach(([k, n, d], i) =>
     ACH.push({ id: 'fac' + i, n, d, t: s => D.factions.some(f => E.rankOf && E.rankOf(s, f.id) >= k), icon: 'spr:paper' }));
+  [[1, 'Demolition crew', 'Clear a salvage operation'], [10, 'Hulk breaker', 'Clear 10 salvage operations'], [30, 'Breaker of giants', 'Clear 30 salvage operations']].forEach(([c, n, d], i) =>
+    ACH.push({ id: 'ops' + i, n, d, t: s => cn(s, 'ops') >= c, icon: 'spr:skull' }));
   const nCol = s => Object.keys(s.colonies || {}).length, nPop = s => Object.values(s.colonies || {}).reduce((t, c) => t + c.pop, 0);
   [[1, 'Homesteader', 'Found a colony'], [3, 'Settler', 'Found 3 colonies'], [10, 'Planet hopper', 'Found a colony on all ten planets']].forEach(([c, n, d], i) =>
     ACH.push({ id: 'col' + i, n, d, t: s => nCol(s) >= c, icon: 'col:dome' }));

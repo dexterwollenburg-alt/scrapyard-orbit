@@ -428,6 +428,7 @@
     lab:         { n: 'Lab', d: 'Spend rare parts on research.' },
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
     museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
+    ops:         { n: 'Salvage operations', d: 'Once a day a giant derelict parks nearby for a day: Fleet, Operation.' },
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Colony tab. They stay when you warp.' },
     boss:        { n: 'Boss wrecks', d: 'Huge wrecks drift past now and then. Cut them up before they leave.' },
@@ -491,10 +492,22 @@
   const facCfg = { ranks: [0, 25, 75, 175, 350, 600], names: ['Stranger', 'Known', 'Friend', 'Trusted', 'Honored', 'Legend'], gain: 10, rivalLoss: 4,
     uniqueOwner: -4, uniqueRival: 6, uniqueOther: 2 };
 
+  // ---- salvage operations: once a day a giant derelict parks nearby for a day. Four stages; tap it, and a crew chips away too. ----
+  const hulks = [
+    { id: 'dread',   n: 'Dreadnought Hulk', paint: DARK,   shape: 'fins', secs: ['engine', 'engine', 'armor', 'turret', 'reactor', 'turret', 'armor', 'hangar', 'bridge'], d: 'A flagship from a war nobody remembers winning.' },
+    { id: 'rig',     n: 'Deep Mining Rig',  paint: ORANGE, shape: 'sag',  secs: ['engine', 'tank', 'tank', 'cargo', 'reactor', 'cargo', 'solar', 'sensor', 'bridge'], d: 'It drilled a moon hollow, then ran out of moon.' },
+    { id: 'ark',     n: 'Sleeper Ark',      paint: WHITE,  shape: 'arch', secs: ['engine', 'solar', 'habitat', 'habitat', 'reactor', 'habitat', 'habitat', 'solar', 'bridge'], d: 'Ten thousand empty sleep pods. Where did they all go?' },
+    { id: 'station', n: 'Derelict Station', paint: NAVY,   shape: 'stagger', secs: ['solar', 'hangar', 'habitat', 'sensor', 'reactor', 'sensor', 'habitat', 'hangar', 'solar'], d: 'Someone left the lights on for a hundred years.' },
+    { id: 'carrier', n: 'Carrier Wreck',    paint: GREY,   shape: 'stagger+fins', secs: ['engine', 'engine', 'hangar', 'hangar', 'reactor', 'hangar', 'turret', 'armor', 'bridge'], d: 'Its fighters are still parked inside, waiting.' },
+    { id: 'monolith',n: 'Alien Monolith',   paint: PURPLE, shape: 'arch', secs: ['sensor', 'armor', 'reactor', 'armor', 'reactor', 'armor', 'reactor', 'armor', 'sensor'], d: 'It hums. It was humming before we found it.' },
+  ];
+  const ops = { stages: ['Outer plating', 'Inner decks', 'Reactor core', 'The vault'], work: [300, 500, 700, 1000], crewSec: 30, hours: 24,
+    pay: [{ credits: 180, alloy: 120 }, { credits: 360, parts: 1 }, { alloy: 600, parts: 2 }, { credits: 900, parts: 4, relics: 2, crates: 3 }] };
+
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

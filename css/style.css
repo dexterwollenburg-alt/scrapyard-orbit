@@ -225,3 +225,5 @@ label.snd input { flex: 1; }
 .row.yardrow { grid-template-columns: 84px 1fr; }
 .row.yardrow .shippic { max-width: 84px; height: auto !important; justify-self: center; }
 .row.sel { border-color: var(--orange); }
+/* salvage operation */
+#opcv { width: 100%; image-rendering: pixelated; display: block; background: #070816; border: 2px solid var(--line); touch-action: manipulation; cursor: crosshair; margin-bottom: 6px; }

@@ -226,8 +226,8 @@ const Scene = (() => {
   function buildShipArt(ship) {
     if (!ship) return null;
     let secs;
-    const m = E.MODEL[ship.model], paint = ship.gold ? { c: ['y', 'o', 'N'], gold: true, clean: true } : { c: (m && m.paint) || ['G', 'g', 'w'], clean: !!(m && m.d) };
-    const shape = (m && m.shape) || '';
+    const m = E.MODEL[ship.model], paint = ship.gold ? { c: ['y', 'o', 'N'], gold: true, clean: true } : { c: ship.paint || (m && m.paint) || ['G', 'g', 'w'], clean: !!(m && m.d) };
+    const shape = ship.shape || (m && m.shape) || '';
     if (ship.cls === 0) secs = [shuttlePixels(ship.seed, paint, shape)];
     else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, paint, i === 0 && shape.includes('fins')));
     // the ship's shape: sections stepped up and down, arched, or sagging in the middle
@@ -736,6 +736,8 @@ const Scene = (() => {
       a.secs.forEach((s, i) => { const empty = !sh.secs[i]; s.pix.forEach(p => { if (empty && (p.x + p.y) % 2) return; g.fillStyle = empty ? '#3b4252' : PAL[p.c] || p.c; g.fillRect(1 + a.total / 2 + s.dx + p.x, 1 + a.hmax / 2 + s.dy + p.y, 1, 1); }); });
       return c;
     },
+    // a salvage operation's hulk: the art (pixel lists per section) for the operation screen to draw with its damage
+    hulkArt(h) { return buildShipArt({ cls: 3, seed: 77 + h.id.length * 13, paint: h.paint, shape: h.shape, secs: h.secs.map(t => ({ t })) }); },
     planetIcon(i) {
       const L = PLANET_LOOK[i % PLANET_LOOK.length], c = document.createElement('canvas'); c.width = c.height = 22; const g = c.getContext('2d');
       for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) {

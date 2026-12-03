@@ -191,6 +191,12 @@ function drawGuide() {
     'Gifts on the way up: a salvage crate at Friend, a relic at Trusted, the faction’s own paint for your station and drones at Honored, and +1 contract slot at Legend.',
     `Every unique wreck belonged to a faction (the Codex shows whose). Scrapping it costs ${-D.facCfg.uniqueOwner} with the owner and earns +${D.facCfg.uniqueRival} with their rival (+${D.facCfg.uniqueOther} with the rest).`,
   ]) + D.factions.map(f => it('spr:paper', f.n, `${esc(f.d)} Bonus: ${f.key === 'tap' ? 'taps' : f.key === 'parts' ? 'rare parts' : f.key} +${pc(f.per)} per rank. Likes jobs: ${f.kinds.join(', ')}.`)).join('')) +
+  sec('ops', 'spr:skull', 'Salvage operations', null, `<p>After your first boss wreck, <b>Fleet, Operation</b> has a giant derelict for you every day. Start it and it stays parked for ${D.ops.hours} hours.</p>` + li([
+    `It comes apart in four stages: ${D.ops.stages.join(', ')}. Each needs work: ${D.ops.work.join(', ')}.`,
+    'Tap the hulk to cut it (Cutter research makes each tap count more). A salvage crew also does 1 work every ' + D.ops.crewSec + ' seconds, even while the game is closed.',
+    'Every stage pays when it breaks. The vault pays the most: credits, rare parts, two relics and three salvage crates.',
+    'If it drifts off before you finish, you keep what the stages paid. A different hulk comes each day.',
+  ]) + D.hulks.map(h => it('spr:skull', h.n, esc(h.d))).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
     `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
@@ -215,7 +221,7 @@ function drawGuide() {
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
-    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, boss wrecks and expeditions', ['planets', 'colonies', 'events', 'hazards', 'boss', 'exps', 'shipwright']],
+    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'exps', 'shipwright']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals and the market', ['contracts', 'factions', 'daily', 'market']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];

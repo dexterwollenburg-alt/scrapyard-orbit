@@ -233,6 +233,27 @@ function doWarp() {
 }
 function afterMove() { Scene.clearPod(); Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
 
+// salvage operation: stages finished (by your taps or the crew)
+function opStages(list) {
+  list.forEach(({ stage, pay }) => {
+    const last = stage === E.D.ops.stages.length - 1;
+    Sfx.play(last ? 'fanfare' : 'ship');
+    toast(`<b>${last ? 'The vault is open!' : E.D.ops.stages[stage] + ' cleared!'}</b> +${payText(pay)}.`, last ? 'spr:star' : 'spr:skull', 6000);
+    (pay.relicList || []).forEach(r => relicToast(r, 'In the vault'));
+    for (let i = 0; i < (pay.crates || 0); i++) openCrate();
+    opBurst(80, 50, last ? 80 : 40, ['y', 'o', 'W', 'G']);
+  });
+  if (list.length) dirty = true;
+}
+// tapping the hulk
+$('view').addEventListener('pointerdown', e => {
+  if (e.target.id !== 'opcv' || !press(e) || !E.opLive(S.op)) return;
+  const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 160, y = (e.clientY - r.top) / r.height * 100, n = E.tapWork(S);
+  Sfx.play('tap'); opBurst(x, y, 6, ['y', 'o', 'W']); opFx.floats.push({ x, y: y - 4, s: '+' + n, col: '#ffd34d', l: 0.7 }); S.tapsEver++;
+  opStages(E.opWork(S, n));
+  liveOp();
+});
+
 // faction rank changes and their gifts
 function repToasts(ch) {
   if (!ch || (!ch.up && !ch.down)) return;
@@ -282,7 +303,7 @@ function structure() {
   const pl = E.P(S), sc = currentScreen();
   const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
-    tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
+    tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() : 0,
     tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
@@ -315,6 +336,7 @@ function refresh() {
     'station:crew': S.feat.crew && S.recruits.length > 0 && S.crew.length < E.beds(S) && S.credits >= E.hireCost(S),
     'lab:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
     'lab:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
+    'fleet:op': E.opReady(S),
     'fleet:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
     'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || S.exps.length < E.expShips(S)),
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
@@ -371,6 +393,7 @@ $('view').addEventListener('click', e => {
   else if (d.travel) travel();
   else if (d.goIn) goInside();
   else if (d.leave) goOutside();
+  else if (d.opgo) { const op = E.startOp(S, now); if (op) { Sfx.play('fanfare'); toast(`The <b>${esc(E.hulkOf(op).n)}</b> is parked nearby. Tap it to start cutting!`, 'spr:skull'); } dirty = true; }
   else if (d.ysel !== undefined) { yardSel = d.ysel === '' ? null : +d.ysel; yardSlot = null; $('panel').scrollTop = 0; dirty = true; }
   else if (d.keel) { const sh = E.layKeel(S, +d.keel); if (sh) { Sfx.play('build'); toast(`Keel laid for the <b>${esc(sh.n)}</b>. Fill its slots with spare sections.`, 'spr:wrench'); yardSel = sh.id; yardSlot = 0; } dirty = true; }
   else if (d.yslot !== undefined) { yardSlot = yardSlot === +d.yslot ? null : +d.yslot; dirty = true; }
@@ -581,12 +604,13 @@ function loop(nowMs) {
     structure(); refresh();
   }
   if (saveT > 10) { saveT = 0; Save.store(S); }
+  if (tab === 'fleet' && sub.fleet === 'op') opFrame(dt);
   Meter.frame(dt, performance.now() - jsStart);
   requestAnimationFrame(loop);
 }
 // once a second: everything with a timer
 function systems(now) {
-  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome' }[k]); dirty = true; });
+  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
@@ -598,6 +622,7 @@ function systems(now) {
   if (b === 'gone') { toast('The boss wreck drifted away.', 'spr:skull'); Scene.resetShip(); }
   const ev = E.eventTick(S, now);
   if (ev) { Sfx.play('fanfare'); toast(`<b>${esc(ev.n)}!</b> ${esc(ev.d)}`, { meteor: 'spr:scrap', flare: 'spr:star', convoy: 'ship:freight' }[ev.id], 6000); dirty = true; if (ev.id === 'convoy' && E.P(S).ship && E.P(S).ship.boss === undefined) { E.P(S).ship = null; Scene.resetShip(); ensureShip(); } }
+  opStages(E.opTick(S, now));
   if (E.colonyTick(S, now)) dirty = true;
   const ch = E.colonyHazard(S, now);
   if (ch) { const T = E.town(ch.p), b = E.colony(S, ch.p).b[ch.i]; Sfx.play('no'); toast(`<b>${esc(T.storm)}</b> hit ${esc(T.town)}: the ${esc(E.CB[b.t].n)} is down. Land there and tap it to fix it.`, 'col:' + b.t, 7000); dirty = true; }
