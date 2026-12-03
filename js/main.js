@@ -338,6 +338,14 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
+  else if (d.paint || d.decor) {
+    const kind = d.paint ? 'paint' : 'decor', id = d.paint || d.decor, r = E.styleUse(S, kind, id);
+    if (r) { Sfx.play(r === 'bought' ? 'buy' : 'build'); if (r === 'bought') toast(`${esc((kind === 'paint' ? E.D.style.paints : E.D.style.decor).find(x => x.id === id).n)} ${kind === 'paint' ? 'paint job on your station' : 'put up on your station'}!`, kind === 'paint' ? 'spr:wrench' : 'decor:' + id); }
+    dirty = true; structKey = '';
+  }
+  else if (d.notify !== undefined) {
+    Notify.toggle().then(r => { toast({ on: 'Notifications on. You will hear about expeditions, crafting, full storage and new daily goals while the game is in the background.', off: 'Notifications off.', denied: 'Notifications are blocked for this app. Allow them in your phone settings (Apps, Chrome or Scrapyard Orbit, Notifications), then try again.', unsupported: 'This browser cannot show notifications.' }[r], 'spr:calendar', 6000); structKey = ''; dirty = true; redrawNow(); });
+  }
   else if (d.meter !== undefined) { Meter.toggle(); structKey = ''; }
   else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
@@ -389,6 +397,55 @@ async function checkUpdate(btn) {
 
 // ---------- the loop ----------
 let bossKey = (() => { const sh = E.P(S).ship; return sh && sh.boss !== undefined ? sh.seed + ':' + sh.until : ''; })();
+// ---------- phone notifications ----------
+// While the app is in the background, timers ring for things that finish then (expeditions, crafting, full storage, new daily goals).
+// Phones pause apps that stay in the background for long, so these are best effort: a closed app cannot ring without a push server.
+const Notify = (() => {
+  const KEY = 'scrapyardOrbit.notify';
+  let on = localStorage.getItem(KEY) === '1', timers = [];
+  const ok = () => on && 'Notification' in window && Notification.permission === 'granted';
+  async function ring(title, body, tag) {
+    if (!ok() || document.visibilityState === 'visible') return;
+    try { const reg = await navigator.serviceWorker.ready; await reg.showNotification(title, { body, tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' }); }
+    catch (e) { try { new Notification(title, { body, tag, icon: 'icons/icon-192.png' }); } catch (_) { } }
+  }
+  function upcoming(now) {
+    const out = [];
+    S.exps.forEach(e => { if (e.end > now) out.push([e.end, 'Expedition home', `Your ship is back from ${E.D.dests.find(x => x.id === e.d).n}. Collect it in Fleet.`, 'exp' + e.end]); });
+    S.crafting.forEach(c => { if (c.end > now) out.push([c.end, 'Crafting done', `Your ${E.RC[c.r].n} is ready in the Workshop.`, 'craft' + c.end]); });
+    const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomAll(S, 'storage');
+    if (E.totalPerSec(S) > 0) out.push([now + hours * 3600e3, 'Storage full', `Your drones have worked ${hours} hours and their holds are full. Come back to keep salvaging.`, 'full']);
+    if (S.feat.daily) { const m = new Date(now); m.setHours(24, 0, 5, 0); out.push([+m, 'New daily goals', 'Three new goals are up in the Trade tab. Keep your streak going!', 'daily']); }
+    return out;
+  }
+  function schedule() {
+    clear(); if (!ok()) return;
+    const now = Date.now();
+    for (const [at, title, body, tag] of upcoming(now)) {
+      // where the phone supports it, the notification is booked with the system and rings even if the app is closed
+      if ('TimestampTrigger' in window) navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body, tag, icon: 'icons/icon-192.png', showTrigger: new TimestampTrigger(at) })).catch(() => { });
+      else if (at - now < 2 ** 31 - 1) timers.push(setTimeout(() => ring(title, body, tag), at - now));
+    }
+  }
+  function clear() {
+    timers.forEach(clearTimeout); timers = [];
+    if ('TimestampTrigger' in window && navigator.serviceWorker) navigator.serviceWorker.ready.then(reg => reg.getNotifications({ includeTriggered: true })).then(list => list.forEach(n => n.close())).catch(() => { });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') schedule(); else clear(); });
+  return {
+    get on() { return on; },
+    get blocked() { return 'Notification' in window && Notification.permission === 'denied'; },
+    supported: 'Notification' in window && 'serviceWorker' in navigator,
+    async toggle() {
+      if (on) { on = false; localStorage.setItem(KEY, '0'); clear(); return 'off'; }
+      if (!this.supported) return 'unsupported';
+      const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (p !== 'granted') return 'denied';
+      on = true; localStorage.setItem(KEY, '1'); return 'on';
+    },
+  };
+})();
+
 // speed meter (Log > Stats & save): frames a second, the slowest frame, and how long the game's own code takes per frame
 const Meter = (() => {
   let on = localStorage.getItem('scrapyardOrbit.meter') === '1', el = null, n = 0, acc = 0, worst = 0, js = 0, jsWorst = 0, stalls = 0;

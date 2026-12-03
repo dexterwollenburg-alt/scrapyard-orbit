@@ -58,6 +58,24 @@ function drawUps() {
 function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => { const y = S.credits >= E.U[el.dataset.u].cost; ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); }); }
 
 // ================= STATION =================
+// station style: paint jobs and decorations (looks only)
+function drawStyle() {
+  const st = E.styleOf(S), steel = ['#6b7387', '#3b4252', '#c9d1e0'];
+  const price = (kind, id) => { const c = E.styleCost(S, kind, id); return { c, txt: fmt(c) + ' cr' }; };
+  const sw = cols => `<span class="sw">${cols.map(x => `<i style="background:${x}"></i>`).join('')}</span>`;
+  let h = `<p class="note">Make your station yours. Paint and decorations are for looks only. Each is bought once with credits and kept forever, even when you warp, and shows on every station.</p><h3>Paint</h3>`;
+  h += E.D.style.paints.map(p => {
+    const own = st.own[p.id], on = st.paint === p.id, pr = price('paint', p.id);
+    return `<button class="row sty ${on ? 'ok' : ''}" data-paint="${p.id}" ${own ? '' : `data-cost="${pr.c}"`}>${sw(p.c || steel)}<span><b>${esc(p.n)}</b><small>${on ? 'On your station now' : own ? 'Owned. Tap to paint it on.' : 'Tap to buy and paint it on.'}</small></span><span class="r">${own ? (on ? '✓' : '') : pr.txt}</span></button>`;
+  }).join('');
+  h += `<h3>Decorations</h3>` + E.D.style.decor.map(d => {
+    const own = st.own['decor:' + d.id], on = own && st.decor[d.id], pr = price('decor', d.id);
+    return `<button class="row sty ${on ? 'ok' : ''}" data-decor="${d.id}" ${own ? '' : `data-cost="${pr.c}"`}>${iconImg('decor:' + d.id)}<span><b>${esc(d.n)}</b><small>${esc(d.d)}${own ? (on ? ' Tap to take it down.' : ' Tap to put it up.') : ''}</small></span><span class="r">${own ? (on ? 'On' : 'Off') : pr.txt}</span></button>`;
+  }).join('');
+  return h;
+}
+function liveStyle() { document.querySelectorAll('#view [data-cost]').forEach(b => { b.disabled = S.credits < +b.dataset.cost; }); }
+
 function drawMods() {
   let shownLocked = false;
   const pl = E.D.planets[S.at];
@@ -331,6 +349,8 @@ function drawStats() {
     <label class="snd">Effects <input type="range" min="0" max="100" value="${Math.round(Sfx.vol * 100)}" data-snd="vol"></label>
     <label class="snd">Ambience <input type="range" min="0" max="100" value="${Math.round(Sfx.amb * 100)}" data-snd="amb"></label>
     <label class="snd">Music <input type="range" min="0" max="100" value="${Math.round(Sfx.mus * 100)}" data-snd="mus"></label>
+    <h3>Notifications</h3><p class="note">Get a notification when an expedition comes home, crafting finishes, your drones' storage fills up, or new daily goals are up, while the game is in the background.${Notify.blocked ? ' <b>Blocked in your phone settings.</b>' : ''}</p>
+    <div class="bulk"><button data-notify="1" class="${Notify.on ? 'on' : ''}">${Notify.on ? 'Notifications on' : 'Notifications off'}</button></div>
     <h3>Speed meter</h3><p class="note">Shows frames per second in the top corner. If the game feels slow, turn it on and note the numbers.</p>
     <div class="bulk"><button data-meter="1" class="${Meter.on ? 'on' : ''}">${Meter.on ? 'Meter on' : 'Meter off'}</button></div>
     <h3>Sizes</h3><p class="note">Make things bigger so they are easier to tap. The sky, planet and sun always stay the same; inside the station always shows every deck.</p>
@@ -345,7 +365,7 @@ function drawStats() {
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
 const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
-  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew]],
+  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
   lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market]],

@@ -22,7 +22,7 @@
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
       codex: {}, shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
       feat: {}, cnt: {}, relics: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, gear: [], gearId: 1, crafting: [],
-      exps: [], contracts: [], contractAt: 0, eventAt: 0, hazAt: 0, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
+      exps: [], contracts: [], contractAt: 0, eventAt: 0, hazAt: 0, style: { paint: 'steel', own: { steel: 1 }, decor: {} }, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
     };
     s.planets.push(newPlanet(s));
     return s;
@@ -317,6 +317,20 @@
   // scrap for a meteor or a piece of debris you tapped
   const rockValue = (s, kind) => Math.max(10 * tapPower(s), 6 * scrapPerSec(s)) * (kind === 'debris' ? 2 ** rl(s, 's3') : 1);
 
+  // ---- station style ----
+  const styleOf = s => (s.style = s.style || { paint: 'steel', own: { steel: 1 }, decor: {} });
+  function styleCost(s, kind, id) {
+    const list = kind === 'paint' ? D.style.paints : D.style.decor, i = list.findIndex(x => x.id === id);
+    return Math.round(Math.max(D.style.min, D.style.sec * incomes(s).credits) * (1 + D.style.grow * i) * (kind === 'decor' ? 1.5 : 1));
+  }
+  // buy (if not owned) and use a paint job, or buy / switch on and off a decoration
+  function styleUse(s, kind, id) {
+    const st = styleOf(s), key = kind + ':' + id, owned = kind === 'paint' ? st.own[id] : st.own[key];
+    if (!owned) { const c = styleCost(s, kind, id); if (s.credits < c) return null; s.credits -= c; if (kind === 'paint') st.own[id] = 1; else st.own[key] = 1; count(s, 'style'); }
+    if (kind === 'paint') st.paint = id; else st.decor[id] = !st.decor[id] || !owned;
+    return owned ? 'used' : 'bought';
+  }
+
   // ---- station modules ----
   function moduleCost(s, id, level, p = s.at) {
     const m = M[id], k = D.moduleCostGrowth ** level * pRate(p), out = {};
@@ -357,7 +371,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
@@ -419,7 +433,7 @@
     deckOf, colOf, powered, roomLv, roomAll, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
-    shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
+    shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, deepCost, deepOpen,
     canTravel, travelNew, canWarp, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;

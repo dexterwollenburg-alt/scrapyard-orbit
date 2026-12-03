@@ -325,6 +325,20 @@ const Scene = (() => {
     mapped(staM, () => drawStationArt(S));
   }
   function drawStationArt(S) {
+    // paint job: the station's metal (G, g, w) in other colours while it is drawn
+    const st = S.style || {}, paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
+    if (paint) [PAL.G, PAL.g, PAL.w] = paint;
+    try { stationBody(S); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
+    // decorations, in front
+    const dc = st.decor || {}, on = id => dc[id] && st.own && st.own['decor:' + id];
+    if (on('lights')) drawDecor(ctx, 'lights', HX, HY - 5, t, 39);
+    if (on('flag')) drawDecor(ctx, 'flag', HX - 28, HY - 5, t);
+    if (on('garden')) drawDecor(ctx, 'garden', HX - 17, HY - 4, t);
+    if (on('spinner')) drawDecor(ctx, 'spinner', HX + 15, HY - 4, t);
+    if (on('dish')) drawDecor(ctx, 'dish', HX + 27, HY - 4, t);
+    if (on('neon')) drawDecor(ctx, 'neon', HX + 26, HY + 4, t);
+  }
+  function stationBody(S) {
     const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));

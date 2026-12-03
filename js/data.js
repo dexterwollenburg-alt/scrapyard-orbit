@@ -152,6 +152,29 @@
   ] };
   // hazard on the deeper planets: debris heads for the station. Tap it before it hits, or drones lose speed for a while.
   const hazard = { from: 3, every: [55, 120], sec: 9, dmg: 0.25, dmgPer: 0.05, dmgMax: 0.6, time: 60 };
+  // station style: paint jobs (base, shadow, highlight of the station's metal) and decorations. Bought once with credits, kept forever.
+  const style = {
+    paints: [
+      { id: 'steel', n: 'Classic Steel', c: null },
+      { id: 'white', n: 'Clean White', c: ['#d8dde8', '#8a93a8', '#ffffff'] },
+      { id: 'rust', n: 'Rust Bucket', c: ['#b5733f', '#6a3a2a', '#e8a46a'] },
+      { id: 'navy', n: 'Navy Blue', c: ['#3a5a9a', '#1f3060', '#9ab8e8'] },
+      { id: 'mint', n: 'Mint', c: ['#4fb890', '#2a6a58', '#b8f0d8'] },
+      { id: 'hazard', n: 'Hazard Orange', c: ['#e07a24', '#8a4a1c', '#ffc070'] },
+      { id: 'royal', n: 'Royal Purple', c: ['#7a4ac8', '#40287a', '#c8a8f0'] },
+      { id: 'stealth', n: 'Stealth Black', c: ['#2e3240', '#15171f', '#5a6070'] },
+      { id: 'gold', n: 'Gold Plate', c: ['#c8a030', '#7a5a18', '#fff0a0'] },
+    ],
+    decor: [
+      { id: 'lights', n: 'String Lights', d: 'Coloured bulbs along the truss that twinkle.' },
+      { id: 'flag', n: 'Station Flag', d: 'A little flag flapping on a pole.' },
+      { id: 'dish', n: 'Radar Dish', d: 'A dish that slowly turns to listen.' },
+      { id: 'garden', n: 'Space Garden', d: 'A glass bubble full of plants.' },
+      { id: 'spinner', n: 'Spinning Beacon', d: 'A turning warning light.' },
+      { id: 'neon', n: 'Neon Sign', d: 'A buzzing pink SCRAP sign.' },
+    ],
+    sec: 300, min: 150, grow: 0.6, // price = credits from this many seconds of income (at least min), x(1 + grow x its place in the list)
+  };
   const boss = { time: 75, gapMin: 540, gapMax: 900, secPay: 4, donePay: 3 };
 
   // Research: branches bought in order with rare parts. Most projects can be researched several times (max = levels).
@@ -319,6 +342,6 @@
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, codexSets, crate, events, hazard };
+    relicSets, relics, relicCfg, features, start, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

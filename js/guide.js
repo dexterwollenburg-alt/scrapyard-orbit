@@ -150,6 +150,10 @@ function drawGuide() {
     'Relic Gallery rooms make every relic stronger. Relics stay with you when you warp.',
   ]) + D.relicSets.map(r => it('relic:' + r.id + '0', r.n, `${r.items.join(', ')} · ${esc({ drones: 'all drones', credits: 'credits per scrap', alloy: 'alloy', parts: 'rare parts', tap: 'tap salvage', exp: 'expedition loot' }[r.key])} +${pc(r.per)} each per level`)).join('')) +
 
+  sec('style', 'decor:flag', 'Station style', 'interior', li([
+    `Station, Style: ${D.style.paints.length - 1} paint jobs and ${D.style.decor.length} decorations for your station. They are for looks only.`,
+    'Each is bought once with credits (the price follows your income) and kept forever, even when you warp. Owned paint can be switched any time; decorations can be put up and taken down.',
+  ])) +
   sec('crates', 'spr:crate', 'Salvage crates', null, `<p>Now and then a section that breaks off leaves a glowing crate behind (cargo sections more often, after your first ${D.crate.minShips} ships). Tap it within ${D.crate.life} seconds. Inside is one of:</p>` + li([
     'Credits worth about 3 minutes of selling.', 'Alloy worth about 4 minutes of melting (once you make alloy).', 'A handful of rare parts (once you have found some).',
     'A relic (once the station interior is open).', '<b>Lucky streak:</b> ship sections pay x3 for 30 seconds.',
@@ -182,11 +186,12 @@ function drawGuide() {
   sec('offline', 'spr:star', 'Offline and saving', null, li([
     `While the game is closed, your drones keep salvaging at ${pc(D.start.offlineRate)} speed for up to ${D.start.offlineHours} hours (Night Shift perk: full speed, 12 hours; Cold Storage rooms add more hours).`,
     'Crew keep levelling and expeditions keep flying while you are away. Pod boosts and boss wrecks do not wait.',
+    'Turn on <b>Notifications</b> in Log, Stats & save to hear when an expedition is home, crafting is done, storage is full or new daily goals are up, while the game is in the background. Phones pause apps left in the background for a long time, so a notification can come late or not at all.',
     'The game saves by itself every few seconds in this browser. Use Copy save code (Log, Stats & save) to move your game to another device.',
   ])));
   const CH = [
     ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, crates, offline and saving', ['basics', 'ships', 'pods', 'crates', 'offline']],
-    ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules and rooms', ['drones', 'ups', 'modules', 'inside']],
+    ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
     ['space', 'spr:rocket', 'Out in space', 'Planets, events, debris, boss wrecks and expeditions', ['planets', 'events', 'hazards', 'boss', 'exps']],

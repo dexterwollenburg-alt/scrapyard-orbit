@@ -127,6 +127,48 @@ function drawText(ctx, str, x, y, col = '#fff', shadow = '#0b0d1a') {
 }
 const textWidth = str => String(str).length * 4 - 1;
 
+
+// ---- station decorations (Station, Style). (x, y) = the point it stands on, on top of the truss ----
+function drawDecor(ctx, id, x, y, t, len = 12) {
+  x = Math.round(x); y = Math.round(y);
+  if (id === 'lights') { // a string of bulbs; len = how far each side
+    const cols = ['r', 'y', 'l', 'c', 'p'];
+    for (let i = 0, dx = -len; dx <= len; dx += 3, i++) { if (Math.abs(dx) < 11 && len > 12) continue; px(ctx, blink(t, 1.3, i * 0.37) ? cols[i % 5] : 'W', x + dx, y + (i % 2)); }
+    return;
+  }
+  if (id === 'flag') {
+    px(ctx, 'k', x - 1, y - 10, 3, 10); px(ctx, 'w', x, y - 10, 1, 10); px(ctx, 'y', x, y - 11);
+    for (let i = 1; i <= 5; i++) { const w = Math.round(Math.sin(t * 6 - i * 0.9) * 0.7); px(ctx, 'R', x + i, y - 10 + w, 1, 4); px(ctx, 'r', x + i, y - 10 + w, 1, 3); px(ctx, 'W', x + i, y - 9 + w); }
+    return;
+  }
+  if (id === 'dish') {
+    const w = Math.max(1, Math.round(4 * Math.abs(Math.cos(t * 0.7))));
+    px(ctx, 'k', x - 1, y - 3, 3, 3); px(ctx, 'g', x, y - 3, 1, 3);
+    px(ctx, 'k', x - w - 2, y - 6, 2 * w + 5, 3); px(ctx, 'w', x - w, y - 4, 2 * w + 1, 1); px(ctx, 'G', x - w - 1, y - 5, 1, 1); px(ctx, 'G', x + w + 1, y - 5, 1, 1);
+    px(ctx, 'g', x, y - 6); px(ctx, blink(t, 1) ? 'r' : 'R', x, y - 7);
+    return;
+  }
+  if (id === 'garden') {
+    px(ctx, 'k', x - 5, y - 1, 11, 2); px(ctx, 'g', x - 4, y - 1, 9, 1);
+    for (let a = 0; a <= 16; a++) { const q = Math.PI * a / 16, dx = Math.round(Math.cos(q) * 4.5), dy = Math.round(-Math.sin(q) * 4.5); px(ctx, a % 3 ? 'c' : 'W', x + dx, y - 1 + dy); }
+    [[-2, 2, 'l'], [-1, 3, 'l'], [1, 2, 'l'], [2, 3, 'L'], [0, 4, 'L']].forEach(([dx, h, c]) => px(ctx, c, x + dx, y - 1 - h, 1, h));
+    px(ctx, blink(t, 0.5) ? 'y' : 'o', x, y - 6 + 1);
+    return;
+  }
+  if (id === 'spinner') {
+    const ph = Math.floor(t * 8) % 4;
+    px(ctx, 'k', x - 2, y - 5, 5, 5); px(ctx, 'g', x - 1, y - 1, 3, 1); px(ctx, ph < 2 ? 'r' : 'R', x - 1, y - 4, 1, 3); px(ctx, 'r', x, y - 4, 1, 3); px(ctx, ph < 2 ? 'R' : 'r', x + 1, y - 4, 1, 3); px(ctx, 'W', x, y - 4);
+    const rx = ph === 0 ? -1 : ph === 2 ? 1 : 0; if (rx) for (let k = 3; k < 7; k++) if (k % 2) px(ctx, 'o', x + rx * k, y - 3);
+    return;
+  }
+  if (id === 'neon') { // hangs below the point (x, y)
+    const w = textWidth('SCRAP') + 4, on = !(Math.floor(t * 13) % 23 === 0 || Math.floor(t * 13) % 23 === 2);
+    px(ctx, 'g', x - 4, y, 1, 2); px(ctx, 'g', x + 4, y, 1, 2);
+    px(ctx, 'k', x - Math.floor(w / 2) - 1, y + 2, w + 2, 9); px(ctx, 's', x - Math.floor(w / 2), y + 3, w, 7);
+    drawText(ctx, 'SCRAP', x - Math.floor(w / 2) + 2, y + 4, on ? '#ff6ad0' : '#5a2a4a', on ? '#8a1a6a' : null);
+  }
+}
+
 // ---- station art: one hull style shared by the hub and every module ----
 // Light comes from the top left: highlight on top and left edges, shadow on the bottom and right, dark outline.
 function px(ctx, c, x, y, w = 1, h = 1) { ctx.fillStyle = PAL[c] || c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
@@ -302,6 +344,7 @@ function icon(key) {
     ctx.save(); ctx.translate(12 - 7 * 3 / 2, 12 - 7 * 3 / 2); ctx.scale(3, 3); drawSprite(ctx, 'person', 0, 0, false, pal); ctx.restore();
   }
   else if (kind === 'gear') center(GEAR_SPR[id] || 'wrench');
+  else if (kind === 'decor') { ctx.save(); ctx.translate(12, id === 'neon' ? 2 : 20); ctx.scale(id === 'neon' ? 1 : 2, id === 'neon' ? 1 : 2); if (id === 'neon') ctx.translate(0, 4); drawDecor(ctx, id, 0, 0, 0.3, 6); ctx.restore(); }
   else if (kind === 'relic') center(id);
   else if (kind === 'mod') { const a = MOD_ART[id], [bx, by, bw, bh] = a.box, sc = Math.max(1, Math.min(2, Math.floor(22 / Math.max(bw, bh)))); ctx.save(); ctx.translate(12 - (bx + bw / 2) * sc, 12 - (by + bh / 2) * sc); ctx.scale(sc, sc); a.back && a.back(ctx, 0, 0, 3, 0); a.draw(ctx, 0, 0, 3, 0); ctx.restore(); }
   else center(id);
