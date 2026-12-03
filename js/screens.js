@@ -391,6 +391,8 @@ function drawStats() {
     <div class="bulk"><button data-notify="1" class="${Notify.on ? 'on' : ''}">${Notify.on ? 'Notifications on' : 'Notifications off'}</button></div>
     ${Full.can ? `<h3>Full screen</h3><p class="note">Hides your phone's status bar and Android buttons while you play. Swipe up from the very bottom to show them for a moment.</p>
     <div class="bulk"><button data-full="1" class="${Full.on ? 'on' : ''}">${Full.on ? 'Full screen on' : 'Full screen off'}</button></div>` : ''}
+    <h3>Menu dots</h3><p class="note">The orange dots on the menus mean there is something you can do there.${Dots.off() ? ` <b>Hidden until ${new Date(Dots.until()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b>` : ' Hide them all for a while if you just want to watch.'}</p>
+    <div class="bulk">${[[15, '15 min'], [60, '1 hour'], [480, '8 hours']].map(([m, n]) => `<button data-dots="${m}">Hide ${n}</button>`).join('')}${Dots.off() ? '<button data-dots="0" class="on">Show now</button>' : ''}</div>
     <h3>Speed meter</h3><p class="note">Shows frames per second in the top corner. If the game feels slow, turn it on and note the numbers.</p>
     <div class="bulk"><button data-meter="1" class="${Meter.on ? 'on' : ''}">${Meter.on ? 'Meter on' : 'Meter off'}</button></div>
     <h3>Sizes</h3><p class="note">Make things bigger so they are easier to tap. The sky, planet and sun always stay the same; inside the station always shows every deck.</p>

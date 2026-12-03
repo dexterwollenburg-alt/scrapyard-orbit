@@ -2,6 +2,16 @@
 let S = Save.load() || E.fresh();
 let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', lab: 'research', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'town' };
 let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
+// the orange "something to do" dots on the menus can be hidden for a while (Log, Stats & save)
+const Dots = (() => {
+  const K = 'scrapyardOrbit.dotsOff';
+  let until = +localStorage.getItem(K) || 0;
+  return {
+    off: () => Date.now() < until,
+    until: () => until,
+    hideFor(min) { until = min ? Date.now() + min * 60e3 : 0; try { localStorage.setItem(K, String(until)); } catch (e) { } },
+  };
+})();
 
 // ---------- offline progress: every station kept working ----------
 (function away() {
@@ -388,10 +398,11 @@ function refresh() {
     'fleet:op': E.opReady(S),
     'fleet:weekly': !!S.feat.weekly && !(S.week && S.week.wk === E.weekNo() && S.week.clears),
     'fleet:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
-    'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || S.exps.length < E.expShips(S)),
+    'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || E.canLaunch(S) && E.D.dests.some(d => E.destOpen(S, d) && !S.exps.some(e => e.d === d.id))), // a free ship AND somewhere to send it
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
     'trade:daily': S.daily.goals.some(g => !g.done && E.dailyProgress(S, g) >= g.a),
   };
+  if (Dots.off()) for (const k in can) can[k] = false; // hidden for a while (Log, Stats & save)
   for (const t in SCREENS) {
     const b = document.querySelector(`#tabs [data-t="${t}"]`); b.hidden = !tabOpen(t);
     const any = SCREENS[t].some(sc => can[t + ':' + sc[0]] && subOpen(t, sc));
@@ -493,6 +504,7 @@ $('view').addEventListener('click', e => {
     Notify.toggle().then(r => { toast({ on: 'Notifications on. You will hear about expeditions, crafting, full storage and new daily goals while the game is in the background.', off: 'Notifications off.', denied: 'Notifications are blocked for this app. Allow them in your phone settings (Apps, Chrome or Scrapyard Orbit, Notifications), then try again.', unsupported: 'This browser cannot show notifications.' }[r], 'spr:calendar', 6000); structKey = ''; dirty = true; redrawNow(); });
   }
   else if (d.meter !== undefined) { Meter.toggle(); structKey = ''; }
+  else if (d.dots !== undefined) { Dots.hideFor(+d.dots); structKey = ''; }
   else if (d.full !== undefined) { Full.toggle(); structKey = ''; }
   else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
