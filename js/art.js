@@ -311,18 +311,28 @@ function drawTruss(ctx, cx, cy, half) {
 }
 
 // ---- station modules: draw(ctx, x, y, level, t) at their slot; box = footprint for the empty-slot outline and icons ----
+const SOLAR_STEP = 12; // the gap between solar wing columns
+const SOLAR_ROWS = 3; // at most this many panels above and below the beam; more go in a second column further out
+const solarReach = L => (L ? (Math.ceil((1 + Math.max(1, L)) / SOLAR_ROWS) - 1) * SOLAR_STEP : 0); // how far out the extra columns go
 const MOD_ART = {
   solar: {
     box: [-6, -17, 12, 34],
-    draw(ctx, x, y, L, t) {
-      const n = 1 + Math.max(1, L), len = n * 7 + 2;
-      px(ctx, 'k', x - 1, y - len, 3, len * 2); px(ctx, 'G', x, y - len, 1, len * 2);
-      for (const dir of [-1, 1]) for (let i = 0; i < n; i++) {
-        const py = dir < 0 ? y - 6 - i * 7 - 5 : y + 6 + i * 7;
-        px(ctx, 'k', x - 6, py, 13, 6); px(ctx, 'B', x - 5, py + 1, 11, 4);
-        for (let c = 0; c < 3; c++) px(ctx, 's', x - 5 + c * 4 + 3, py + 1, 1, 4);
-        px(ctx, 'b', x - 5, py + 1, 11, 1);
-        const sh = Math.floor(t * 4 + i * 3 + (dir > 0 ? 7 : 0)) % 24; if (sh < 11) px(ctx, 'c', x - 5 + sh, py + 2, 1, 2);
+    // side: which way is "out" from the station (-1 left, 1 right; 0 for icons). The wing is at most SOLAR_ROWS panels
+    // tall each way; higher levels add a column further out on a boom instead of growing taller (so it clears the ship).
+    draw(ctx, x, y, L, t, side = 0) {
+      const n = 1 + Math.max(1, L), cols = side ? Math.ceil(n / SOLAR_ROWS) : 1;
+      if (cols > 1) { const w = (cols - 1) * SOLAR_STEP + 1, x0 = side < 0 ? x - w + 1 : x; px(ctx, 'k', x0, y - 2, w, 4); px(ctx, 'G', x0, y - 1, w, 1); px(ctx, 'g', x0, y, w, 1); }
+      for (let k = 0; k < cols; k++) {
+        const cx = x + side * k * SOLAR_STEP, rows = side ? Math.min(SOLAR_ROWS, n - k * SOLAR_ROWS) : n, len = rows * 7 + 2;
+        px(ctx, 'k', cx - 1, y - len, 3, len * 2); px(ctx, 'G', cx, y - len, 1, len * 2);
+        for (const dir of [-1, 1]) for (let i = 0; i < rows; i++) {
+          const py = dir < 0 ? y - 6 - i * 7 - 5 : y + 6 + i * 7;
+          px(ctx, 'k', cx - 6, py, 13, 6); px(ctx, 'B', cx - 5, py + 1, 11, 4);
+          for (let c = 0; c < 3; c++) px(ctx, 's', cx - 5 + c * 4 + 3, py + 1, 1, 4);
+          px(ctx, 'b', cx - 5, py + 1, 11, 1);
+          const sh = Math.floor(t * 4 + i * 3 + k * 5 + (dir > 0 ? 7 : 0)) % 24; if (sh < 11) px(ctx, 'c', cx - 5 + sh, py + 2, 1, 2);
+        }
+        if (k) { px(ctx, 'k', cx - 2, y - 3, 5, 6); px(ctx, 'y', cx - 1, y - 2, 3, 4); } // joint
       }
       px(ctx, 'k', x - 3, y - 4, 7, 8); px(ctx, 'y', x - 2, y - 3, 5, 6); px(ctx, 'o', x - 2, y + 1, 5, 2); // gimbal
     },

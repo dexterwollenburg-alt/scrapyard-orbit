@@ -335,7 +335,11 @@ const Scene = (() => {
   }
   // the station's outline (from its module boxes), so it can be kept inside the picture when grown
   let staBox = null;
-  function stationBox() {
+  function stationBox(S) {
+    const b = baseBox(), w = solarReach(E.lv(S, 'solar'));
+    return w ? { ...b, l: Math.min(b.l, -46 - w), r: Math.max(b.r, 46 + w) } : b; // solar wings grow outwards
+  }
+  function baseBox() {
     if (staBox) return staBox;
     let l = -14, r = 14, tp = -18, b = 18;
     for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of SLOT[id]) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
@@ -347,7 +351,7 @@ const Scene = (() => {
   // ---- the station ----
   function drawStation(S) {
     // grown station stays inside the picture and below the ship
-    const bx_ = stationBox(); let sx = HX, sy = HY;
+    const bx_ = stationBox(S); let sx = HX, sy = HY;
     const zt = Z.station;
     if (sx + bx_.r * zt > viewR()) sx = viewR() - bx_.r * zt; if (sx + bx_.l * zt < viewL()) sx = (viewL() - bx_.l * zt + sx) / 2;
     if (sy + bx_.b * zt > viewB() - 2) sy = viewB() - 2 - bx_.b * zt;
@@ -377,7 +381,7 @@ const Scene = (() => {
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, 41);
-    const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t); else if (unlocked(m)) ghost(m.id, x, y); });
+    const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (unlocked(m)) ghost(m.id, x, y); });
     mod(false);
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
     mod(true);
