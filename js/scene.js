@@ -417,24 +417,36 @@ const Scene = (() => {
     E.D.helpers.forEach((h, hi) => {
       const n = E.own(S, h.id); if (!n || ['tether', 'swarm', 'crawl', 'rake'].includes(h.id)) return;
       const k = Math.min(3, n), per = PERIOD[h.id], [sw, sh] = sprSize(h.id);
-      for (let i = 0; i < k; i++) {
-        const p = (t / per + i / k + hi * .137) % 1, back = p >= .5, q = back ? (p - .5) * 2 : p * 2, e = q < .5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2;
-        const ax = HX - 13, ay = HY + 2 + (hi % 3 - 1) * 2, bx = wx + ((hi * 7 + i * 13) % 20 - 10) * half / 12, by = wy + 6 + (hi % 3 - 1) * 3;
+      const ax = HX - 13, ay = HY + 2 + (hi % 3 - 1) * 2, by = wy + 6 + (hi % 3 - 1) * 3;
+      // where drone i is at time tt (centre, facing, station-to-ship blend): a pure function of time, so its past path is known
+      const at = (i, tt) => {
+        const p = (((tt / per + i / k + hi * .137) % 1) + 1) % 1, back = p >= .5, q = back ? (p - .5) * 2 : p * 2, e = q < .5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2;
+        const bx = wx + ((hi * 7 + i * 13) % 20 - 10) * half / 12;
         const x0 = back ? bx : ax, y0 = back ? by : ay, x1 = back ? ax : bx, y1 = back ? ay : by;
         const arc = (hi % 2 ? -1 : 1) * (8 + hi * 2) * Math.sin(Math.PI * q);
-        const x = x0 + (x1 - x0) * e - sw / 2, y = y0 + (y1 - y0) * e + arc - sh / 2;
-        const flip = x1 > x0;
-        const w = back ? 1 - e : e;
-        spr(h.id, x, y, !flip, w);
-        // exhaust trail behind it, in the chosen trail's colours
-        const tx = flip ? x - 1 : x + sw, dir = flip ? -1 : 1, n = trail.puff ? 3 : 4;
-        for (let k = 0; k < n; k++) {
-          if (trail.twinkle && !blink(t, 5, k * 0.3 + i * 0.5)) continue;
-          const c = trail.rainbow ? trail.c[(k + i + Math.floor(t * 8)) % trail.c.length] : trail.c[Math.min(k, trail.c.length - 1)];
-          const yy = y + sh / 2 + (trail.zig ? ((k + Math.floor(t * 12)) % 2 ? 1 : -1) : 0) - (trail.puff ? k * 0.5 : 0);
-          if (trail.puff) mapped(blendM(tx + dir * k * 3, yy, w), () => px(ctx, c, tx + dir * k * 3, yy, k > 0 ? 2 : 1, k > 0 ? 2 : 1));
-          else dot(c, tx + dir * k * 2, yy, w);
+        return { x: x0 + (x1 - x0) * e, y: y0 + (y1 - y0) * e + arc, flip: x1 > x0, w: back ? 1 - e : e };
+      };
+      for (let i = 0; i < k; i++) {
+        const now = at(i, t), x = now.x - sw / 2, y = now.y - sh / 2;
+        // exhaust trail: drawn along where the drone has just been, so it bends and swings round behind it like smoke
+        const n = trail.puff ? 7 : 10, step = trail.puff ? 0.09 : 0.05;
+        let lx = null, ly = null;
+        for (let j = n; j >= 1; j--) {
+          const was = at(i, t - j * step), age = j / n;
+          let tx = was.x + (was.flip ? -sw / 2 : sw / 2) * 0.6, ty = was.y + 1;
+          if (Math.hypot(tx - now.x, ty - now.y) < sw / 2 - 1) continue; // still under the drone
+          if (trail.twinkle && !blink(t, 5, j * 0.3 + i * 0.5)) continue;
+          if (age > 0.6 && (j + Math.floor(t * 20)) % 3 === 0) continue; // the old end thins out
+          const ci = trail.rainbow ? (j + i + Math.floor(t * 8)) % trail.c.length : Math.min(trail.c.length - 1, Math.floor(age * trail.c.length));
+          const c = trail.c[ci];
+          if (trail.zig) ty += (j + Math.floor(t * 12)) % 2 ? 1 : -1;
+          if (trail.puff) { ty -= age * 3; const sz = 1 + Math.round(age * 2); mapped(blendM(tx, ty, was.w), () => px(ctx, c, Math.round(tx - sz / 2), Math.round(ty - sz / 2), sz, sz)); continue; }
+          tx = Math.round(tx); ty = Math.round(ty);
+          // join the dots so a fast leg still reads as one line
+          if (lx !== null && Math.abs(tx - lx) > 1) { const mx = Math.round((tx + lx) / 2), my = Math.round((ty + ly) / 2); dot(c, mx, my, was.w); }
+          dot(c, tx, ty, was.w); lx = tx; ly = ty;
         }
+        spr(h.id, x, y, !now.flip, now.w);
       }
     });
   }
