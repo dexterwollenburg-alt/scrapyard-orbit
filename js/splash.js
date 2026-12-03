@@ -89,7 +89,7 @@
   // ---------- part 2: RaggedyFool / Games, lightning, presents ----------
   // italic (skewed) and tilted steeply; the letters of RaggedyFool fly in one by one and stamp down,
   // Games streaks in from the right, the bolt hits and "presents" crackles on with a shockwave and electric arcs
-  const ANG = -20, SKEW = -14, ease = q => 1 - (1 - Math.max(0, Math.min(1, q))) ** 3;
+  const ANG = -20, SKEW = ANG, /* skew = tilt: each line runs at the angle, every letter stands straight up */ ease = q => 1 - (1 - Math.max(0, Math.min(1, q))) ** 3;
   const back = q => { q = Math.max(0, Math.min(1, q)); const c = 1.9; return 1 + (c + 1) * (q - 1) ** 3 + c * (q - 1) ** 2; };
   const split = el => { el.innerHTML = [...el.textContent].map(c => `<i>${c}</i>`).join(''); return [...el.children]; };
   const L1 = split(w1), L3 = split(w3);
@@ -260,7 +260,7 @@
   const LEN = [3.9, 4.15, 3.45];
   function next() {
     phase++; t0 = performance.now();
-    if (phase === 1) { cv.hidden = true; studio.classList.add('show'); fitStudio(); }
+    if (phase === 1) { cv.hidden = true; fitStudio(); drawStudio(0); studio.classList.add('show'); } // letters placed off-screen before the card shows
     if (phase === 2) { studio.remove(); cv.hidden = false; sparks.length = 0; root.style.background = '#070816'; }
     if (phase >= 3) finish();
   }

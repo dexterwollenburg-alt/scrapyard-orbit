@@ -35,77 +35,109 @@ const Scene = (() => {
   const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   // purple space dust: three slow waves added together; where they pile up high enough there is dust (dithered).
   // Redrawn a few times a second so it drifts and changes shape in small pixel steps.
+  // Every wave below is sin(a(x) + b(y)) = sin a cos b + cos a sin b, so the sines are worked out once per column and once
+  // per row and each pixel only multiplies them: the same picture as before at a fraction of the cost (phones stuttered).
+  const trig = (n, f) => { const S = new Float64Array(n), C = new Float64Array(n); for (let i = 0; i < n; i++) { const v = f(i); S[i] = Math.sin(v); C[i] = Math.cos(v); } return [S, C]; };
+  const pack = c => (255 << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0; // RGBA bytes as one 32-bit word (little-endian)
   function drawDust() {
     const step = Math.floor(t * 6); // 6 updates a second
-    if (!dust.c || dust.c.width !== CW) { dust.c = document.createElement('canvas'); dust.c.width = CW; dust.c.height = H; dust.at = -1; }
+    if (!dust.c || dust.c.width !== CW) { dust.c = document.createElement('canvas'); dust.c.width = CW; dust.c.height = H; dust.at = -1; dust.g = dust.c.getContext('2d'); dust.img = dust.g.createImageData(CW, H); dust.u = new Uint32Array(dust.img.data.buffer); }
     if (step !== dust.at) {
       dust.at = step;
-      const g = dust.c.getContext('2d'), img = g.createImageData(CW, H), d = img.data, T = step / 6, ph = dust.ph;
-      const [c0, c1] = dust.cols, bend = 1 + 0.25 * Math.sin(T * 0.11), drift = T * 1.6;
-      for (let y = 0; y < H; y++) for (let x = (y & 1); x < CW; x += 2) {
-        const X = x - PAD + drift;
-        const n = Math.sin(X * .05 * bend + y * .03 + ph + T * .23) + Math.sin(X * .021 - y * .04 * bend + 2 + ph - T * .17)
-          + Math.sin((X + y) * .013 + ph * .5 + T * .09) + 0.35 * Math.sin(X * .09 - y * .07 + T * .4);
-        if (n < 1.3) continue;
-        const c = n > 2.05 ? c1 : c0, o = (y * CW + x) * 4;
-        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      const u32 = dust.u, T = step / 6, ph = dust.ph; u32.fill(0);
+      const [c0, c1] = dust.cols.map(pack), bend = 1 + 0.25 * Math.sin(T * 0.11), drift = T * 1.6;
+      const X = x => x - PAD + drift;
+      const [a1s, a1c] = trig(CW, x => X(x) * .05 * bend), [a2s, a2c] = trig(CW, x => X(x) * .021), [a3s, a3c] = trig(CW, x => X(x) * .013), [a4s, a4c] = trig(CW, x => X(x) * .09);
+      const [b1s, b1c] = trig(H, y => y * .03 + ph + T * .23), [b2s, b2c] = trig(H, y => -y * .04 * bend + 2 + ph - T * .17), [b3s, b3c] = trig(H, y => y * .013 + ph * .5 + T * .09), [b4s, b4c] = trig(H, y => -y * .07 + T * .4);
+      for (let y = 0; y < H; y++) {
+        const s1 = b1s[y], k1 = b1c[y], s2 = b2s[y], k2 = b2c[y], s3 = b3s[y], k3 = b3c[y], s4 = b4s[y] * .35, k4 = b4c[y] * .35, row = y * CW;
+        for (let x = (y & 1); x < CW; x += 2) {
+          const n = a1s[x] * k1 + a1c[x] * s1 + a2s[x] * k2 + a2c[x] * s2 + a3s[x] * k3 + a3c[x] * s3 + a4s[x] * k4 + a4c[x] * s4;
+          if (n >= 1.3) u32[row + x] = n > 2.05 ? c1 : c0;
+        }
       }
-      g.putImageData(img, 0, 0);
+      dust.g.putImageData(dust.img, 0, 0);
     }
     ctx.drawImage(dust.c, 0, 0);
   }
-  // the sun, the planet and its ring: repainted 8 times a second so the planet turns, the ring's dust flows and the sun pulses
-  let world = null, bgStep = -1;
-  const rgbCache = {}, rgbOf = h => rgbCache[h] || (rgbCache[h] = hexRgb(h));
+  // the sun, the planet and its ring: repainted 8 times a second so the planet turns, the ring's dust flows and the sun pulses.
+  // Everything that does not move (which pixels are sun, planet, night side, rim, ring) is worked out once in makeBg.
+  let world = null, bgStep = -1, fk = 1; // fk: this frame's length in 60ths of a second, so motion is the same at 60 or 120 Hz
+  const rgbCache = {}, rgbOf = h => rgbCache[h] || (rgbCache[h] = hexRgb(h)), pk = {}, P = h => pk[h] || (pk[h] = pack(rgbOf(h)));
   function makeBg(planet, galaxy) {
     const L = PLANET_LOOK[planet % PLANET_LOOK.length], neb = NEBULA[galaxy % NEBULA.length], sun = planet === 9 ? ['#201418', '#402028', '#803040', '#c06050'] : SUN[galaxy % SUN.length];
     bg = document.createElement('canvas'); bg.width = CW; bg.height = H;
     // the space dust is drawn on its own layer (drawDust) so it can drift and change shape
     dust = { cols: neb.map(hexRgb), ph: galaxy * 1.7, at: -1, c: null };
-    world = { L, sun, img: bg.getContext('2d').createImageData(CW, H) }; bgStep = -1;
-  }
-  function paintBg(T) {
-    const { L, sun, img } = world, d = img.data; d.fill(0);
-    const dot = (x, y, c) => { if (x < 0 || x >= CW || y < 0 || y >= H) return; const o = (y * CW + x) * 4, k = rgbOf(c); d[o] = k[0]; d[o + 1] = k[1]; d[o + 2] = k[2]; d[o + 3] = 255; };
-    // sun: slowly breathes bigger and smaller, its glow ring shimmering
-    const sx = CX0 + VW - 14, sy = CY0 + 14, pulse = 1 + 0.07 * Math.sin(T * 0.9) + 0.025 * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2;
+    const img = bg.getContext('2d').createImageData(CW, H), inside = (x, y) => x >= 0 && x < CW && y >= 0 && y < H;
+    // sun: every point of its rings (later points paint over earlier ones, as before)
+    const sx = CX0 + VW - 14, sy = CY0 + 14, sunPts = [];
     for (let rr = 28; rr > 0; rr -= 1) for (let a = 0; a < 360; a += 2) {
-      const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr), q = rr / pulse;
-      if (q > 26) continue;
-      if (q > 18 && (x + y + shim) % 2) continue;
-      dot(x, y, q > 18 ? sun[0] : q > 10 ? sun[1] : q > 5 ? sun[2] : sun[3]);
+      const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr);
+      if (inside(x, y)) sunPts.push(y * CW + x, rr, (x + y) & 1);
     }
-    // planet: the surface slides sideways as it turns (the light and the edge stay put)
-    const px_ = 80 + PAD, py_ = PY, pr = 112, spin = T * 1.2;
-    for (let y = Math.max(0, PY - 132); y < H; y++) for (let x = 0; x < CW; x++) {
+    // planet: rim and night pixels keep one colour; day pixels get their surface worked out each repaint
+    const px_ = 80 + PAD, py_ = PY, pr = 112, rim = [], night = [], day = [], y0 = Math.max(0, PY - 132);
+    for (let y = y0; y < H; y++) for (let x = 0; x < CW; x++) {
       const dx = x - px_, dy = y - py_, dd = Math.sqrt(dx * dx + dy * dy);
       if (dd > pr) continue;
-      const u = x + spin, lit = (dx * .55 - dy * .2) / pr;
-      const band = Math.sin(y * .45 + Math.sin(u * .06) * 1.6);
-      let c = band > .5 ? L.bands[0] : band > -.3 ? L.bands[1] : L.bands[2];
-      if (L.cracks && Math.abs(Math.sin(u * .3 + y * .7) + Math.sin(u * .11 - y * .4)) < .08) c = L.cracks;
-      if (L.lava && Math.abs(Math.sin(u * .25 + y * .5) * Math.cos(u * .09 - y * .3)) < .07) c = (x + y + Math.floor(T * 3)) % 3 ? L.lava[0] : L.lava[1];
-      if (L.clouds && Math.sin((x + spin * 1.8) * .12 + y * .9) + Math.sin((x + spin * 1.8) * .05 - y * .3) > 1.5) c = L.clouds;
-      const stormX = ((20 + spin * 0.9 + 140) % 280) - 140;
-      if (Math.abs(dx - stormX) < 9 && Math.abs(y - (PY - 104)) < 3) c = L.storm;
-      if (lit > .35 || (lit > .2 && (x + y) % 2)) c = L.night;
-      if (dd > pr - 1.2) c = L.limb;
-      dot(x, y, c);
+      const lit = (dx * .55 - dy * .2) / pr;
+      if (dd > pr - 1.2) rim.push(y * CW + x); else if (lit > .35 || (lit > .2 && (x + y) % 2)) night.push(y * CW + x); else day.push(x, y);
+    }
+    const rows = n => trig(H, y => y * n);
+    // ring: the pixels of each ellipse, each once
+    const ringPts = (rx, ry) => {
+      const tilt = -0.09, seen = new Set(), out = [];
+      for (let a = Math.PI; a <= 2 * Math.PI; a += 0.002) {
+        const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+        const x = Math.round(px_ + ex * Math.cos(tilt) - ey * Math.sin(tilt)), y = Math.round(py_ + ex * Math.sin(tilt) + ey * Math.cos(tilt));
+        const k = y * CW + x; if (!inside(x, y) || seen.has(k)) continue; seen.add(k); out.push(k, x);
+      }
+      return out;
+    };
+    world = { L, sun, img, u32: new Uint32Array(img.data.buffer), sunPts, rim, night, day, px_,
+      r45: rows(.45), r7: rows(.7), r4: rows(.4), r5: rows(.5), r3: rows(.3), r9: rows(.9),
+      rings: L.ring ? [ringPts(150, 124), ringPts(151, 125), ringPts(156, 129)] : null };
+    bgStep = -1;
+  }
+  function paintBg(T) {
+    const { L, sun, img, u32, sunPts, rim, night, day, px_, r45, r7, r4, r5, r3, r9, rings } = world; u32.fill(0);
+    // sun: slowly breathes bigger and smaller, its glow ring shimmering
+    const pulse = 1 + 0.07 * Math.sin(T * 0.9) + 0.025 * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2, sc = sun.map(P);
+    for (let i = 0; i < sunPts.length; i += 3) {
+      const q = sunPts[i + 1] / pulse;
+      if (q > 26 || (q > 18 && (sunPts[i + 2] + shim) % 2)) continue;
+      u32[sunPts[i]] = q > 18 ? sc[0] : q > 10 ? sc[1] : q > 5 ? sc[2] : sc[3];
+    }
+    // planet: the surface slides sideways as it turns (the light and the edge stay put)
+    const spin = T * 1.2, nightC = P(L.night), limbC = P(L.limb), B = L.bands.map(P);
+    for (const o of night) u32[o] = nightC;
+    for (const o of rim) u32[o] = limbC;
+    const [bks, bkc] = trig(CW, x => Math.sin((x + spin) * .06) * 1.6);
+    const cr = L.cracks && [trig(CW, x => (x + spin) * .3), trig(CW, x => (x + spin) * .11)], crC = L.cracks && P(L.cracks);
+    const lv = L.lava && [trig(CW, x => (x + spin) * .25), trig(CW, x => (x + spin) * .09)], lvC = L.lava && L.lava.map(P), lt = Math.floor(T * 3);
+    const cl = L.clouds && [trig(CW, x => (x + spin * 1.8) * .12), trig(CW, x => (x + spin * 1.8) * .05)], clC = L.clouds && P(L.clouds);
+    const stormX = ((20 + spin * 0.9 + 140) % 280) - 140, stormC = P(L.storm);
+    for (let i = 0; i < day.length; i += 2) {
+      const x = day[i], y = day[i + 1];
+      const band = r45[0][y] * bkc[x] + r45[1][y] * bks[x];
+      let c = band > .5 ? B[0] : band > -.3 ? B[1] : B[2];
+      if (cr && Math.abs(cr[0][0][x] * r7[1][y] + cr[0][1][x] * r7[0][y] + cr[1][0][x] * r4[1][y] - cr[1][1][x] * r4[0][y]) < .08) c = crC;
+      if (lv && Math.abs((lv[0][0][x] * r5[1][y] + lv[0][1][x] * r5[0][y]) * (lv[1][1][x] * r3[1][y] + lv[1][0][x] * r3[0][y])) < .07) c = (x + y + lt) % 3 ? lvC[0] : lvC[1];
+      if (cl && cl[0][0][x] * r9[1][y] + cl[0][1][x] * r9[0][y] + cl[1][0][x] * r3[1][y] - cl[1][1][x] * r3[0][y] > 1.5) c = clC;
+      if (Math.abs(x - px_ - stormX) < 9 && Math.abs(y - (PY - 104)) < 3) c = stormC;
+      u32[y * CW + x] = c;
     }
     // ring: its dashes flow round, with a few bright rocks riding along
-    if (L.ring) {
-      const flow = Math.floor(T * 4);
-      const ring = (rx, ry, col, dash, rocks) => {
-        const tilt = -0.09, seen = new Set();
-        for (let a = Math.PI; a <= 2 * Math.PI; a += 0.002) {
-          const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
-          const x = Math.round(px_ + ex * Math.cos(tilt) - ey * Math.sin(tilt)), y = Math.round(py_ + ex * Math.sin(tilt) + ey * Math.cos(tilt));
-          const k = x + ',' + y; if (seen.has(k) || x < 0 || x >= CW || y >= H) continue; seen.add(k);
-          if (dash && ((x + flow) % 4 === 0)) continue;
-          dot(x, y, rocks && (x + flow * 2) % 23 === 0 ? '#e8e8e8' : col);
+    if (rings) {
+      const flow = Math.floor(T * 4), rock = P('#e8e8e8'), RC = L.ring.map(P);
+      rings.forEach((pts, r) => {
+        for (let i = 0; i < pts.length; i += 2) {
+          const x = pts[i + 1];
+          if (r && (x + flow) % 4 === 0) continue;
+          u32[pts[i]] = r === 0 && (x + flow * 2) % 23 === 0 ? rock : RC[r];
         }
-      };
-      ring(150, 124, L.ring[0], false, true); ring(151, 125, L.ring[1], true); ring(156, 129, L.ring[2], true);
+      });
     }
     bg.getContext('2d').putImageData(img, 0, 0);
   }
@@ -233,9 +265,9 @@ const Scene = (() => {
   function drawCutterArt() {
     const rx = art.total / 2 + 9, ry = art.hmax / 2 + 9, a = t * 1.3;
     const x = art.ox + Math.cos(a) * rx, y = art.oy + Math.sin(a) * ry;
-    cutter.x += (x - cutter.x) * .2; cutter.y += (y - cutter.y) * .2;
+    { const e = 1 - Math.pow(.8, fk); cutter.x += (x - cutter.x) * e; cutter.y += (y - cutter.y) * e; }
     if (cutter.beam > 0) {
-      cutter.beam -= 1 / 60;
+      cutter.beam -= fk / 60;
       const n = 14; for (let i = 0; i <= n; i++) { const q = i / n; px(ctx, i % 2 ? 'W' : 'r', cutter.x + 2 + (cutter.tx - cutter.x - 2) * q, cutter.y + 2 + (cutter.ty - cutter.y - 2) * q); }
       px(ctx, 'W', cutter.tx - 1, cutter.ty - 1, 3, 3);
     }
@@ -347,7 +379,7 @@ const Scene = (() => {
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map(r => r.map(v => (v + 0.5) / 16));
   function drawPod() {
     if (!pod) return;
-    pod.x += pod.vx / 60;
+    pod.x += pod.vx * fk / 60;
     if (pod.x > W + PAD + 10) { pod = null; return; }
     const y = pod.y + Math.sin(t * 2) * 2;
     const pcx = pod.x + 7, pcy = pod.y + 5; podM = { ax: pcx, ay: pcy, bx: pcx, by: Math.max(pcy, CY0 + 4 + 8 * Z.pod), z: Z.pod };
@@ -401,17 +433,17 @@ const Scene = (() => {
 
   function drawFx() {
     // bits fly in normal-size space and are drawn through the map they were made with (mostly the ship's)
-    for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; if (--p.life <= 0) { parts.splice(i, 1); continue; } const m = p.m || shipM, [x, y] = mapPt(m, p.x, p.y), z = Math.max(1, Math.round(m.z)); px(ctx, p.c, x, y, z, z); }
+    for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx * fk; p.y += p.vy * fk; p.vy += (p.g || 0) * fk; if ((p.life -= fk) <= 0) { parts.splice(i, 1); continue; } const m = p.m || shipM, [x, y] = mapPt(m, p.x, p.y), z = Math.max(1, Math.round(m.z)); px(ctx, p.c, x, y, z, z); }
     // floating numbers stay normal size (they are easy to read) and are kept inside the picture
-    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35; if (--f.life <= 0) { floats.splice(i, 1); continue; } const [fx, fy] = f.m === false ? [f.x, f.y] : mapPt(f.m || shipM, f.x, f.y), L0 = Math.max(viewL(), 1 - PAD), R0 = viewR(); drawText(ctx, f.text, Math.round(Math.max(L0, Math.min(R0 - textWidth(f.text), fx - textWidth(f.text) / 2))), Math.round(Math.max(CY0 + 1, fy)), f.col); }
+    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.y -= .35 * fk; if ((f.life -= fk) <= 0) { floats.splice(i, 1); continue; } const [fx, fy] = f.m === false ? [f.x, f.y] : mapPt(f.m || shipM, f.x, f.y), L0 = Math.max(viewL(), 1 - PAD), R0 = viewR(); drawText(ctx, f.text, Math.round(Math.max(L0, Math.min(R0 - textWidth(f.text), fx - textWidth(f.text) / 2))), Math.round(Math.max(CY0 + 1, fy)), f.col); }
   }
 
   function frame(S, dt) {
-    t += dt; if (shake > 0) shake -= dt; if (enter < 1) enter = Math.min(1, enter + dt * 1.1);
+    fk = Math.min(4, dt * 60); t += dt; if (shake > 0) shake -= dt; if (enter < 1) enter = Math.min(1, enter + dt * 1.1);
     const want = S.at + ':' + S.galaxy; if (want !== look) { look = want; makeBg(S.at, S.galaxy); art = null; }
     ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
     const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
-    stars.forEach(s => { s.x -= .02 * s.z; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
+    stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
     ctx.save(); ctx.translate(PAD, 0);
     drawShip(S); drawStation(S); drawDrones(S); drawCutter(S); drawPod(); drawFx();
     ctx.restore();

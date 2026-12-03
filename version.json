@@ -1,5 +1,5 @@
 {
-  "build": 7,
-  "date": "2026-12-03 08:42",
-  "note": "More detailed pod: shaded hull, porthole, hazard stripe, rust, antenna beacon, thruster flame"
+  "build": 8,
+  "date": "2026-12-03 08:51",
+  "note": "Snappier: menus redraw on tap, background paints 6x faster, smooth motion at 120 Hz; studio card starts black, letters upright"
 }

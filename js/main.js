@@ -266,6 +266,10 @@ $('sub').addEventListener('click', e => {
   sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
   if (tab === 'station' && b.dataset.s === 'inside' && !Scene.inside()) Scene.enter();
 });
+// redraw the menus on the same frame as the tap, instead of waiting for the next list update
+const redrawNow = () => { structure(); refresh(); slow = 0; };
+document.addEventListener('click', redrawNow);
+document.addEventListener('change', redrawNow);
 $('view').addEventListener('input', e => { const k = e.target.dataset.snd; if (k) { Sfx.set(k, +e.target.value / 100); if (k === 'vol') Sfx.play('buy'); } });
 $('view').addEventListener('change', e => {
   const a = e.target.dataset.assign; if (!a) return;
@@ -412,3 +416,6 @@ function fitScene() {
   Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.sizes);
 }
 window.addEventListener('resize', fitScene); fitScene();
+// draw the icons of the big lists in quiet moments after start, so opening Codex or Guide the first time doesn't stall
+{ const warm = [drawCodex, drawGuide, drawAch], idle = window.requestIdleCallback || (f => setTimeout(f, 200));
+  const step = () => { const f = warm.shift(); if (!f) return; try { f(); } catch (e) { } idle(step); }; setTimeout(() => idle(step), 6000); }
