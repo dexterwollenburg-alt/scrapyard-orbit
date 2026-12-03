@@ -171,6 +171,14 @@ function drawGuide() {
     'Finding ship types and unique wrecks earns achievements. The Codex is kept when you warp.',
     '<b>Codex sets:</b> log every type in a group for a permanent bonus. Each group in the Codex shows its count and reward:',
   ]) + E.CODEX_SETS.map(c => it(c.id === 'uniques' ? 'spr:star' : c.id === 'bosses' ? 'spr:skull' : 'ship:' + c.id, c.n + ` (${E.setHave(S, c)}/${c.ids.length})`, esc(c.d) + (E.setDone(S, c) ? ' · <b>done</b>' : ''))).join('')) +
+  sec('colonies', 'col:dome', 'Colonies', null, `<p>The <b>Colony</b> tab opens after your first 25 ships. Fly down to a planet you have reached and found a little town on it. Towns are <b>kept when you warp</b>.</p>` + li([
+    `Each town has ${D.colony.plots} plots along its street. Tap the blinking + to build, tap a building to upgrade it (up to level ${D.colony.maxLevel}). Prices are a few minutes of your credit income.`,
+    'Buildings need colonists to work them. Short of colonists, every building in the town works at (colonists ÷ jobs). Habitat Domes add homes; new colonists move in while there are free homes, faster with Hydro Farms.',
+    'Survivors from <b>habitat</b> sections you cut sometimes settle in your towns.',
+    'A <b>Sun Field</b> powers the buildings on either side (+50%). A <b>Cantina</b> makes the whole town work 10% better per level.',
+    `On ${D.planets[D.hazard.from].n} and deeper, storms sometimes knock a building out. Land there and tap it to fix it. Deflector Plating research makes storms rarer.`,
+    'Each planet digs up its own good with Extractors:',
+  ]) + D.colonyTowns.slice(0, D.planets.length).map((t, p) => it('planet:' + p, `${t.town} · ${D.planets[p].n}`, `${esc(t.good)}: ${t.key === 'section' ? 'ship sections pay' : t.key === 'exp' ? 'expedition loot' : t.key === 'pods' ? 'pods come' : t.key === 'relic' ? 'relic finds' : t.key === 'tap' ? 'taps' : t.key} +${pc(t.per)} per level, everywhere.`)).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
     `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
@@ -178,7 +186,7 @@ function drawGuide() {
 
   sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Fleet, Map). It is a fresh start that makes you stronger.</p>` + li([
     'You lose every station, room, drone, upgrade, research level, credit, alloy and rare part.',
-    'You keep achievements, perks, star charts, crew, gear, relics and your daily streak.',
+    'You keep achievements, perks, star charts, crew, gear, relics, your colonies and your daily streak.',
     `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,
     `Each star chart gives all drones +${pc(D.jump.chartBonus)}. You can spend them on perks below, but spent charts stop giving the bonus, so choose what is worth it.`,
     'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',
@@ -195,7 +203,7 @@ function drawGuide() {
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, the Lab and the cutter drone', ['lab', 'cutter']],
-    ['space', 'spr:rocket', 'Out in space', 'Planets, events, debris, boss wrecks and expeditions', ['planets', 'events', 'hazards', 'boss', 'exps']],
+    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, boss wrecks and expeditions', ['planets', 'colonies', 'events', 'hazards', 'boss', 'exps']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, daily goals and the market', ['contracts', 'daily', 'market']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];

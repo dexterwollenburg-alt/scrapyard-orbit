@@ -422,13 +422,41 @@
     lab:         { n: 'Lab', d: 'Spend rare parts on research.' },
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
     museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
+    colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Colony tab. They stay when you warp.' },
     boss:        { n: 'Boss wrecks', d: 'Huge wrecks drift past now and then. Cut them up before they leave.' },
   };
+
+  // ---- colonies: little towns on the planets. They stay when you warp. ----
+  // Each planet's town digs up its own good (Extractor), which feeds one bonus everywhere. storm = its hazard (deeper planets only).
+  const colonyTowns = [
+    { town: 'Rivet Hollow', good: 'Scrap iron',    key: 'drones',  per: 0.03 },
+    { town: 'Icebridge',    good: 'Deep ice',      key: 'alloy',   per: 0.05 },
+    { town: 'Mossgate',     good: 'Glow spores',   key: 'pods',    per: 0.05 },
+    { town: 'Emberfall',    good: 'Magma glass',   key: 'section', per: 0.05, storm: 'Lava rain' },
+    { town: 'Duskhaven',    good: 'Void crystal',  key: 'parts',   per: 0.05, storm: 'A void storm' },
+    { town: 'Brine Harbor', good: 'Sea salt',      key: 'credits', per: 0.04, storm: 'A sea squall' },
+    { town: 'Prism Rest',   good: 'Shrine shards', key: 'relic',   per: 0.05, storm: 'A crystal quake' },
+    { town: 'Windward',     good: 'Storm cells',   key: 'exp',     per: 0.05, storm: 'A lightning storm' },
+    { town: 'Ossuary Rise', good: 'Bone ash',      key: 'tap',     per: 0.05, storm: 'A bone dust storm' },
+    { town: 'Final Ember',  good: 'Last embers',   key: 'drones',  per: 0.05, storm: 'A solar flicker' },
+  ];
+  // jobs: colonists needed per level. Short of colonists, every building in the town works at (colonists / jobs).
+  const colBuildings = [
+    { id: 'dome',    n: 'Habitat Dome', d: 'Bubble homes with a little garden on top.',       fx: '+4 homes per level.', homes: 4, jobs: 0 },
+    { id: 'farm',    n: 'Hydro Farm',   d: 'Glowing grow racks and a water tower.',           fx: 'New colonists arrive 40% faster per level.', jobs: 1, grow: 0.4 },
+    { id: 'mine',    n: 'Extractor',    d: 'A drill rig over a deep shaft.',                   fx: "Digs up this planet's good.", jobs: 2 },
+    { id: 'post',    n: 'Trading Post', d: 'Stalls, crates and a lot of haggling.',            fx: 'Credits +2% everywhere per level.', jobs: 2, key: 'credits', per: 0.02 },
+    { id: 'cantina', n: 'Cantina',      d: 'Neon sign, sticky floor, best soup on the planet.', fx: 'Everything in this town works 10% better per level.', jobs: 1, boost: 0.1 },
+    { id: 'sun',     n: 'Sun Field',    d: 'Mirror panels that turn to follow the sun.',       fx: 'Powers the buildings on either side (+50%).', jobs: 1 },
+  ];
+  const colony = { plots: 8, maxLevel: 4, startPop: 2, padHomes: 2, growSec: 150, settleChance: 0.5,
+    foundSec: 240, foundMin: 250, foundGrow: 1.8, buildSec: 60, buildMin: 100, buildGrow: 1.16, power: 1.5,
+    hazardEvery: [300, 600], hazardChance: 0.6 };
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

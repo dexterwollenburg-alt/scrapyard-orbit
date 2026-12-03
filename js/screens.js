@@ -101,7 +101,7 @@ function liveMods() { document.querySelectorAll('#view [data-m]').forEach(el => 
 
 function roomLevelDots(l) { return `<span class="lvl">${Array.from({ length: E.D.interior.roomMax }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`; }
 function drawInside() {
-  if (!Scene.inside()) return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
+  if (Scene.view() !== 'station') return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
     <p class="note">Tap the middle of your station in the scene, or this button, to go inside. Build rooms in any slot you like: you choose the layout.</p>` + roomSummary();
   const pl = E.P(S), sel = Scene.selected();
   let html = `<div class="btns"><button data-leave="1">◀ Back outside</button></div>`;
@@ -370,10 +370,62 @@ function drawStats() {
     <textarea id="saveTxt" placeholder="Save code appears here, or paste one to load" hidden></textarea>`;
 }
 
+// ---- colonies: a town on each planet ----
+const BONUS_N = { drones: 'drones', alloy: 'alloy', pods: 'pods come', section: 'ship sections pay', parts: 'rare parts', credits: 'credits', relic: 'relic finds', exp: 'expedition loot', tap: 'taps' };
+const bonusTxt = b => Object.entries(b).filter(([, v]) => v > 0).map(([k, v]) => `${BONUS_N[k] || k} <b>+${pct(v)}</b>`).join(', ') || 'nothing yet';
+const colFx = (id, p) => { const T = E.town(p); return id === 'mine' ? `Digs up ${T.good.toLowerCase()}: ${BONUS_N[T.key]} +${pct(T.per)} per level, everywhere.` : E.CB[id].fx; };
+const colJobs = id => (E.CB[id].jobs ? ` Needs ${E.CB[id].jobs} colonist${E.CB[id].jobs > 1 ? 's' : ''} per level.` : '');
+function drawColony() {
+  const p = Colony.view(S), c = E.colony(S, p), T = E.town(p), here = Scene.view() === 'colony', sel = here ? Scene.selected() : null, C = E.D.colony;
+  let html = `<div class="bulk colp">${E.colonySites(S).map(q => `<button data-colp="${q}" class="${q === p ? 'on' : ''} ${E.colony(S, q) ? 'has' : ''}" aria-label="${esc(planetName(q))}">${iconImg('planet:' + q)}</button>`).join('')}</div>`;
+  html += here ? `<div class="btns"><button data-leave="1">◀ Back to orbit</button></div>` : `<button class="big" data-col-go="1">${iconImg('col:dome')} ${c ? 'Land at ' + esc(T.town) : 'Fly down to ' + esc(planetName(p))}</button>`;
+  if (!c) {
+    const storm = T.storm && p >= E.D.hazard.from ? ` <b class="warn">Storms:</b> ${esc(T.storm.toLowerCase())} sometimes knocks a building out until you tap it.` : '';
+    html += `<h3>${esc(planetName(p))} · no town yet</h3><p class="note">Found <b>${esc(T.town)}</b> here. Its Extractors dig up <b>${esc(T.good.toLowerCase())}</b>: ${BONUS_N[T.key]} +${pct(T.per)} per level, everywhere. Towns stay when you warp.${storm}</p>`;
+    html += E.canFound(S, p) ? rowHtml('data-found="1"', 'col:pad', 'Found ' + T.town, 'A landing pad and two colonists to start.', '', '<small class="cost mcost" data-cost="found"></small>') : '';
+    return html;
+  }
+  if (typeof sel === 'number') {
+    const b = c.b[sel];
+    if (!b) {
+      html += `<h3>Build on plot ${sel + 1}</h3><p class="note">Buildings need colonists to work them: build Habitat Domes for homes. A Sun Field powers the buildings either side.</p>` +
+        E.D.colBuildings.map(cb => rowHtml(`data-cb="${cb.id}"`, 'col:' + cb.id, cb.n, esc(cb.d) + ' ' + esc(colFx(cb.id, p)) + esc(colJobs(cb.id)), '', '<small class="cost mcost" data-cost="cb"></small>')).join('');
+    } else if (b.t === 'pad') {
+      html += `<h3>Landing Pad</h3>` + card('col:pad', 'Landing Pad', 'Shuttles bring new colonists here. Homes for 2.');
+    } else {
+      const cb = E.CB[b.t], o = E.colOutput(c, sel), broke = c.dmg === sel;
+      const state = broke ? '<b class="warn">Knocked out by the storm.</b> Tap it in the picture, or Repair.' : (cb.jobs || cb.id === 'sun' ? `Output <b>${pct(o / b.l)}</b>${E.colPowered(c, sel) ? ' (powered)' : ''}.` : '');
+      html += `<h3>${esc(cb.n)} · plot ${sel + 1}</h3>` + card('col:' + b.t, cb.n + ' · level ' + b.l, esc(colFx(b.t, p)) + esc(colJobs(b.t)) + ' ' + state, '', `<span class="lvl">${Array.from({ length: C.maxLevel }, (_, i) => `<i class="${i < b.l ? 'on' : ''}"></i>`).join('')}</span>`) +
+        (broke ? `<div class="btns"><button data-cfix="1" class="ok">Repair</button></div>` : '') +
+        (b.l < C.maxLevel ? rowHtml('data-cup="1"', 'spr:wrench', 'Upgrade to level ' + (b.l + 1), 'More of the same.', '', '<small class="cost mcost" data-cost="cup"></small>') : '<p class="note">This building is at its highest level.</p>') +
+        `<div class="btns"><button data-cclr="1" class="warn">Knock it down</button></div>`;
+    }
+    return html;
+  }
+  const j = E.jobs(c), full = c.pop >= E.homes(c);
+  html += `<h3>${esc(T.town)} · ${esc(planetName(p))}</h3>` +
+    card('col:dome', `${c.pop} colonists · ${E.homes(c)} homes`, `${j} jobs · buildings working at <b>${pct(E.staffed(c))}</b>. <span id="colNext">${full ? 'Every home is taken: build domes for more.' : ''}</span>`) +
+    card('col:mine', 'This town gives', bonusTxt(E.townBonus(p, c)) + '.') +
+    (E.colonyList(S).length > 1 ? card('planet:' + p, 'All your towns give', bonusTxt(E.colonyBonus(S)) + '.') : '') +
+    `<p class="note">${here ? 'Tap an empty plot (the blinking +) to build, or a building to upgrade it.' : 'Land to build.'} New colonists move in while there are free homes; survivors from <b>habitat</b> sections settle in your towns too.</p>`;
+  return html;
+}
+function liveColony() {
+  const p = Colony.view(S), c = E.colony(S, p), sel = Scene.selected();
+  document.querySelectorAll('#view [data-cost]').forEach(el => {
+    const k = el.dataset.cost, btn = el.closest('button');
+    const cost = k === 'found' ? E.foundCost(S) : k === 'cb' ? E.buildCost(S, p, 0) : c && c.b[sel] ? E.buildCost(S, p, c.b[sel].l) : null;
+    if (!cost) return; el.innerHTML = costHtml(cost); ok(btn, E.canPay(S, cost));
+  });
+  const n = document.getElementById('colNext');
+  if (n && c && c.pop < E.homes(c)) n.textContent = `Next colonist in ${Math.max(1, Math.ceil((c.next - Date.now()) / 1000))}s.`;
+}
+
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
 const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps]],
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
+  colony: [['town', 'Town', drawColony, liveColony, s => s.feat.colony]],
   lab: [['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market]],

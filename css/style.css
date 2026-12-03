@@ -47,6 +47,7 @@ img.ico { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
 .row img.ico { width: 36px; height: 36px; }
 .row b { display: block; }
 .row small { display: block; color: var(--mute); font-size: 12px; font-weight: 500; }
+.row small b { display: inline; color: var(--text); }
 .row .rt { color: var(--cyan); }
 .row .r { text-align: right; }
 .row .own { font-size: 20px; color: var(--yellow); display: block; }
@@ -214,3 +215,7 @@ label.snd input { flex: 1; }
 .cxc { margin: 8px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #8a93a8; }
 .cxc span { text-transform: none; letter-spacing: 0; margin-left: 6px; color: #6b7387; }
 .cxc.done, .cxc.done span { color: var(--yellow); }
+/* colony planet picker */
+.colp button { padding: 3px 0; }
+.colp button img { width: 22px; height: 22px; }
+.colp button:not(.has) img { opacity: .45; }

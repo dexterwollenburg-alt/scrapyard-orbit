@@ -511,7 +511,7 @@ const Scene = (() => {
     if (S.buffs.some(b => b.ev === 'flare')) { ctx.globalAlpha = 0.1 + 0.06 * Math.sin(t * 3); ctx.fillStyle = '#ff9a40'; ctx.fillRect(0, 0, CW, H); ctx.globalAlpha = 1; } // solar flare: the sky glows orange
   }
   // inside view and the zoom + fade between the two
-  let mode = 'out', mt = 0, sel = null, buf, bctx, lastS;
+  let mode = 'out', mt = 0, sel = null, buf, bctx, lastS, inKind = 'station'; // inKind: inside the station, or down at a colony
   const ZOOM_IN = 0.55, BLACK = 0.25, FADE = 0.45;
   // inside view (whole world height) or outside view (the zoomed window)? Switches during the black part of the fade.
   const showIn = () => mode === 'in' || (mode === 'zoomIn' && mt >= ZOOM_IN) || (mode === 'zoomOut' && mt < FADE + BLACK);
@@ -547,6 +547,7 @@ const Scene = (() => {
     }
   }
   function inner(S) {
+    if (inKind === 'colony') { ctx.save(); ctx.translate(PAD, 0); Colony.draw(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
     if (PAD) { ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); stars.forEach(s => px(ctx, s.z === 3 ? 'w' : 'g', s.x, s.y)); }
     ctx.save(); ctx.translate(PAD, 0); Interior.draw(ctx, S, t, sel); ctx.restore();
   }
@@ -556,7 +557,8 @@ const Scene = (() => {
     const keep = ctx; ctx = bctx; frame(S, dt); ctx = keep;
     const e = q * q * (3 - 2 * q), z = 1 + e * 7;
     ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, H);
-    const cx = HX + PAD; ctx.drawImage(buf, cx - cx / z, HY - HY / z, CW / z, H / z, 0, 0, CW, H);
+    const cx = (inKind === 'colony' ? 80 : HX) + PAD, cy = inKind === 'colony' ? H - 6 : HY; // the station hub, or down to the planet
+    ctx.drawImage(buf, cx - cx / z, cy - cy / z, CW / z, H / z, 0, 0, CW, H);
     black(fadeIn ? e * 1.2 : Math.max(0, (q - .55) / .45));
   }
 
@@ -644,7 +646,7 @@ const Scene = (() => {
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
-        if (mode !== 'out') { if (mode === 'in' && lastS) { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } return; }
+        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
         const ti = thingAt(x, y);
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
@@ -683,7 +685,13 @@ const Scene = (() => {
       wcv.width = CW; wcv.height = H; ctx = wcv.getContext('2d');
       look = null; buf = null; makeStars(); viewIn = null; art = null;
     },
-    enter() { if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; } },
+    enter(kind = 'station') {
+      if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; inKind = kind; }
+      else if (inKind !== kind) { inKind = kind; sel = null; mode = 'zoomIn'; mt = ZOOM_IN; } // from one inside view to the other: a quick fade
+    },
+    // what the picture shows: 'out' (space), 'station' (inside it) or 'colony' (a town on the ground)
+    view: () => (mode === 'out' || mode === 'zoomOut' ? 'out' : inKind),
+    look: p => PLANET_LOOK[p % PLANET_LOOK.length],
     leave() { if (mode === 'in') { mode = 'zoomOut'; mt = 0; } },
     inside: () => mode === 'in' || mode === 'zoomIn',
     select(v) { sel = v; },

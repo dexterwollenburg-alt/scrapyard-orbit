@@ -1,0 +1,117 @@
+// Scrapyard Orbit - colonies: a little town on each planet. Pure rules over the state (plus the clock and a random source),
+// shared by the game and tools/sim.js. Colonies are kept when you warp.
+(function (root) {
+  const E = typeof module !== 'undefined' ? require('./systems.js') : root.E;
+  const D = E.D, C = D.colony;
+  const CB = Object.fromEntries(D.colBuildings.map(b => [b.id, b]));
+  const nice = v => { if (v < 100) return Math.ceil(v); const m = 10 ** (Math.floor(Math.log10(v)) - 1); return Math.ceil(v / m) * m; };
+  const between = ([a, b], rnd) => (a + rnd() * (b - a)) * 1000;
+
+  E.OPEN.colony = s => !!s.feat.interior && s.shipsEver >= 25;
+
+  const cols = s => (s.colonies = s.colonies || {});
+  const colony = (s, p) => cols(s)[p] || null;
+  const colonyList = s => Object.keys(cols(s)).map(Number).sort((a, b) => a - b);
+  const town = p => D.colonyTowns[p % D.colonyTowns.length];
+  // planets you can see in the Colony tab: every one reached in this galaxy, plus any town kept from an earlier galaxy
+  const colonySites = s => { const n = Math.max(s.reached, ...colonyList(s).map(p => p + 1)); return Array.from({ length: n }, (_, p) => p); };
+  const canFound = (s, p) => !!s.feat.colony && !colony(s, p) && p < s.reached;
+
+  const levels = c => c.b.reduce((t, b) => t + (b && b.t !== 'pad' ? b.l : 0), 0);
+  const homes = c => C.padHomes + c.b.reduce((t, b) => t + (b && CB[b.t] && CB[b.t].homes ? CB[b.t].homes * b.l : 0), 0);
+  const jobs = c => c.b.reduce((t, b) => t + (b && CB[b.t] ? CB[b.t].jobs * b.l : 0), 0);
+  const staffed = c => { const j = jobs(c); return j ? Math.min(1, c.pop / j) : 1; };
+  const working = (c, i) => !!c.b[i] && c.dmg !== i;
+  const powered = (c, i) => c.b[i] && c.b[i].t !== 'sun' && [i - 1, i + 1].some(k => c.b[k] && c.b[k].t === 'sun' && working(c, k));
+  const boost = c => 1 + c.b.reduce((t, b, i) => t + (b && b.t === 'cantina' && working(c, i) ? CB.cantina.boost * b.l : 0), 0);
+  // how hard one building works: its level, x1.5 if powered, x staffing, x the cantina boost (0 while broken)
+  const output = (c, i) => (working(c, i) ? c.b[i].l * (powered(c, i) ? C.power : 1) * staffed(c) * boost(c) : 0);
+  const growGap = c => C.growSec * 1000 / (1 + c.b.reduce((t, b, i) => t + (b && b.t === 'farm' ? CB.farm.grow * output(c, i) : 0), 0));
+
+  // what one town gives, as bonus fractions (0.05 = +5%)
+  function townBonus(p, c) {
+    const out = {}, T = town(p), add = (k, v) => { if (v) out[k] = (out[k] || 0) + v; };
+    c.b.forEach((b, i) => {
+      if (!b) return;
+      if (b.t === 'mine') add(T.key, T.per * output(c, i));
+      if (b.t === 'post') add(CB.post.key, CB.post.per * output(c, i));
+    });
+    return out;
+  }
+  function colonyBonus(s) {
+    const out = {};
+    colonyList(s).forEach(p => { const b = townBonus(p, colony(s, p)); for (const k in b) out[k] = (out[k] || 0) + b[k]; });
+    return out;
+  }
+
+  // ---- prices: a few minutes of your credit income, so a town costs about the same time early or late, in any galaxy ----
+  const minutes = (s, sec, min) => Math.max(min, E.incomes(s).credits * sec);
+  const foundCost = s => ({ credits: nice(minutes(s, C.foundSec, C.foundMin) * C.foundGrow ** colonyList(s).length) });
+  const buildCost = (s, p, level = 0) => ({ credits: nice(minutes(s, C.buildSec, C.buildMin) * C.buildGrow ** levels(colony(s, p)) * (1 + level)) });
+
+  function found(s, p, now = Date.now()) {
+    if (!canFound(s, p)) return false;
+    const c = foundCost(s); if (!E.canPay(s, c)) return false;
+    E.pay(s, c);
+    const b = new Array(C.plots).fill(null); b[0] = { t: 'pad', l: 1 };
+    cols(s)[p] = { b, pop: C.startPop, next: 0, dmg: -1, made: now };
+    cols(s)[p].next = now + growGap(cols(s)[p]);
+    E.count(s, 'colonies'); E.touch(s); return true;
+  }
+  function colBuild(s, p, i, id) {
+    const c = colony(s, p); if (!c || c.b[i] || !CB[id] || i < 0 || i >= C.plots) return false;
+    const k = buildCost(s, p, 0); if (!E.canPay(s, k)) return false;
+    E.pay(s, k); c.b[i] = { t: id, l: 1 }; E.touch(s); return true;
+  }
+  function colUpgrade(s, p, i) {
+    const c = colony(s, p), b = c && c.b[i]; if (!b || b.t === 'pad' || b.l >= C.maxLevel) return false;
+    const k = buildCost(s, p, b.l); if (!E.canPay(s, k)) return false;
+    E.pay(s, k); b.l++; E.touch(s); return true;
+  }
+  function colClear(s, p, i) {
+    const c = colony(s, p); if (!c || !c.b[i] || c.b[i].t === 'pad') return false;
+    c.b[i] = null; if (c.dmg === i) c.dmg = -1; c.pop = Math.min(c.pop, homes(c)); E.touch(s); return true;
+  }
+  function colRepair(s, p) { const c = colony(s, p); if (!c || c.dmg < 0) return false; c.dmg = -1; E.touch(s); return true; }
+
+  // colonists move in one at a time while there are free homes (works offline too: it just catches up)
+  function colonyTick(s, now = Date.now()) {
+    let moved = 0;
+    colonyList(s).forEach(p => {
+      const c = colony(s, p), cap = homes(c);
+      if (c.pop >= cap) { c.next = now + growGap(c); return; }
+      if (!c.next) c.next = now + growGap(c);
+      let n = 0; while (now >= c.next && c.pop < cap && n < 500) { c.pop++; n++; c.next += growGap(c); }
+      if (c.pop >= cap) c.next = now + growGap(c);
+      moved += n;
+    });
+    if (moved) E.touch(s);
+    return moved;
+  }
+  // survivors (from a habitat section) settle in the town on this planet, or any town with free homes
+  function settle(s, n, p = s.at) {
+    const order = [p, ...colonyList(s).filter(q => q !== p)];
+    for (const q of order) {
+      const c = colony(s, q); if (!c) continue;
+      const room = homes(c) - c.pop; if (room <= 0) continue;
+      const k = Math.min(n, room); c.pop += k; E.count(s, 'settlers', k); E.touch(s); return { p: q, n: k };
+    }
+    return null;
+  }
+  // storms on the deeper planets knock one building out until you tap it to fix it
+  function colonyHazard(s, now = Date.now(), rnd = Math.random) {
+    if (!s.colHazAt) { s.colHazAt = now + between(C.hazardEvery, rnd); return null; }
+    if (now < s.colHazAt) return null;
+    s.colHazAt = now + between(C.hazardEvery, rnd);
+    const at = colonyList(s).filter(p => p >= D.hazard.from && town(p).storm && colony(s, p).dmg < 0 && colony(s, p).b.some(b => b && b.t !== 'pad'));
+    if (!at.length || rnd() > C.hazardChance * 0.75 ** E.rl(s, 's1')) return null;
+    const p = at[Math.floor(rnd() * at.length)], c = colony(s, p), opts = c.b.map((b, i) => (b && b.t !== 'pad' ? i : -1)).filter(i => i >= 0);
+    c.dmg = opts[Math.floor(rnd() * opts.length)]; E.touch(s);
+    return { p, i: c.dmg };
+  }
+  const colonists = s => colonyList(s).reduce((t, p) => t + colony(s, p).pop, 0);
+
+  Object.assign(E, { CB, colony, colonyList, colonySites, town, canFound, colLevels: levels, homes, jobs, staffed, powered: E.powered, colPowered: powered, colBoost: boost, colOutput: output, growGap,
+    townBonus, colonyBonus, foundCost, buildCost, found, colBuild, colUpgrade, colClear, colRepair, colonyTick, settle, colonyHazard, colonists });
+  if (typeof module !== 'undefined') module.exports = E;
+})(this);

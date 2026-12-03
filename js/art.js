@@ -421,6 +421,7 @@ function icon(key) {
   const [kind, id, tier] = key.split(':');
   const center = name => { const [w, h] = sprSize(name), sc = Math.max(1, Math.min(3, Math.floor(20 / Math.max(w, h)))); ctx.save(); ctx.translate(12 - w * sc / 2, 12 - h * sc / 2); ctx.scale(sc, sc); drawSprite(ctx, name, 0, 0); ctx.restore(); };
   if (kind === 'ship' || kind === 'planet') { const src = kind === 'ship' ? Scene.shipIcon(id) : Scene.planetIcon(+id), sc = Math.max(1, Math.floor(22 / Math.max(src.width, src.height))), w = src.width * Math.min(sc, 22 / src.width), h = src.height * Math.min(sc, 22 / src.width); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, Math.round(12 - w / 2), Math.round(12 - h / 2), Math.round(w), Math.round(h)); }
+  else if (kind === 'col') { ctx.imageSmoothingEnabled = false; ctx.drawImage(Colony.buildIcon(id), 0, 0); }
   else if (kind === 'room') { const src = Interior.roomIcon(id); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, 0, 0); }
   else if (kind === 'role' || kind === 'face') {
     const [, , skin, hair] = key.split(':'), pal = { ...PAL, b: PAL[ROLE_COL[id]] || PAL.b, f: skin || PAL.f, h: hair || PAL.h };

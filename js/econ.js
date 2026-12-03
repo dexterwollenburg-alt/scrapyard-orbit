@@ -95,6 +95,7 @@
     s.gear.forEach(g => { if (g.eq) b[RC[g.r].key] += g.v; });
     const rb = relicBonus(s); for (const k in rb) b[k] += rb[k];
     CODEX_SETS.forEach(c => { if (setDone(s, c)) b[c.key] += c.v; });
+    if (E.colonyBonus) { const cb = E.colonyBonus(s); for (const k in cb) b[k] = (b[k] || 0) + cb[k]; } // towns on the planets
     b.drones += D.dailyCfg.streakBonus * Math.min(D.dailyCfg.streakMax, s.daily.streak || 0);
     return b;
   }
@@ -402,7 +403,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
@@ -459,6 +460,12 @@
     ACH.push({ id: 'day' + i, n, d: 'Reach a ' + c + ' day daily streak', t: s => (s.daily.streak || 0) >= c, icon: 'spr:calendar' }));
   [[1, 'First trade'], [25, 'Day trader'], [200, 'Market maker']].forEach(([c, n], i) =>
     ACH.push({ id: 'trd' + i, n, d: 'Make ' + c + ' market trade' + (c > 1 ? 's' : ''), t: s => cn(s, 'trades') >= c, icon: 'spr:graph' }));
+
+  const nCol = s => Object.keys(s.colonies || {}).length, nPop = s => Object.values(s.colonies || {}).reduce((t, c) => t + c.pop, 0);
+  [[1, 'Homesteader', 'Found a colony'], [3, 'Settler', 'Found 3 colonies'], [10, 'Planet hopper', 'Found a colony on all ten planets']].forEach(([c, n, d], i) =>
+    ACH.push({ id: 'col' + i, n, d, t: s => nCol(s) >= c, icon: 'col:dome' }));
+  [[25, 'Village'], [100, 'Boom town'], [300, 'Metropolis']].forEach(([c, n], i) =>
+    ACH.push({ id: 'pop' + i, n, d: `Have ${c} colonists`, t: s => nPop(s) >= c, icon: 'col:dome' }));
 
   const E = { cn: (s, k) => s.cnt[k] || 0, D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
     deckOf, colOf, powered, roomLv, roomAll, roomCount, roomsHere, roomCost, deckCost,

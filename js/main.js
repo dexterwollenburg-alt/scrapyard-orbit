@@ -1,6 +1,6 @@
 // Scrapyard Orbit - the game: loop, cutting ships, pods, buying, menus, and everything the buttons do.
 let S = Save.load() || E.fresh();
-let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', lab: 'research', fleet: 'map', trade: 'contracts', log: 'ach' };
+let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', lab: 'research', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'town' };
 let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 
 // ---------- offline progress: every station kept working ----------
@@ -84,6 +84,9 @@ function cutSection(i, x, y, tapped) {
   if (r.parts && S.partsEver === r.parts) toast('Rare parts! Spend them on research in the <b>Lab</b>.', 'spr:parts');
   if (r.relic) relicToast(r.relic, r.boss || 'In the wreck');
   if (r.loot) { Sfx.play('fanfare'); toast(`<b>Keepsake!</b> The ${esc(E.MODEL[sh.model].n)} left behind <b>${esc(r.loot.n)}</b> (${{ paint: 'station paint', decor: 'decoration', dpaint: 'drone paint', trail: 'drone trail' }[r.loot.kind]}). Find it in Station, Style.`, r.loot.kind === 'decor' ? 'decor:' + r.loot.id : 'spr:star', 7000); }
+  if (r.broke === 'habitat' && S.feat.colony && E.colonyList(S).length && Math.random() < E.D.colony.settleChance) {
+    const st = E.settle(S, 1 + (Math.random() < 0.4 ? 1 : 0)); if (st) toast(`${st.n > 1 ? st.n + ' survivors' : 'A survivor'} from the habitat section settled in <b>${esc(E.town(st.p).town)}</b>.`, 'col:dome');
+  }
   if (r.crate) { Scene.spawnCrate(i); if (!E.cn(S, 'crates') && !S.seen.crate) { S.seen.crate = 1; toast('A <b>salvage crate</b> fell out of the wreck! Tap it before it drifts away.', 'spr:crate', 5000); } }
   if (r.done) {
     Scene.shipDoneFx('+' + fmt(r.bonus), r.boss ? '#e2453c' : '#ffd34d'); Sfx.play(r.boss ? 'bossGone' : 'ship');
@@ -153,13 +156,38 @@ Scene.init($('scene'), {
   onThing,
   onThingHit: kind => { if (kind === 'debris') debrisHit(); },
   onStation: () => { if (!S.feat.interior) { toast('Build a module on your station first. Then you can go inside.', 'mod:solar'); return; } goInside(); },
+  onColony: h => {
+    if (h === 'back') { goOutside(); return; }
+    if (h === 'found') { foundColony(); return; }
+    const c = E.colony(S, Colony.view(S));
+    if (c && c.dmg === h) { colAction('cfix'); return; } // tapping a broken building fixes it
+    Scene.select(h === Scene.selected() ? null : h); dirty = true;
+  },
   onInside: h => {
     if (h === 'back') { goOutside(); return; }
     Scene.select(h === Scene.selected() ? null : h); dirty = true;
   },
 });
 ensureShip();
-function goInside() { Scene.enter(); show('station', 'inside'); Sfx.play('whoosh'); }
+function goInside() { Scene.enter('station'); show('station', 'inside'); Sfx.play('whoosh'); }
+function goColony() { if (Scene.view() !== 'colony') { Scene.enter('colony'); Sfx.play('whoosh'); } show('colony', 'town'); }
+
+// colonies
+function foundColony() {
+  const p = Colony.view(S), T = E.town(p);
+  if (!E.canFound(S, p)) return;
+  if (!E.canPay(S, E.foundCost(S))) { toast(`Founding ${esc(T.town)} costs ${fmt(E.foundCost(S).credits)} credits.`, 'col:pad'); return; }
+  if (E.found(S, p)) { Sfx.play('fanfare'); toast(`<b>${esc(T.town)}</b> is founded! Two colonists step off the shuttle. Tap an empty plot to build.`, 'col:dome', 6000); if (Scene.view() !== 'colony') goColony(); Save.store(S); }
+  dirty = true;
+}
+function colAction(kind, id) {
+  const p = Colony.view(S), c = E.colony(S, p), sel = Scene.selected(); if (!c) return;
+  if (kind === 'cb' && typeof sel === 'number') { if (E.colBuild(S, p, sel, id)) { Sfx.play('build'); toast(`${E.CB[id].n} built in ${esc(E.town(p).town)}.`, 'col:' + id); } }
+  if (kind === 'cup' && typeof sel === 'number') { if (E.colUpgrade(S, p, sel)) { Sfx.play('build'); toast(`${E.CB[c.b[sel].t].n} is now level ${c.b[sel].l}.`, 'col:' + c.b[sel].t); } }
+  if (kind === 'cfix') { const b = c.b[c.dmg]; if (b && E.colRepair(S, p)) { Sfx.play('build'); toast(`${E.CB[b.t].n} repaired.`, 'col:' + b.t); } }
+  if (kind === 'cclr' && typeof sel === 'number' && c.b[sel]) modal(`<h2>Knock down the ${esc(E.CB[c.b[sel].t].n)}?</h2><p>The plot becomes empty. You do not get anything back.</p>`, 'Knock it down', () => { E.colClear(S, p, sel); dirty = true; }, 'Keep it');
+  dirty = true;
+}
 function goOutside() { Sfx.play('whooshOut'); Scene.leave(); Scene.select(null); dirty = true; }
 
 // ---------- buying ----------
@@ -199,7 +227,7 @@ function travel() {
 }
 function doWarp() {
   const g = E.chartsFor(S); if (g < 1) return;
-  modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station and its rooms, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks, star charts, <b>crew, gear and relics</b>, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>`,
+  modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station and its rooms, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks, star charts, <b>colonies, crew, gear and relics</b>, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>`,
     'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
 }
 function afterMove() { Scene.clearPod(); Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
@@ -240,6 +268,7 @@ function structure() {
   const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
+    Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() : 0,
     tab === 'lab' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
@@ -267,6 +296,7 @@ function refresh() {
     'yard:ups': openUps().some(u => S.credits >= u.cost),
     'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
+    'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
     'station:crew': S.feat.crew && S.recruits.length > 0 && S.crew.length < E.beds(S) && S.credits >= E.hireCost(S),
     'lab:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
     'lab:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
@@ -292,13 +322,13 @@ document.addEventListener('focusout', () => setTimeout(unscroll, 300));
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = icon(im.dataset.icon); });
 // tabs switch as the finger goes down (not when it lifts), which feels instant on a phone
 const press = e => e.button === 0 || e.pointerType !== 'mouse';
-$('tabs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && press(e)) { Sfx.play('tab'); show(b.dataset.t); redrawNow(); } });
+$('tabs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && press(e)) { Sfx.play('tab'); if (b.dataset.t === 'colony') goColony(); else show(b.dataset.t); redrawNow(); } });
 // a soft click for every other button (purchases add their own sound on top)
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#tabs, #sub')) Sfx.play(b.disabled ? 'no' : 'click'); }, true);
 $('sub').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b || !press(e)) return;
   Sfx.play('click'); sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
-  if (tab === 'station' && b.dataset.s === 'inside' && !Scene.inside()) Scene.enter();
+  if (tab === 'station' && b.dataset.s === 'inside' && Scene.view() !== 'station') Scene.enter('station');
   redrawNow();
 });
 // redraw the menus on the same frame as the tap, instead of waiting for the next list update
@@ -326,6 +356,13 @@ $('view').addEventListener('click', e => {
   else if (d.travel) travel();
   else if (d.goIn) goInside();
   else if (d.leave) goOutside();
+  else if (d.colp !== undefined) { S.colView = +d.colp; Scene.select(null); dirty = true; }
+  else if (d.colGo) goColony();
+  else if (d.found) foundColony();
+  else if (d.cb) colAction('cb', d.cb);
+  else if (d.cup) colAction('cup');
+  else if (d.cfix) colAction('cfix');
+  else if (d.cclr) colAction('cclr');
   else if (d.deck) roomAction('deck');
   else if (d.room) roomAction('room', d.room);
   else if (d.rup) roomAction('rup');
@@ -527,7 +564,7 @@ function loop(nowMs) {
 }
 // once a second: everything with a timer
 function systems(now) {
-  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull' }[k]); dirty = true; });
+  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
@@ -539,6 +576,9 @@ function systems(now) {
   if (b === 'gone') { toast('The boss wreck drifted away.', 'spr:skull'); Scene.resetShip(); }
   const ev = E.eventTick(S, now);
   if (ev) { Sfx.play('fanfare'); toast(`<b>${esc(ev.n)}!</b> ${esc(ev.d)}`, { meteor: 'spr:scrap', flare: 'spr:star', convoy: 'ship:freight' }[ev.id], 6000); dirty = true; if (ev.id === 'convoy' && E.P(S).ship && E.P(S).ship.boss === undefined) { E.P(S).ship = null; Scene.resetShip(); ensureShip(); } }
+  if (E.colonyTick(S, now)) dirty = true;
+  const ch = E.colonyHazard(S, now);
+  if (ch) { const T = E.town(ch.p), b = E.colony(S, ch.p).b[ch.i]; Sfx.play('no'); toast(`<b>${esc(T.storm)}</b> hit ${esc(T.town)}: the ${esc(E.CB[b.t].n)} is down. Land there and tap it to fix it.`, 'col:' + b.t, 7000); dirty = true; }
   if (!Scene.inside()) {
     const hz = E.hazardTick(S, now);
     if (hz) {
