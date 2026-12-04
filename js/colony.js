@@ -181,24 +181,9 @@ const Colony = (() => {
   let want3d = false, padNow = 0, cwNow = W;
   function load3d() { if (want3d) return; want3d = true; import('./colony3d.js').catch(() => { }); }
   const has3d = () => !!(window.Colony3D);
-  // the sky for the 3D view: the planet's sky colours over the whole picture, stars at night
-  let skc = null, skKey = '';
-  function skyBg(p, light, cw) {
-    const lq = Math.round(light * 8) / 8, key = p + '|' + lq + '|' + cw; if (key === skKey && skc) return skc;
-    skKey = key; skc = skc || document.createElement('canvas'); skc.width = cw; skc.height = H;
-    const g = skc.getContext('2d'), L = Scene.look(p), top = mix('#05060f', mix(L.night, L.limb, 0.3), lq), bot = mix(mix(L.night, '#070816', 0.3), mix(L.night, L.limb, 0.75), lq);
-    const n = 12; for (let k = 0; k < n; k++) { const y0 = Math.floor(H * k / n), y1 = Math.floor(H * (k + 1) / n); g.fillStyle = mix(top, bot, k / (n - 1)); g.fillRect(0, y0, cw, y1 - y0); if (k) { g.fillStyle = mix(top, bot, (k - 1) / (n - 1)); for (let x = (k % 2); x < cw; x += 2) g.fillRect(x, y0, 1, 1); } }
-    let q = p * 97 + 13; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
-    g.globalAlpha = Math.max(0.15, 1 - lq * 1.6); for (let i = 0; i < cw * 0.5; i++) { g.fillStyle = r() < 0.2 ? '#ffffff' : '#8a93a8'; g.fillRect(Math.floor(r() * cw), Math.floor(r() * H), 1, 1); } g.globalAlpha = 1;
-    return skc;
-  }
   function draw3d(c, S, t, sel, pad, cw) {
     const p = view(S), col = E.colony(S, p), T = E.town(p), s = sky(t), L = Scene.look(p);
-    c.drawImage(skyBg(p, s.light, cw), -pad, 0);
-    if (s.up) { const sx = -pad + s.a * (W + pad * 2), sy = 70 - Math.sin(Math.PI * s.a) * 52; for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) { const d = Math.hypot(dx, dy); if (d < 5) px(c, d < 3.5 ? '#fff3c4' : '#f0c060', sx + dx, sy + dy); else if (d < 9 && BAY[(dy + 12) & 3][(dx + 12) & 3] < (9 - d) / 4 * 0.5) px(c, '#f0c060', sx + dx, sy + dy); } }
-    else { const mx = -pad + s.a * (W + pad * 2), my = 50 - Math.sin(Math.PI * s.a) * 30; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dy) < 3.4) px(c, dx > 1 ? '#3b4252' : '#c9d1e0', mx + dx, my + dy); }
-    const so = (t % 70) / 70, stx = -pad - 10 + so * (W + pad * 2 + 20);
-    if (so < 1) { px(c, '#3b4252', stx, 24, 9, 1); px(c, '#6b7387', stx + 3, 22, 3, 3); if (blink(t, 1.5)) px(c, 'r', stx + 4, 21); }
+    // the ground fills the whole picture; the time of day shows in the light and the shadows
     Colony3D.draw(c, col, p, L, t, s, sel, pad, cw);
     weather(c, p, t, pad);
     if (!col) {
@@ -210,11 +195,11 @@ const Colony = (() => {
     // levels as dots in front of each plot; a broken building smokes and blinks TAP
     col.b.forEach((b, i) => {
       if (!b || b.t === 'pad') return;
-      const [x, y] = Colony3D.screen(Colony3D.plotX(i) + 0.32, 0.02, 0.36, pad, cw);
+      const [qx, qz] = Colony3D.plotAt(i), [x, y] = Colony3D.screen(qx + 0.3, 0.03, qz + 0.5, pad, cw);
       for (let k = 0; k < E.D.colony.maxLevel; k++) px(c, k < b.l ? 'y' : 't', Math.round(x) - 6 + k * 3, Math.round(y), 2, 1);
     });
     if (col.dmg >= 0 && col.b[col.dmg]) {
-      const [x, y] = Colony3D.screen(Colony3D.plotX(col.dmg), 0.6, 0, pad, cw);
+      const [qx, qz] = Colony3D.plotAt(col.dmg), [x, y] = Colony3D.screen(qx, 0.6, qz, pad, cw);
       for (let k = 0; k < 6; k++) { const a = (t * 0.6 + k / 6) % 1, sx = x + Math.sin(k * 2.3 + t) * 3 + a * 4, sy = y - a * 26; px(c, a < 0.4 ? 'G' : 'g', sx, sy, a < 0.5 ? 3 : 2, a < 0.5 ? 3 : 2); }
       if (blink(t, 3)) { px(c, 'r', x - 1, y + 2, 2, 2); drawText(c, 'TAP', Math.round(x) - 5, Math.round(y) - 34, '#ffd34d'); }
     }
