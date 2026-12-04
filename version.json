@@ -1,5 +1,5 @@
 {
-  "build": 43,
-  "date": "2026-12-04 00:37",
-  "note": "Station never overlaps the ship"
+  "build": 44,
+  "date": "2026-12-04 01:57",
+  "note": "Tab switches no longer restart the ship; new app icon"
 }

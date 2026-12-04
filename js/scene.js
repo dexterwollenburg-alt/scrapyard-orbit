@@ -545,7 +545,7 @@ const Scene = (() => {
 
   function frame(S, dt) {
     fk = Math.min(4, dt * 60); t += dt; if (shake > 0) shake -= dt; if (enter < 1) enter = Math.min(1, enter + dt * 1.1);
-    const want = S.at + ':' + S.galaxy; if (want !== look) { look = want; makeBg(S.at, S.galaxy); art = null; }
+    const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); } // a new planet or galaxy brings a new ship; a resize only redraws the sky
     ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
     const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
@@ -736,10 +736,10 @@ const Scene = (() => {
       const cw = Math.max(W, Math.round(Math.min(Math.ceil(sw / kIn), 300) / 2) * 2);
       VH = Math.min(H, Math.round(H * kIn / kOut)); VW = Math.min(cw, Math.ceil(sw / kOut)); // same picture height at every zoom
       CY0 = Math.max(0, Math.min(6, H - VH)); PY = 282 - Math.round((H - CY0 - VH) * 0.6);
-      CW = cw; PAD = (CW - W) / 2; CX0 = Math.round((CW - VW) / 2);
+      const cwWas = CW; CW = cw; PAD = (CW - W) / 2; CX0 = Math.round((CW - VW) / 2);
       WIDE = Math.max(0, Math.min(1, (VW - 200) / 90)); // 0 on a phone, 1 on a wide computer screen: more room, so bigger sun, station and ships
       wcv.width = CW; wcv.height = H; ctx = wcv.getContext('2d');
-      look = null; buf = null; makeStars(); viewIn = null; art = null;
+      look = null; buf = null; if (CW !== cwWas) makeStars(); viewIn = null; // the ship stays where it is (switching tabs resizes the picture)
     },
     enter(kind = 'station') {
       if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; inKind = kind; }
