@@ -199,6 +199,7 @@ function drawGuide() {
   sec('colonies', 'col:dome', 'Colonies', null, `<p>The <b>Colony</b> tab opens after your first 25 ships. Fly down to a planet you have reached and found a little town on it. Towns are <b>kept when you warp</b>.</p>` + li([
     `Each town has ${D.colony.plots} plots along its street. Tap the blinking + to build, tap a building to upgrade it (up to level ${D.colony.maxLevel}). Prices are a few minutes of your credit income.`,
     'Buildings need colonists to work them. Short of colonists, every building in the town works at (colonists ÷ jobs). Habitat Domes add homes; new colonists move in while there are free homes, faster with Hydro Farms.',
+    `<b>Ore deposits</b>: tap a planet on the galaxy map to zoom in on it. Drag to turn it, tap <b>Scout</b> to see its deposits. You found a town by tapping where it goes. The best deposit of each ore inside the ring round the town gives +${Math.round(D.depCfg.normal * 100)}% (rich ones +${Math.round(D.depCfg.rich * 100)}%) to that ore's bonus, everywhere. Towns founded before the survey can stake their spot once.`,
     'Survivors from <b>habitat</b> sections you cut sometimes settle in your towns.',
     'A <b>Sun Field</b> powers the buildings on either side (+50%). A <b>Cantina</b> makes the whole town work 10% better per level.',
     `On ${D.planets[D.hazard.from].n} and deeper, storms sometimes knock a building out. Land there and tap it to fix it. Deflector Plating research makes storms rarer.`,

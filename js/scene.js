@@ -669,11 +669,16 @@ const Scene = (() => {
       let hold = null;
       const stopHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
       cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open the phone's menu
+      // the globe (galaxy view, a planet zoomed in): drags turn it, a lift that hardly moved is a tap
+      let globeId = null;
+      cv.addEventListener('pointermove', e => { if (globeId === e.pointerId) { const [x, y] = toWorld(e); Galaxy.move(x, y); } });
+      const globeUp = e => { if (globeId !== e.pointerId) return; globeId = null; const [x, y] = toWorld(e), h = Galaxy.up(x, y); if (h !== null) cb.onGalaxy(h); };
+      cv.addEventListener('pointerup', globeUp); cv.addEventListener('pointercancel', e => { if (globeId === e.pointerId) { globeId = null; Galaxy.up(-99, -99); } });
       cv.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id) hold.e = e; });
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
-        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'galaxy') { const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
+        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
         const ti = thingAt(x, y);
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);

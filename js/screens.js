@@ -257,7 +257,7 @@ function planetCard(i) {
   }
   h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
   h += `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`;
-  const btns = (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (seen || col ? `<button data-gtown="${i}">${col ? 'Land at ' + esc(T.town) : 'Colony'}</button>` : '') + (F ? '<button data-tradego="1">Trade</button>' : '');
+  const btns = (Galaxy.focused() === null ? `<button data-globe="${i}">Look closer</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (seen || col ? `<button data-gtown="${i}">${col ? 'Land at ' + esc(T.town) : 'Colony'}</button>` : '') + (F ? '<button data-tradego="1">Trade</button>' : '');
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
 }
 function drawMap() {
@@ -543,10 +543,28 @@ function liveTrade() {
   });
 }
 
+// a planet zoomed in on the globe: its ore deposits, and where your town is (or will go)
+const finds = (p, site) => { const f = E.siteFinds(p, site), ks = Object.keys(f); return ks.length ? ks.map(k => { const D = E.D.deposits[k]; return `<b style="color:${D.c}">${esc(D.n)}</b>${f[k].rich ? ' (rich)' : ''}: ${BONUS_N[D.key]} <b>+${pct(f[k].v)}</b>`; }).join(', ') : ''; };
+function globeCard(p) {
+  const T = E.town(p), col = E.colony(S, p), pick = Galaxy.pick(), K = E.D.depCfg, deps = E.depositsOf(p);
+  let h = `<button class="big" data-gback="1">${iconImg('planet:4')} Back to the galaxy</button>`;
+  h += `<h3>${esc(planetName(p))} · ore deposits</h3>` + (T.dep || []).map(k => {
+    const D = E.D.deposits[k], all = deps.filter(d => d.k === k), rich = all.filter(d => d.rich).length;
+    return `<div class="row"><span class="sw"><i style="background:${D.c}"></i></span><span><b>${esc(D.n)}</b><small>${all.length} fields${rich ? `, ${rich} rich` : ''} · a town near one: ${BONUS_N[D.key]} +${pct(K.normal)} (rich +${pct(K.rich)}), everywhere</small></span></div>`;
+  }).join('') + `<p class="note">${Galaxy.scout() ? 'Scout is on: the markers on the planet are the deposits (bigger ones are rich).' : 'Tap <b>Scout</b> on the picture to see where the deposits are.'} Drag the planet to turn it. A town gets the best deposit of each ore inside the ring round it.</p>`;
+  const preview = site => { const f = finds(p, site); return f ? `Near: ${f}.` : 'No deposits inside the ring here. Try a spot among the markers.'; };
+  if (col && col.site) h += `<p>${iconImg('col:dome')} <b>${esc(T.town)}</b> sits here. ${finds(p, col.site) ? `Near: ${finds(p, col.site)}.` : 'No deposits are close enough to give it a bonus.'}</p>`;
+  else if (col) h += `<p class="note">${esc(T.town)} was founded before the survey. Tap a spot to stake where its mines dig (once).</p>` + (pick ? `<p>${preview(pick)}</p><button class="big" data-gclaim="${p}">Stake ${esc(T.town)}'s claim here</button>` : '');
+  else if (E.canFound(S, p)) h += pick ? `<p>${preview(pick)}</p><button class="big" data-gfound="${p}">${iconImg('col:pad')} Found ${esc(T.town)} here · ${fmt(E.foundCost(S).credits)} credits</button>`
+    : `<p class="note">Tap a spot on the planet to choose where to found <b>${esc(T.town)}</b>.</p>`;
+  else h += `<p class="note">${!S.feat.colony ? 'Towns open after your first 25 ships.' : p >= S.reached ? 'Reach this planet to found a town on it.' : ''}</p>`;
+  return h;
+}
 // the Galaxy tab's menu: the planet you tapped, then every trade route
 function drawGalaxy() {
   let h = Scene.view() !== 'galaxy' ? `<button class="big" data-galaxy="1">${iconImg('planet:4')} Show the galaxy</button>` : '';
   if (routePick) return h + routePicker();
+  if (Scene.view() === 'galaxy' && Galaxy.focused() !== null) return h + globeCard(Galaxy.focused()) + planetCard(Galaxy.focused());
   h += planetCard(galSel === null ? S.at : galSel);
   if (!S.feat.freight) return h + `<p class="note">Found a town (Planets, Town) to start trading between planets.</p>`;
   const rs = E.routes(S), free = E.colonyList(S).filter(p => rs.filter(r => r.p === p).length < E.routeSlots(S, p));

@@ -204,9 +204,11 @@ Scene.init($('scene'), {
     Scene.select(h === Scene.selected() ? null : h); dirty = true;
   },
   onGalaxy: h => {
-    if (h === 'back') { goOutside(); return; }
+    if (h === 'back') { if (Galaxy.focused() !== null) { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; } else goOutside(); return; }
+    if (h === 'scout') { Sfx.play('blip'); dirty = true; return; }
+    if (h && h.spot) { Sfx.play('blip'); dirty = true; return; }
     if (routePick && routePick.g) { if (E.canReach(S, h)) pickRouteTo(h); else toast(`You can't reach ${esc(planetName(h))} yet.`, 'planet:' + h); return; }
-    if (h !== galSel) { galSel = h; Sfx.play('blip'); dirty = true; }
+    galSel = h; Galaxy.focus(h); Sfx.play('whoosh'); dirty = true; // zoom in on the planet
     if (tab !== 'colony' || sub.colony !== 'galaxy') show('colony', 'galaxy');
   },
   onInside: h => {
@@ -235,11 +237,18 @@ function goPlanets(sb = sub.colony) {
 function goColony() { if (Scene.view() !== 'colony') { Scene.enter('colony'); Sfx.play('whoosh'); } show('colony', 'town'); }
 
 // colonies
-function foundColony() {
-  const p = Colony.view(S), T = E.town(p);
+// founding starts on the globe: you pick where the town goes (near ore deposits for a bonus), then found it there
+function foundColony(p = Colony.view(S)) {
+  const T = E.town(p);
   if (!E.canFound(S, p)) return;
+  galSel = p; goGalaxy(); Galaxy.focus(p); dirty = true;
+  toast(`Pick where <b>${esc(T.town)}</b> goes: tap a spot on ${esc(planetName(p))}. Turn on Scout to see its ore deposits.`, 'planet:' + p, 6000);
+}
+function foundAt(p) {
+  const T = E.town(p), site = Galaxy.pick();
+  if (!E.canFound(S, p) || !site) return;
   if (!E.canPay(S, E.foundCost(S))) { toast(`Founding ${esc(T.town)} costs ${fmt(E.foundCost(S).credits)} credits.`, 'col:pad'); return; }
-  if (E.found(S, p)) { Sfx.play('fanfare'); toast(`<b>${esc(T.town)}</b> is founded! Two colonists step off the shuttle. Tap an empty plot to build.`, 'col:dome', 6000); if (Scene.view() !== 'colony') goColony(); Save.store(S); }
+  if (E.found(S, p, Date.now(), site)) { Galaxy.clearPick(); S.colView = p; Sfx.play('fanfare'); toast(`<b>${esc(T.town)}</b> is founded! Two colonists step off the shuttle. Tap an empty plot to build.`, 'col:dome', 6000); if (Scene.view() !== 'colony') goColony(); Save.store(S); }
   dirty = true;
 }
 function colAction(kind, id) {
@@ -250,7 +259,7 @@ function colAction(kind, id) {
   if (kind === 'cclr' && typeof sel === 'number' && c.b[sel]) modal(`<h2>Knock down the ${esc(E.CB[c.b[sel].t].n)}?</h2><p>The plot becomes empty. You do not get anything back.</p>`, 'Knock it down', () => { E.colClear(S, p, sel); dirty = true; }, 'Keep it');
   dirty = true;
 }
-function goOutside() { Sfx.play('whooshOut'); Scene.leave(); Scene.select(null); dirty = true; }
+function goOutside() { Sfx.play('whooshOut'); Galaxy.unfocus(); Scene.leave(); Scene.select(null); dirty = true; }
 
 // ---------- buying ----------
 function buyHelper(id) {
@@ -388,7 +397,7 @@ function structure() {
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'yard' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
-    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
+    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
@@ -537,6 +546,10 @@ $('view').addEventListener('click', e => {
   else if (d.rcancel) { routePick = null; dirty = true; }
   else if (d.rstop) { E.removeRoute(S, +d.rstop); dirty = true; }
   else if (d.gsel !== undefined) { galSel = +d.gsel; dirty = true; }
+  else if (d.gback) { Galaxy.unfocus(); dirty = true; }
+  else if (d.gfound !== undefined) foundAt(+d.gfound);
+  else if (d.gclaim !== undefined) { const p = +d.gclaim; if (E.claimSite(S, p, Galaxy.pick())) { Galaxy.clearPick(); Sfx.play('build'); toast(`${esc(E.town(p).town)} stakes its claim.`, 'col:mine'); Save.store(S); } dirty = true; }
+  else if (d.globe !== undefined) { const p = +d.globe; galSel = p; goGalaxy(); Galaxy.focus(p); dirty = true; }
   else if (d.galaxy) goGalaxy();
   else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(); }
   else if (d.tradego) goPlanets('trade');

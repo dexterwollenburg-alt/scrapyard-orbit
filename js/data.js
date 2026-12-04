@@ -443,17 +443,29 @@
 
   // ---- colonies: little towns on the planets. They stay when you warp. ----
   // Each planet's town digs up its own good (Extractor), which feeds one bonus everywhere. storm = its hazard (deeper planets only).
+  // deposits: ore fields on each planet's surface (Planets, Galaxy: tap a planet, then Scout). A town founded near one gets a
+  // small bonus to that ore's key, everywhere: the best deposit of each kind within reach counts, rich ones count double.
+  const deposits = {
+    iron:     { n: 'Iron',         key: 'drones',  c: '#d8dce8' },
+    copper:   { n: 'Copper',       key: 'credits', c: '#f08a4a' },
+    titanium: { n: 'Titanium',     key: 'alloy',   c: '#4fd6e8' },
+    crystal:  { n: 'Void crystal', key: 'parts',   c: '#c08aff' },
+    gold:     { n: 'Gold',         key: 'section', c: '#ffd34d' },
+    uranium:  { n: 'Uranium',      key: 'exp',     c: '#a6f06a' },
+    helium:   { n: 'Helium-3',     key: 'tap',     c: '#ff7ab0' },
+  };
+  const depCfg = { count: 9, reach: 0.42, normal: 0.05, rich: 0.1, richChance: 0.3, apart: 0.55 }; // reach and apart: angles on the globe (radians)
   const colonyTowns = [
-    { town: 'Rivet Hollow', good: 'Scrap iron',    key: 'drones',  per: 0.03 },
-    { town: 'Icebridge',    good: 'Deep ice',      key: 'alloy',   per: 0.05 },
-    { town: 'Mossgate',     good: 'Glow spores',   key: 'pods',    per: 0.05 },
-    { town: 'Emberfall',    good: 'Magma glass',   key: 'section', per: 0.05, storm: 'Lava rain' },
-    { town: 'Duskhaven',    good: 'Void crystal',  key: 'parts',   per: 0.05, storm: 'A void storm' },
-    { town: 'Brine Harbor', good: 'Sea salt',      key: 'credits', per: 0.04, storm: 'A sea squall' },
-    { town: 'Prism Rest',   good: 'Shrine shards', key: 'relic',   per: 0.05, storm: 'A crystal quake' },
-    { town: 'Windward',     good: 'Storm cells',   key: 'exp',     per: 0.05, storm: 'A lightning storm' },
-    { town: 'Ossuary Rise', good: 'Bone ash',      key: 'tap',     per: 0.05, storm: 'A bone dust storm' },
-    { town: 'Final Ember',  good: 'Last embers',   key: 'drones',  per: 0.05, storm: 'A solar flicker' },
+    { town: 'Rivet Hollow', good: 'Scrap iron',    key: 'drones',  per: 0.03, dep: ['iron', 'copper', 'gold'] },
+    { town: 'Icebridge',    good: 'Deep ice',      key: 'alloy',   per: 0.05, dep: ['titanium', 'helium', 'iron'] },
+    { town: 'Mossgate',     good: 'Glow spores',   key: 'pods',    per: 0.05, dep: ['copper', 'uranium', 'iron'] },
+    { town: 'Emberfall',    good: 'Magma glass',   key: 'section', per: 0.05, storm: 'Lava rain', dep: ['gold', 'iron', 'titanium'] },
+    { town: 'Duskhaven',    good: 'Void crystal',  key: 'parts',   per: 0.05, storm: 'A void storm', dep: ['crystal', 'helium', 'uranium'] },
+    { town: 'Brine Harbor', good: 'Sea salt',      key: 'credits', per: 0.04, storm: 'A sea squall', dep: ['copper', 'titanium', 'gold'] },
+    { town: 'Prism Rest',   good: 'Shrine shards', key: 'relic',   per: 0.05, storm: 'A crystal quake', dep: ['crystal', 'gold', 'helium'] },
+    { town: 'Windward',     good: 'Storm cells',   key: 'exp',     per: 0.05, storm: 'A lightning storm', dep: ['helium', 'uranium', 'copper'] },
+    { town: 'Ossuary Rise', good: 'Bone ash',      key: 'tap',     per: 0.05, storm: 'A bone dust storm', dep: ['iron', 'crystal', 'titanium'] },
+    { town: 'Final Ember',  good: 'Last embers',   key: 'drones',  per: 0.05, storm: 'A solar flicker', dep: ['uranium', 'gold', 'crystal'] },
   ];
   // jobs: colonists needed per level. Short of colonists, every building in the town works at (colonists / jobs).
   const colBuildings = [
@@ -629,6 +641,6 @@
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

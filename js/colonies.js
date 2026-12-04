@@ -28,6 +28,36 @@
   const output = (c, i) => (working(c, i) ? c.b[i].l * (powered(c, i) ? C.power : 1) * staffed(c) * boost(c) : 0);
   const growGap = c => C.growSec * 1000 / (1 + c.b.reduce((t, b, i) => t + (b && b.t === 'farm' ? CB.farm.grow * output(c, i) : 0), 0));
 
+  // ---- deposits: fixed ore fields on each planet (the same in every galaxy, so kept towns keep theirs) ----
+  // A spot on the globe is { lon, lat } in radians; lat runs from -pi/2 (top) to pi/2 (bottom).
+  const unit = ({ lon, lat }) => [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+  const arc = (a, b) => { const A = unit(a), B = unit(b); return Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]))); };
+  const depCache = {};
+  function depositsOf(p) {
+    if (depCache[p]) return depCache[p];
+    let x = (p * 2654435761 + 12345) >>> 0; const rnd = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; };
+    const kinds = town(p).dep || ['iron'], out = [], K = D.depCfg;
+    for (let n = 0, tries = 0; n < K.count && tries < 500; tries++) {
+      const d = { k: kinds[n % kinds.length], lon: rnd() * Math.PI * 2 - Math.PI, lat: Math.asin(rnd() * 1.7 - 0.85), rich: rnd() < K.richChance };
+      if (out.some(o => arc(o, d) < K.apart)) continue;
+      out.push(d); n++;
+    }
+    return (depCache[p] = out);
+  }
+  // what a town at this spot would get: the best deposit of each kind within reach
+  function siteFinds(p, site) {
+    const best = {};
+    if (!site) return best;
+    depositsOf(p).forEach(d => { if (arc(d, site) > D.depCfg.reach) return; const v = d.rich ? D.depCfg.rich : D.depCfg.normal; if (!best[d.k] || best[d.k].v < v) best[d.k] = { v, rich: d.rich }; });
+    return best;
+  }
+  const okSite = site => site && isFinite(site.lon) && isFinite(site.lat) && Math.abs(site.lat) <= Math.PI / 2;
+  // a town founded before deposits were surveyed can stake its claim once
+  function claimSite(s, p, site) {
+    const c = colony(s, p); if (!c || c.site || !okSite(site)) return false;
+    c.site = { lon: +site.lon, lat: +site.lat }; E.touch(s); return true;
+  }
+
   // what one town gives, as bonus fractions (0.05 = +5%)
   function townBonus(p, c) {
     const out = {}, T = town(p), add = (k, v) => { if (v) out[k] = (out[k] || 0) + v; };
@@ -36,6 +66,7 @@
       if (b.t === 'mine') add(T.key, T.per * output(c, i));
       if (b.t === 'post') add(CB.post.key, CB.post.per * output(c, i));
     });
+    const f = siteFinds(p, c.site); for (const k in f) add(D.deposits[k].key, f[k].v);
     return out;
   }
   function colonyBonus(s) {
@@ -49,12 +80,13 @@
   const foundCost = s => ({ credits: nice(minutes(s, C.foundSec, C.foundMin) * C.foundGrow ** colonyList(s).length) });
   const buildCost = (s, p, level = 0) => ({ credits: nice(minutes(s, C.buildSec, C.buildMin) * C.buildGrow ** levels(colony(s, p)) * (1 + level)) });
 
-  function found(s, p, now = Date.now()) {
+  function found(s, p, now = Date.now(), site = null) {
     if (!canFound(s, p)) return false;
     const c = foundCost(s); if (!E.canPay(s, c)) return false;
     E.pay(s, c);
     const b = new Array(C.plots).fill(null); b[0] = { t: 'pad', l: 1 };
     cols(s)[p] = { b, pop: C.startPop, next: 0, dmg: -1, made: now };
+    if (okSite(site)) cols(s)[p].site = { lon: +site.lon, lat: +site.lat };
     cols(s)[p].next = now + growGap(cols(s)[p]);
     E.count(s, 'colonies'); E.touch(s); return true;
   }
@@ -112,6 +144,6 @@
   const colonists = s => colonyList(s).reduce((t, p) => t + colony(s, p).pop, 0);
 
   Object.assign(E, { CB, colony, colonyList, colonySites, town, canFound, colLevels: levels, homes, jobs, staffed, powered: E.powered, colPowered: powered, colBoost: boost, colOutput: output, growGap,
-    townBonus, colonyBonus, foundCost, buildCost, found, colBuild, colUpgrade, colClear, colRepair, colonyTick, settle, colonyHazard, colonists });
+    townBonus, colonyBonus, depositsOf, siteFinds, claimSite, siteArc: arc, foundCost, buildCost, found, colBuild, colUpgrade, colClear, colRepair, colonyTick, settle, colonyHazard, colonists });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

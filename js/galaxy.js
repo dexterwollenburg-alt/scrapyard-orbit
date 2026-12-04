@@ -179,6 +179,11 @@ const Galaxy = (() => {
 
   function draw(c, S, t, pad = 0, cw = W) {
     const now = Date.now(), N = E.D.planets.length; layout(pad, cw, now);
+    if (G.p !== null) { const q = Math.min(1, (performance.now() - G.t0) / 380); if (q < 1) drawMap(c, S, t, pad, cw); drawGlobe(c, S, t, pad, cw, q); return; }
+    drawMap(c, S, t, pad, cw);
+  }
+  function drawMap(c, S, t, pad, cw) {
+    const N = E.D.planets.length;
     c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0);
     const sel = galSel === null ? S.at : galSel, F = !!S.feat.freight, rush = F ? E.rushAt(S) : null, pick = routePick && routePick.g ? routePick : null;
     // the orbits: dotted, brighter for planets you have reached, brightest for the one you are looking at
@@ -223,5 +228,170 @@ const Galaxy = (() => {
     let best = null, bd = 1e9; pos.forEach(([px_, py], i) => { const d = Math.hypot(x - px_, y - py), reach = Math.max(14, room(i) + 4); if (d < reach && d - room(i) * 0.3 < bd) { bd = d - room(i) * 0.3; best = i; } });
     return best;
   }
-  return { draw, hit, icon, spots: () => pos };
+
+  // ================= the globe: tap a planet on the map and it zooms in; drag to turn it, Scout shows its ore deposits =================
+  // G.p: the planet looked at (null on the map). rot turns it round its axis, tilt leans it towards you.
+  const G = { p: null, t0: 0, rot: 0, tilt: 0.35, scout: false, pick: null, drag: null, vel: 0, idle: 0, img: null, key: '' };
+  const LIGHT = (() => { const v = [-0.45, -0.55, 0.75], l = Math.hypot(...v); return v.map(x => x / l); })();
+  const hash3 = (a, b, c) => { let h = Math.imul(a + 0x9e37, 374761393) ^ Math.imul(b + 0x7f4a, 668265263) ^ Math.imul(c + 0x1b87, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function noise3(x, y, z, s) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz), h = (a, b, c) => hash3(a + s * 17, b - s * 31, c + s * 7);
+    const l = (a, b, f) => a + (b - a) * f;
+    return l(l(l(h(xi, yi, zi), h(xi + 1, yi, zi), u), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), u), v),
+      l(l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), u), l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), u), v), w);
+  }
+  const fbm = (x, y, z, s) => noise3(x, y, z, s) * 0.65 + noise3(x * 2.3, y * 2.3, z * 2.3, s + 9) * 0.35;
+  const toV = (lon, lat) => [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+  const wrapA = a => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  // a point on the planet to where it shows on the screen (nx, ny across the disc, nz > 0 faces you)
+  function project(v) {
+    const cr = Math.cos(G.rot), sr = Math.sin(G.rot), ct = Math.cos(G.tilt), st = Math.sin(G.tilt);
+    const x1 = v[0] * cr - v[2] * sr, z1 = v[0] * sr + v[2] * cr, y1 = v[1];
+    return [x1, y1 * ct - z1 * st, y1 * st + z1 * ct];
+  }
+  function unproject(nx, ny, nz) {
+    const cr = Math.cos(G.rot), sr = Math.sin(G.rot), ct = Math.cos(G.tilt), st = Math.sin(G.tilt);
+    const y1 = ny * ct + nz * st, z1 = -ny * st + nz * ct;
+    return [nx * cr + z1 * sr, y1, -nx * sr + z1 * cr];
+  }
+  // the colour of the surface at a point v (unit vector), by the planet's kind
+  const STORMS = { bands: [0.9, 0.3, 0.42, 0.16], storm: [0, 0.18, 0.7, 0.3] }; // lon, lat, half width, half height
+  function surface(i, v, L, P) {
+    const [x, y, z] = v; let lat = Math.asin(y), lon = Math.atan2(x, z);
+    switch (P.kind) {
+      case 'bands': case 'storm': {
+        const st = STORMS[P.kind], dl = wrapA(lon - st[0]) * Math.cos(lat), dd = lat - st[1], r = Math.hypot(dl / st[2], dd / st[3]);
+        let sl = lat;
+        if (r < 1.7) { const a = Math.max(0, 1 - r / 1.7) ** 2 * 2.8, ca = Math.cos(a), sa = Math.sin(a), u = dl / st[2] * st[3]; sl = st[1] + u * sa + dd * ca; }
+        if (r < 0.45) return P.kind === 'storm' && r < 0.18 ? L.night : L.storm;
+        if (r < 0.62 && (Math.floor((lon + 4) * 40) + Math.floor((lat + 2) * 40)) % 2) return L.storm;
+        const b = Math.sin(sl * (P.kind === 'storm' ? 8 : 10) + Math.sin(lon * 3) * 0.7 + fbm(x * 2, y * 2, z * 2, i) * 1.8);
+        return b > 0.45 ? L.bands[0] : b > -0.35 ? L.bands[1] : L.bands[2];
+      }
+      case 'ice': {
+        if (Math.abs(y) > 0.8 - fbm(x * 3, y * 3, z * 3, 4) * 0.15) return '#ffffff';
+        if (Math.abs(fbm(x * 3, y * 3, z * 3, 7) - 0.5) < 0.025) return L.cracks;
+        return fbm(x * 2.5, y * 2.5, z * 2.5, 3) > 0.52 ? L.bands[0] : L.bands[1];
+      }
+      case 'jungle': {
+        if (fbm(x * 3 + 5, y * 6, z * 3, 11) > 0.68) return L.clouds;
+        const n = fbm(x * 2.2, y * 2.2, z * 2.2, 5); return n > 0.6 ? L.bands[0] : n > 0.47 ? L.bands[1] : '#2a5a8a';
+      }
+      case 'ocean': {
+        if (fbm(x * 3, y * 7, z * 3, 12) > 0.7) return L.clouds;
+        const n = fbm(x * 2.2, y * 2.2, z * 2.2, 9); return n > 0.66 ? '#c8b890' : n > 0.6 ? L.bands[0] : n > 0.4 ? '#3a5a7a' : '#2a4060';
+      }
+      case 'lava': {
+        const n = fbm(x * 2.6, y * 2.6, z * 2.6, 13), e = Math.abs(n - 0.5);
+        return e < 0.015 ? L.lava[1] : e < 0.04 ? L.lava[0] : L.bands[n > 0.5 ? 0 : 1];
+      }
+      case 'crystal': {
+        let best = -2, bi = 0; for (let f = 0; f < 14; f++) { const c = FACETS[f], d = c[0] * x + c[1] * y + c[2] * z; if (d > best) { best = d; bi = f; } }
+        if (best < 0.93 && Math.abs(Math.sin(x * 9 - y * 5 + z * 3)) < 0.06) return '#ffffff';
+        const fn = project(FACETS[bi]), sh = fn[0] * LIGHT[0] + fn[1] * LIGHT[1] + fn[2] * LIGHT[2] + ((bi * 0.37) % 1) * 0.3 - 0.15;
+        return sh > 0.55 ? L.bands[0] : sh > 0.15 ? L.bands[1] : L.bands[2];
+      }
+      case 'dead': {
+        for (let k = 0; k < 14; k++) { const c = CRATERS[k], d = Math.acos(Math.max(-1, Math.min(1, c[0] * x + c[1] * y + c[2] * z))); if (d < c[3]) return d > c[3] * 0.75 ? L.limb : L.cracks; }
+        return fbm(x * 2, y * 2, z * 2, 21) > 0.5 ? L.bands[0] : L.bands[1];
+      }
+      case 'dying': return fbm(x * 3, y * 3, z * 3, 31) > 0.5 ? L.bands[0] : L.bands[1];
+      default: return L.bands[1];
+    }
+  }
+  const FACETS = Array.from({ length: 14 }, (_, k) => toV(hash(k, 71) * 6.28, Math.asin(hash(k, 72) * 2 - 1)));
+  const CRATERS = Array.from({ length: 14 }, (_, k) => [...toV(hash(k, 81) * 6.28, Math.asin(hash(k, 82) * 1.8 - 0.9)), 0.12 + hash(k, 83) * 0.2]);
+  const RGB = {}; const rgbOf = h => RGB[h] || (RGB[h] = rgb(h));
+  // the globe's picture, redrawn only when it has turned by about a pixel
+  function globeImg(i, R) {
+    const step = 0.7 / R, key = i + ':' + R + ':' + Math.round(G.rot / step) + ':' + Math.round(G.tilt / step);
+    if (G.img && G.key === key) return G.img;
+    const P = SHAPE[i % SHAPE.length], L = Scene.look(i % E.D.planets.length), S2 = R * 2 + 1;
+    const cv = G.img && G.img.width === S2 ? G.img : Object.assign(document.createElement('canvas'), { width: S2, height: S2 });
+    const g = cv.getContext('2d'), id = g.createImageData(S2, S2), d = id.data, night = rgbOf(L.night), limb = rgbOf(L.limb);
+    for (let py = 0; py < S2; py++) for (let px_ = 0; px_ < S2; px_++) {
+      const nx = (px_ - R) / R, ny = (py - R) / R, r2 = nx * nx + ny * ny; if (r2 > 1) continue;
+      const nz = Math.sqrt(1 - r2), lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
+      let col = rgbOf(surface(i, unproject(nx, ny, nz), L, P));
+      const b = BAYER[py & 3][px_ & 3];
+      if (lit < -0.05 || (lit < 0.2 && (lit + 0.05) / 0.25 < b)) col = col.map((v, k) => v + (night[k] - v) * 0.6);
+      else if (r2 > 0.9 && lit > 0.45) col = limb;
+      const o = (py * S2 + px_) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+    g.putImageData(id, 0, 0); G.img = cv; G.key = key; return cv;
+  }
+  // where the globe sits: middle of the picture, as big as fits above the buttons
+  const globeAt = cw => { const R = Math.max(30, Math.min(Math.floor((cw - 12) / 2), 70)); return { R, x: Math.round(W / 2), y: 100 }; };
+  let lastGeo = null;
+  function drawGlobe(c, S, t, pad, cw, q) {
+    const i = G.p, geo = globeAt(cw), e = q * q * (3 - 2 * q), [fx, fy] = pos[i] || [geo.x, geo.y];
+    const R = Math.max(3, Math.round(SHAPE[i % SHAPE.length].r + (geo.R - SHAPE[i % SHAPE.length].r) * e)), X = Math.round(fx + (geo.x - fx) * e), Y = Math.round(fy + (geo.y - fy) * e);
+    if (q >= 1) c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0);
+    else { c.globalAlpha = e * 0.9; c.fillStyle = '#070816'; c.fillRect(-pad, 0, cw, H); c.globalAlpha = 1; }
+    // turning: dragging, then it coasts to a stop; left alone a while, it turns slowly by itself
+    const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
+    if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4 && !G.pick) G.rot += 0.07 * dt; } }
+    const img = globeImg(i, R); c.drawImage(img, X - R, Y - R);
+    lastGeo = { x: X, y: Y, R };
+    if (q < 1) return;
+    const N = E.D.planets.length, pr = (v, dot) => { const [nx, ny, nz] = project(v); return nz > 0.08 ? [Math.round(X + nx * R), Math.round(Y + ny * R), nz] : null; };
+    // the reach round the picked spot: a dotted ring
+    const ring = (site, col) => {
+      const v = toV(site.lon, site.lat), up = Math.abs(v[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+      const a = [v[1] * up[2] - v[2] * up[1], v[2] * up[0] - v[0] * up[2], v[0] * up[1] - v[1] * up[0]], al = Math.hypot(...a); a.forEach((_, k) => a[k] /= al);
+      const b2 = [v[1] * a[2] - v[2] * a[1], v[2] * a[0] - v[0] * a[2], v[0] * a[1] - v[1] * a[0]], rr = E.D.depCfg.reach, cr = Math.cos(rr), sr = Math.sin(rr);
+      for (let k = 0; k < 48; k += 2) { if ((k / 2 + Math.floor(t * 6)) % 3 === 0) continue; const th = k / 48 * Math.PI * 2, w = v.map((x, j) => x * cr + (a[j] * Math.cos(th) + b2[j] * Math.sin(th)) * sr), s2 = pr(w); if (s2) { px(c, '#0b0d1a', s2[0] - 1, s2[1] - 1, 3, 3); px(c, col, s2[0], s2[1]); } }
+    };
+    // deposits (Scout on)
+    if (G.scout) E.depositsOf(i).forEach((dp, k) => {
+      const s2 = pr(toV(dp.lon, dp.lat)); if (!s2) return; const [x, y] = s2, col = E.D.deposits[dp.k].c, big = dp.rich ? 3 : 2;
+      for (let dy = -big - 1; dy <= big + 1; dy++) for (let dx = -big - 1; dx <= big + 1; dx++) { const m = Math.abs(dx) + Math.abs(dy); if (m <= big + 1) px(c, m <= big ? col : '#0b0d1a', x + dx, y + dy); }
+      if (dp.rich && blink(t, 1.5, k)) px(c, '#ffffff', x, y - 1);
+    });
+    const col = E.colony(S, i);
+    if (col && col.site) { ring(col.site, '#a6f06a'); const s2 = pr(toV(col.site.lon, col.site.lat)); if (s2) { const [x, y] = s2; px(c, '#0b0d1a', x - 3, y - 3, 7, 6); px(c, '#a6f06a', x - 2, y - 2, 5, 4); px(c, '#0b0d1a', x - 1, y - 1, 2, 3); px(c, '#a6f06a', x - 1, y - 4, 3, 1); px(c, '#a6f06a', x, y - 5, 1, 1); } }
+    if (G.pick) { ring(G.pick, '#ffd34d'); const s2 = pr(toV(G.pick.lon, G.pick.lat)); if (s2) { // a little flag on a pole
+      const [x, y] = s2, f = blink(t, 2) ? 0 : 1; px(c, '#0b0d1a', x - 1, y - 10, 3, 11); px(c, '#0b0d1a', x + 1, y - 11, 7, 6); px(c, '#e3e8f2', x, y - 9, 1, 10); px(c, '#ffd34d', x + 1, y - 10 + f, 5, 4); px(c, '#0b0d1a', x - 2, y, 5, 2); px(c, '#ffd34d', x - 1, y, 3, 1); } }
+    // header, Scout button and the key
+    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<UP', 7, 4, '#0b0d1a', null);
+    const name = E.D.planets[i].n.toUpperCase(), sub = col && col.site ? E.town(i).town.toUpperCase() : 'DRAG TO TURN';
+    drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
+    // Scout: top right (the bottom of the picture is where messages pop up); its key runs under the header
+    const sb = scoutBox(pad); px(c, 'k', sb.x, sb.y, sb.w, sb.h); px(c, G.scout ? '#a6f06a' : '#3b4252', sb.x + 1, sb.y + 1, sb.w - 2, sb.h - 2); drawText(c, 'SCOUT', sb.x + 4, sb.y + 3, G.scout ? '#0b0d1a' : '#e3e8f2', null);
+    if (G.scout) {
+      const ks = (E.town(i).dep || []).map(k => E.D.deposits[k]), wsum = ks.reduce((a, D2) => a + textWidth(D2.n.toUpperCase()) + 12, -4);
+      let lx = Math.round(W / 2 - wsum / 2); const ly = 21;
+      ks.forEach(D2 => { const nm = D2.n.toUpperCase(); px(c, '#0b0d1a', lx, ly, 6, 6); px(c, D2.c, lx + 1, ly + 1, 4, 4); drawText(c, nm, lx + 8, ly + 1, '#e3e8f2'); lx += textWidth(nm) + 12; });
+    }
+  }
+  let padNow = 0; const scoutBox = pad => { padNow = pad; return { x: Math.min(W + pad - 36, W + 22), y: 1, w: 34, h: 11 }; };
+  function focus(i) { if (G.p !== i) { G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
+  function unfocus() { G.p = null; G.pick = null; G.drag = null; }
+  // touch on the globe: press, drag to turn, lift; a lift that barely moved is a tap
+  function down(x, y) {
+    if (G.p === null) return false;
+    G.drag = { x, y, x0: x, y0: y, moved: 0, t: performance.now() }; G.vel = 0; return true;
+  }
+  function move(x, y) {
+    const d = G.drag; if (!d || !lastGeo) return;
+    const dx = x - d.x, dy = y - d.y; d.moved += Math.abs(dx) + Math.abs(dy); d.x = x; d.y = y;
+    if (d.moved < 3) return;
+    const now = performance.now(), R = lastGeo.R;
+    G.rot -= dx / R; G.tilt = Math.max(-1.2, Math.min(1.2, G.tilt - dy / R));
+    G.vel = (-dx / R) / Math.max(0.016, (now - d.t) / 1000); d.t = now; G.idle = Scene.time();
+  }
+  function up(x, y) {
+    const d = G.drag; G.drag = null; if (!d) return null;
+    G.idle = Scene.time();
+    if (d.moved >= 3) { if (performance.now() - d.t > 120) G.vel = 0; return null; }
+    if (x < 28 && y < 13) return 'back';
+    const sb = scoutBox(padNow); if (x >= sb.x - 3 && x < sb.x + sb.w + 3 && y < sb.y + sb.h + 4) { G.scout = !G.scout; return 'scout'; }
+    const g = lastGeo; if (!g) return null;
+    const nx = (x - g.x) / g.R, ny = (y - g.y) / g.R, r2 = nx * nx + ny * ny; if (r2 > 1) return null;
+    const v = unproject(nx, ny, Math.sqrt(1 - r2)); G.vel = 0;
+    G.pick = { lon: Math.atan2(v[0], v[2]), lat: Math.asin(Math.max(-1, Math.min(1, v[1]))) };
+    return { spot: G.pick };
+  }
+  return { draw, hit, icon, spots: () => pos, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, down, move, up };
 })();
