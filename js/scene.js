@@ -125,7 +125,9 @@ const Scene = (() => {
       if (cr && Math.abs(cr[0][0][x] * r7[1][y] + cr[0][1][x] * r7[0][y] + cr[1][0][x] * r4[1][y] - cr[1][1][x] * r4[0][y]) < .08) c = crC;
       if (lv && Math.abs((lv[0][0][x] * r5[1][y] + lv[0][1][x] * r5[0][y]) * (lv[1][1][x] * r3[1][y] + lv[1][0][x] * r3[0][y])) < .07) c = (x + y + lt) % 3 ? lvC[0] : lvC[1];
       if (cl && cl[0][0][x] * r9[1][y] + cl[0][1][x] * r9[0][y] + cl[1][0][x] * r3[1][y] - cl[1][1][x] * r3[0][y] > 1.5) c = clC;
-      if (Math.abs(x - px_ - stormX) < 9 && Math.abs(y - (PY - 104)) < 3) c = stormC;
+      // the storm: a soft oval with a dithered rim (not a block), squashed and swirling a little as it turns
+      const sdx = (x - px_ - stormX) / 10, sdy = (y - (PY - 104) + Math.round(sdx * 1.2)) / 3.6, sd = sdx * sdx + sdy * sdy;
+      if (sd < 0.4 || (sd < 1 && (x + y + (sd < 0.7 ? 0 : x >> 1)) % 2 === 0)) c = stormC;
       u32[y * CW + x] = c;
     }
     // ring: its dashes flow round, with a few bright rocks riding along
