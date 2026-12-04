@@ -13,20 +13,19 @@ def draw(n=N):
     img = Image.new('RGB', (n, n)); P = img.load()
     off = (n - N) // 2  # the art sits in the middle; a bigger canvas only adds sky round it
     def at(x, y): return (x - off, y - off)
-    # sky: navy to deep purple, dithered steps, a nebula wash top-left
-    sky = [hexc('#0b0619'), hexc('#160b30'), hexc('#24114a'), hexc('#36195f')]
+    # sky: a smooth deep-purple gradient (no dithering, so it stays clean when small), a soft glow behind the title
+    top, bot, glow = hexc('#2a1452'), hexc('#0c0720'), hexc('#3d1d6e')
     for y in range(n):
         for x in range(n):
             ax, ay = at(x, y)
-            v = 0.55 * (1 - ay / N) + 0.35 * math.exp(-((ax - 14) ** 2 + (ay - 16) ** 2) / 260) - 0.1
-            v = max(0, min(.999, v)) * (len(sky) - 1)
-            i = int(v); P[x, y] = sky[i + 1] if dith(x, y, v - i) and i + 1 < len(sky) else sky[i]
-    rnd = random.Random(7)
-    for _ in range(int(95 * n * n / (N * N))):
+            c = mix(top, bot, max(0, min(1, (ay + 6) / (N + 6))))
+            g = math.exp(-((ax - 32) ** 2 / 500 + (ay - 14) ** 2 / 160))
+            P[x, y] = mix(c, glow, .6 * g)
+    rnd = random.Random(11)
+    for _ in range(int(38 * n * n / (N * N))):  # fewer, brighter stars
         x, y = rnd.randrange(n), rnd.randrange(n)
-        r = rnd.random()
-        P[x, y] = hexc('#ffffff') if r < .25 else hexc('#c9b8ff') if r < .45 else hexc('#7b84b8') if r < .8 else hexc('#4a4f88')
-    for (sx, sy) in ((6, 24), (58, 8), (50, 24), (12, 60), (3, 9), (60, 52)):  # a few four-point twinkles
+        P[x, y] = hexc('#ffffff') if rnd.random() < .5 else hexc('#c9b8ff')
+    for (sx, sy) in ((6, 26), (58, 6), (54, 26), (10, 58), (4, 8), (58, 56)):  # a few four-point twinkles
         x, y = sx + off, sy + off
         P[x, y] = hexc('#ffffff')
         for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)): P[x + ox, y + oy] = hexc('#b9a8ff')
@@ -37,29 +36,27 @@ def draw(n=N):
 
     # planet: big banded rust giant, lower right, lit from the top left
     px, py, R = 32, 45, 15
-    bands = [hexc(h) for h in ('#7a3418', '#b8572a', '#e0803a', '#f0a95a', '#c96a2e', '#8c3e1c', '#d77a35', '#f3b66a')]
-    shade = hexc('#1b0d1c')
+    # three broad bands, each in three flat tones: lit, mid, shadow
+    bands = [('#f6c07a', '#e0803a', '#9a4422'), ('#e89a52', '#c4602c', '#7e3519'), ('#f8d39a', '#eb9a4c', '#a8532a')]
+    bands = [tuple(hexc(h) for h in t) for t in bands]
     ring_back, ring_front = [], []
     for k in range(260):  # orbit ring, tilted; the back half hides behind the planet
         a = k / 260 * math.tau
         rx, ry = px + math.cos(a) * 26, py + math.sin(a) * 6 - math.cos(a) * 5
         (ring_back if math.sin(a) < 0 else ring_front).append((round(rx), round(ry), k))
-    for (x, y, k) in ring_back:
-        if k % 3: put(x, y, hexc('#2b8fb0'))
+    for (x, y, k) in ring_back: put(x, y, hexc('#2f7fa8'))
     for ay in range(-off, N + off):
         for ax in range(-off, N + off):
-            dx, dy = ax - px, ay - py; d = math.hypot(dx, dy)
+            dx, dy = ax - px, ay - py; d = math.hypot(dx + .5, dy + .5)
             if d > R: continue
+            lat = (dy + 2.2 * math.sin(dx / R * 2.4)) / R
+            b = bands[0 if lat < -.35 else 1 if lat < .05 else 2 if lat < .45 else 1]
             z = math.sqrt(max(0, R * R - d * d)) / R
-            lat = dy / R + 0.18 * math.sin(dx / R * 3 + dy / R * 2)
-            b = bands[int((lat * 3.2 + 4) * 1.3) % len(bands)]
-            light = 0.25 + 0.75 * max(0, (-dx * .55 - dy * .6) / R + z * .55)
-            col = mix(shade, b, min(1, light))
-            if d > R - 1.2: col = mix(col, hexc('#ffd9a0'), .35) if dx + dy < 0 else col
-            if not dith(ax, ay, min(1, light * 1.4)): col = mix(col, shade, .45)
+            light = (-dx * .5 - dy * .6) / R + z * .6
+            col = b[0] if light > .62 else b[1] if light > .05 else b[2]
+            if light < -.45: col = hexc('#4a2030')
             put(ax, ay, col)
-    for (x, y, k) in ring_front:
-        if k % 3: put(x, y, hexc('#7ee8ff') if k % 6 else hexc('#ffffff'))
+    for (x, y, k) in ring_front: put(x, y, hexc('#7ee8ff'))
 
     def rect(x0, y0, w, h, col):
         for y in range(y0, y0 + h):
@@ -88,9 +85,6 @@ def draw(n=N):
     # a shine on the O
     put(17, 13, hexc('#ffffff'))
     # salvage drifting round the planet, and a little cutting drone on the ring
-    for (x, y, col) in ((9, 34, '#9aa3bd'), (10, 34, '#d6dcec'), (9, 35, '#5a6078'), (55, 30, '#9aa3bd'), (56, 31, '#5a6078'),
-                        (13, 52, '#f08a4a'), (52, 57, '#9aa3bd'), (6, 44, '#d6dcec')):
-        put(x, y, hexc(col))
     dx0, dy0 = 57, 39
     rect(dx0 - 2, dy0 - 1, 5, 3, hexc('#22263a')); rect(dx0 - 1, dy0, 3, 1, hexc('#d6dcec')); put(dx0, dy0 + 1, hexc('#ff7ab0'))
     put(dx0 - 3, dy0 - 1, hexc('#a6f06a')); put(dx0 + 3, dy0 - 1, hexc('#a6f06a'))
