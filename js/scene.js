@@ -252,8 +252,10 @@ const Scene = (() => {
     return { seed: ship.seed, secs, total, hmax, cls: ship.cls };
   }
 
+  let shipFoot = null, staDrop = 0, staShrink = 1;
   function drawShip(S) {
     const ship = E.P(S).ship;
+    shipFoot = null;
     if (!ship) return;
     if (!art || art.seed !== ship.seed || art.at !== S.at) { art = buildShipArt(ship); art.at = S.at; enter = 0; picked = -1; }
     const k = enter < 1 ? 1 - (1 - enter) ** 3 : 1;
@@ -265,6 +267,7 @@ const Scene = (() => {
     const hw = art.total / 2 + 4, top = art.hmax / 2 + (boss ? 11 : 4), cy0 = WY + 4;
     const zs = Z.ship * (1 + 0.35 * WIDE), gx = cx - hw * zs < viewL() + 1 ? viewL() + 1 + hw * zs - cx : 0, gy = cy0 - top * zs < CY0 + 2 ? CY0 + 2 + top * zs - cy0 : 0;
     shipM = { ax: cx, ay: cy0, bx: cx + gx, by: cy0 + gy, z: zs };
+    shipFoot = { y: shipM.by + (art.hmax / 2 + 8) * zs, l: shipM.bx - hw * zs, r: shipM.bx + hw * zs }; // the station keeps below this
     mapped(shipM, () => drawShipArt(S, ship, art, ox, oy, cx, k, boss));
   }
   function drawShipArt(S, ship, art, ox, oy, cx, k, boss) {
@@ -368,7 +371,19 @@ const Scene = (() => {
     const zt = Z.station * (1 + 0.35 * WIDE);
     if (sx + bx_.r * zt > viewR()) sx = viewR() - bx_.r * zt; if (sx + bx_.l * zt < viewL()) sx = (viewL() - bx_.l * zt + sx) / 2;
     if (sy + bx_.b * zt > viewB() - 2) sy = viewB() - 2 - bx_.b * zt;
-    staM = { ax: HX, ay: HY, bx: Math.round(sx), by: Math.round(sy), z: zt };
+    // never under the ship: if they would overlap, slide down (and if there is no room below, shrink a little); eased so it glides
+    let drop = 0, shrink = 1;
+    const f = shipFoot;
+    if (f && Math.min(f.r, sx + bx_.r * zt) > Math.max(f.l, sx + bx_.l * zt)) {
+      const need = f.y - (sy + bx_.t * zt);
+      if (need > 0) {
+        const room = Math.max(0, viewB() - 2 - (sy + bx_.b * zt));
+        drop = Math.min(need, room);
+        if (need > room) { const z2 = Math.max(0.6 * zt, (viewB() - 2 - f.y) / (bx_.b - bx_.t)); shrink = z2 / zt; drop = viewB() - 2 - bx_.b * z2 - sy; }
+      }
+    }
+    const ease = 1 - Math.pow(0.88, fk); staDrop += (drop - staDrop) * ease; staShrink += (shrink - staShrink) * ease;
+    const z3 = zt * staShrink; sy += staDrop; staM = { ax: HX, ay: HY, bx: Math.round(sx), by: Math.round(sy), z: z3 };
     mapped(staM, () => drawStationArt(S));
   }
   function drawStationArt(S) {
