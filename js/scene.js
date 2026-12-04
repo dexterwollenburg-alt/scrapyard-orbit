@@ -117,7 +117,7 @@ const Scene = (() => {
     const cr = L.cracks && [trig(CW, x => (x + spin) * .3), trig(CW, x => (x + spin) * .11)], crC = L.cracks && P(L.cracks);
     const lv = L.lava && [trig(CW, x => (x + spin) * .25), trig(CW, x => (x + spin) * .09)], lvC = L.lava && L.lava.map(P), lt = Math.floor(T * 3);
     const cl = L.clouds && [trig(CW, x => (x + spin * 1.8) * .12), trig(CW, x => (x + spin * 1.8) * .05)], clC = L.clouds && P(L.clouds);
-    const stormX = ((20 + spin * 0.9 + 140) % 280) - 140, stormY = PY - 104, stormC = P(L.storm);
+    const stormX = ((20 + spin * 0.9 + 140) % 280) - 140, stormY = PY - 104, stormC = P(L.storm), cloudC = P(L.clouds || '#dfe6f0');
     for (let i = 0; i < day.length; i += 2) {
       const x = day[i], y = day[i + 1];
       // near the storm the stripes swirl round it: sample the bands from a point turned about the storm's centre
@@ -134,8 +134,11 @@ const Scene = (() => {
       if (lv && Math.abs((lv[0][0][x] * r5[1][y] + lv[0][1][x] * r5[0][y]) * (lv[1][1][x] * r3[1][y] + lv[1][0][x] * r3[0][y])) < .07) c = (x + y + lt) % 3 ? lvC[0] : lvC[1];
       if (cl && cl[0][0][x] * r9[1][y] + cl[0][1][x] * r9[0][y] + cl[1][0][x] * r3[1][y] - cl[1][1][x] * r3[0][y] > 1.5) c = clC;
       // the storm: a soft oval with a dithered rim (not a block), squashed and swirling a little as it turns
-      const sdx = (x - px_ - stormX) / 10, sdy = (y - stormY + Math.round(sdx * 1.2)) / 3.6, sd = sdx * sdx + sdy * sdy;
-      if (sd < 0.4 || (sd < 1 && (x + y + (sd < 0.7 ? 0 : x >> 1)) % 2 === 0)) c = stormC;
+      const sdx = (x - px_ - stormX) / 11, sdy = (y - stormY + Math.round(sdx * 1.2)) / 4, sd = sdx * sdx + sdy * sdy;
+      if (sd < 1 && Math.min(1, (1 - Math.sqrt(sd)) * 1.7) > BAYER[y & 3][x & 3]) c = stormC; // thins out into the bands
+      // a thin layer of clouds drifting faster than the surface, dithered at their edges
+      const cx_ = x + spin * 0.8, cf = Math.sin(cx_ * 0.07 + Math.sin(y * 0.29 + x * 0.013) * 1.8) + Math.sin(y * 0.41 - cx_ * 0.023) * 0.6;
+      if ((cf - 1.05) * 1.6 > BAYER[(y + 2) & 3][(x + 1) & 3]) c = cloudC;
       u32[y * CW + x] = c;
     }
     // ring: its dashes flow round, with a few bright rocks riding along
@@ -671,7 +674,12 @@ const Scene = (() => {
       cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open the phone's menu
       // the globe (galaxy view, a planet zoomed in): drags turn it, a lift that hardly moved is a tap
       let globeId = null;
-      cv.addEventListener('pointermove', e => { if (globeId === e.pointerId) { const [x, y] = toWorld(e); Galaxy.move(x, y); } });
+      cv.addEventListener('pointermove', e => {
+        if (globeId === e.pointerId) { const [x, y] = toWorld(e); Galaxy.move(x, y); }
+        // a mouse gets a hint of what it is over: a hand on planets, a grab hand on the globe
+        if (e.pointerType === 'mouse') { let cur = ''; if (mode === 'in' && inKind === 'galaxy') { const [x, y] = toWorld(e); cur = Galaxy.focused() !== null ? (globeId !== null ? 'grabbing' : 'grab') : Galaxy.hit(x, y) !== null ? 'pointer' : ''; } if (cv.style.cursor !== cur) cv.style.cursor = cur; }
+      });
+      cv.addEventListener('wheel', e => { if (mode === 'in' && inKind === 'galaxy' && Galaxy.focused() !== null) { e.preventDefault(); Galaxy.nudge((e.shiftKey ? 0 : e.deltaY + e.deltaX) * 0.004, e.shiftKey ? e.deltaY * 0.004 : 0); } }, { passive: false });
       const globeUp = e => { if (globeId !== e.pointerId) return; globeId = null; const [x, y] = toWorld(e), h = Galaxy.up(x, y); if (h !== null) cb.onGalaxy(h); };
       cv.addEventListener('pointerup', globeUp); cv.addEventListener('pointercancel', e => { if (globeId === e.pointerId) { globeId = null; Galaxy.up(-99, -99); } });
       cv.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id) hold.e = e; });

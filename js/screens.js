@@ -257,7 +257,7 @@ function planetCard(i) {
   }
   h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
   h += `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`;
-  const btns = (Galaxy.focused() === null ? `<button data-globe="${i}">Look closer</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (seen || col ? `<button data-gtown="${i}">${col ? 'Land at ' + esc(T.town) : 'Colony'}</button>` : '') + (F ? '<button data-tradego="1">Trade</button>' : '');
+  const btns = (Galaxy.focused() === null && !(E.canFound(S, i) && !col) ? `<button data-globe="${i}">Look closer</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (col ? `<button data-gtown="${i}">Colony</button>` : E.canFound(S, i) ? (Galaxy.focused() === i ? '' : `<button data-globe="${i}">Colonize</button>`) : '') + (F ? '<button data-tradego="1">Trade</button>' : '');
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
 }
 function drawMap() {
@@ -448,7 +448,7 @@ function drawColony() {
   if (!c) {
     const storm = T.storm && p >= E.D.hazard.from ? ` <b class="warn">Storms:</b> ${esc(T.storm.toLowerCase())} sometimes knocks a building out until you tap it.` : '';
     html += `<h3>${esc(planetName(p))} · no town yet</h3><p class="note">Found <b>${esc(T.town)}</b> here. Its Extractors dig up <b>${esc(T.good.toLowerCase())}</b>: ${BONUS_N[T.key]} +${pct(T.per)} per level, everywhere. Towns stay when you warp.${storm}</p>`;
-    html += E.canFound(S, p) ? rowHtml('data-found="1"', 'col:pad', 'Found ' + T.town, 'A landing pad and two colonists to start.', '', '<small class="cost mcost" data-cost="found"></small>') : '';
+    html += E.canFound(S, p) ? rowHtml('data-found="1"', 'col:pad', 'Colonize', `Spin the planet and pick where ${esc(T.town)} goes (near ore deposits for a bonus). A landing pad and two colonists to start.`, '', '<small class="cost mcost" data-cost="found"></small>') : '';
     return html;
   }
   if (typeof sel === 'number') {

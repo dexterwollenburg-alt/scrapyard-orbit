@@ -223,7 +223,7 @@ const Colony = (() => {
   }
   // no town yet: survey stakes and a button to found one
   function drawEmpty(c, p, t, pad, night) {
-    const T = E.town(p), label = 'FOUND ' + T.town.toUpperCase(), w = textWidth(label) + 10, x = Math.round(80 - w / 2);
+    const T = E.town(p), label = 'COLONIZE', w = textWidth(label) + 10, x = Math.round(80 - w / 2);
     if (night > 0.05) { c.globalAlpha = night * 0.35; c.fillStyle = '#070816'; c.fillRect(-pad, 0, W + pad * 2, GY + 5); c.globalAlpha = 1; }
     for (let i = 0; i < 6; i++) { const sx = 18 + i * 25; px(c, 'k', sx, GY - 6, 1, 6); px(c, i % 2 ? 'o' : 'y', sx + 1, GY - 6, 3, 2); }
     weather(c, p, t, pad);

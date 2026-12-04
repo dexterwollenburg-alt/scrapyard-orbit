@@ -257,15 +257,15 @@ const Galaxy = (() => {
   }
   // the colour of the surface at a point v (unit vector), by the planet's kind
   const STORMS = { bands: [0.9, 0.3, 0.42, 0.16], storm: [0, 0.18, 0.7, 0.3] }; // lon, lat, half width, half height
-  function surface(i, v, L, P) {
+  function surface(i, v, L, P, bay = 0.5) {
     const [x, y, z] = v; let lat = Math.asin(y), lon = Math.atan2(x, z);
     switch (P.kind) {
       case 'bands': case 'storm': {
         const st = STORMS[P.kind], dl = wrapA(lon - st[0]) * Math.cos(lat), dd = lat - st[1], r = Math.hypot(dl / st[2], dd / st[3]);
         let sl = lat;
         if (r < 1.7) { const a = Math.max(0, 1 - r / 1.7) ** 2 * 2.8, ca = Math.cos(a), sa = Math.sin(a), u = dl / st[2] * st[3]; sl = st[1] + u * sa + dd * ca; }
-        if (r < 0.45) return P.kind === 'storm' && r < 0.18 ? L.night : L.storm;
-        if (r < 0.62 && (Math.floor((lon + 4) * 40) + Math.floor((lat + 2) * 40)) % 2) return L.storm;
+        if (P.kind === 'storm' && r < 0.16) return L.night;
+        if (r < 0.95 && Math.min(1, (1 - r / 0.95) * 1.7) > bay) return L.storm; // the storm thins out into the bands round it
         const b = Math.sin(sl * (P.kind === 'storm' ? 8 : 10) + Math.sin(lon * 3) * 0.7 + fbm(x * 2, y * 2, z * 2, i) * 1.8);
         return b > 0.45 ? L.bands[0] : b > -0.35 ? L.bands[1] : L.bands[2];
       }
@@ -304,17 +304,21 @@ const Galaxy = (() => {
   const CRATERS = Array.from({ length: 14 }, (_, k) => [...toV(hash(k, 81) * 6.28, Math.asin(hash(k, 82) * 1.8 - 0.9)), 0.12 + hash(k, 83) * 0.2]);
   const RGB = {}; const rgbOf = h => RGB[h] || (RGB[h] = rgb(h));
   // the globe's picture, redrawn only when it has turned by about a pixel
-  function globeImg(i, R) {
-    const step = 0.7 / R, key = i + ':' + R + ':' + Math.round(G.rot / step) + ':' + Math.round(G.tilt / step);
+  function globeImg(i, R, t = 0) {
+    const step = 0.7 / R, cloudA = Math.round(t * 0.05 / step) * step, key = i + ':' + R + ':' + Math.round(G.rot / step) + ':' + Math.round(G.tilt / step) + ':' + cloudA;
     if (G.img && G.key === key) return G.img;
     const P = SHAPE[i % SHAPE.length], L = Scene.look(i % E.D.planets.length), S2 = R * 2 + 1;
     const cv = G.img && G.img.width === S2 ? G.img : Object.assign(document.createElement('canvas'), { width: S2, height: S2 });
-    const g = cv.getContext('2d'), id = g.createImageData(S2, S2), d = id.data, night = rgbOf(L.night), limb = rgbOf(L.limb);
+    const g = cv.getContext('2d'), id = g.createImageData(S2, S2), d = id.data, night = rgbOf(L.night), limb = rgbOf(L.limb), cloudRGB = rgbOf(L.clouds || '#dfe6f0');
     for (let py = 0; py < S2; py++) for (let px_ = 0; px_ < S2; px_++) {
       const nx = (px_ - R) / R, ny = (py - R) / R, r2 = nx * nx + ny * ny; if (r2 > 1) continue;
       const nz = Math.sqrt(1 - r2), lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
-      let col = rgbOf(surface(i, unproject(nx, ny, nz), L, P));
-      const b = BAYER[py & 3][px_ & 3];
+      const b = BAYER[py & 3][px_ & 3], v = unproject(nx, ny, nz);
+      let col = rgbOf(surface(i, v, L, P, b));
+      // a thin cloud layer that drifts round on its own, dithered at the edges and thinner towards the rim
+      const cr_ = Math.cos(cloudA), sr_ = Math.sin(cloudA), cxv = v[0] * cr_ + v[2] * sr_, czv = -v[0] * sr_ + v[2] * cr_;
+      const cn = fbm(cxv * 2.4, v[1] * 5, czv * 2.4, 77 + i), cd = (cn - 0.6) * 5 * (0.4 + 0.6 * nz);
+      if (cd > BAYER[(py + 2) & 3][(px_ + 1) & 3]) col = col.map((x, k) => x + (cloudRGB[k] - x) * 0.8);
       if (lit < -0.05 || (lit < 0.2 && (lit + 0.05) / 0.25 < b)) col = col.map((v, k) => v + (night[k] - v) * 0.6);
       else if (r2 > 0.9 && lit > 0.45) col = limb;
       const o = (py * S2 + px_) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
@@ -332,7 +336,7 @@ const Galaxy = (() => {
     // turning: dragging, then it coasts to a stop; left alone a while, it turns slowly by itself
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4 && !G.pick) G.rot += 0.07 * dt; } }
-    const img = globeImg(i, R); c.drawImage(img, X - R, Y - R);
+    const img = globeImg(i, R, t); c.drawImage(img, X - R, Y - R);
     lastGeo = { x: X, y: Y, R };
     if (q < 1) return;
     const N = E.D.planets.length, pr = (v, dot) => { const [nx, ny, nz] = project(v); return nz > 0.08 ? [Math.round(X + nx * R), Math.round(Y + ny * R), nz] : null; };
@@ -393,5 +397,7 @@ const Galaxy = (() => {
     G.pick = { lon: Math.atan2(v[0], v[2]), lat: Math.asin(Math.max(-1, Math.min(1, v[1]))) };
     return { spot: G.pick };
   }
-  return { draw, hit, icon, spots: () => pos, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, down, move, up };
+  // keys and the mouse wheel on desktop: turn it a step
+  function nudge(dr, dt) { if (G.p === null) return; G.rot += dr; G.tilt = Math.max(-1.2, Math.min(1.2, G.tilt + dt)); G.vel = 0; G.idle = Scene.time(); }
+  return { draw, hit, icon, spots: () => pos, nudge, dragging: () => !!G.drag, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, down, move, up };
 })();

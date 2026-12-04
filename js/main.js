@@ -218,6 +218,13 @@ Scene.init($('scene'), {
   },
 });
 ensureShip();
+// desktop: the arrow keys turn the planet globe, Escape backs out of it
+addEventListener('keydown', e => {
+  if (Scene.view() !== 'galaxy' || Galaxy.focused() === null || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+  const k = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
+  if (k) { e.preventDefault(); Galaxy.nudge(k[0], k[1]); }
+  else if (e.key === 'Escape') { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; }
+});
 function goInside() { Scene.enter('station'); show('station', 'inside'); Sfx.play('whoosh'); }
 // the Galaxy tab: the whole galaxy in the picture
 function goGalaxy() { if (Scene.view() !== 'galaxy') { Scene.enter('galaxy'); Sfx.play('whoosh'); } show('colony', 'galaxy'); }
@@ -248,7 +255,7 @@ function foundAt(p) {
   const T = E.town(p), site = Galaxy.pick();
   if (!E.canFound(S, p) || !site) return;
   if (!E.canPay(S, E.foundCost(S))) { toast(`Founding ${esc(T.town)} costs ${fmt(E.foundCost(S).credits)} credits.`, 'col:pad'); return; }
-  if (E.found(S, p, Date.now(), site)) { Galaxy.clearPick(); S.colView = p; Sfx.play('fanfare'); toast(`<b>${esc(T.town)}</b> is founded! Two colonists step off the shuttle. Tap an empty plot to build.`, 'col:dome', 6000); if (Scene.view() !== 'colony') goColony(); Save.store(S); }
+  if (E.found(S, p, Date.now(), site)) { Galaxy.unfocus(); S.colView = p; Sfx.play('fanfare'); toast(`<b>${esc(T.town)}</b> is founded! Two colonists step off the shuttle. Tap an empty plot to build.`, 'col:dome', 6000); if (Scene.view() !== 'colony') goColony(); Save.store(S); }
   dirty = true;
 }
 function colAction(kind, id) {
