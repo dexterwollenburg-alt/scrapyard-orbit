@@ -601,8 +601,8 @@ function statText(sh) {
   return b.join(' · ') || 'no sections fitted yet';
 }
 function shipState(sh) {
-  const e = S.exps.find(x => x.ship === sh.id);
-  if (e) return `Out to ${esc(E.D.dests.find(d => d.id === e.d).n)}.`;
+  const e = S.exps.find(x => x.ship === sh.id || (x.ships && x.ships.includes('y' + sh.id)));
+  if (e) return `Out to ${esc(E.expName(S, e))}.`;
   const left = sh.secs.filter(t => !t).length;
   return left ? `In the yard: ${left} empty slot${left > 1 ? 's' : ''} to fill.` : 'Home and ready to fly.';
 }

@@ -817,6 +817,7 @@ let last = performance.now(), slow = 0, saveT = 0, sysT = 0;
 const seenUnlock = new Set(E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).map(m => S.at + m.id));
 const told = new Set();
 function loop(nowMs) {
+  requestAnimationFrame(loop); // first, so one bad frame can't stop the picture for good
   const jsStart = performance.now();
   const dt = Math.min(0.25, (nowMs - last) / 1000); last = nowMs;
   const now = Date.now();
@@ -848,7 +849,6 @@ function loop(nowMs) {
   if (tab === 'fleet' && sub.fleet === 'op') opFrame(dt);
   if (tab === 'fleet' && sub.fleet === 'weekly') wkFrame(dt);
   Meter.frame(dt, performance.now() - jsStart);
-  requestAnimationFrame(loop);
 }
 // surprises (events, boss wrecks, debris, colony storms) only count down while you play: time away (game closed or in
 // the background) is added to their timers, so they don't all go off the moment you come back
@@ -865,7 +865,7 @@ function systems(now) {
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
-  S.exps.forEach(e => { const k = e.d + e.start; if (now >= e.end && !told.has(k)) { told.add(k); toast(`A ship is home from <b>${esc(E.D.dests.find(x => x.id === e.d).n)}</b>. Collect it in Fleet.`, 'spr:rocket'); dirty = true; } });
+  S.exps.forEach(e => { const k = e.d + e.start; if (now >= e.end && !told.has(k)) { told.add(k); toast(`A fleet is home from <b>${esc(E.expName(S, e))}</b>. Collect it in (Fleet, Expeditions).`, 'spr:rocket'); dirty = true; } });
   const ct = E.contractTick(S, now); if (ct && (ct.added || ct.expired)) dirty = true;
   if (E.signalTick(S, now)) dirty = true;
   if (E.dailyTick(S, now)) { toast('New daily goals are up (Trade tab).', 'spr:calendar'); dirty = true; }
