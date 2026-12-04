@@ -285,14 +285,46 @@ function liveMap() {
   document.querySelectorAll('#view [data-pr]').forEach(el => { const p = +el.dataset.pr; el.textContent = `${fmt(E.scrapPerSec(S, p))} scrap/s · ${fmt(S.planets[p].scrap)} kept`; });
 }
 
+// expeditions: pick a site (a known place or a signal), then the fleet that flies there
+let expPick = null, expFleet = [];
+const ROLE_ICO = { hauler: 'spr:credits', science: 'spr:flask', gunship: 'ftr:dart', scout: 'spr:rocket' };
+const needText = (need, P) => Object.entries(need || {}).map(([a, v]) => { const have = P ? (a === 'guns' ? P.guns : P.sci) : null; return `${a === 'guns' ? 'guns' : 'science'} ${have !== null ? `<b class="${have >= v ? 'up' : 'down'}">${+have.toFixed(1)}</b> / ` : ''}${v}`; }).join(' · ');
+const shipLine = x => { const st = x.st, b = [`guns ${+x.guns.toFixed(1)}`, `science ${+x.sci.toFixed(1)}`]; if (st.speed) b.push(`speed +${pct(st.speed)}`); if (st.all) b.push(`loot +${pct(st.all)}`); ['credits', 'alloy', 'parts'].forEach(k => { if (st[k]) b.push(`${k === 'parts' ? 'rare parts' : k} +${pct(st[k])}`); }); if (st.relic) b.push(`relics +${pct(st.relic)}`); if (st.recruit) b.push(`recruits +${pct(st.recruit)}`); return b.join(' · '); };
 function drawExps() {
-  const n = E.expShips(S);
-  return `<canvas id="chart" width="160" height="110"></canvas>
-    <p class="note">Send ships to far wrecks. They come back with loot even while you're away: tap <b>Collect</b> when they're home. Ships: <b>${S.exps.length} / ${n}</b> out (build Hangars inside, or your own ships in the Shipyard, for more).${E.nextShip(S) ? ` Next to fly: <b>${esc(E.nextShip(S).n)}</b>.` : ''}</p>` +
-    (S.exps.length ? `<h3>Out there</h3>` + S.exps.map((e, i) => { const d = E.D.dests.find(x => x.id === e.d); const ys = e.ship && E.yardShip(S, e.ship); return `<div class="row">${iconImg('spr:rocket')}<span><b>${esc(d.n)}${ys ? ' · ' + esc(ys.n) : ''}</b><small>${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('') : '') +
-    `<h3>Destinations</h3>` + E.D.dests.map(d => E.destOpen(S, d)
-      ? rowHtml(`data-launch="${d.id}"`, 'spr:rocket', d.n, `${esc(d.d)} ${dur(E.expTime(S, d, E.nextShip(S)))} · ${lootText(E.expPreview(S, d, E.nextShip(S)))}`, `<span class="cost">Launch</span>`)
-      : card('spr:lock', d.n, `Reach ${esc(planetName(Math.min(E.LAST, d.tier)))} to find the way.`, '', '', 'myst')).join('');
+  const site = expPick && E.site(S, expPick);
+  if (site && E.siteOpen(S, site)) return drawFleetPlan(site);
+  expPick = null;
+  const n = E.expShips(S), free = E.freeShips(S).length, now = Date.now();
+  let h = `<canvas id="chart" width="160" height="110"></canvas>
+    <p class="note">Send fleets to far wrecks. Tap a place to pick which ships go: <b>Haulers</b> bring more credits and alloy, <b>Science</b> ships more rare parts and relics, <b>Gunships</b> keep raiders off the haul, and <b>Scouts</b> are fast (a fleet flies at its slowest ship). Some places need guns or science: short of it, part of the loot is lost. New <b>signals</b> show up on the chart every so often and fade after a few hours. Ships: <b>${free}</b> of ${n} home (build Hangars inside, or your own ships in the Shipyard, for more).</p>`;
+  if (S.exps.length) h += `<h3>Out there</h3>` + S.exps.map((e, i) => { const names = (e.ships || []).map(k => (E.shipOf(S, k) || { n: '?' }).n); const ys = e.ship && E.yardShip(S, e.ship); if (ys) names.push(ys.n);
+    return `<div class="row">${iconImg('spr:rocket')}<span><b>${esc(E.expName(S, e))}</b><small>${names.length ? esc(names.join(', ')) + ' · ' : ''}${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('');
+  const row = (d, extra) => rowHtml(`data-epick="${d.id}"`, 'spr:rocket', d.n, `${esc(d.d)} ${dur(E.expTime(S, d))} trip${d.need ? ' · needs ' + needText(d.need) : ''}${extra || ''}`, '<span class="cost">Plan</span>');
+  const sg = E.sigs(S).filter(x => E.siteOpen(S, x, now));
+  h += `<h3>Signals · ${sg.length}</h3>` + (sg.length ? sg.map(x => row(x, ` · fades in <span data-sig-t="${x.id}"></span>`)).join('') : '<p class="note">No signals right now. New ones come in every so often.</p>');
+  h += `<h3>Known places</h3>` + E.D.dests.map(d => E.destOpen(S, d)
+    ? (S.exps.some(e => e.d === d.id) ? card('spr:rocket', d.n, esc(d.d) + ' A fleet is out there now.', '', '', 'slim') : row(d))
+    : card('spr:lock', d.n, `Reach ${esc(planetName(Math.min(E.LAST, d.tier)))} to find the way.`, '', '', 'myst')).join('');
+  h += `<h3>Your ships</h3><p class="note">Tap a hangar ship (runabout) to change its role while it is home. Shipyard ships get their role from their sections.</p>` + E.fleetShips(S).map(x => {
+    const R = E.D.shipRoles[x.role], txt = `${R.n}. ${shipLine(x)}${x.busy ? ' · <i>out on a trip</i>' : ''}`;
+    return x.kind === 'run' && !x.busy ? rowHtml(`data-frole="${x.num}"`, ROLE_ICO[x.role], x.n, txt, '<span class="cost">Role ▶</span>') : card(ROLE_ICO[x.role], x.n, txt, '', '', 'slim');
+  }).join('');
+  return h;
+}
+function drawFleetPlan(d) {
+  const free = E.freeShips(S), P = E.plan(S, d, expFleet), now = Date.now();
+  let h = `<div class="btns"><button data-epick="">◀ All places</button></div><canvas id="chart" width="160" height="110"></canvas>
+    <h3>${esc(d.n)}</h3><p class="note">${esc(d.d)}${d.sig ? ` A signal: it fades in <span data-sig-t="${d.id}"></span>.` : ''}</p>`;
+  if (d.need) h += `<p>Needs ${needText(d.need, P || { guns: 0, sci: 0 })}.</p>`;
+  if (P) {
+    h += `<p><b>${P.list.length} ship${P.list.length > 1 ? 's' : ''}</b> · ${dur(P.time)} there and back · ${lootText(P.loot)}</p>`;
+    if (P.short.length) h += `<p class="note"><b class="down">Short on ${P.short.map(a => a === 'guns' ? 'guns' : 'science').join(' and ')}:</b> only ${Math.round(P.f * 100)}% of the loot will make it home. Add ${P.short.map(a => a === 'guns' ? 'Gunships' : 'Science ships').join(' or ')}.</p>`;
+  } else h += `<p class="note">Pick at least one ship.</p>`;
+  h += `<button class="big" data-fgo="1" ${P ? '' : 'disabled'}>Launch the fleet</button>`;
+  h += `<h3>Ships at home · ${expFleet.length} picked</h3><div class="btns"><button data-fsug="1">Suggested</button><button data-fall="1">All</button><button data-fclr="1">None</button></div>`;
+  h += free.length ? free.map(x => `<button class="row ${expFleet.includes(x.key) ? 'ok' : ''}" data-fsel="${x.key}">${iconImg(ROLE_ICO[x.role])}<span><b>${esc(x.n)} · ${E.D.shipRoles[x.role].n}</b><small>${shipLine(x)}</small></span><span class="r">${expFleet.includes(x.key) ? '✓' : ''}</span></button>`).join('')
+    : '<p class="note">Every ship is out. Wait for one to come home.</p>';
+  return h;
 }
 function lootText(L) {
   const b = [];
@@ -302,7 +334,8 @@ function lootText(L) {
 }
 function liveExps() {
   const now = Date.now(), full = !E.canLaunch(S);
-  document.querySelectorAll('#view [data-launch]').forEach(el => { const busy = S.exps.some(e => e.d === el.dataset.launch); ok(el, !full && !busy); el.querySelector('.cost').textContent = busy ? 'Out' : full ? 'No ship' : 'Launch'; });
+  document.querySelectorAll('#view [data-epick]:not([data-epick=""])').forEach(el => { ok(el, !full); el.querySelector('.cost').textContent = full ? 'No ship' : 'Plan'; });
+  document.querySelectorAll('#view [data-sig-t]').forEach(el => { const g = E.site(S, el.dataset.sigT); el.textContent = g ? dur(Math.max(0, (g.until - now) / 1000)) : 'gone'; });
   document.querySelectorAll('#view [data-exp-t]').forEach(el => { const e = S.exps[+el.dataset.expT]; if (!e) return; const f = (now - e.start) / (e.end - e.start); el.textContent = now >= e.end ? 'Home!' : dur((e.end - now) / 1000) + ' left'; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(Math.min(1, f) * 100) + '%'; });
   document.querySelectorAll('#view [data-collect]').forEach(el => { const e = S.exps[+el.dataset.collect]; ok(el, e && now >= e.end); });
   drawChart();
@@ -315,13 +348,19 @@ function drawChart() {
   for (let i = 0; i < 50; i++) px(c, i % 7 ? 'g' : 'w', (i * 67) % 160, (i * 31) % 110);
   E.D.dests.forEach(d => {
     const open = E.destOpen(S, d);
+    if (expPick === d.id) for (let k = 0; k < 24; k++) px(c, 'y', hx + (d.x - hx) * k / 24, hy + (d.y - hy) * k / 24);
     if (open) for (let k = 0; k < 24; k++) { if ((k + Math.floor(t * 4)) % 3) continue; const q = k / 24; px(c, 'B', hx + (d.x - hx) * q, hy + (d.y - hy) * q); }
     const col = open ? ['L', 'c', 'y', 'o', 'p'][Math.min(4, Math.floor(d.tier / 2))] : 'g';
     px(c, 'k', d.x - 2, d.y - 2, 5, 5); px(c, col, d.x - 1, d.y - 1, 3, 3); if (open && blink(t, .8, d.x)) px(c, 'W', d.x, d.y);
   });
+  // signals: a blinking diamond in their own colour
+  E.sigs(S).forEach(g => {
+    if (expPick === g.id) for (let k = 0; k < 24; k++) px(c, 'y', hx + (g.x - hx) * k / 24, hy + (g.y - hy) * k / 24);
+    px(c, 'k', g.x - 2, g.y - 2, 5, 5); px(c, g.c || 'p', g.x - 1, g.y, 3, 1); px(c, g.c || 'p', g.x, g.y - 1, 1, 3); if (blink(t, 1.2, g.x)) px(c, 'W', g.x, g.y);
+  });
   px(c, 'k', hx - 3, hy - 3, 7, 7); px(c, 'G', hx - 2, hy - 2, 5, 5); px(c, 'c', hx - 1, hy - 1, 3, 3);
   S.exps.forEach(e => {
-    const d = E.D.dests.find(x => x.id === e.d), f = Math.min(1, (now - e.start) / (e.end - e.start)), q = f < .5 ? f * 2 : 2 - f * 2;
+    const d = e.x !== undefined ? e : E.D.dests.find(x => x.id === e.d) || { x: 80, y: 50 }, f = Math.min(1, (now - e.start) / (e.end - e.start)), q = f < .5 ? f * 2 : 2 - f * 2;
     const x = hx + (d.x - hx) * q, y = hy + (d.y - hy) * q;
     px(c, 'k', x - 2, y - 1, 5, 3); px(c, 'w', x - 1, y, 3, 1); px(c, f < .5 ? 'o' : 'y', f < .5 ? x - 2 : x + 2, y);
     if (now >= e.end && blink(t, 2)) px(c, 'L', hx - 4, hy - 6, 9, 1);
@@ -605,7 +644,7 @@ function drawYard() {
     const busy = E.shipBusy(S, sh), m = sh.model ? E.MODEL[sh.model] : null;
     let html = `<div class="btns"><button data-ysel="">◀ All ships</button></div>
       <div class="shipview">${yardImg(sh, 3)}</div>
-      <h3>${esc(sh.n)} · ${esc(E.D.ships[sh.cls].n)} frame</h3><p class="note">${statText(sh)}. ${shipState(sh)}</p>
+      <h3>${esc(sh.n)} · ${esc(E.D.ships[sh.cls].n)} frame</h3><p class="note">${statText(sh)}. ${(f => f ? `Fleet role: <b>${E.D.shipRoles[f.role].n}</b>, guns ${+f.guns.toFixed(1)}, science ${+f.sci.toFixed(1)}. ` : '')(E.shipOf(S, 'y' + sh.id))}${shipState(sh)}</p>
       <div class="btns"><button data-yname="1">Rename</button><button data-ypaint="-1">◀ Paint</button><button data-ypaint="1">Paint ▶</button></div>
       <p class="note">Paint and shape: <b>${m ? esc(m.n) : 'bare metal'}</b> (any ship type in your Codex).</p>${spares}`;
     if (busy) return html + '<p class="note">It is out on an expedition. Refit it when it is home.</p>';

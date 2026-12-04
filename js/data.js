@@ -370,15 +370,43 @@
     { id: 'ringfield', n: 'Ring Field',       x: 26,  y: 82, time: 300,   tier: 0, loot: { credits: 1, alloy: .5 },            relic: .04, d: 'Loose hulls tumbling in the home ring.' },
     { id: 'yard',      n: 'Old Shipyard',     x: 52,  y: 62, time: 900,   tier: 0, loot: { credits: 1.2, parts: .6 },          relic: .08, d: 'An abandoned yard with half-built frames.' },
     { id: 'convoy',    n: 'Lost Convoy',      x: 30,  y: 36, time: 1800,  tier: 1, loot: { credits: 1.5, alloy: 1 },           relic: .12, recruit: .3, d: 'A freight convoy that never arrived.' },
-    { id: 'relay',     n: 'Dead Relay',       x: 70,  y: 22, time: 3600,  tier: 2, loot: { credits: 1, parts: 1.2 },           relic: .2,  d: 'A silent relay station. Its parts still work.' },
-    { id: 'grave',     n: 'Fleet Graveyard',  x: 96,  y: 48, time: 7200,  tier: 3, loot: { credits: 1.4, alloy: 1.5, parts: 1 }, relic: .3, d: 'Hundreds of warships, frozen mid-battle.' },
-    { id: 'nebula',    n: 'Ion Nebula',       x: 120, y: 80, time: 10800, tier: 4, loot: { alloy: 2.5, parts: 1 },             relic: .3,  d: 'The gas eats paint. And sensors. And patience.' },
+    { id: 'relay',     n: 'Dead Relay',       x: 70,  y: 22, time: 3600,  tier: 2, loot: { credits: 1, parts: 1.2 },           relic: .2,  need: { sci: 2 }, d: 'A silent relay station. Its parts still work.' },
+    { id: 'grave',     n: 'Fleet Graveyard',  x: 96,  y: 48, time: 7200,  tier: 3, loot: { credits: 1.4, alloy: 1.5, parts: 1 }, relic: .3, need: { guns: 4 }, d: 'Hundreds of warships, frozen mid-battle.' },
+    { id: 'nebula',    n: 'Ion Nebula',       x: 120, y: 80, time: 10800, tier: 4, loot: { alloy: 2.5, parts: 1 },             relic: .3,  need: { sci: 3 }, d: 'The gas eats paint. And sensors. And patience.' },
     { id: 'ark',       n: 'Drifting Ark',     x: 132, y: 30, time: 14400, tier: 5, loot: { credits: 2, parts: 1.5 },           relic: .45, recruit: .6, d: 'A colony ship still full of sleepers.' },
-    { id: 'ruins',     n: 'Alien Ruins',      x: 104, y: 12, time: 21600, tier: 6, loot: { parts: 2.5 },                       relic: .8,  d: 'Not built by anyone we know.' },
-    { id: 'rift',      n: 'The Rift',         x: 146, y: 62, time: 28800, tier: 7, loot: { credits: 3, alloy: 2, parts: 2 },   relic: .6,  d: 'A tear in space. Things fall through it.' },
-    { id: 'void',      n: 'Edge of the Void', x: 150, y: 96, time: 43200, tier: 9, loot: { credits: 4, alloy: 3, parts: 3 },   relic: 1,   d: 'Where the map ends. Bring snacks.' },
+    { id: 'ruins',     n: 'Alien Ruins',      x: 104, y: 12, time: 21600, tier: 6, loot: { parts: 2.5 },                       relic: .8,  need: { sci: 5 }, d: 'Not built by anyone we know.' },
+    { id: 'rift',      n: 'The Rift',         x: 146, y: 62, time: 28800, tier: 7, loot: { credits: 3, alloy: 2, parts: 2 },   relic: .6,  need: { guns: 4, sci: 3 }, d: 'A tear in space. Things fall through it.' },
+    { id: 'void',      n: 'Edge of the Void', x: 150, y: 96, time: 43200, tier: 9, loot: { credits: 4, alloy: 3, parts: 3 },   relic: 1,   need: { guns: 6, sci: 6 }, d: 'Where the map ends. Bring snacks.' },
   ];
-  const expCfg = { credSec: 0.12, alloySec: 0.3, partsPer600: 0.5 };
+  const expCfg = { credSec: 0.12, alloySec: 0.3, partsPer600: 0.5,
+    short: 0.5,        // a fleet short on guns or science brings home at least this share of the loot
+    sigLife: [2, 5],   // hours a signal stays on the chart
+    sigGap: [8, 20],   // minutes between new signals
+    sigMax: 3,         // signals at once (+1 at the 4th and 7th planet)
+  };
+  // ship roles for the fleet. Hangar ships (runabouts) pick one; Shipyard ships get theirs from their sections.
+  // guns keep raiders off the haul, sci cracks anomalies; st are loot bonuses like the Shipyard's section stats
+  const shipRoles = {
+    hauler:  { n: 'Hauler',  st: { credits: 0.2, alloy: 0.2 }, guns: 0.5, sci: 0,   d: 'Big holds: more credits and alloy.' },
+    science: { n: 'Science', st: { parts: 0.25, relic: 0.2 },  guns: 0,   sci: 2,   d: 'Scanners: more rare parts and relics, and it reads anomalies.' },
+    gunship: { n: 'Gunship', st: {},                           guns: 2,   sci: 0,   d: 'Guns: keeps pirates off the haul.' },
+    scout:   { n: 'Scout',   st: { speed: 0.25 },              guns: 0.5, sci: 0.5, d: 'Fast and light. A fleet flies at its slowest ship.' },
+  };
+  // what each Shipyard section adds to a fleet's guns and science, and which role it leans to
+  const secGuns = { turret: 2, armor: 1.5, hangar: 1, hull: 0.5 };
+  const secSci = { sensor: 2, bridge: 1.5, reactor: 0.5 };
+  const secRole = { cargo: 'hauler', tank: 'hauler', reactor: 'hauler', solar: 'hauler', habitat: 'hauler', bridge: 'science', sensor: 'science', turret: 'gunship', armor: 'gunship', hangar: 'gunship', engine: 'scout' };
+  // signals: random sites that show up on the star chart for a few hours. need grows by 1 every 2 tiers.
+  const sigKinds = [
+    { k: 'wreck',    w: 4, c: 'L', loot: { credits: 1.3, alloy: .6 },  relic: .05,              names: ['Derelict Freighter', 'Dead Liner', 'Drifting Tug', 'Silent Barge', 'Cold Hauler'], d: 'A dead ship drifting alone. Easy pickings.' },
+    { k: 'field',    w: 3, c: 'o', loot: { alloy: 1.6, credits: .5 },  relic: .03,              names: ['Asteroid Field', 'Metal Rocks', 'Shattered Moon', 'Iron Drift'], d: 'Rocks full of metal. Haulers fill up here.' },
+    { k: 'comet',    w: 2, c: 'c', loot: { alloy: 2.2 },               relic: .05,              names: ['Ice Comet', 'Ore Comet', 'Rogue Comet'], d: 'A comet with a core of rare metal.' },
+    { k: 'pirate',   w: 3, c: 'r', loot: { credits: 2.4, alloy: .8 },  relic: .1,  need: { guns: 3 }, names: ['Pirate Den', 'Raider Cache', 'Smuggler Hideout', 'Pirate Outpost'], d: 'Raiders sitting on stolen cargo. Bring guns.' },
+    { k: 'battle',   w: 2, c: 'y', loot: { alloy: 1.4, parts: .8 },    relic: .15, need: { guns: 2 }, names: ['Battle Site', 'Burned Convoy', 'Shot-Up Patrol'], d: 'A fight just ended here. Someone may still be shooting.' },
+    { k: 'anomaly',  w: 2, c: 'p', loot: { parts: 2 },                 relic: .3,  need: { sci: 3 },  names: ['Gravity Anomaly', 'Strange Signal', 'Time Echo', 'Glowing Cloud'], d: 'Strange readings. Science ships can make sense of it.' },
+    { k: 'distress', w: 2, c: 'l', loot: { credits: .8 },              relic: .05, recruit: .6,   names: ['Distress Call', 'Stranded Shuttle', 'Lost Lifeboat'], d: 'Someone is calling for help. They might join you.' },
+    { k: 'vault',    w: 1, c: 'W', loot: { credits: 1.6, parts: 1.4 }, relic: .45, need: { guns: 2, sci: 2 }, names: ['Sealed Vault', 'Old War Bunker', 'Locked Ark'], d: 'Locked tight and guarded. Bring guns and scanners.' },
+  ];
 
   // ---- contracts: jobs from buyers, with a timer ----
   const contractKinds = [
@@ -667,7 +695,7 @@
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
-    rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
+    rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

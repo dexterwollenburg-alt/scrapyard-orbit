@@ -15,7 +15,7 @@
   const fitCost = sh => W.spareBase + sh.cls;
   const keelCost = (s, cls) => ({ credits: nice(Math.max(W.keelMin, E.incomes(s).credits * W.keelSec) * cls) });
   const shipReady = sh => sh.secs.every(Boolean);
-  const shipBusy = (s, sh) => s.exps.some(e => e.ship === sh.id);
+  const shipBusy = (s, sh) => s.exps.some(e => e.ship === sh.id || (e.ships && e.ships.includes('y' + sh.id)));
   function shipStats(sh) {
     const o = { speed: 0, all: 0, credits: 0, alloy: 0, parts: 0, relic: 0, recruit: 0 };
     sh.secs.forEach(t => { const st = t && W.stats[t]; if (st) for (const k in st) if (k !== 't') o[k] += st[k]; });

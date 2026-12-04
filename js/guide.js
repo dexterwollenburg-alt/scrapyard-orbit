@@ -141,7 +141,11 @@ function drawGuide() {
     'You start with 1 ship. More come from Hangar rooms (up to 3), research and the Standing Fleet perk.',
     'Further places take longer but pay more, and some open only after you reach more planets. Loot grows with your income.',
     'Pilots, the Expeditions research branch and Hangars make trips faster (at most 2.5x) and richer. If your income has dropped by the time a ship comes home, for example after a warp, its credits and alloy shrink to match.',
-  ]) + D.dests.map(d => it('spr:rocket', d.n, `${esc(d.d)} ${Math.round(d.time / 60) >= 60 ? (d.time / 3600) + ' h' : Math.round(d.time / 60) + ' min'} · ${Object.keys(d.loot).join(', ')} · relic ${pc(d.relic)}${d.recruit ? ' · may bring a recruit' : ''}${d.tier ? ` · opens at ${esc(D.planets[Math.min(d.tier, D.planets.length - 1)].n)}` : ''}`)).join('')) +
+    'Tap a place to plan a fleet: pick any ships that are home. Each ship adds its own loot, so a fleet of three brings home about what three trips would. The fleet flies at its slowest ship.',
+    'Every ship has a role. Hangar ships (runabouts) can switch roles while they are home: Haulers bring more credits and alloy, Science ships more rare parts and relics, Gunships bring guns, Scouts are fast. Shipyard ships get their role from their sections: turrets and armor add guns, sensors and bridges add science.',
+    'Some places need guns (raiders) or science (anomalies). A fleet short of it still comes home, with part of the loot (at least half).',
+    'Signals are random places that show up on the star chart: wrecks, asteroid fields, comets, pirate dens, battle sites, anomalies, distress calls and sealed vaults. A new one comes in every 8 to 20 minutes and each fades after 2 to 5 hours. A fleet sent to one uses it up.',
+  ]) + D.dests.map(d => it('spr:rocket', d.n, `${esc(d.d)} ${Math.round(d.time / 60) >= 60 ? (d.time / 3600) + ' h' : Math.round(d.time / 60) + ' min'} · ${Object.keys(d.loot).join(', ')} · relic ${pc(d.relic)}${d.need ? ' · needs ' + Object.entries(d.need).map(([a, v]) => v + (a === 'guns' ? ' guns' : ' science')).join(' and ') : ''}${d.recruit ? ' · may bring a recruit' : ''}${d.tier ? ` · opens at ${esc(D.planets[Math.min(d.tier, D.planets.length - 1)].n)}` : ''}`)).join('')) +
 
   sec('contracts', 'spr:paper', 'Contracts', 'contracts', li([
     `Buyers post jobs in Trade, Contracts: deliver alloy or kept scrap, cut sections, scrap ships, catch pods, and so on. You can have ${D.contractCfg.slots} at a time (more with Trade Office rooms).`,

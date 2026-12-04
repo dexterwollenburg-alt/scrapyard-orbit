@@ -1,7 +1,7 @@
 // Scrapyard Orbit - factions. Every contract comes from one of them; finishing it raises your standing there and lowers it
 // with their rival. Ranks give a bonus everywhere and gifts on the way up. Pure rules, shared with tools/sim.js. Kept when you warp.
 (function (root) {
-  const E = typeof module !== 'undefined' ? require('./shipwright.js') : root.E;
+  const E = typeof module !== 'undefined' ? require('./fleet.js') : root.E;
   const D = E.D, F = D.facCfg;
   const FAC = Object.fromEntries(D.factions.map(f => [f.id, f]));
   // who owned each unique wreck: the factions take turns down the list
