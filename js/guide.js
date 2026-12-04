@@ -124,7 +124,7 @@ function drawGuide() {
     'More benches (up to 3 extra) and faster crafting come from Work Bay rooms. Gear stays with you when you warp.',
   ]) + D.recipes.map(r => it('gear:' + r.id, r.n, `${esc(D.gearSlots[r.slot].n)} · ${esc(r.d)} +${pc(r.base)} at Common${r.at ? ` · opens at ${esc(D.planets[r.at].n)}` : ''}`)).join('')) +
 
-  sec('planets', 'planet:1', 'Planets and travel', null, `<p>There are ${D.planets.length} planets in each galaxy. Build a Jump Drive at your newest planet to open the route to the next one (Fleet, Map).</p>` + li([
+  sec('planets', 'planet:1', 'Planets and travel', null, `<p>There are ${D.planets.length} planets in each galaxy. Build a Jump Drive at your newest planet to open the route to the next one (Planets, Travel).</p>` + li([
     'Each new planet starts a brand new station from nothing. Your old stations keep salvaging while you are away, and you can fly back any time.',
     `Drones on each planet salvage ${fmt(D.planetRate)}x more than on the one before. They cost ${fmt(D.planetCost)}x more on the next two planets, then ${fmt(D.costLate)}x more on each one after.`,
     'Each planet has a bonus that only works there:',
@@ -245,7 +245,7 @@ function drawGuide() {
     'Achievements are kept when you warp.',
   ])) +
 
-  sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Fleet, Map). It is a fresh start that makes you stronger.</p>` + li([
+  sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Planets, Travel). It is a fresh start that makes you stronger.</p>` + li([
     'You lose every station, room, drone, upgrade, research level, credit, alloy and rare part.',
     'You keep achievements, perks, star charts, crew, gear, relics, your colonies and your daily streak.',
     `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,

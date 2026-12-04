@@ -762,12 +762,18 @@ const Scene = (() => {
     },
     enter(kind = 'station') {
       if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; inKind = kind; }
+      else if (mode === 'zoomOut') { // turned round on the way out: zoom back in from where the picture is now
+        const q = (mt - FADE - BLACK) / ZOOM_IN; mt = q > 0 && inKind === kind ? ZOOM_IN * (1 - Math.min(1, q)) : ZOOM_IN; mode = 'zoomIn'; inKind = kind; sel = null;
+      }
       else if (inKind !== kind) { inKind = kind; sel = null; mode = 'zoomIn'; mt = ZOOM_IN; } // from one inside view to the other: a quick fade
     },
     // what the picture shows: 'out' (space), 'station' (inside it), 'colony' (a town on the ground) or 'galaxy' (the whole galaxy)
     view: () => (mode === 'out' || mode === 'zoomOut' ? 'out' : inKind),
     look: p => PLANET_LOOK[p % PLANET_LOOK.length],
-    leave() { if (mode === 'in') { mode = 'zoomOut'; mt = 0; } },
+    leave() {
+      if (mode === 'in') { mode = 'zoomOut'; mt = 0; }
+      else if (mode === 'zoomIn') { mt = mt < ZOOM_IN ? FADE + BLACK + ZOOM_IN * (1 - mt / ZOOM_IN) : FADE; mode = 'zoomOut'; } // turned round on the way in
+    },
     inside: () => mode === 'in' || mode === 'zoomIn',
     select(v) { sel = v; },
     selected: () => sel,

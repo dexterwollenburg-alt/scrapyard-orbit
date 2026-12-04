@@ -257,11 +257,10 @@ function planetCard(i) {
   }
   h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
   h += `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`;
-  const btns = (Galaxy.focused() === null && !(E.canFound(S, i) && !col) ? `<button data-globe="${i}">Look closer</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (col ? `<button data-gtown="${i}">Colony</button>` : E.canFound(S, i) ? (Galaxy.focused() === i ? '' : `<button data-globe="${i}">Colonize</button>`) : '') + (F ? '<button data-tradego="1">Trade</button>' : '');
+  const btns = (Galaxy.focused() === null && !(E.canFound(S, i) && !col) ? `<button data-globe="${i}">Look closer</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (col ? `<button data-gtown="${i}">Town</button>` : E.canFound(S, i) ? (Galaxy.focused() === i ? '' : `<button data-globe="${i}">Colonize</button>`) : '') + (F ? '<button data-tradego="1">Goods</button>' : '');
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
 }
 function drawMap() {
-  const gal = `<div class="btns"><button data-galaxy="1">${iconImg('planet:4')} Open the Galaxy view</button></div>`;
   const rows = E.D.planets.map((pl, i) => {
     const txt = esc(pl.d) + (i ? ' ' + esc(pl.bt) + '.' : '');
     if (i === S.at) return card('planet:' + i, pl.n + ' · you are here', txt, 'HERE', `<small class="pr" data-pr="${i}"></small>`, 'here');
@@ -272,7 +271,7 @@ function drawMap() {
   }).join('');
   const g = E.chartsPotential(S), can = E.canWarp(S);
   const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
-  return gal + `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>
+  return `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>
     <p class="note">Each planet keeps its own station, and every station keeps earning while you're elsewhere. Build a Jump Drive to open the route to the next planet.</p>${rows}
     <h3>Warp</h3>
     <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. Stations and research start over; crew, gear, relics and perks come with you. You earn star charts from the scrap salvaged this galaxy. Each chart gives every drone +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% for good.</p>
@@ -821,8 +820,8 @@ function liveDefense() {
 const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps], ['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior], ['defense', 'Defense', drawDefense, liveDefense, s => s.feat.defense]],
-  colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
-  fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
+  colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['map', 'Travel', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
+  fleet: [['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],
   log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
 };
