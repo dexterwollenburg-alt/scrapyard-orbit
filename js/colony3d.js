@@ -52,7 +52,7 @@ const C3 = (() => {
   const plotAt = i => PLOTS[i];
   const plotX = i => PLOTS[i][0];
   const TOWN_R = 4.4; // scenery stays outside this, homes inside it
-  let ground = null, town = null, groundKey = '';
+  let ground = null, town = null, ferry = null, groundKey = '';
   const KIND = ['scrap', 'ice', 'jungle', 'lava', 'dusk', 'ocean', 'crystal', 'storm', 'dead', 'dying'];
   const nearRoad = (x, z, m) => Math.abs(x) < m || Math.abs(z) < m;
   // the short drive from a plot to the nearer street: [x, z, w, d]
@@ -87,12 +87,16 @@ const C3 = (() => {
   function makeTown(p, L) {
     if (town) scene.remove(town);
     town = new THREE.Group(); scene.add(town);
-    const top = L.bands[1], pave = mixc(top, '#3b4252', 0.55), RL = 7;
+    const top = L.bands[1], pave = mixc(top, '#3b4252', 0.55), RL = TOWN_R - 0.2, st = styleOf(p);
     for (const [w, d] of [[RL * 2, 0.5], [0.5, RL * 2]]) { box(town, '#2a2e3c', 0, 0, 0, w, 0.02, d, { shadow: false }); }
+    // the streets stop at the edge of town in a round turning space: nobody drives off-world, ships do that
+    for (const [x, z] of [[RL, 0], [-RL, 0], [0, RL], [0, -RL]]) { add(town, 'cyl', '#2a2e3c', x, 0.01, z, 0.8, 0.02, 0.8, { shadow: false }); add(town, 'cyl', st.glow, x, 0.022, z, 0.2, 0.006, 0.2, { glow: 0.8, shadow: false }); }
     for (let a = -RL + 0.3; a < RL; a += 0.6) { if (Math.abs(a) < 0.8) continue; box(town, '#8a8f9e', a, 0.02, 0, 0.25, 0.005, 0.04, { shadow: false }); box(town, '#8a8f9e', 0, 0.02, a, 0.04, 0.005, 0.25, { shadow: false }); }
     add(town, 'cyl', pave, 0, 0.012, 0, 1.4, 0.03, 1.4, { shadow: false }); add(town, 'cyl', '#555b6e', 0, 0.02, 0, 0.6, 0.02, 0.6, { shadow: false });
-    // the plaza beacon: a mast with the colony's light
-    box(town, '#3b4252', 0, 0, 0, 0.06, 0.8, 0.06); box(town, '#ffd34d', 0, 0.8, 0, 0.1, 0.06, 0.1, { glow: 1.2 }); box(town, '#4fd6e8', 0.12, 0.55, 0, 0.22, 0.14, 0.01, { glow: 0.5 });
+    // the plaza is the town's landing field: a glowing ring, four light posts; a passenger shuttle lands now and then
+    add(town, 'cyl', st.glow, 0, 0.026, 0, 0.95, 0.006, 0.95, { glow: 0.8, shadow: false }); add(town, 'cyl', '#555b6e', 0, 0.03, 0, 0.88, 0.006, 0.88, { shadow: false });
+    for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * 0.62, z = Math.sin(a) * 0.62; box(town, st.trim, x, 0, z, 0.04, 0.22, 0.04); box(town, st.glow, x, 0.22, z, 0.06, 0.05, 0.06, { glow: 1.3, shadow: false }); }
+    ferry = shuttle(town, st, 1.25);
     for (let i = 0; i < NPLOT; i++) { const [x, z] = PLOTS[i], [dx, dz, dw, dd] = drive(i); box(town, pave, x, 0, z, 0.94, 0.025, 0.94, { shadow: false }); box(town, pave, dx, 0, dz, dw, 0.022, dd, { shadow: false }); }
     // street lamps along both streets
     for (let a = -RL + 0.5; a < RL; a += 1.3) {
@@ -106,83 +110,133 @@ const C3 = (() => {
   function windows(g, n, y0, z, w, col = '#ffd34d') { for (let k = 0; k < n; k++) box(g, col, -w / 2 + (k + 0.5) * w / n, y0, z, 0.07, 0.08, 0.02, { glow: 1, shadow: false }); }
   function lattice(g, h, w, col) { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const m = box(g, col, a * w / 2, 0, b * w / 2, 0.04, h, 0.04); m.rotation.set(b * 0.08, 0, -a * 0.08); } for (let y = 0.2; y < h; y += 0.25) { box(g, col, 0, y, w / 2 - y * 0.04, w - y * 0.08, 0.03, 0.03); box(g, col, w / 2 - y * 0.04, y, 0, 0.03, 0.03, w - y * 0.08); } }
   function tug(g) { const s = new THREE.Group(); box(s, '#6b7387', 0, 0, 0, 0.32, 0.14, 0.2); box(s, '#4fd6e8', 0.12, 0.06, 0, 0.08, 0.06, 0.12, { glow: 0.4 }); box(s, '#f08a24', -0.17, 0.03, 0, 0.04, 0.06, 0.1, { glow: 1 }); g.add(s); return s; }
+  // ---- architecture: each kind of planet has its own style of building (shape, roof, walls, lights); every building and
+  // home there is made from the same kit, so a town looks of a piece, while each building keeps its own silhouette ----
+  const STYLE = {
+    scrap:   { body: 'box',   roof: 'flat',  wall: '#b8aa98', wall2: '#d0803a', trim: '#5a5048', glow: '#f08a24', glass: '#7ec8d8', note: 'salvage plates, hazard stripes, pipes' },
+    ice:     { body: 'hex',   roof: 'dome',  wall: '#e8f0f8', wall2: '#b8d0e0', trim: '#6a8aa8', glow: '#4fd6e8', glass: '#a8e8ff', note: 'white insulated hex pods' },
+    jungle:  { body: 'cyl',   roof: 'leaf',  wall: '#d8d0b0', wall2: '#8ab070', trim: '#4a6a3a', glow: '#a6f06a', glass: '#80e0a0', note: 'bio-shells under leaf canopies' },
+    lava:    { body: 'frust', roof: 'slope', wall: '#3a3438', wall2: '#5a4a48', trim: '#1e1a1e', glow: '#ff7a2a', glass: '#ffb060', note: 'heat-shielded basalt wedges with vents' },
+    dusk:    { body: 'cyl',   roof: 'spire', wall: '#5a3a7a', wall2: '#8a5aaa', trim: '#2a1a40', glow: '#ff6ad8', glass: '#c8a0ff', note: 'sleek violet towers and spires' },
+    ocean:   { body: 'cyl',   roof: 'flatr', wall: '#e8ecef', wall2: '#5ab0b8', trim: '#3a5a68', glow: '#5af0e0', glass: '#90d8f0', stilts: true, note: 'white pods on stilts' },
+    crystal: { body: 'prism', roof: 'facet', wall: '#d8e8f0', wall2: '#8ac8d8', trim: '#4a6a80', glow: '#9af0ff', glass: '#c8f8ff', note: 'faceted prisms, glass tips' },
+    storm:   { body: 'hex',   roof: 'rod',   wall: '#6a7480', wall2: '#ffd34d', trim: '#3a4048', glow: '#ffe066', glass: '#c0d8ff', note: 'low armoured bunkers with lightning rods' },
+    dead:    { body: 'box',   roof: 'flat',  wall: '#d8d0c0', wall2: '#a8a090', trim: '#6a6458', glow: '#7ae8d0', glass: '#a0c8c0', note: 'pale monoliths' },
+    dying:   { body: 'frust', roof: 'spire', wall: '#5a3030', wall2: '#8a4a3a', trim: '#2a1818', glow: '#ffb050', glass: '#ffc890', note: 'warm red shelters with heater beacons' },
+  };
+  G.frust = new THREE.CylinderGeometry(0.36, 0.5, 1, 4, 1); G.prism = new THREE.CylinderGeometry(0.5, 0.5, 1, 5); G.hexf = new THREE.CylinderGeometry(0.42, 0.5, 1, 6);
+  const styleOf = p => STYLE[KIND[p % KIND.length]];
+  // the body of a building: w x h x d, standing at y0, in the planet's shape; a glowing band round its foot; returns its top
+  function hull(g, st, x, y0, z, w, h, d, col) {
+    col = col || st.wall;
+    if (st.stilts && y0 === 0) { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(g, st.trim, x + a * w * 0.32, 0, z + b * d * 0.32, 0.035, 0.12, 0.035); y0 = 0.12; }
+    const shape = { box: 'box', hex: 'cyl6', cyl: 'cyl', frust: 'frust', prism: 'prism' }[st.body];
+    const s = st.body === 'frust' ? 1.414 : 1, ry = st.body === 'frust' ? Math.PI / 4 : st.body === 'prism' ? Math.PI / 10 : 0;
+    add(g, shape, col, x, y0 + h / 2, z, w * s, h, d * s, { ry });
+    add(g, shape, st.glow, x, y0 + 0.02, z, w * s * 1.04, 0.025, d * s * 1.04, { ry, glow: 0.9, shadow: false });
+    if (h > 0.3 && st.body !== 'frust') add(g, shape, st.wall2, x, y0 + h * 0.62, z, w * s * 1.02, 0.04, d * s * 1.02, { ry, shadow: false });
+    return y0 + h;
+  }
+  // the roof that goes on a hull of width w at height y
+  function roof(g, st, x, y, z, w, d) {
+    const r = st.roof;
+    if (r === 'flat') { box(g, st.trim, x, y, z, w * 1.04, 0.035, d * 1.04); box(g, st.wall2, x - w * 0.2, y + 0.035, z - d * 0.15, w * 0.25, 0.06, d * 0.25); box(g, st.trim, x + w * 0.28, y, z - d * 0.2, 0.025, 0.18, 0.025); }
+    else if (r === 'flatr') { add(g, 'cyl', st.wall2, x, y + 0.02, z, w * 1.08, 0.04, d * 1.08); add(g, 'cyl', st.trim, x, y + 0.05, z, w * 0.4, 0.03, d * 0.4); }
+    else if (r === 'dome') add(g, 'dome', st.glass, x, y, z, w * 0.96, Math.min(w, d) * 0.7, d * 0.96, { m: { transparent: true, opacity: 0.85 } });
+    else if (r === 'leaf') { add(g, 'cone', st.wall2, x, y + 0.06, z, w * 1.35, 0.12, d * 1.35); add(g, 'ball', '#3f8f4a', x, y + 0.13, z, w * 0.4, 0.08, d * 0.4); }
+    else if (r === 'slope') { add(g, 'frust', st.trim, x, y + 0.06, z, w * 1.0, 0.12, d * 1.0, { ry: Math.PI / 4 }); box(g, st.glow, x, y + 0.12, z, w * 0.3, 0.03, 0.03, { glow: 1.3, shadow: false }); }
+    else if (r === 'spire') { const h = 0.18 + w * 0.4; add(g, 'cone', st.wall2, x, y + h / 2, z, w * 0.7, h, d * 0.7); box(g, st.glow, x, y + h, z, 0.04, 0.04, 0.04, { glow: 1.4, shadow: false }); }
+    else if (r === 'facet') { const h = 0.14 + w * 0.35; add(g, 'cone', st.glass, x, y + h / 2, z, w * 0.9, h, d * 0.9, { glow: 0.35, ry: Math.PI / 10 }); }
+    else if (r === 'rod') { add(g, 'cyl6', st.trim, x, y + 0.02, z, w * 0.9, 0.04, d * 0.9); box(g, st.trim, x + w * 0.2, y, z, 0.02, 0.28, 0.02); box(g, st.glow, x + w * 0.2, y + 0.28, z, 0.035, 0.035, 0.035, { glow: 1.4, shadow: false }); }
+  }
+  // a lit window on the front face of a hull of depth d
+  const win = (g, st, x, y, z, w = 0.07, h = 0.06, col) => box(g, col || st.glass, x, y, z, w, h, 0.012, { glow: 1, shadow: false });
+  const door = (g, st, x, y0, z) => { box(g, st.trim, x, y0, z, 0.09, 0.13, 0.012, { shadow: false }); box(g, st.glow, x, y0 + 0.13, z, 0.1, 0.015, 0.014, { glow: 1, shadow: false }); };
+  // a passenger shuttle (also the one that lands in the plaza)
+  function shuttle(g, st, s = 1) {
+    const h = new THREE.Group(); g.add(h); h.scale.setScalar(s);
+    box(h, '#dfe6f2', 0, 0, 0, 0.5, 0.12, 0.24); box(h, '#dfe6f2', 0.06, 0.12, 0, 0.3, 0.07, 0.18); box(h, st.glow, 0, 0.06, 0.121, 0.44, 0.025, 0.01, { glow: 1, shadow: false });
+    box(h, '#4fd6e8', 0.22, 0.08, 0, 0.08, 0.06, 0.16, { glow: 0.4 }); box(h, '#9aa3bd', -0.04, 0.03, 0.2, 0.2, 0.02, 0.18); box(h, '#9aa3bd', -0.04, 0.03, -0.2, 0.2, 0.02, 0.18);
+    for (const zz of [-0.07, 0.07]) box(h, '#3b4252', -0.27, 0.02, zz, 0.06, 0.08, 0.08);
+    const fl = new THREE.Group(); h.add(fl); for (const zz of [-0.07, 0.07]) box(fl, '#ffd34d', -0.32, 0.03, zz, 0.06, 0.06, 0.06, { glow: 1.6, shadow: false });
+    for (const [a, b] of [[-0.15, -0.09], [-0.15, 0.09], [0.15, -0.09], [0.15, 0.09]]) box(h, '#3b4252', a, -0.06, b, 0.02, 0.06, 0.02);
+    h.userData.flame = fl; return h;
+  }
   function build(id, l, i, p) {
-    const g = new THREE.Group(); let anim = null;
-    if (id === 'pad') {
-      add(g, 'cyl', '#6b7387', 0, 0.04, 0, 0.82, 0.06, 0.82); add(g, 'cyl', '#ffd34d', 0, 0.075, 0, 0.5, 0.01, 0.5, { shadow: false }); add(g, 'cyl', '#3b4252', 0, 0.08, 0, 0.4, 0.01, 0.4, { shadow: false });
-      const a = box(g, '#e2453c', -0.38, 0.07, 0.38, 0.05, 0.05, 0.05, { glow: 1 }), b = box(g, '#ffd34d', 0.38, 0.07, 0.38, 0.05, 0.05, 0.05, { glow: 1 });
+    const g = new THREE.Group(), st = styleOf(p); let anim = null;
+    const plat = () => add(g, st.body === 'box' || st.body === 'frust' ? 'box' : st.body === 'prism' ? 'prism' : 'cyl6', st.trim, 0, 0.02, 0, 0.86, 0.04, 0.86, { ry: st.body === 'frust' ? Math.PI / 4 : 0 });
+    if (id === 'pad') { // a landing pad: a glowing ring, landing lights and a little control tower; a tug comes and goes
+      plat(); add(g, 'cyl', st.glow, 0.05, 0.045, 0.05, 0.56, 0.01, 0.56, { glow: 0.8, shadow: false }); add(g, 'cyl', st.trim, 0.05, 0.05, 0.05, 0.46, 0.01, 0.46, { shadow: false });
+      const top = hull(g, st, -0.3, 0.04, -0.3, 0.2, 0.3, 0.2); roof(g, st, -0.3, top, -0.3, 0.2, 0.2); win(g, st, -0.3, top - 0.1, -0.19);
+      const lights = [[0.38, 0.38], [-0.28, 0.38], [0.38, -0.28]].map(([a, b], k) => box(g, k ? st.glow : '#e2453c', a, 0.04, b, 0.05, 0.04, 0.05, { glow: 1.2 }));
       const sh = tug(g);
-      anim = t => { a.visible = Math.floor(t * 1.5) % 2 === 0; b.visible = !a.visible; const k = (t + i * 7) % 24; let y = null; if (k < 4) y = (1 - k / 4) ** 2 * 4; else if (k < 14) y = 0; else if (k < 18) y = ((k - 14) / 4) ** 2 * 4; sh.visible = y !== null; if (y !== null) sh.position.set(0, 0.17 + y, 0); };
+      anim = t => { lights.forEach((m, k) => { m.visible = Math.floor(t * 2 + k * 0.7) % 3 !== 0; }); const k = (t + i * 7) % 24; let y = null; if (k < 4) y = (1 - k / 4) ** 2 * 4; else if (k < 14) y = 0; else if (k < 18) y = ((k - 14) / 4) ** 2 * 4; sh.visible = y !== null; if (y !== null) sh.position.set(0.05, 0.16 + y, 0.05); };
     }
-    if (id === 'dome') {
-      add(g, 'cyl', '#6b7387', 0, 0.04, 0, 0.84, 0.08, 0.84);
-      const r = 0.5 + 0.07 * l; add(g, 'dome', '#4fd6e8', 0, 0.08, 0, r, r * 0.9, r, { m: { transparent: true, opacity: 0.75 } });
-      box(g, '#3fbf5a', 0, 0.08, 0, r * 0.6, 0.06, r * 0.6, { shadow: false }); add(g, 'ball', '#a6f06a', 0.05, 0.18, -0.05, 0.16, 0.14, 0.16);
-      box(g, '#0b0d1a', 0, 0.08, 0.3, 0.1, 0.15, 0.06); windows(g, 2, 0.12, 0.33, 0.45);
-      if (l >= 3) { add(g, 'dome', '#4fd6e8', 0.3, 0.08, -0.28, 0.26, 0.24, 0.26, { m: { transparent: true, opacity: 0.75 } }); add(g, 'dome', '#4fd6e8', -0.3, 0.08, -0.28, 0.22, 0.2, 0.22, { m: { transparent: true, opacity: 0.75 } }); }
-      if (l >= 4) { box(g, '#3b4252', 0, r * 0.9, 0, 0.03, 0.25, 0.03); const lt = box(g, '#e2453c', 0, r * 0.9 + 0.25, 0, 0.05, 0.05, 0.05, { glow: 1 }); anim = t => { lt.visible = Math.floor(t + i) % 2 === 0; }; }
+    if (id === 'dome') { // habitat: a wide hull under a big glass bubble, more pods and tubes as it grows
+      plat(); const w = 0.5 + 0.04 * l, top = hull(g, st, 0, 0.04, 0.02, w, 0.18, w);
+      const r = 0.42 + 0.06 * l; add(g, 'dome', st.glass, 0, top, 0.02, r, r * 0.85, r, { m: { transparent: true, opacity: 0.75 } });
+      add(g, 'ball', '#6fbf5a', 0.05, top + 0.06, -0.02, 0.18, 0.14, 0.18); door(g, st, 0, 0.04, 0.02 + w / 2 + 0.01); win(g, st, -0.15, 0.12, 0.02 + w / 2 + 0.01); win(g, st, 0.15, 0.12, 0.02 + w / 2 + 0.01);
+      const pods = [[0.3, -0.3], [-0.3, -0.3], [-0.32, 0.28]];
+      for (let k = 0; k < Math.min(3, l - 1); k++) { const [a, b] = pods[k], tp = hull(g, st, a, 0.04, b, 0.2, 0.14, 0.2); roof(g, st, a, tp, b, 0.2, 0.2); box(g, st.wall2, a / 2, 0.08, b / 2, Math.abs(a) * 0.9 + 0.04, 0.05, 0.05, { ry: Math.atan2(-b, a) }); }
+      if (l >= 4) { box(g, st.trim, 0, top + r * 0.85, 0.02, 0.025, 0.2, 0.025); const lt = box(g, st.glow, 0, top + r * 0.85 + 0.2, 0.02, 0.05, 0.05, 0.05, { glow: 1.4 }); anim = t => { lt.visible = Math.floor(t + i) % 2 === 0; }; }
     }
-    if (id === 'farm') {
-      const h = 0.35 + l * 0.1;
-      box(g, '#2a3048', -0.12, 0, 0, 0.55, h, 0.7); box(g, '#3b4252', -0.12, h, 0, 0.6, 0.04, 0.75);
-      for (let y = 0.08; y < h - 0.04; y += 0.12) { box(g, '#9b5cff', -0.12, y, 0.351, 0.5, 0.03, 0.01, { glow: 0.8, shadow: false }); box(g, '#a6f06a', -0.12, y + 0.03, 0.352, 0.46, 0.02, 0.01, { shadow: false }); }
-      const th = 0.45 + l * 0.08; for (const [a, b] of [[0.25, -0.15], [0.38, -0.15], [0.25, 0.0], [0.38, 0.0]]) box(g, '#3b4252', a, 0, b, 0.03, th, 0.03);
-      add(g, 'cyl', '#4fd6e8', 0.315, th + 0.1, -0.075, 0.25, 0.2, 0.25); add(g, 'cone', '#6b7387', 0.315, th + 0.25, -0.075, 0.28, 0.1, 0.28);
+    if (id === 'farm') { // hydro farm: a long glass greenhouse over glowing grow racks, and a water tank
+      plat(); const len = 0.55 + l * 0.05;
+      for (let k = 0; k < 3; k++) box(g, '#3fbf5a', -0.1, 0.04, -0.2 + k * 0.17, len - 0.08, 0.05, 0.08, { shadow: false });
+      for (let k = 0; k < 3; k++) box(g, '#c070ff', -0.1, 0.16, -0.2 + k * 0.17, len - 0.1, 0.012, 0.03, { glow: 1, shadow: false });
+      add(g, 'halfCyl', st.glass, -0.1, 0.04, 0, 0.6, len, 0.6, { rz: Math.PI / 2, rx: 0, m: { transparent: true, opacity: 0.55 } }).rotation.set(0, Math.PI / 2, Math.PI / 2);
+      const th = 0.35 + l * 0.08, tp = hull(g, { ...st, body: 'cyl', stilts: false }, 0.32, 0.04, -0.3, 0.18, th, 0.18); roof(g, st, 0.32, tp, -0.3, 0.18, 0.18);
+      box(g, st.wall2, 0.32, 0.04, -0.06, 0.04, 0.04, 0.3, { shadow: false });
     }
-    if (id === 'mine') {
-      const h = 0.7 + l * 0.15, col = GOOD[p % GOOD.length];
-      box(g, '#0b0d1a', 0, 0, 0, 0.3, 0.02, 0.3, { shadow: false }); lattice(g, h, 0.5, '#3b4252');
-      box(g, '#6b7387', 0, h, 0, 0.22, 0.08, 0.22); const lt = box(g, '#e2453c', 0, h + 0.08, 0, 0.05, 0.04, 0.05, { glow: 1 });
-      const wheel = add(g, 'cyl', '#6b7387', 0, h - 0.1, 0.12, 0.2, 0.03, 0.2, { rx: Math.PI / 2 });
-      const lift = box(g, '#c9d1e0', 0, 0.05, 0, 0.12, 0.1, 0.12); box(lift, col, 0, 0.5, 0, 0.8, 0.3, 0.8, { glow: 0.3 });
-      box(g, '#7a4a32', 0.3, 0, 0.3, 0.2, 0.1, 0.14); box(g, col, 0.3, 0.1, 0.3, 0.16, 0.04, 0.1, { glow: 0.3 });
-      anim = t => { lt.visible = Math.floor(t * 1.2 + i) % 2 === 0; wheel.rotation.y = t * 2; lift.position.y = 0.05 + (Math.sin(t * 1.3 + i) + 1) / 2 * (h - 0.35); };
+    if (id === 'mine') { // extractor: a drill derrick over the shaft, a machine house and a hopper of the planet's good
+      plat(); const h = 0.75 + l * 0.15, col = GOOD[p % GOOD.length];
+      box(g, '#0b0d1a', 0.08, 0.04, 0.05, 0.3, 0.01, 0.3, { shadow: false }); const lat = new THREE.Group(); lat.position.set(0.08, 0.04, 0.05); g.add(lat); lattice(lat, h, 0.42, st.trim);
+      box(lat, st.wall2, 0, h, 0, 0.22, 0.08, 0.22); const lt = box(lat, st.glow, 0, h + 0.08, 0, 0.05, 0.05, 0.05, { glow: 1.4 });
+      const drill = box(lat, '#c9d1e0', 0, 0.05, 0, 0.08, 0.3, 0.08); add(drill, 'cone', '#6b7387', 0, -0.6, 0, 1.4, 0.5, 1.4, { rx: Math.PI });
+      const tp = hull(g, st, -0.28, 0.04, -0.25, 0.26, 0.22, 0.26); roof(g, st, -0.28, tp, -0.25, 0.26, 0.26); win(g, st, -0.28, 0.16, -0.11);
+      box(g, st.trim, 0.32, 0.04, 0.32, 0.2, 0.1, 0.16); box(g, col, 0.32, 0.14, 0.32, 0.16, 0.04, 0.12, { glow: 0.4 });
+      anim = t => { lt.visible = Math.floor(t * 1.2 + i) % 2 === 0; drill.position.y = 0.05 + (Math.sin(t * 1.3 + i) + 1) / 2 * (h - 0.45); drill.rotation.y = t * 4; };
     }
-    if (id === 'post') {
-      box(g, '#b5733f', 0, 0, -0.05, 0.8, 0.42, 0.6);
-      for (let k = 0; k < 6; k++) box(g, k % 2 ? '#ffffff' : '#e2453c', -0.35 + k * 0.14, 0.4, 0.33, 0.14, 0.03, 0.18, { rx: 0.35 });
-      box(g, '#7a4a32', 0, 0, 0.26, 0.16, 0.26, 0.02); windows(g, 2, 0.17, 0.26, 0.6, '#f08a24');
-      for (let k = 0; k < Math.min(2, l); k++) box(g, '#7a4a32', k ? 0.34 : -0.34, 0, 0.38, 0.12, 0.12, 0.12);
-      if (l >= 3) { box(g, '#7a4a32', 0, 0.42, -0.12, 0.6, 0.3, 0.42); windows(g, 2, 0.55, 0.1, 0.4, '#ffd34d'); }
-      if (l >= 2) { const sg = box(g, '#ffd34d', 0, l >= 3 ? 0.78 : 0.48, -0.05, 0.5, 0.1, 0.03, { glow: 0.8 }); anim = t => { sg.material = mat(Math.floor(t * 0.7 + i) % 2 ? '#ffd34d' : '#f08a24', 0.8); }; }
-      if (l >= 4) box(g, '#3b4252', 0.36, 0.4, -0.3, 0.03, 0.6, 0.03);
+    if (id === 'post') { // trading post: a market hall with a hologram sign and crates
+      plat(); const tp = hull(g, st, 0, 0.04, -0.08, 0.7, 0.3 + 0.03 * l, 0.48); roof(g, st, 0, tp, -0.08, 0.7, 0.48);
+      box(g, st.wall2, 0, 0.26, 0.2, 0.72, 0.025, 0.14, { rx: 0.3 }); door(g, st, 0, 0.04, 0.17); win(g, st, -0.22, 0.16, 0.17, 0.12); win(g, st, 0.22, 0.16, 0.17, 0.12);
+      for (let k = 0; k < Math.min(4, l + 1); k++) box(g, k % 2 ? '#7a4a32' : '#b5733f', -0.34 + (k % 2) * 0.68, 0.04 + Math.floor(k / 2) * 0.1, 0.33, 0.1, 0.1, 0.1);
+      const holo = new THREE.Group(); holo.position.set(0, tp + 0.22, -0.08); g.add(holo); box(holo, st.glow, 0, 0, 0, 0.16, 0.16, 0.02, { glow: 1.2, shadow: false }); box(holo, '#ffffff', 0, 0.04, 0.012, 0.06, 0.06, 0.01, { glow: 1, shadow: false });
+      anim = t => { holo.rotation.y = t * 1.2; holo.position.y = tp + 0.22 + Math.sin(t * 2 + i) * 0.03; };
     }
-    if (id === 'cantina') {
-      const h = 0.45 + l * 0.08;
-      box(g, '#4d2a8a', 0, 0, 0, 0.75, h, 0.65); box(g, '#2a1a4a', 0, h, 0, 0.8, 0.04, 0.7);
-      box(g, '#f08a24', 0, 0, 0.33, 0.16, 0.24, 0.01, { glow: 0.8 }); windows(g, 2, h * 0.55, 0.33, 0.55, '#f08a24');
-      const sign = new THREE.Group(); g.add(sign); sign.position.set(0, h + 0.05, 0.1);
-      box(sign, '#0b0d1a', 0, 0, 0, 0.5, 0.22, 0.04); const cup = box(sign, '#9b5cff', -0.04, 0.05, 0.03, 0.18, 0.1, 0.02, { glow: 1.2 }); const steam = box(sign, '#e2453c', 0.12, 0.12, 0.03, 0.04, 0.06, 0.02, { glow: 1.2 });
-      anim = t => { const on = Math.floor(t * 9 + i) % 17 !== 0; cup.visible = on; steam.visible = on; steam.position.x = 0.1 + (Math.floor(t * 2) % 2) * 0.05; };
+    if (id === 'cantina') { // cantina: round windows, a neon cup sign on the roof
+      plat(); const tp = hull(g, st, 0, 0.04, 0, 0.66, 0.38 + l * 0.06, 0.56); roof(g, st, 0, tp, 0, 0.66, 0.56);
+      door(g, st, 0, 0.04, 0.29); for (const a of [-0.2, 0.2]) add(g, 'cyl', '#ff6ad8', a, tp * 0.55, 0.285, 0.1, 0.02, 0.1, { rx: Math.PI / 2, glow: 1, shadow: false });
+      const sign = new THREE.Group(); g.add(sign); sign.position.set(0, tp * 0.82, 0.3);
+      box(sign, '#0b0d1a', 0, 0, 0, 0.46, 0.18, 0.03); const cup = box(sign, '#9b5cff', -0.05, 0.04, 0.02, 0.16, 0.09, 0.02, { glow: 1.3 }); const steam = box(sign, '#ff6ad8', 0.11, 0.1, 0.02, 0.04, 0.05, 0.02, { glow: 1.3 });
+      anim = t => { const on = Math.floor(t * 9 + i) % 17 !== 0; cup.visible = on; steam.visible = on; steam.position.x = 0.09 + (Math.floor(t * 2) % 2) * 0.05; };
     }
-    if (id === 'sun') {
-      const rows = l >= 3 ? 2 : 1, n = Math.min(4, 2 + Math.ceil(l / 2)), panels = [];
+    if (id === 'sun') { // sun field: mirror panels that follow the sun, a little power hut
+      plat(); const rows = l >= 3 ? 2 : 1, n = Math.min(4, 2 + Math.ceil(l / 2)), panels = [];
       for (let r = 0; r < rows; r++) for (let k = 0; k < n; k++) {
-        const x = -0.33 + k * 0.66 / (n - 1), z = rows > 1 ? (r ? -0.22 : 0.18) : 0;
-        box(g, '#3b4252', x, 0, z, 0.03, 0.18, 0.03);
-        const pn = new THREE.Group(); pn.position.set(x, 0.2, z); g.add(pn); box(pn, '#173a7a', 0, 0, 0, 0.16, 0.02, 0.3); box(pn, '#4fd6e8', 0, 0.021, 0, 0.12, 0.004, 0.26, { glow: 0.2, shadow: false }); panels.push(pn);
+        const x = -0.3 + k * 0.6 / (n - 1), z = rows > 1 ? (r ? -0.22 : 0.16) : 0.05;
+        box(g, st.trim, x, 0.04, z, 0.03, 0.16, 0.03);
+        const pn = new THREE.Group(); pn.position.set(x, 0.22, z); g.add(pn); box(pn, '#173a7a', 0, 0, 0, 0.15, 0.02, 0.28); box(pn, st.glass, 0, 0.021, 0, 0.12, 0.004, 0.24, { glow: 0.3, shadow: false }); panels.push(pn);
       }
+      const tp = hull(g, st, 0.33, 0.04, 0.33, 0.14, 0.14, 0.14); box(g, st.glow, 0.33, tp, 0.33, 0.04, 0.04, 0.04, { glow: 1.2, shadow: false });
       anim = (t, s) => panels.forEach(pn => { pn.rotation.z = s.up ? (s.a - 0.5) * 1.6 : 0; });
     }
-    if (id === 'store') {
-      const h = 0.4 + l * 0.05;
-      box(g, '#3b4252', 0, 0, -0.05, 0.85, h, 0.6); add(g, 'halfCyl', '#6b7387', 0, h, -0.05, 0.6, 0.85, 0.3, { rz: Math.PI / 2, rx: Math.PI / 2 });
-      for (let k = 0; k < 6; k++) box(g, '#6b7387', -0.38 + k * 0.15, 0, 0.251, 0.02, h, 0.01, { shadow: false });
-      box(g, '#141826', 0, 0, 0.255, 0.36, 0.3, 0.01); const lamp = box(g, '#ffd34d', 0, 0.34, 0.27, 0.08, 0.03, 0.04, { glow: 1 });
-      for (let k = 0; k < l; k++) box(g, k % 3 ? '#7a4a32' : '#b5733f', k % 2 ? 0.34 : -0.34, Math.floor(k / 2) * 0.12, 0.38, 0.12, 0.12, 0.12);
-      if (l >= 3) box(g, '#f08a24', 0, h + 0.18, -0.05, 0.5, 0.1, 0.03, { glow: 0.8 });
+    if (id === 'store') { // warehouse: the biggest hull in town, a lit rolling door, stacked crates
+      plat(); const tp = hull(g, st, 0, 0.04, -0.06, 0.8, 0.36 + l * 0.05, 0.56); roof(g, st, 0, tp, -0.06, 0.8, 0.56);
+      box(g, st.trim, 0, 0.04, 0.225, 0.34, 0.26, 0.012, { shadow: false }); for (let y = 0.08; y < 0.3; y += 0.05) box(g, st.wall2, 0, y, 0.233, 0.32, 0.012, 0.006, { shadow: false });
+      const lamp = box(g, st.glow, 0, 0.33, 0.235, 0.1, 0.025, 0.02, { glow: 1.3, shadow: false });
+      for (let k = 0; k < l; k++) box(g, k % 3 ? '#7a4a32' : st.wall2, k % 2 ? 0.34 : -0.34, 0.04 + Math.floor(k / 2) * 0.11, 0.34, 0.11, 0.11, 0.11);
       anim = t => { lamp.visible = Math.floor(t * 0.5 + i) % 2 === 0; };
     }
-    if (id === 'hub') {
-      const th = 0.9 + l * 0.12;
-      add(g, 'cyl', '#6b7387', -0.12, 0.03, 0.05, 0.6, 0.06, 0.6); add(g, 'cyl', '#ffd34d', -0.12, 0.065, 0.05, 0.4, 0.01, 0.4, { shadow: false });
-      box(g, '#3b4252', 0.32, 0, -0.25, 0.04, th, 0.04); box(g, '#3b4252', 0.32, 0, -0.05, 0.04, th, 0.04);
-      for (let y = 0.15; y < th; y += 0.2) box(g, '#6b7387', 0.32, y, -0.15, 0.03, 0.03, 0.2);
-      const lt = box(g, '#e2453c', 0.32, th, -0.15, 0.08, 0.05, 0.08, { glow: 1 });
-      const sh = new THREE.Group(); g.add(sh); box(sh, '#6b7387', 0, 0, 0, 0.36, 0.16, 0.24); box(sh, '#f08a24', 0, 0.06, 0.121, 0.3, 0.04, 0.01, { glow: 0.3 }); box(sh, '#4fd6e8', 0.15, 0.1, 0, 0.06, 0.05, 0.14, { glow: 0.4 });
-      const fl = box(sh, '#ffd34d', 0, -0.08, 0, 0.12, 0.08, 0.12, { glow: 1.5, shadow: false });
-      if (l >= 2) box(g, '#7a4a32', -0.38, 0, -0.32, 0.12, 0.12, 0.12); if (l >= 4) box(g, '#b5733f', -0.38, 0, 0.36, 0.12, 0.12, 0.12);
-      anim = t => { lt.visible = Math.floor(t * 1.3 + i) % 2 === 0; const k = (t * 0.8 + i * 3) % 14; let y = null; if (k < 6) y = 0; else if (k < 8) y = ((k - 6) / 2) ** 2 * 5; else if (k >= 11) y = (1 - (k - 11) / 3) ** 2 * 5; sh.visible = y !== null; fl.visible = y > 0.01; if (y !== null) sh.position.set(-0.12, 0.15 + y, 0.05); };
+    if (id === 'hub') { // freight port: a launch tower and a pad; little freighters lift off and come back
+      plat(); const th = 0.9 + l * 0.12;
+      add(g, 'cyl', st.glow, -0.1, 0.045, 0.08, 0.5, 0.01, 0.5, { glow: 0.8, shadow: false }); add(g, 'cyl', st.trim, -0.1, 0.05, 0.08, 0.42, 0.01, 0.42, { shadow: false });
+      const tp = hull(g, st, 0.3, 0.04, -0.25, 0.18, th, 0.18); roof(g, st, 0.3, tp, -0.25, 0.18, 0.18);
+      for (let y = 0.2; y < th; y += 0.22) box(g, st.wall2, 0.13, y, -0.25, 0.16, 0.025, 0.03); const lt = box(g, '#e2453c', 0.3, tp + 0.02, -0.12, 0.05, 0.05, 0.05, { glow: 1.3 });
+      const sh = new THREE.Group(); g.add(sh); box(sh, '#9aa3bd', 0, 0, 0, 0.34, 0.15, 0.22); box(sh, st.glow, 0, 0.06, 0.111, 0.3, 0.03, 0.01, { glow: 0.6 }); box(sh, '#4fd6e8', 0.14, 0.09, 0, 0.06, 0.05, 0.14, { glow: 0.4 });
+      const fl = box(sh, '#ffd34d', 0, -0.08, 0, 0.12, 0.08, 0.12, { glow: 1.6, shadow: false });
+      if (l >= 2) box(g, '#7a4a32', -0.38, 0.04, -0.34, 0.11, 0.11, 0.11); if (l >= 4) box(g, st.wall2, -0.38, 0.04, 0.36, 0.11, 0.11, 0.11);
+      anim = t => { lt.visible = Math.floor(t * 1.3 + i) % 2 === 0; const k = (t * 0.8 + i * 3) % 14; let y = null; if (k < 6) y = 0; else if (k < 8) y = ((k - 6) / 2) ** 2 * 5; else if (k >= 11) y = (1 - (k - 11) / 3) ** 2 * 5; sh.visible = y !== null; fl.visible = y > 0.01; if (y !== null) sh.position.set(-0.1, 0.13 + y, 0.08); };
     }
     return { g, anim };
   }
@@ -209,37 +263,24 @@ const C3 = (() => {
     }
     return out.sort((a, b) => a.k - b.k);
   }
-  const WALL = ['#c9d1e0', '#9aa3bd', '#b5733f', '#6b7387', '#e8e0d0', '#7a8aa0'], ROOF = ['#7a4a32', '#8c2232', '#173a7a', '#3b4252', '#2a6a4a', '#5a3a6a'];
-  function home(g, o, big) {
-    const h = new THREE.Group(); h.position.set(o.x, 0, o.z); h.rotation.y = o.ry; g.add(h);
-    const wall = WALL[Math.floor(o.c * WALL.length)], roof = ROOF[Math.floor(o.c * 37) % ROOF.length], lit = o.c < 0.8 ? '#ffd34d' : '#4fd6e8';
-    const t = big && o.t > 0.75 ? 5 : Math.floor(o.t * 5);
-    if (t === 0) { // a little house with a peaked roof
-      box(h, wall, 0, 0, 0, 0.3, 0.2, 0.26); add(h, 'cone4', roof, 0, 0.27, 0, 0.32, 0.14, 0.3, { ry: Math.PI / 4 });
-      box(h, lit, 0.06, 0.07, 0.131, 0.06, 0.06, 0.01, { glow: 1, shadow: false }); box(h, '#3b2a20', -0.07, 0, 0.131, 0.06, 0.12, 0.01, { shadow: false });
-    } else if (t === 1) { // a habitat dome
-      add(h, 'cyl', '#6b7387', 0, 0.02, 0, 0.36, 0.04, 0.36); add(h, 'dome', o.c < 0.5 ? '#c9d1e0' : '#e8e0d0', 0, 0.04, 0, 0.32, 0.26, 0.32);
-      box(h, lit, 0, 0.04, 0.15, 0.07, 0.07, 0.04, { glow: 1, shadow: false }); box(h, '#3b4252', 0.1, 0.22, -0.05, 0.02, 0.12, 0.02);
-    } else if (t === 2) { // stacked cargo-box homes
-      const a = ['#b5733f', '#2a6fdb', '#3fbf5a', '#e2453c', '#9aa3bd'][Math.floor(o.c * 5)];
-      box(h, a, 0, 0, 0, 0.4, 0.16, 0.22); box(h, wall, 0.06, 0.16, -0.02, 0.26, 0.14, 0.2);
-      box(h, lit, -0.1, 0.06, 0.111, 0.06, 0.05, 0.01, { glow: 1, shadow: false }); box(h, lit, 0.1, 0.22, 0.081, 0.06, 0.05, 0.01, { glow: 1, shadow: false });
-    } else if (t === 3) { // a round tank house with a flat lid
-      add(h, 'cyl', wall, 0, 0.13, 0, 0.28, 0.26, 0.28); add(h, 'cyl', roof, 0, 0.27, 0, 0.32, 0.03, 0.32);
-      box(h, lit, 0, 0.12, 0.14, 0.06, 0.06, 0.01, { glow: 1, shadow: false });
-    } else if (t === 4) { // a long bunk house with a garden
-      box(h, wall, 0, 0, -0.04, 0.42, 0.18, 0.2); box(h, roof, 0, 0.18, -0.04, 0.46, 0.04, 0.24);
-      box(h, '#3fbf5a', 0, 0, 0.13, 0.36, 0.03, 0.1, { shadow: false }); for (let k = 0; k < 3; k++) box(h, lit, -0.13 + k * 0.13, 0.08, 0.061, 0.05, 0.05, 0.01, { glow: 1, shadow: false });
-    } else { // a tall block with an aerial (only once the town is big)
-      box(h, wall, 0, 0, 0, 0.28, 0.6, 0.28); box(h, roof, 0, 0.6, 0, 0.3, 0.04, 0.3); box(h, '#3b4252', 0.08, 0.64, 0.08, 0.02, 0.2, 0.02);
-      for (let y = 0.1; y < 0.55; y += 0.14) { box(h, lit, -0.06, y, 0.141, 0.05, 0.05, 0.01, { glow: 1, shadow: false }); box(h, lit, 0.06, y, 0.141, 0.05, 0.05, 0.01, { glow: o.c < 0.5 ? 1 : 0, shadow: false }); }
-    }
+  // homes are built in the planet's style too: a pod, a pair joined by a tube, a two-storey stack, a pod with a garden,
+  // and (once the town is big) a tall tower; the colours shift a little from home to home
+  function home(g, o, big, p) {
+    const base = styleOf(p), h = new THREE.Group(); h.position.set(o.x, 0, o.z); h.rotation.y = o.ry; g.add(h);
+    const st = { ...base, wall: mixc(base.wall, o.c < 0.5 ? '#ffffff' : '#000000', Math.abs(o.c - 0.5) * 0.35), wall2: o.c > 0.8 ? base.glow : base.wall2 };
+    const lit = o.c < 0.85 ? st.glass : '#ffd34d';
+    const t = big && o.t > 0.75 ? 4 : Math.floor(o.t * 4);
+    if (t === 0) { const tp = hull(h, st, 0, 0, 0, 0.28, 0.2, 0.26); roof(h, st, 0, tp, 0, 0.28, 0.26); win(h, st, 0.07, 0.09, 0.135, 0.06, 0.05, lit); door(h, st, -0.06, st.stilts ? 0.12 : 0, 0.135); }
+    else if (t === 1) { const a = hull(h, st, -0.12, 0, 0, 0.2, 0.18, 0.2); roof(h, st, -0.12, a, 0, 0.2, 0.2); const b = hull(h, st, 0.15, 0, -0.04, 0.17, 0.15, 0.17); roof(h, st, 0.15, b, -0.04, 0.17, 0.17); box(h, st.wall2, 0.02, (st.stilts ? 0.12 : 0) + 0.05, -0.02, 0.12, 0.05, 0.05); win(h, st, -0.12, 0.09, 0.105, 0.06, 0.05, lit); }
+    else if (t === 2) { const a = hull(h, st, 0, 0, 0, 0.3, 0.17, 0.26); const b = hull(h, { ...st, stilts: false }, 0.03, a, -0.02, 0.22, 0.15, 0.2); roof(h, st, 0.03, b, -0.02, 0.22, 0.2); win(h, st, -0.07, a - 0.09, 0.135, 0.06, 0.05, lit); win(h, st, 0.06, b - 0.08, 0.085, 0.06, 0.05, lit); }
+    else if (t === 3) { const tp = hull(h, st, 0, 0, -0.05, 0.3, 0.18, 0.2); roof(h, st, 0, tp, -0.05, 0.3, 0.2); box(h, '#3fbf5a', 0, 0, 0.13, 0.3, 0.025, 0.1, { shadow: false }); box(h, '#6fbf5a', -0.08, 0.025, 0.13, 0.06, 0.05, 0.06); win(h, st, 0.06, 0.09, 0.055, 0.08, 0.05, lit); }
+    else { const tp = hull(h, st, 0, 0, 0, 0.26, 0.62, 0.26); roof(h, st, 0, tp, 0, 0.26, 0.26); for (let y = 0.12; y < tp - 0.08; y += 0.13) { win(h, st, -0.06, y, 0.135, 0.05, 0.05, lit); if (o.c < 0.6) win(h, st, 0.06, y, 0.135, 0.05, 0.05, lit); } }
   }
   function setHomes(n, p, big) {
     const key = n + ':' + p + ':' + big; if (key === homeN && homesG) return; homeN = key; if (homesG) scene.remove(homesG);
     if (!homeSpots || homeSpots.p !== p) { homeSpots = spotsFor(p); homeSpots.p = p; }
     homesG = new THREE.Group(); scene.add(homesG);
-    for (let k = 0; k < Math.min(n, homeSpots.length); k++) home(homesG, homeSpots[k], big);
+    for (let k = 0; k < Math.min(n, homeSpots.length); k++) home(homesG, homeSpots[k], big, p);
   }
   // ---- drawing ----
   let w0 = 0, h0 = 0;
@@ -256,6 +297,13 @@ const C3 = (() => {
     cam.position.y -= 0.3; // a little room at the top for the header
     const gk = p + ':' + L.bands.join(); if (gk !== groundKey) { groundKey = gk; makeGround(p, L); if (town) { scene.remove(town); town = null; } homeN = ''; plots.forEach(pl => { pl.key = null; }); }
     if (col && !town) makeTown(p, L); if (!col && town) { scene.remove(town); town = null; }
+    // the ferry: comes down out of the sky onto the plaza, waits while people get on and off, and lifts off again
+    if (town && ferry) {
+      const k = t % 40; let y = null, dx = 0;
+      if (k < 5) { const q = 1 - k / 5; y = q * q * 7; dx = -q * q * 3; } else if (k < 17) y = 0; else if (k < 22) { const q = (k - 17) / 5; y = q * q * 7; dx = q * q * 3; }
+      ferry.visible = y !== null; ferry.userData.flame.visible = y > 0.02;
+      if (y !== null) ferry.position.set(dx, 0.11 + y, dx * 0.4);
+    }
     // light: by day the sun climbs from one side, crosses and sets on the other, so the shadows swing round and stretch at
     // dawn and dusk; by night a cool moon does the same, dimmer, and every window and lamp is lit
     const night = 1 - s.light, dusk = s.up ? Math.max(0, 1 - s.light * 1.6) : 0;
@@ -285,7 +333,7 @@ const C3 = (() => {
     setWalkers(n);
     walkers.forEach(({ g, j }) => {
       if (j >= out) { g.visible = false; return; } g.visible = true;
-      const sp = 0.3 + ((j * 7) % 6) * 0.06, span = TOWN_R * 2 + 1, ph = j * 3.77;
+      const sp = 0.3 + ((j * 7) % 6) * 0.06, span = TOWN_R * 2 - 0.6, ph = j * 3.77;
       let k = (t * sp + ph) % (span * 2); if (k > span) k = span * 2 - k;
       const pause = Math.sin(t * 0.6 + j * 1.7) > 0.75, a = -span / 2 + (j % 2 ? k : span - k), side = ((j % 3) - 1) * 0.15, bob = pause ? 0 : Math.abs(Math.sin(t * 9 + j)) * 0.025;
       if (j % 4 < 2) g.position.set(a, 0.03 + bob, side); else g.position.set(side, 0.03 + bob, a);
