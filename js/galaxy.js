@@ -289,8 +289,8 @@ const Galaxy = (() => {
       case 'crystal': {
         let best = -2, bi = 0; for (let f = 0; f < 14; f++) { const c = FACETS[f], d = c[0] * x + c[1] * y + c[2] * z; if (d > best) { best = d; bi = f; } }
         if (best < 0.93 && Math.abs(Math.sin(x * 9 - y * 5 + z * 3)) < 0.06) return '#ffffff';
-        const fn = project(FACETS[bi]), sh = fn[0] * LIGHT[0] + fn[1] * LIGHT[1] + fn[2] * LIGHT[2] + ((bi * 0.37) % 1) * 0.3 - 0.15;
-        return sh > 0.55 ? L.bands[0] : sh > 0.15 ? L.bands[1] : L.bands[2];
+        const sh = (bi * 0.37) % 1; // each facet keeps its own shade as the globe turns (shading by the light flipped whole facets)
+        return sh > 0.62 ? L.bands[0] : sh > 0.25 ? L.bands[1] : L.bands[2];
       }
       case 'dead': {
         for (let k = 0; k < 14; k++) { const c = CRATERS[k], d = Math.acos(Math.max(-1, Math.min(1, c[0] * x + c[1] * y + c[2] * z))); if (d < c[3]) return d > c[3] * 0.75 ? L.limb : L.cracks; }
