@@ -45,13 +45,32 @@ const C3 = (() => {
   const PAL = { k: '#0b0d1a', g: '#3b4252', G: '#6b7387', w: '#c9d1e0', W: '#ffffff', o: '#f08a24', y: '#ffd34d', r: '#e2453c', R: '#8c2232', b: '#2a6fdb', B: '#173a7a', c: '#4fd6e8', p: '#9b5cff', P: '#4d2a8a', n: '#7a4a32', N: '#b5733f', l: '#3fbf5a', L: '#a6f06a', s: '#1d2135', m: '#2a3048', t: '#141826' };
   const GOOD = ['#b5733f', '#c8f0f0', '#a6f06a', '#f08a24', '#9b5cff', '#ffffff', '#4fd6e8', '#ffd34d', '#c9d1e0', '#ff6a4a'];
 
+  // ---- static scenery is merged: every mesh of one material in a group becomes one mesh (one draw call) ----
+  function bake(grp) {
+    grp.updateMatrixWorld(true);
+    const buckets = new Map(), dead = [];
+    grp.traverse(m => {
+      if (!m.isMesh || m.userData.keep || !m.material.visible) return;
+      const key = m.material.uuid + (m.castShadow ? 's' : ''); let b = buckets.get(key); if (!b) buckets.set(key, (b = { mat: m.material, cast: m.castShadow, pos: [], nor: [] }));
+      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+      b.pos.push(g.attributes.position.array); b.nor.push(g.attributes.normal.array); g.dispose(); dead.push(m);
+    });
+    dead.forEach(m => m.parent.remove(m));
+    const cat = list => { const n = list.reduce((a, x) => a + x.length, 0), out = new Float32Array(n); let o = 0; for (const x of list) { out.set(x, o); o += x.length; } return out; };
+    for (const b of buckets.values()) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(cat(b.pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cat(b.nor), 3));
+      const m = new THREE.Mesh(g, b.mat); m.castShadow = b.cast; m.receiveShadow = true; m.userData.baked = true; grp.add(m);
+    }
+  }
+  // dispose what a baked group made when it is thrown away
+  const drop = grp => { if (!grp) return; scene.remove(grp); grp.traverse(m => { if (m.isMesh && m.userData.baked) m.geometry.dispose(); }); };
   // ---- the ground: the planet's surface right out to the edges; a plaza and two crossing streets; the plots round them ----
   // plots sit in the four corners the streets make, the first ones close in, the later ones further out (not in a row)
   const NPLOT = 8, ROAD_Z = 0;
   const PLOTS = [[1.0, 1.0], [-1.0, -1.05], [-1.05, 1.1], [1.1, -1.0], [2.35, 1.35], [-1.4, 2.4], [-2.35, -1.35], [1.4, -2.4]];
   const plotAt = i => PLOTS[i];
   const plotX = i => PLOTS[i][0];
-  const TOWN_R = 4.4; // scenery stays outside this, homes inside it
+  const TOWN_R = 3.7, WALL_R = 3.98; // homes inside TOWN_R, the town wall round it, scenery outside
   let ground = null, town = null, ferry = null, groundKey = '';
   const KIND = ['scrap', 'ice', 'jungle', 'lava', 'dusk', 'ocean', 'crystal', 'storm', 'dead', 'dying'];
   const nearRoad = (x, z, m) => Math.abs(x) < m || Math.abs(z) < m;
@@ -59,7 +78,7 @@ const C3 = (() => {
   function drive(i) { const [x, z] = PLOTS[i]; return Math.abs(z) < Math.abs(x) ? [x, z / 2 + Math.sign(z) * 0.1, 0.26, Math.abs(z) - 0.2] : [x / 2 + Math.sign(x) * 0.1, z, Math.abs(x) - 0.2, 0.26]; }
   function inPlot(x, z, m) { for (let i = 0; i < NPLOT; i++) { const [px, pz] = PLOTS[i]; if (Math.abs(x - px) < 0.45 + m && Math.abs(z - pz) < 0.45 + m) return true; const [dx, dz, dw, dd] = drive(i); if (Math.abs(x - dx) < dw / 2 + m && Math.abs(z - dz) < dd / 2 + m) return true; } return false; }
   function makeGround(p, L) {
-    if (ground) scene.remove(ground);
+    drop(ground);
     ground = new THREE.Group(); scene.add(ground);
     const kind = KIND[p % KIND.length], r = rng(p + 3), top = L.bands[1];
     R.setClearColor(new THREE.Color(top), 1);
@@ -68,7 +87,7 @@ const C3 = (() => {
     const shades = [mixc(top, L.bands[0], 0.35), mixc(top, L.bands[2], 0.3), mixc(top, '#ffffff', 0.08), mixc(top, '#000000', 0.12)];
     for (let k = 0; k < 70; k++) { const s = 0.8 + r() * 2.6; add(ground, 'cyl6', shades[k % shades.length], (r() - 0.5) * 34, 0.001 + k * 0.00002, (r() - 0.5) * 34, s, 0.002, s * (0.5 + r() * 0.6), { ry: r() * 3, shadow: false }); }
     // scenery: the planet's own landscape, all round, but not in the town
-    const spots = (n, fn) => { let k = 0, tries = 0; while (k < n && tries++ < n * 20) { const x = (r() - 0.5) * 22, z = (r() - 0.5) * 22; if (Math.hypot(x, z) < TOWN_R + 0.4 || nearRoad(x, z, 0.5)) continue; fn(x, z); k++; } };
+    const spots = (n, fn) => { let k = 0, tries = 0; while (k < n && tries++ < n * 20) { const x = (r() - 0.5) * 22, z = (r() - 0.5) * 22; if (Math.hypot(x, z) < WALL_R + 0.3) continue; fn(x, z); k++; } };
     const rock = (x, z, s, col) => add(ground, 'ball', col, x, s * 0.3, z, s, s * 0.8, s, { ry: r() * 3 });
     if (kind === 'ice') spots(70, (x, z) => { const h = 0.3 + r() * 0.8; add(ground, 'cone', r() < 0.5 ? '#e8f6ff' : '#a8d0e8', x, h / 2, z, 0.3, h, 0.3, { ry: r() }); });
     else if (kind === 'jungle') spots(90, (x, z) => { const h = 0.4 + r() * 0.6; box(ground, '#5a3a22', x, 0, z, 0.08, h, 0.08); add(ground, 'ball', r() < 0.5 ? '#3f8f4a' : '#6fbf5a', x, h + 0.14, z, 0.55, 0.42, 0.55); });
@@ -79,13 +98,32 @@ const C3 = (() => {
     else if (kind === 'dead') { spots(40, (x, z) => rock(x, z, 0.3 + r() * 0.4, '#8a8478')); spots(14, (x, z) => { const s = 0.8 + r() * 1.4; add(ground, 'cyl', '#6a6458', x, 0.003, z, s, 0.004, s, { shadow: false }); add(ground, 'cyl', '#7a7468', x, 0.006, z, s * 0.7, 0.004, s * 0.7, { shadow: false }); }); }
     else if (kind === 'dying') spots(50, (x, z) => { const h = 0.4 + r() * 0.5; box(ground, '#3a2028', x, 0, z, 0.07, h, 0.07); box(ground, '#3a2028', x + 0.1, h * 0.6, z, 0.22, 0.05, 0.05, { rz: 0.6 }); });
     else spots(55, (x, z) => rock(x, z, 0.3 + r() * 0.6, mixc(L.bands[0], '#3b4252', 0.4))); // scrap heaps and dusk rock
+    // finer detail everywhere outside the wall: craters, pebbles, cracks, boulders, wreckage, and each planet's own small things
+    const dk = mixc(top, '#000000', 0.25), lt = mixc(top, '#ffffff', 0.18), stone = mixc(L.bands[2], '#3b4252', 0.3);
+    spots(16, (x, z) => { const s = 0.5 + r() * 1.3; add(ground, 'cyl', dk, x, 0.004, z, s, 0.006, s * 0.8, { shadow: false }); add(ground, 'cyl', lt, x - s * 0.08, 0.006, z - s * 0.06, s * 0.72, 0.006, s * 0.55, { shadow: false }); add(ground, 'cyl', dk, x, 0.008, z, s * 0.55, 0.006, s * 0.42, { shadow: false }); });
+    spots(260, (x, z) => { const s = 0.04 + r() * 0.07; box(ground, r() < 0.5 ? stone : dk, x, 0, z, s, s * 0.6, s, { ry: r() * 3, shadow: false }); });
+    spots(40, (x, z) => box(ground, dk, x, 0.003, z, 0.4 + r() * 0.9, 0.004, 0.03, { ry: r() * 3, shadow: false }));
+    spots(26, (x, z) => { const s = 0.15 + r() * 0.25; rock(x, z, s, stone); if (r() < 0.5) rock(x + s * 0.7, z + s * 0.3, s * 0.6, stone); });
+    spots(10, (x, z) => { // old wreckage: hull plates half buried, a ribbed girder
+      box(ground, '#6b7387', x, 0, z, 0.4, 0.05, 0.25, { rz: 0.3, ry: r() * 3 }); box(ground, '#3b4252', x + 0.2, 0, z + 0.1, 0.05, 0.22, 0.05, { rz: 0.5 }); box(ground, '#9aa3bd', x - 0.15, 0, z - 0.1, 0.18, 0.04, 0.12, { ry: r() * 3 }); });
+    if (kind === 'ice') { spots(30, (x, z) => add(ground, 'cyl6', '#f4faff', x, 0.006, z, 0.6 + r() * 1.4, 0.01, 0.4 + r() * 0.8, { ry: r() * 3, shadow: false })); spots(12, (x, z) => add(ground, 'cyl6', '#8ac8e8', x, 0.008, z, 0.6 + r(), 0.01, 0.5 + r() * 0.5, { shadow: false, glow: 0.05 })); }
+    if (kind === 'jungle') { spots(120, (x, z) => add(ground, 'ball', r() < 0.5 ? '#2f7a3a' : '#5aaa4a', x, 0.06, z, 0.18 + r() * 0.14, 0.14, 0.18 + r() * 0.14)); spots(60, (x, z) => box(ground, ['#ff6ad8', '#ffd34d', '#ffffff'][Math.floor(r() * 3)], x, 0, z, 0.04, 0.05, 0.04, { shadow: false })); }
+    if (kind === 'lava') { spots(10, (x, z) => { const s = 0.6 + r() * 0.9; add(ground, 'cyl6', '#1a0c0c', x, 0.004, z, s + 0.2, 0.01, s * 0.7 + 0.2, { shadow: false }); add(ground, 'cyl6', L.lava[0], x, 0.008, z, s, 0.01, s * 0.7, { glow: 1.2, shadow: false }); }); spots(14, (x, z) => { add(ground, 'cone', '#2a1515', x, 0.15, z, 0.35, 0.3, 0.35); box(ground, L.lava[1], x, 0.28, z, 0.08, 0.03, 0.08, { glow: 1.4, shadow: false }); }); }
+    if (kind === 'dusk') { spots(60, (x, z) => { const h = 0.1 + r() * 0.2; box(ground, '#c8a0e0', x, 0, z, 0.03, h, 0.03); add(ground, 'dome', r() < 0.5 ? '#9b5cff' : '#ff6ad8', x, h, z, 0.14, 0.08, 0.14, { glow: 0.6 }); }); }
+    if (kind === 'ocean') { spots(70, (x, z) => box(ground, '#5a8a5a', x, 0, z, 0.02, 0.12 + r() * 0.12, 0.02, { rz: (r() - 0.5) * 0.4, shadow: false })); spots(30, (x, z) => add(ground, 'dome', '#f0e0d0', x, 0, z, 0.06, 0.04, 0.06)); }
+    if (kind === 'crystal') spots(70, (x, z) => { for (let k = 0; k < 3; k++) { const h = 0.08 + r() * 0.2; add(ground, 'cone', r() < 0.5 ? '#c8f0f0' : '#9ad8f0', x + (r() - 0.5) * 0.15, h / 2, z + (r() - 0.5) * 0.15, 0.07, h, 0.07, { glow: 0.3, rz: (r() - 0.5) * 0.6 }); } });
+    if (kind === 'storm') { spots(30, (x, z) => box(ground, mixc(top, '#ffffff', 0.15), x, 0.004, z, 1.2 + r() * 1.5, 0.006, 0.08, { ry: 0.6, shadow: false })); spots(20, (x, z) => { box(ground, '#3b4252', x, 0, z, 0.03, 0.5, 0.03); box(ground, '#ffe066', x, 0.5, z, 0.04, 0.04, 0.04, { glow: 1, shadow: false }); }); }
+    if (kind === 'dead') spots(24, (x, z) => { const ry = r() * 3; for (let k = 0; k < 4; k++) box(ground, '#ece4d4', x + Math.cos(ry) * k * 0.08, 0, z - Math.sin(ry) * k * 0.08, 0.025, 0.12 - k * 0.015, 0.14, { ry, rx: 0.3 }); });
+    if (kind === 'dying') spots(40, (x, z) => { box(ground, '#2a1818', x, 0, z, 0.03, 0.16, 0.03); box(ground, '#ffb050', x, 0.005, z + 0.05, 0.05, 0.01, 0.05, { glow: 0.8, shadow: false }); });
+    if (kind === 'scrap') spots(26, (x, z) => { const s = 0.2 + r() * 0.3; add(ground, 'cone', ['#6b7387', '#8a7a6a', '#b5733f'][Math.floor(r() * 3)], x, s / 2, z, s * 1.6, s, s * 1.4, { ry: r() * 3 }); box(ground, '#9aa3bd', x, s * 0.5, z, 0.25, 0.03, 0.05, { rz: 0.5, ry: r() * 3 }); });
+    bake(ground);
     // plot hit boxes (invisible), for taps
     hits.length = 0;
     for (let i = 0; i < NPLOT; i++) { const m = new THREE.Mesh(G.box, new THREE.MeshBasicMaterial({ visible: false })); m.position.set(PLOTS[i][0], 0.6, PLOTS[i][1]); m.scale.set(0.98, 1.3, 0.98); m.userData.plot = i; ground.add(m); hits.push(m); }
   }
   // the streets, the plaza, lamps, the plots' paving and drives: only once there is a town
   function makeTown(p, L) {
-    if (town) scene.remove(town);
+    drop(town); if (ferry) scene.remove(ferry);
     town = new THREE.Group(); scene.add(town);
     const top = L.bands[1], pave = mixc(top, '#3b4252', 0.55), RL = TOWN_R - 0.2, st = styleOf(p);
     for (const [w, d] of [[RL * 2, 0.5], [0.5, RL * 2]]) { box(town, '#2a2e3c', 0, 0, 0, w, 0.02, d, { shadow: false }); }
@@ -96,13 +134,25 @@ const C3 = (() => {
     // the plaza is the town's landing field: a glowing ring, four light posts; a passenger shuttle lands now and then
     add(town, 'cyl', st.glow, 0, 0.026, 0, 0.95, 0.006, 0.95, { glow: 0.8, shadow: false }); add(town, 'cyl', '#555b6e', 0, 0.03, 0, 0.88, 0.006, 0.88, { shadow: false });
     for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * 0.62, z = Math.sin(a) * 0.62; box(town, st.trim, x, 0, z, 0.04, 0.22, 0.04); box(town, st.glow, x, 0.22, z, 0.06, 0.05, 0.06, { glow: 1.3, shadow: false }); }
-    ferry = shuttle(town, st, 1.25);
+    ferry = shuttle(scene, st, 1.25);
     for (let i = 0; i < NPLOT; i++) { const [x, z] = PLOTS[i], [dx, dz, dw, dd] = drive(i); box(town, pave, x, 0, z, 0.94, 0.025, 0.94, { shadow: false }); box(town, pave, dx, 0, dz, dw, 0.022, dd, { shadow: false }); }
     // street lamps along both streets
     for (let a = -RL + 0.5; a < RL; a += 1.3) {
       if (Math.abs(a) < 0.9) continue;
       for (const [x, z] of [[a, a > 0 ? 0.36 : -0.36], [a > 0 ? -0.36 : 0.36, a]]) { if (inPlot(x, z, 0.05)) continue; box(town, '#3b4252', x, 0, z, 0.03, 0.42, 0.03); box(town, '#fff3c4', x, 0.42, z, 0.07, 0.04, 0.07, { glow: 1.4, shadow: false }); }
     }
+    // the town wall: panels between towers, all the way round; lights on the towers; the streets end at gates
+    const NW = 20, pts = Array.from({ length: NW }, (_, k) => { const a = (k + 0.5) / NW * Math.PI * 2; return [Math.cos(a) * WALL_R, Math.sin(a) * WALL_R]; });
+    const wallC = mixc(st.wall, st.trim, 0.35);
+    for (let k = 0; k < NW; k++) {
+      const [x0, z0] = pts[k], [x1, z1] = pts[(k + 1) % NW], mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, len = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0);
+      const gate = Math.abs(mx) < 0.5 || Math.abs(mz) < 0.5; // a street meets the wall here
+      if (gate) { for (const s of [-1, 1]) box(town, wallC, mx + Math.cos(ry) * s * len * 0.38, 0, mz - Math.sin(ry) * s * len * 0.38, len * 0.24, 0.3, 0.1, { ry }); box(town, st.trim, mx, 0.3, mz, len, 0.06, 0.12, { ry }); box(town, st.glow, mx, 0.25, mz, len * 0.5, 0.025, 0.13, { ry, glow: 1, shadow: false }); }
+      else { box(town, wallC, mx, 0, mz, len + 0.02, 0.26, 0.09, { ry }); box(town, st.trim, mx, 0.26, mz, len + 0.04, 0.03, 0.12, { ry }); box(town, st.glow, mx, 0.12, mz, len * 0.7, 0.02, 0.095, { ry, glow: 0.7, shadow: false }); }
+      const tp = hull(town, { ...st, stilts: false }, x0, 0, z0, 0.2, 0.42, 0.2); roof(town, st, x0, tp, z0, 0.2, 0.2);
+      if (k % 2 === 0) box(town, st.glow, x0, tp + 0.02, z0, 0.05, 0.05, 0.05, { glow: 1.4, shadow: false });
+    }
+    bake(town);
   }
   const hits = [];
   // ---- buildings: one group per plot, rebuilt when its type, level or state changes ----
@@ -256,19 +306,20 @@ const C3 = (() => {
   // every free spot in town, nearest the plaza first (with a little shuffle so it grows in clumps, not rings)
   function spotsFor(p) {
     const r = rng(p * 7 + 1), out = [];
-    for (let gx = -TOWN_R; gx <= TOWN_R; gx += 0.52) for (let gz = -TOWN_R; gz <= TOWN_R; gz += 0.52) {
-      const x = gx + (r() - 0.5) * 0.14, z = gz + (r() - 0.5) * 0.14, d = Math.hypot(x, z);
-      if (d > TOWN_R || d < 0.95 || nearRoad(x, z, 0.5) || inPlot(x, z, 0.28)) continue;
-      out.push({ x, z, k: d * (0.75 + r() * 0.5), t: r(), c: r(), ry: Math.floor(r() * 4) * Math.PI / 2 });
+    for (let gx = -TOWN_R; gx <= TOWN_R; gx += 0.4) for (let gz = -TOWN_R; gz <= TOWN_R; gz += 0.4) {
+      const x = gx + (r() - 0.5) * 0.08, z = gz + (r() - 0.5) * 0.08, d = Math.hypot(x, z);
+      if (d > TOWN_R || d < 0.9 || nearRoad(x, z, 0.42) || inPlot(x, z, 0.16)) continue;
+      out.push({ x, z, k: d * (0.8 + r() * 0.4), t: r(), c: r(), u: r(), v: r(), ry: Math.floor(r() * 4) * Math.PI / 2 });
     }
     return out.sort((a, b) => a.k - b.k);
   }
   // homes are built in the planet's style too: a pod, a pair joined by a tube, a two-storey stack, a pod with a garden,
   // and (once the town is big) a tall tower; the colours shift a little from home to home
   function home(g, o, big, p) {
-    const base = styleOf(p), h = new THREE.Group(); h.position.set(o.x, 0, o.z); h.rotation.y = o.ry; g.add(h);
+    const base = styleOf(p), h = new THREE.Group(); h.position.set(o.x, 0, o.z); h.rotation.y = o.ry; h.scale.setScalar(0.78 + o.v * 0.2); g.add(h);
     const st = { ...base, wall: mixc(base.wall, o.c < 0.5 ? '#ffffff' : '#000000', Math.abs(o.c - 0.5) * 0.35), wall2: o.c > 0.8 ? base.glow : base.wall2 };
     const lit = o.c < 0.85 ? st.glass : '#ffd34d';
+    if (o.v > 0.55) { const s = o.v > 0.8; box(h, s ? '#7a4a32' : st.trim, 0.17, 0, 0.1, 0.07, s ? 0.07 : 0.12, 0.07); if (!s) box(h, st.glow, 0.17, 0.12, 0.1, 0.03, 0.03, 0.03, { glow: 1, shadow: false }); }
     const t = big && o.t > 0.75 ? 4 : Math.floor(o.t * 4);
     if (t === 0) { const tp = hull(h, st, 0, 0, 0, 0.28, 0.2, 0.26); roof(h, st, 0, tp, 0, 0.28, 0.26); win(h, st, 0.07, 0.09, 0.135, 0.06, 0.05, lit); door(h, st, -0.06, st.stilts ? 0.12 : 0, 0.135); }
     else if (t === 1) { const a = hull(h, st, -0.12, 0, 0, 0.2, 0.18, 0.2); roof(h, st, -0.12, a, 0, 0.2, 0.2); const b = hull(h, st, 0.15, 0, -0.04, 0.17, 0.15, 0.17); roof(h, st, 0.15, b, -0.04, 0.17, 0.17); box(h, st.wall2, 0.02, (st.stilts ? 0.12 : 0) + 0.05, -0.02, 0.12, 0.05, 0.05); win(h, st, -0.12, 0.09, 0.105, 0.06, 0.05, lit); }
@@ -276,11 +327,25 @@ const C3 = (() => {
     else if (t === 3) { const tp = hull(h, st, 0, 0, -0.05, 0.3, 0.18, 0.2); roof(h, st, 0, tp, -0.05, 0.3, 0.2); box(h, '#3fbf5a', 0, 0, 0.13, 0.3, 0.025, 0.1, { shadow: false }); box(h, '#6fbf5a', -0.08, 0.025, 0.13, 0.06, 0.05, 0.06); win(h, st, 0.06, 0.09, 0.055, 0.08, 0.05, lit); }
     else { const tp = hull(h, st, 0, 0, 0, 0.26, 0.62, 0.26); roof(h, st, 0, tp, 0, 0.26, 0.26); for (let y = 0.12; y < tp - 0.08; y += 0.13) { win(h, st, -0.06, y, 0.135, 0.05, 0.05, lit); if (o.c < 0.6) win(h, st, 0.06, y, 0.135, 0.05, 0.05, lit); } }
   }
+  // the small stuff between the buildings: crates, tanks, aerials, rovers, planters, kiosks, pipes, dishes
+  function clutter(g, o, p) {
+    const st = styleOf(p), h = new THREE.Group(); h.position.set(o.x, 0, o.z); h.rotation.y = o.ry + o.v; g.add(h);
+    const t = Math.floor(o.c * 8), crate = c => ['#7a4a32', '#b5733f', st.wall2, '#6b7387'][c % 4];
+    if (t === 0) { for (let k = 0; k < 4; k++) box(h, crate(k), (k % 2) * 0.12 - 0.06, Math.floor(k / 3) * 0.1, (k > 1 ? 0.1 : -0.05), 0.1, 0.1, 0.1); }
+    else if (t === 1) { for (const [a, b] of [[-0.08, 0], [0.08, 0.04]]) { add(h, 'cyl', st.wall, a, 0.1, b, 0.13, 0.2, 0.13); add(h, 'dome', st.trim, a, 0.2, b, 0.13, 0.05, 0.13); } box(h, st.trim, 0, 0.05, 0.02, 0.18, 0.03, 0.03); }
+    else if (t === 2) { box(h, st.trim, 0, 0, 0, 0.03, 0.45, 0.03); box(h, st.trim, 0, 0.3, 0, 0.16, 0.02, 0.02); box(h, st.trim, 0, 0.38, 0, 0.1, 0.02, 0.02); box(h, st.glow, 0, 0.45, 0, 0.04, 0.04, 0.04, { glow: 1.3, shadow: false }); }
+    else if (t === 3) { box(h, st.wall2, 0, 0.03, 0, 0.26, 0.08, 0.14); box(h, st.glass, 0.06, 0.11, 0, 0.1, 0.05, 0.12, { glow: 0.3 }); for (const [a, b] of [[-0.09, -0.08], [-0.09, 0.08], [0.09, -0.08], [0.09, 0.08]]) add(h, 'cyl', '#22263a', a, 0.035, b, 0.06, 0.03, 0.06, { rx: Math.PI / 2 }); }
+    else if (t === 4) { box(h, st.trim, 0, 0, 0, 0.3, 0.06, 0.12); for (let k = 0; k < 3; k++) add(h, 'ball', ['#3fbf5a', '#6fbf5a', '#a6f06a'][k], -0.1 + k * 0.1, 0.09, 0, 0.09, 0.08, 0.09); }
+    else if (t === 5) { const tp = hull(h, { ...st, stilts: false }, 0, 0, 0, 0.16, 0.16, 0.14); box(h, st.glow, 0, tp, 0.0, 0.2, 0.03, 0.18, { glow: 0.8 }); box(h, st.glass, 0, 0.08, 0.075, 0.1, 0.05, 0.01, { glow: 1, shadow: false }); }
+    else if (t === 6) { box(h, st.trim, 0, 0.06, 0, 0.36, 0.035, 0.035); box(h, st.trim, 0, 0.11, 0, 0.36, 0.035, 0.035); for (const a of [-0.16, 0.16]) box(h, st.trim, a, 0, 0, 0.04, 0.13, 0.06); box(h, st.glow, 0.06, 0.08, 0.02, 0.03, 0.06, 0.01, { glow: 1, shadow: false }); }
+    else { box(h, st.trim, 0, 0, 0, 0.04, 0.16, 0.04); add(h, 'dome', st.wall, 0, 0.2, 0, 0.22, 0.08, 0.22, { rx: Math.PI * 0.8 }); box(h, st.glow, 0, 0.17, 0, 0.03, 0.03, 0.03, { glow: 1.2, shadow: false }); }
+  }
   function setHomes(n, p, big) {
-    const key = n + ':' + p + ':' + big; if (key === homeN && homesG) return; homeN = key; if (homesG) scene.remove(homesG);
+    const key = n + ':' + p + ':' + big; if (key === homeN && homesG) return; homeN = key; drop(homesG);
     if (!homeSpots || homeSpots.p !== p) { homeSpots = spotsFor(p); homeSpots.p = p; }
     homesG = new THREE.Group(); scene.add(homesG);
-    for (let k = 0; k < Math.min(n, homeSpots.length); k++) home(homesG, homeSpots[k], big, p);
+    for (let k = 0; k < Math.min(n, homeSpots.length); k++) { const o = homeSpots[k]; if (o.u < 0.22) clutter(homesG, o, p); else home(homesG, o, big, p); }
+    bake(homesG);
   }
   // ---- drawing ----
   let w0 = 0, h0 = 0;
@@ -294,9 +359,9 @@ const C3 = (() => {
   function draw(c, col, p, L, t, s, sel, pad, cw) {
     size(cw);
     cam.position.set(Math.sin(AZ) * Math.cos(EL) * 80, Math.sin(EL) * 80, Math.cos(AZ) * Math.cos(EL) * 80); cam.lookAt(0, 0, 0);
-    cam.position.y -= 0.3; // a little room at the top for the header
-    const gk = p + ':' + L.bands.join(); if (gk !== groundKey) { groundKey = gk; makeGround(p, L); if (town) { scene.remove(town); town = null; } homeN = ''; plots.forEach(pl => { pl.key = null; }); }
-    if (col && !town) makeTown(p, L); if (!col && town) { scene.remove(town); town = null; }
+    cam.position.y -= 0.55; // a little room at the top for the header
+    const gk = p + ':' + L.bands.join(); if (gk !== groundKey) { groundKey = gk; makeGround(p, L); if (town) { drop(town); town = null; if (ferry) scene.remove(ferry); ferry = null; } homeN = ''; plots.forEach(pl => { pl.key = null; }); }
+    if (col && !town) makeTown(p, L); if (!col && town) { drop(town); town = null; if (ferry) scene.remove(ferry); ferry = null; }
     // the ferry: comes down out of the sky onto the plaza, waits while people get on and off, and lifts off again
     if (town && ferry) {
       const k = t % 40; let y = null, dx = 0;
@@ -327,7 +392,7 @@ const C3 = (() => {
     frame.visible = typeof sel === 'number' && Math.floor(t * 3) % 2 === 0; if (frame.visible) frame.position.set(PLOTS[sel][0], 0.03, PLOTS[sel][1]);
     // homes: two for each building level, and one more for every three colonists; tall blocks once the town is big
     const lv = col ? col.b.reduce((a, b) => a + (b ? b.l : 0), 0) : 0;
-    setHomes(col ? Math.min(90, lv * 2 + Math.floor(col.pop / 3)) : 0, p, lv >= 14);
+    setHomes(col ? Math.min(200, 4 + lv * 4 + Math.floor(col.pop / 2)) : 0, p, lv >= 12);
     // people walk the two streets: fewer out at night
     const n = col ? Math.min(18, col.pop) : 0, out = night > 0.6 ? Math.ceil(n / 4) : n;
     setWalkers(n);

@@ -348,11 +348,12 @@ const MOD_ART = {
     },
   },
   beacon: {
-    box: [-3, -28, 7, 28],
+    box: [-5, -31, 11, 31], // a lattice mast standing on the truss
     draw(ctx, x, y, L, t) {
-      for (let i = 0; i < 24; i++) { const w = 2 + Math.floor((24 - i) / 6); px(ctx, 'k', x - w, y - i, 1, 1); px(ctx, 'k', x + w, y - i, 1, 1); if (i % 3 === 0) px(ctx, 'g', x - w + 1, y - i, w * 2 - 1, 1); }
-      for (let i = 0; i < 24; i++) { const w = 2 + Math.floor((24 - i) / 6); px(ctx, 'G', x - w + 1, y - i); px(ctx, 'G', x + w - 1, y - i); }
-      for (let i = 0; i < L; i++) { px(ctx, 'k', x - 4, y - 8 - i * 3, 9, 1); px(ctx, 'w', x - 3, y - 8 - i * 3, 7, 1); }
+      px(ctx, 'k', x - 6, y - 1, 13, 3); px(ctx, 'G', x - 5, y - 1, 11, 1); px(ctx, 'g', x - 5, y, 11, 1); // its foot, bolted to the truss
+      for (let i = 0; i < 24; i++) { const w = 1 + Math.floor((24 - i) / 8); px(ctx, 'k', x - w, y - i, 1, 1); px(ctx, 'k', x + w, y - i, 1, 1); if (i % 3 === 0) px(ctx, 'g', x - w + 1, y - i, w * 2 - 1, 1); }
+      for (let i = 0; i < 24; i++) { const w = 1 + Math.floor((24 - i) / 8); px(ctx, 'G', x - w + 1, y - i); px(ctx, 'G', x + w - 1, y - i); }
+      for (let i = 0; i < L; i++) { px(ctx, 'k', x - 3, y - 8 - i * 3, 7, 1); px(ctx, 'w', x - 2, y - 8 - i * 3, 5, 1); }
       const on = blink(t, 1.2);
       if (on) { ctx.globalAlpha = .3; px(ctx, 'r', x - 4, y - 31, 9, 9); ctx.globalAlpha = 1; }
       px(ctx, 'k', x - 2, y - 29, 5, 5); px(ctx, on ? 'r' : 'R', x - 1, y - 28, 3, 3); px(ctx, on ? 'W' : 'r', x - 1, y - 28);
@@ -398,8 +399,11 @@ const MOD_ART = {
     },
   },
   drive: {
-    box: [-6, 0, 12, 20],
+    box: [-6, -15, 12, 35],
     draw(ctx, x, y, L, t) {
+      // a pylon down from the truss holds the drive (the hab ring passes in front of it)
+      px(ctx, 'k', x - 3, y - 15, 7, 16); px(ctx, 'g', x - 2, y - 15, 5, 16); px(ctx, 'G', x - 2, y - 15, 1, 16);
+      for (let j = y - 13; j < y; j += 4) { px(ctx, 'k', x - 1, j, 3, 1); px(ctx, 'w', x - 4, j + 1, 1, 2); px(ctx, 'w', x + 4, j + 1, 1, 2); }
       hull(ctx, x - 5, y, 10, 6); hazard(ctx, x - 4, y + 4, 8, 1);
       [[8], [10], [12]].forEach(([w], r) => { px(ctx, 'k', x - w / 2, y + 6 + r, w, 1); px(ctx, 'g', x - w / 2 + 1, y + 6 + r, w - 2, 1); px(ctx, 'G', x - w / 2 + 1, y + 6 + r, 2, 1); });
       const fl = 3 + L + (Math.floor(t * 12) % 3);

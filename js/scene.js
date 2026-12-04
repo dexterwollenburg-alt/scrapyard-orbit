@@ -6,7 +6,7 @@ const Scene = (() => {
   const parts = [], floats = [];
   let pod = null;
   // a slot on the station for each module: where it sits relative to the hub
-  const SLOT = { solar: [[-40, 0], [40, 0]], scanner: [[0, -15]], beacon: [[8, -12]], hab: [[0, 9]], foundry: [[18, 8]], fab: [[-33, 6]], dock: [[0, 16]], drive: [[-21, 19]] };
+  const SLOT = { solar: [[-40, 0], [40, 0]], scanner: [[0, -15]], beacon: [[19, -4]], hab: [[0, 9]], foundry: [[18, 8]], fab: [[-33, 6]], dock: [[0, 16]], drive: [[-13, 19]] };
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
@@ -405,7 +405,8 @@ const Scene = (() => {
     try { stationBody(S); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     // decorations, in front
     // each one that is up takes the next free spot of its kind
-    const { out } = E.decorSlots(S), TOP = [-15, 15, -26, 26, -34, 34], HANG = [26, -26];
+    // with the beacon up on the right of the truss, the top decorations keep clear of it
+    const { out } = E.decorSlots(S), TOP = E.lv(S, 'beacon') ? [-15, -26, 28, -34, 35, -21] : [-15, 15, -26, 26, -34, 34], HANG = [26, -26];
     for (const d of E.D.style.decor) {
       const k = out[d.id]; if (k === undefined) continue;
       const at = d.at || 'top';
