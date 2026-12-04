@@ -414,7 +414,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned', 'def']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }

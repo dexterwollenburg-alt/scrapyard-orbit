@@ -211,6 +211,12 @@ Scene.init($('scene'), {
     galSel = h; Galaxy.focus(h); Sfx.play('whoosh'); dirty = true; // zoom in on the planet
     if (tab !== 'colony' || sub.colony !== 'galaxy') show('colony', 'galaxy');
   },
+  onPlatform: goDefense,
+  onDefense: h => {
+    if (h === 'back') { goOutside(); return; }
+    if (h === 'launch') { launchFight(); return; }
+    if (h && h.bay !== undefined) { const cur = Scene.selected(); Scene.select(cur && cur.bay === h.bay ? null : h); Sfx.play('blip'); dirty = true; if (tab !== 'station' || sub.station !== 'defense') show('station', 'defense'); }
+  },
   onInside: h => {
     if (h === 'back') { goOutside(); return; }
     if (h === 'pet') { petTap(); return; }
@@ -220,12 +226,40 @@ Scene.init($('scene'), {
 ensureShip();
 // desktop: the arrow keys turn the planet globe, Escape backs out of it
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && Scene.view() === 'fight') { Dogfight.retreat(); return; }
   if (Scene.view() !== 'galaxy' || Galaxy.focused() === null || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
   const k = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
   if (k) { e.preventDefault(); Galaxy.nudge(k[0], k[1]); }
   else if (e.key === 'Escape') { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; }
 });
 function goInside() { Scene.enter('station'); show('station', 'inside'); Sfx.play('whoosh'); }
+// ---------- the defense platform and its fights ----------
+function goDefense() { if (Scene.view() !== 'defense') { Scene.enter('defense'); Sfx.play('whoosh'); } show('station', 'defense'); }
+function squadOf() {
+  const d = E.def(S); if (!d) return [];
+  const list = E.readyList(S).filter(f => !f.home);
+  const lead = list.find(f => f.id === d.lead); if (lead) list.splice(list.indexOf(lead), 1), list.unshift(lead);
+  return list;
+}
+function launchFight(practice) {
+  const d = E.def(S); if (!d || !d.on || Dogfight.active()) return;
+  const sq = squadOf();
+  if (!sq.length) { Sfx.play('no'); toast(d.fighters.length ? 'No fighter is ready to fly: wait for repairs, or send one that is staying home.' : 'Build a fighter in a hangar bay first (tap a bay).', 'spr:wrench'); return; }
+  const raid = !practice && d.raid;
+  Dogfight.start({ kind: raid ? raid.kind : E.D.defense.raids[Math.floor(Math.random() * 3)].id, tier: raid ? E.raidTier(S) : Math.max(1, E.raidTier(S) - 1), raid: !!raid, hp: E.stationHp(S), turret: d.turret,
+    squad: sq.map(f => ({ id: f.id, t: f.t, n: f.n, st: E.fighterStats(f) })), pad: Scene.pad() }, fightOver);
+  Scene.select(null); Scene.enter('fight'); Sfx.play(raid ? 'alarm' : 'whoosh'); dirty = true;
+}
+function fightOver(r) {
+  const out = E.fightDone(S, r); Scene.enter('defense'); dirty = true; structKey = '';
+  if (!out) return;
+  const pay = [out.credits && `${fmt(out.credits)} credits`, out.alloy && `${fmt(out.alloy)} alloy`, out.parts && `${fmt(out.parts)} rare parts`].filter(Boolean).join(', ');
+  const lost = r.lost.length ? ` ${r.lost.length} fighter${r.lost.length > 1 ? 's were' : ' was'} shot down and ${r.lost.length > 1 ? 'are' : 'is'} under repair (${Math.round(E.D.defense.repairSec / 60)} min).` : '';
+  if (out.win) toast(`<b>${out.raid ? 'Raid beaten!' : 'Practice won.'}</b>${pay ? ' +' + pay + '.' : out.raid ? '' : ' (Practice pays again in a few minutes.)'}${lost}`, 'spr:medal', 7000);
+  else toast(`<b>${out.raid ? 'The raiders got away.' : 'Practice over.'}</b>${pay ? ' You still salvaged ' + pay + '.' : ''}${lost}`, 'spr:skull', 7000);
+  if (out.relic) relicToast(out.relic, 'Raider wreckage');
+  Save.store(S);
+}
 // the Galaxy tab: the whole galaxy in the picture
 function goGalaxy() { if (Scene.view() !== 'galaxy') { Scene.enter('galaxy'); Sfx.play('whoosh'); } show('colony', 'galaxy'); }
 // the last step of a new trade route: where to sell (from the list, or a tap on a planet in the galaxy view)
@@ -402,7 +436,7 @@ function structure() {
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? E.chartsPotential(S) + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
-    tab === 'station' ? JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + Scene.selected() + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
+    tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'yard' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
@@ -482,6 +516,7 @@ $('sub').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b || !press(e)) return;
   Sfx.play('click'); sub[tab] = b.dataset.s; dirty = true; $('panel').scrollTop = 0;
   if (tab === 'station' && b.dataset.s === 'inside' && Scene.view() !== 'station') Scene.enter('station');
+  if (tab === 'station' && b.dataset.s === 'defense' && Scene.view() !== 'defense' && Scene.view() !== 'fight') goDefense();
   if (tab === 'colony') goPlanets(b.dataset.s);
   redrawNow();
 });
@@ -509,6 +544,16 @@ $('view').addEventListener('click', e => {
   else if (d.go) goTo(+d.go);
   else if (d.travel) travel();
   else if (d.goIn) goInside();
+  else if (d.goDef) goDefense();
+  else if (d.dplat) { if (E.buildPlatform(S)) { Sfx.play('build'); toast('The defense platform is moored beside the station. Tap a hangar bay to build a fighter.', 'spr:wrench', 6000); Save.store(S); } dirty = true; }
+  else if (d.dpart) { if (E.buildPart(S, d.dpart)) { Sfx.play('build'); toast({ bay: 'A new hangar bay is open.', turret: `Turret now level ${E.def(S).turret}.`, shield: `Station shield now level ${E.def(S).shield}.` }[d.dpart], 'spr:wrench'); } dirty = true; }
+  else if (d.dbuild) { const f = E.buildFighter(S, d.dbuild); if (f) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b>, a ${esc(E.FT[f.t].n)}, rolls into the hangar.`, 'spr:rocket'); } dirty = true; }
+  else if (d.dup) { const f = E.fighter(S, +d.dup); if (E.upgradeFighter(S, +d.dup)) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b> is now level ${f.lv}.`, 'spr:wrench'); } dirty = true; }
+  else if (d.dlead) { E.def(S).lead = +d.dlead; const f = E.fighter(S, +d.dlead); if (f) f.home = 0; Sfx.play('blip'); dirty = true; }
+  else if (d.dhome) { const f = E.fighter(S, +d.dhome); if (f) { f.home = f.home ? 0 : 1; Sfx.play('blip'); } dirty = true; }
+  else if (d.dscrap) { const f = E.fighter(S, +d.dscrap); if (f) modal(`<h2>Scrap ${esc(f.n)}?</h2><p>The bay is freed. You do not get anything back.</p>`, 'Scrap it', () => { E.scrapFighter(S, f.id); Scene.select(null); dirty = true; }, 'Keep it'); }
+  else if (d.dfight !== undefined) launchFight(d.dfight === 'practice');
+  else if (d.dsel !== undefined) { Scene.select({ bay: +d.dsel }); dirty = true; $('panel').scrollTop = 0; }
   else if (d.leave) goOutside();
   else if (d.opgo) { const op = E.startOp(S, now); if (op) { Sfx.play('fanfare'); toast(`The <b>${esc(E.hulkOf(op).n)}</b> is parked nearby. Tap it to start cutting!`, 'spr:skull'); } dirty = true; }
   else if (d.ysel !== undefined) { yardSel = d.ysel === '' ? null : +d.ysel; yardSlot = null; $('panel').scrollTop = 0; dirty = true; }
@@ -769,7 +814,7 @@ function pauseSurprises(now) {
 // once a second: everything with a timer
 function systems(now) {
   pauseSurprises(now);
-  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat', weekly: 'spr:medal', freight: 'col:hub' }[k]); dirty = true; });
+  E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat', weekly: 'spr:medal', freight: 'col:hub', defense: 'spr:rocket' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
   if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
@@ -791,6 +836,9 @@ function systems(now) {
     const up = E.liftTick(S); if (up) toast(`Cargo lift: ${up} crate${up > 1 ? 's' : ''} sent down to the warehouse in <b>${esc(E.town(S.at).town)}</b>.`, 'col:store');
     E.routeTick(S, now);
   }
+  const rd = Dogfight.active() ? null : E.raidTick(S, now);
+  if (rd === 'raid') { const R = E.RAID[E.def(S).raid.kind]; Sfx.play('alarm'); toast(`<b>${esc(R.n)}!</b> ${esc(R.d)} Tap the defense platform to scramble your fighters.`, 'spr:skull', 9000); dirty = true; }
+  if (rd === 'gone') { toast('The raiders gave up and left. Another raid will come.', 'spr:skull'); dirty = true; }
   const ch = E.colonyHazard(S, now);
   if (ch) { const T = E.town(ch.p), b = E.colony(S, ch.p).b[ch.i]; Sfx.play('no'); toast(`<b>${esc(T.storm)}</b> hit ${esc(T.town)}: the ${esc(E.CB[b.t].n)} is down. Land there and tap it to fix it.`, 'col:' + b.t, 7000); dirty = true; }
   if (!Scene.inside()) {

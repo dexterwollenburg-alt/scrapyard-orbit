@@ -364,6 +364,18 @@ const Scene = (() => {
   }
   const viewL = () => CX0 - PAD + 1, viewR = () => CX0 - PAD + VW - 1, viewB = () => CY0 + VH - 1;
 
+  // ---- the defense platform: moored down and to the left of the station (or its empty mooring, once raids can come) ----
+  let platM = null;
+  function drawPlatform(S) {
+    platM = null; if (!S.feat || !S.feat.defense) return;
+    const z = Math.max(1, Z.station * (1 + 0.35 * WIDE) * 0.9), bx = stationBox(S);
+    let x = Math.max(viewL() + 16 * z, Math.min(staM.bx + bx.l * staM.z - 14 * z, staM.bx - 60 * z)), y = Math.min(viewB() - 26 * z, staM.by + bx.b * staM.z * 0.6 + 8 * z);
+    if (shipFoot && x + 16 * z > shipFoot.l && y - 12 * z < shipFoot.y) y = shipFoot.y + 12 * z;
+    platM = { ax: 0, ay: 0, bx: Math.round(x), by: Math.round(y), z };
+    const d = E.def(S);
+    if (d && d.on) { const [hx, hy] = mapPt(staM, HX + bx.l * 0.6, HY + 6); for (let q = 0.1; q < 0.95; q += 0.06) px(ctx, 'g', x + (hx - x) * q, y + (hy - y) * q); } // the tether
+    mapped(platM, () => Dogfight.platform(ctx, S, t, 0, 0));
+  }
   // ---- the station ----
   function drawStation(S) {
     // grown station stays inside the picture and below the ship
@@ -550,7 +562,7 @@ const Scene = (() => {
     const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
     ctx.save(); ctx.translate(PAD, 0);
-    drawShip(S); drawStation(S); drawDrones(S); drawCutter(S); drawPod(); drawThings(fk); drawZaps(fk); drawFx();
+    drawShip(S); drawStation(S); drawPlatform(S); drawDrones(S); drawCutter(S); drawPod(); drawThings(fk); drawZaps(fk); drawFx();
     ctx.restore();
     if (S.buffs.some(b => b.ev === 'flare')) { ctx.globalAlpha = 0.1 + 0.06 * Math.sin(t * 3); ctx.fillStyle = '#ff9a40'; ctx.fillRect(0, 0, CW, H); ctx.globalAlpha = 1; } // solar flare: the sky glows orange
   }
@@ -593,6 +605,8 @@ const Scene = (() => {
   function inner(S) {
     if (inKind === 'colony') { ctx.save(); ctx.translate(PAD, 0); Colony.draw(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
     if (inKind === 'galaxy') { ctx.save(); ctx.translate(PAD, 0); Galaxy.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'defense') { ctx.save(); ctx.translate(PAD, 0); Dogfight.drawHangar(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'fight') { ctx.save(); ctx.translate(PAD, 0); Dogfight.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (PAD) { ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); stars.forEach(s => px(ctx, s.z === 3 ? 'w' : 'g', s.x, s.y)); }
     ctx.save(); ctx.translate(PAD, 0); Interior.draw(ctx, S, t, sel); ctx.restore();
   }
@@ -602,7 +616,7 @@ const Scene = (() => {
     const keep = ctx; ctx = bctx; frame(S, dt); ctx = keep;
     const e = q * q * (3 - 2 * q), z = 1 + e * 7;
     ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, H);
-    const cx = (inKind === 'colony' ? 80 : staM.bx) + PAD, cy = inKind === 'colony' ? H - 6 : staM.by; // the station hub, or down to the planet
+    const pm = (inKind === 'defense' || inKind === 'fight') && platM, cx = (inKind === 'colony' ? 80 : pm ? platM.bx : staM.bx) + PAD, cy = inKind === 'colony' ? H - 6 : pm ? platM.by : staM.by; // the station hub, the platform, or down to the planet
     ctx.drawImage(buf, cx - cx / z, cy - cy / z, CW / z, H / z, 0, 0, CW, H);
     black(fadeIn ? e * 1.2 : Math.max(0, (q - .55) / .45));
   }
@@ -678,7 +692,7 @@ const Scene = (() => {
     s.pix.forEach((p, j) => { if (j % 2) return; const x = art.ox + s.dx + p.x, y = art.oy + s.dy + p.y, a = Math.atan2(y - art.oy, x - (art.ox + s.dx + s.w / 2)) + (Math.random() - .5); const v = (Math.random() * 1.4 + .3) * strength; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 35 + Math.random() * 30, c: p.c }); });
   }
   const api = { time: () => t,
-    W, H,
+    W, H, pad: () => PAD,
     init(canvas, callbacks) {
       cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d'); cb = callbacks; makeStars(); applyView(false);
       // screen point to world point
@@ -688,7 +702,10 @@ const Scene = (() => {
       const stopHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
       cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open the phone's menu
       // the globe (galaxy view, a planet zoomed in): drags turn it, a lift that hardly moved is a tap
-      let globeId = null;
+      let globeId = null, fightId = null;
+      // the dogfight: the lead fighter follows a held finger or mouse button
+      cv.addEventListener('pointermove', e => { if (fightId === e.pointerId && mode === 'in' && inKind === 'fight') { const [x, y] = toWorld(e); Dogfight.point(x, y, 'move', e.pointerType !== 'mouse'); } });
+      ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, e => { if (fightId === e.pointerId) { fightId = null; Dogfight.point(0, 0, 'up'); } }));
       cv.addEventListener('pointermove', e => {
         if (globeId === e.pointerId) { const [x, y] = toWorld(e); Galaxy.move(x, y); }
         // a mouse gets a hint of what it is over: a hand on planets, a grab hand on the globe
@@ -701,7 +718,7 @@ const Scene = (() => {
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
-        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
+        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else if (inKind === 'fight') { fightId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } Dogfight.point(x, y, 'down', e.pointerType !== 'mouse'); } else if (inKind === 'defense') { const h = Dogfight.hitHangar(lastS, x, y); if (h !== null) cb.onDefense(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
         const ti = thingAt(x, y);
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
@@ -722,6 +739,7 @@ const Scene = (() => {
             hold.timer = setTimeout(again, 1000 / rate);
           }
         }
+        else if (platM && Math.abs(x - platM.bx) < 16 * platM.z && Math.abs(y - platM.by) < 11 * platM.z) cb.onPlatform && cb.onPlatform();
         else if (Math.abs(hx - HX) < 14 && Math.abs(hy - HY) < 18) cb.onStation();
       });
     },

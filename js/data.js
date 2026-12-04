@@ -440,6 +440,32 @@
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Planets tab (Town). They stay when you warp.' },
     boss:        { n: 'Boss wrecks', d: 'Huge wrecks drift past now and then. Cut them up before they leave.' },
+    defense:     { n: 'Defense platform', d: 'Raiders have noticed you. Build a defense platform beside your station (tap the empty mooring in the picture, or Station, Defense).' },
+  };
+
+  // ---- defense: a platform moored beside the station, with hangar bays for fighters. Raids come now and then; you pick a squad
+  // and fly the lead fighter yourself (drag to steer, it fires on its own). Kept when you warp. Costs are minutes of income.
+  const defense = {
+    unlock: 4,                       // planets reached
+    platform: 1800,                  // seconds of credit income
+    bay: { sec: 900, grow: 2.2, max: 4 },
+    turret: { sec: 600, grow: 1.9, max: 5, autoChance: 0.15 }, // shoots at raiders in a fight; also shoots down incoming debris outside
+    shield: { sec: 600, grow: 1.9, max: 5, hp: 12, perLv: 5 },  // the station's hit points in a fight
+    fighters: [
+      { id: 'dart', n: 'Dart interceptor', d: 'Fast and nimble, light guns.', sec: 600, hp: 4, spd: 78, gun: [1, 7], miss: 0 },
+      { id: 'hammer', n: 'Hammer gunship', d: 'Slow and tough, twin heavy guns.', sec: 900, hp: 9, spd: 52, gun: [1.6, 5], twin: 1, miss: 0 },
+      { id: 'wasp', n: 'Wasp missile boat', d: 'Homing missiles that hit hard, plus a light gun.', sec: 1200, hp: 5, spd: 62, gun: [0.7, 4], miss: [5, 0.9] },
+    ],
+    upSec: 480, upGrow: 1.6, maxLv: 10, perLv: 0.25,   // each fighter level: +25% hit points and damage
+    repairSec: 240,                                    // a fighter shot down is back after 4 minutes
+    raidEvery: [35, 70], raidStay: 5,                  // minutes between raids while you play; how long a raid waits for you
+    raids: [
+      { id: 'pirates', n: 'Pirate raid', d: 'Pirate fighters are diving at the station, and a gunboat is behind them.', col: '#e2453c' },
+      { id: 'aliens', n: 'Alien swarm', d: 'Something is coming out of the dark: a swarm of alien drones, and their hive ship.', col: '#a6f06a' },
+      { id: 'meteors', n: 'Meteor storm', d: 'A storm of rocks is heading for the station. Shoot them before they hit. Big ones split.', col: '#f08a24' },
+    ],
+    pay: { sec: 900, alloySec: 900, parts: 0.004, partsMin: 3, relic: 0.3 }, // a won raid; practice pays a quarter
+    practice: 0.25, practiceGap: 10,                    // minutes between paid practice runs
   };
 
   // ---- colonies: little towns on the planets. They stay when you warp. ----
@@ -642,6 +668,6 @@
 
   const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

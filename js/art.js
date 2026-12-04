@@ -441,6 +441,7 @@ function icon(key) {
   }
   else if (kind === 'gear') center(GEAR_SPR[id] || 'wrench');
   else if (kind === 'decor') { const big = !['whale', 'lamp', 'moon', 'tree', 'vending', 'flag', 'chimney', 'bell', 'neon', 'kettle'].includes(id); ctx.save(); ctx.translate(12, id === 'neon' ? 6 : big ? 20 : id === 'whale' ? 23 : 19); if (big) ctx.scale(2, 2); drawDecor(ctx, id, 0, 0, 0.3, 6); ctx.restore(); }
+  else if (kind === 'ftr') { ctx.save(); ctx.translate(12, 12); ctx.scale(2, 2); Dogfight.drawRot(ctx, Dogfight.SP[id], 0, 0, -Math.PI / 2); ctx.restore(); } // fighters and raiders, nose up
   else if (kind === 'relic') center(id);
   else if (kind === 'mod') { const a = MOD_ART[id], [bx, by, bw, bh] = a.box, sc = Math.max(1, Math.min(2, Math.floor(22 / Math.max(bw, bh)))); ctx.save(); ctx.translate(12 - (bx + bw / 2) * sc, 12 - (by + bh / 2) * sc); ctx.scale(sc, sc); a.back && a.back(ctx, 0, 0, 3, 0); a.draw(ctx, 0, 0, 3, 0); ctx.restore(); }
   else center(id);

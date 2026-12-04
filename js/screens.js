@@ -774,10 +774,53 @@ function liveOp() {
   const l = document.getElementById('opLeft'); if (l) l.textContent = `It leaves in ${dur((op.end - Date.now()) / 1000)}.`;
 }
 
+// ================= DEFENSE PLATFORM =================
+const defPart = k => ({ bay: ['Hangar bay', 'Room for one more fighter.'], turret: ['Turret', 'Shoots at raiders in a fight, and shoots down some of the debris coming at the station.'], shield: ['Station shield', `More hits the station can take in a fight (+${E.D.defense.shield.perLv}).`] })[k];
+function drawDefense() {
+  const d = E.def(S), K = E.D.defense, view = Scene.view();
+  if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go to the defense platform</button>
+    <p class="note">Tap the platform (or its empty mooring) beside your station in the picture, or this button.</p>`;
+  if (view === 'fight') return `<p class="note"><b>In the fight!</b> Hold a finger (or the mouse button) in the picture and drag: your lead fighter flies there and shoots at whatever is near. Your wingmen pick their own targets. Keep the raiders off the station. Tap LEAVE (or press Escape) to pull back.</p>`;
+  let html = `<div class="btns"><button data-leave="1">◀ Back outside</button></div>`;
+  if (!d || !d.on) return html + `<p class="note">Raiders have found your stations. A <b>defense platform</b> moors beside the station: hangar bays for fighters you fly yourself, a turret and a shield. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The platform and its fighters stay when you warp.</p>` +
+    rowHtml('data-dplat="1"', 'ftr:hammer', 'Build the defense platform', 'One hangar bay to start with.', '', '<small class="cost mcost" data-dcost="plat"></small>');
+  const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, f = bay !== null ? d.fighters[bay] : null;
+  if (bay !== null && !f) {
+    html += `<h3>Hangar bay ${bay + 1} · build a fighter</h3>` + K.fighters.map(T => rowHtml(`data-dbuild="${T.id}"`, 'ftr:' + T.id, T.n, `${esc(T.d)} Hit points ${T.hp}, speed ${T.spd}.`, '', '<small class="cost mcost" data-dcost="ftr"></small>')).join('');
+  } else if (f) {
+    const T = E.FT[f.t], st = E.fighterStats(f), down = !E.fighterReady(f);
+    html += `<h3>${esc(f.n)} · ${esc(T.n)}</h3>` + card('ftr:' + f.t, `Level ${f.lv} · ${f.kills} kill${f.kills === 1 ? '' : 's'}`, `Hit points ${fmt(st.hp)}, damage ${st.dmg.toFixed(1)}${st.miss ? `, missiles ${st.miss[0].toFixed(1)}` : ''}. ${down ? `<b class="no" data-repair="${f.id}">Under repair</b>` : f.home ? 'Staying home.' : d.lead === f.id ? '<b>Squad lead</b>: you fly this one.' : 'In the squad.'}`) +
+      (f.lv < K.maxLv ? rowHtml(`data-dup="${f.id}"`, 'spr:wrench', 'Upgrade to level ' + (f.lv + 1), `+${Math.round(K.perLv * 100)}% hit points and damage.`, '', '<small class="cost mcost" data-dcost="up"></small>') : '<p class="note">Top level.</p>') +
+      `<div class="btns">${d.lead !== f.id ? `<button data-dlead="${f.id}">Fly this one (lead)</button>` : ''}<button data-dhome="${f.id}">${f.home ? 'Back in the squad' : 'Stay home'}</button><button data-dscrap="${f.id}" class="warn">Scrap</button></div>`;
+  } else {
+    const sq = squadOf();
+    html += d.raid ? `<button class="big warn" data-dfight="raid">${iconImg('ftr:' + (d.raid.kind === 'aliens' ? 'alien' : 'pirate'))} Defend: ${esc(E.RAID[d.raid.kind].n)}</button><p class="note">${esc(E.RAID[d.raid.kind].d)} <span id="raidLeft"></span></p>`
+      : `<p class="note">No raid right now. The next one comes while you play, in a while. A won raid pays about ${Math.round(K.pay.sec / 60)} minutes of income, alloy, rare parts and maybe a relic.</p>`;
+    html += `<button class="big" data-dfight="practice">${iconImg('ftr:dart')} Practice sortie</button><p class="note" id="pracNote"></p>`;
+    html += `<h3>Squad · ${sq.length} ready</h3>` + (d.fighters.length ? d.fighters.map((x, i) => rowHtml(`data-dsel="${i}"`, 'ftr:' + x.t, x.n + ' · level ' + x.lv, `${esc(E.FT[x.t].n)}. ${!E.fighterReady(x) ? `<span class="no" data-repair="${x.id}">Under repair</span>` : x.home ? 'Staying home.' : d.lead === x.id || (sq[0] && sq[0].id === x.id) ? '<b>Lead</b> (you fly it).' : 'Wingman.'}`, '')).join('') : '<p class="note">No fighters yet. Tap an empty hangar bay in the picture to build one.</p>');
+    html += `<h3>Platform</h3>` + ['bay', 'turret', 'shield'].map(k => { const lv = k === 'bay' ? d.bays : d[k], max = K[k].max, [n, ds] = defPart(k);
+      return lv >= max ? card('spr:wrench', `${n} · ${k === 'bay' ? lv + ' bays' : 'level ' + lv}`, 'Fully built.') : rowHtml(`data-dpart="${k}"`, k === 'bay' ? 'ftr:wasp' : 'spr:wrench', k === 'bay' ? `Open hangar bay ${lv + 1}` : `${n} level ${lv + 1}`, esc(ds), '', `<small class="cost mcost" data-dcost="${k}"></small>`); }).join('');
+    html += `<p class="note">Raids won: ${d.wins}. Each two wins, raids get a little tougher (and pay the same share of a bigger income).</p>`;
+  }
+  return html;
+}
+function liveDefense() {
+  const d = E.def(S); if (!d) { const el = document.querySelector('#view [data-dcost]'); if (el) { const c = E.platformCost(S); el.innerHTML = costHtml(c); ok(el.closest('button'), E.canPay(S, c)); } return; }
+  const sel = Scene.selected(), f = sel && sel.bay !== undefined ? d.fighters[sel.bay] : null;
+  document.querySelectorAll('#view [data-dcost]').forEach(el => {
+    const k = el.dataset.dcost, btn = el.closest('button');
+    const c = k === 'plat' ? E.platformCost(S) : k === 'ftr' ? E.fighterCost(S, btn.dataset.dbuild) : k === 'up' ? E.upCost(S, f) : k === 'bay' ? E.bayCost(S) : E.partCost(S, k);
+    el.innerHTML = costHtml(c); ok(btn, E.canPay(S, c) && (k !== 'ftr' || d.fighters.length < d.bays));
+  });
+  document.querySelectorAll('#view [data-repair]').forEach(el => { const x = E.fighter(S, +el.dataset.repair); if (x) el.textContent = E.fighterReady(x) ? 'Ready' : `Under repair: ${dur((x.down - Date.now()) / 1000)}`; });
+  const rl = document.getElementById('raidLeft'); if (rl && d.raid) rl.textContent = `They leave in ${dur((d.raid.until - Date.now()) / 1000)}.`;
+  const pn = document.getElementById('pracNote'); if (pn) pn.textContent = Date.now() >= d.practiceAt ? `A practice fight against a random raider. It pays a quarter of a raid (then nothing for ${E.D.defense.practiceGap} minutes, though you can still fly).` : `Practice pays again in ${dur((d.practiceAt - Date.now()) / 1000)}. You can still fly for fun.`;
+}
+
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
 const SCREENS = {
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps], ['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
-  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior]],
+  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior], ['defense', 'Defense', drawDefense, liveDefense, s => s.feat.defense]],
   colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
   fleet: [['map', 'Map', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],

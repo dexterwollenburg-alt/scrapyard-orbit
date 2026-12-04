@@ -105,10 +105,15 @@ const Sfx = (() => {
     rumble: () => { tone('sine', 45, 32, 1.6, 0.22, 0, fxBus, 0.4); noise(1.6, 0.1, 'lowpass', 300, 90, 0, 1, fxBus, 0.5); },
     chime: () => { tone('sine', N(72), N(84), 0.8, 0.06, 0, fxBus, 0.2); tone('triangle', N(79), N(91), 0.8, 0.03, 0.1, fxBus, 0.2); },
     fanfare: () => { notes('square', [N(67), N(72), N(76)], 0.1, 0.16, 0.06); notes('triangle', [N(48), N(55)], 0.15, 0.9, 0.12, 0.3); tone('square', N(79), N(79), 0.9, 0.06, 0.3); tone('square', N(84), N(84), 0.9, 0.04, 0.3); },
+    pew: () => tone('square', 1500 + R() * 200, 500, 0.06, 0.025),
+    epew: () => tone('sawtooth', 700 + R() * 100, 250, 0.09, 0.025),
+    missile: () => { noise(0.3, 0.08, 'bandpass', 600, 2400, 0, 2, fxBus, 0.03); tone('triangle', 300, 600, 0.2, 0.04); },
+    boom: () => { noise(0.35, 0.28, 'lowpass', 2500, 150, 0, 0.8); tone('triangle', 110 + R() * 30, 35, 0.3, 0.18); },
+    alarm: () => { for (let i = 0; i < 3; i++) { tone('square', 880, 660, 0.22, 0.06, i * 0.3); tone('square', 660, 880, 0.08, 0.04, i * 0.3 + 0.22); } },
     weld: () => { noise(0.07, 0.07, 'highpass', 5000, 3000, 0, 1); tone('square', 1500 + R() * 800, 900, 0.03, 0.02); },
   };
   // the same sound will not stack up faster than this (seconds)
-  const GAP = { thud: 0.05, tap: 0.04, drone: 0.05, cutter: 0.1, crack: 0.06, toast: 0.3, click: 0.03, buy: 0.05, stamp: 0.03, crackle: 0.04, weld: 0.05 };
+  const GAP = { pew: 0.05, epew: 0.08, boom: 0.06, missile: 0.15, thud: 0.05, tap: 0.04, drone: 0.05, cutter: 0.1, crack: 0.06, toast: 0.3, click: 0.03, buy: 0.05, stamp: 0.03, crackle: 0.04, weld: 0.05 };
   const lastAt = {}; let bigAt = -9;
   const BIG = new Set(['ach', 'ship', 'bossGone', 'boss', 'pod', 'build', 'warp', 'zap', 'fanfare']);
   function play(name) {

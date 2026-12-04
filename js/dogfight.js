@@ -1,0 +1,326 @@
+// Scrapyard Orbit - the defense platform: its hangar (an inside view, like the station's rooms) and the dogfight mini game.
+// In a fight you fly the lead fighter: hold a finger (or the mouse button) in the picture and it flies there, turning and
+// firing at whatever is near on its own. Your wingmen pick their own targets. Pirates, an alien swarm or a meteor storm
+// come in three waves, the last with something big. Same 160 x 200 world as the other views (wider screens see more sky).
+const Dogfight = (() => {
+  const W = 160, H = 200, ST_Y = 186; // the station's deck runs across the bottom of the fight
+  // ---- sprites, facing right ('.' empty) ----
+  const SP = {
+    dart: ['kk.......', '.kGk.....', '..kGwk...', 'ykGGGccWk', '..kGwk...', '.kGk.....', 'kk.......'],
+    hammer: ['.kkk.....', 'kGGGkkkk.', 'kGgGGGGWk', 'ykGGGGk..', 'ykGcGGk..', 'ykGGGGk..', 'kGgGGGGWk', 'kGGGkkkk.', '.kkk.....'],
+    wasp: ['..kk.....', '.krGk....', 'kkGGGwk..', 'ykGGGGcWk', 'kkGGGwk..', '.krGk....', '..kk.....'],
+    pirate: ['k.......', 'kRk.....', '.krRk...', 'okrrrrWk', '.krRk...', 'kRk.....', 'k.......'],
+    gunboat: ['...kkkk........', '..kRRRRkk......', 'kkkrrrrrRkkkk..', 'kRkrrwwrrrrrRkk', 'okRrrrrrrrrrrrW', 'okRrrrrrrrrrrrW', 'kRkrrwwrrrrrRkk', 'kkkrrrrrRkkkk..', '..kRRRRkk......', '...kkkk........'],
+    alien: ['.k...k.', 'kLk.kLk', '.kLLLk.', 'kLlWlLk', '.kLLLk.', 'kLk.kLk', '.k...k.'],
+    hive: ['....kkkkkkk....', '..kkPpPpPpPkk..', '.kPppLpppLppPk.', 'kPpLLlpWplLLpPk', 'kPppppLLLppppPk', '.kPpPpPpPpPpPk.', '..kkLkkLkkLkk..', '....k..k..k....'],
+  };
+  const SIZE = { dart: 7, hammer: 9, wasp: 7, pirate: 7, gunboat: 15, alien: 7, hive: 15 }; // hit radius; the fight is drawn with 2 x 2 pixels
+  const Z = 2;
+  // a sprite turned to angle a, centred on (x, y): each screen pixel looks up the sprite pixel it came from
+  function drawRot(c, spr, x, y, a, tint, z = 1) {
+    const h = spr.length, w = spr[0].length, cx = (w - 1) / 2, cy = (h - 1) / 2, R = Math.ceil(Math.hypot(w, h) / 2), co = Math.cos(a), si = Math.sin(a);
+    const X = Math.round(x), Y = Math.round(y);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const sx = Math.round(co * dx + si * dy + cx), sy = Math.round(-si * dx + co * dy + cy);
+      if (sy < 0 || sy >= h) continue; const ch = spr[sy][sx]; if (!ch || ch === '.') continue;
+      px(c, tint && tint[ch] || ch, X + dx * z, Y + dy * z, z, z);
+    }
+  }
+
+  // ---- the fight ----
+  let F = null, onEnd = null;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const angTo = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // opts: { kind, tier, raid, squad: [{id, n, t, st}], hp (station), turret, pad, cw }
+  function start(opts, done) {
+    onEnd = done;
+    const L = -opts.pad + 4, R = W + opts.pad - 4;
+    F = { ...opts, t: 0, L, R, wave: 0, waveT: 1.2, queue: [], allies: [], foes: [], shots: [], parts: [], floats: [], hpMax: opts.hp, stHp: opts.hp, tcd: 1,
+      kills: {}, lost: [], total: 0, done: 0, ptr: null, end: null, endT: 0, hint: 1, shake: 0, stars: Array.from({ length: 70 }, () => [rnd(L - 4, R + 4), rnd(0, H), Math.random() < 0.3 ? 'w' : 'g', rnd(4, 14)]) };
+    opts.squad.forEach((f, i) => F.allies.push({ id: f.id, t: f.t, n: f.n, ...f.st, maxHp: f.st.hp, x: 80 + (i - (opts.squad.length - 1) / 2) * 24, y: ST_Y - 14, vx: 0, vy: -40, a: -Math.PI / 2, cd: rnd(0, 0.3), mcd: 1, lead: i === 0, orbit: rnd(0, 6.28) }));
+    F.total = plan(opts.kind, opts.tier).reduce((t, w) => t + w.filter(e => e.type !== 'note').length, 0);
+  }
+  // the three waves for a raid kind at a difficulty tier (1 up)
+  function plan(kind, tier) {
+    const m = n => Math.round(n + tier * 0.6), list = (n, type, gap, size) => Array.from({ length: n }, (_, i) => ({ type, at: i * gap, size }));
+    if (kind === 'pirates') return [list(m(3), 'pirate', 0.9), list(m(5), 'pirate', 0.7), [{ type: 'gunboat', at: 0 }, ...list(m(2), 'pirate', 1.4).map(e => ({ ...e, at: e.at + 1.5 }))]];
+    if (kind === 'aliens') return [list(m(5), 'alien', 0.55), list(m(8), 'alien', 0.4), [{ type: 'hive', at: 0 }, ...list(m(3), 'alien', 0.8)]];
+    return [list(m(4), 'rock', 1.1, 2), [...list(m(3), 'rock', 1.3, 2), ...list(2, 'rock', 2.5, 3).map(e => ({ ...e, at: e.at + 0.6 }))], [...list(2, 'rock', 4, 4), ...list(m(3), 'rock', 1.6, 2).map(e => ({ ...e, at: e.at + 1 }))]];
+  }
+  const foeHp = type => ({ pirate: 2.2, gunboat: 34, alien: 1.4, hive: 40, rock: 0 }[type]) * (1 + 0.3 * (F.tier - 1));
+  const rockHp = size => [0, 1.5, 3, 6, 14][size] * (1 + 0.25 * (F.tier - 1));
+  const rockR = size => [0, 4, 7, 11, 17][size];
+  function spawn(e) {
+    const x = rnd(F.L + 16, F.R - 16);
+    if (e.type === 'rock') return addRock(x, -12, e.size, rnd(F.L + 20, F.R - 20));
+    const o = { type: e.type, x, y: -10, vx: 0, vy: 30, a: Math.PI / 2, hp: foeHp(e.type), cd: rnd(0.8, 2), ph: rnd(0, 6.28), r: SIZE[e.type] };
+    o.maxHp = o.hp;
+    if (e.type === 'gunboat' || e.type === 'hive') { o.x = 80; o.y = -14; }
+    F.foes.push(o);
+  }
+  function addRock(x, y, size, tx) {
+    const sp = rnd(16, 24) + F.tier * 1.2 - size * 2, a = Math.atan2(ST_Y - y, tx - x);
+    F.foes.push({ type: 'rock', size, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hp: rockHp(size), maxHp: rockHp(size), r: rockR(size), spin: rnd(0, 6), seed: Math.random() * 1e4 });
+  }
+  function shoot(o, a, sp, side, dmg, life, col) { F.shots.push({ x: o.x + Math.cos(a) * 4, y: o.y + Math.sin(a) * 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, side, dmg, life, col }); }
+  function boom(x, y, n, cols, sp = 40) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(5, sp); F.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.9), c: cols[i % cols.length] }); } }
+  const nearest = (o, list, max = 1e9) => { let b = null, bd = max; for (const e of list) { const d = dist(o, e); if (d < bd) { bd = d; b = e; } } return b; };
+  // steer towards a point: v eases to the wanted velocity
+  function steer(o, tx, ty, spd, k, dt) {
+    const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy) || 1, s = Math.min(spd, d * 4);
+    const e = Math.min(1, k * dt); o.vx += (dx / d * s - o.vx) * e; o.vy += (dy / d * s - o.vy) * e;
+  }
+  function turn(o, want, rate, dt) { const d = wrapA(want - o.a); o.a += Math.max(-rate * dt, Math.min(rate * dt, d)); return Math.abs(wrapA(want - o.a)); }
+  function hurtFoe(e, dmg, by) {
+    e.hp -= dmg; e.hit = 0.08;
+    if (e.hp > 0 || e.dead) return;
+    e.dead = true; F.done++; if (by) F.kills[by] = (F.kills[by] || 0) + 1;
+    const big = e.type === 'gunboat' || e.type === 'hive' || e.size >= 3;
+    boom(e.x, e.y, big ? 50 : 14, e.type === 'alien' || e.type === 'hive' ? ['L', 'l', 'W', 'p'] : e.type === 'rock' ? ['n', 'N', 'o', 'G'] : ['o', 'y', 'r', 'W'], big ? 70 : 40);
+    Sfx.play(big ? 'bossGone' : 'boom'); if (big) F.shake = 0.4;
+    if (e.type === 'rock' && e.size > 1) for (let k = 0; k < 2; k++) { F.total++; addRock(e.x + (k ? 3 : -3), e.y, e.size - 1, e.x + (k ? 40 : -40) + rnd(-10, 10)); }
+  }
+  function hurtAlly(o, dmg) {
+    o.hp -= dmg; o.hit = 0.1; if (o.hp > 0 || o.dead) return;
+    o.dead = true; F.lost.push(o.id); boom(o.x, o.y, 24, ['c', 'W', 'G', 'o'], 50); Sfx.play('crack'); F.shake = 0.25;
+    if (o.lead) { const next = F.allies.find(a => !a.dead); if (next) next.lead = true; }
+  }
+  function hurtStation(dmg, x) { F.stHp = Math.max(0, F.stHp - dmg); F.shake = 0.3; boom(x, ST_Y, 12, ['o', 'r', 'y', 'G'], 30); Sfx.play('thud'); }
+
+  function update(dt) {
+    if (!F || F.end) { if (F && F.end) F.endT += dt; return; }
+    F.t += dt; F.hint = Math.max(0, F.hint - (F.ptr ? dt : 0));
+    if (F.shake > 0) F.shake -= dt;
+    // waves: each one's ships come in over a few seconds; the next starts once it is cleared
+    const waves = F.plan || (F.plan = plan(F.kind, F.tier));
+    if (!F.queue.length && !F.foes.length) {
+      if (F.wave >= waves.length) return finish(true);
+      F.waveT -= dt;
+      if (F.waveT <= 0) { F.queue = waves[F.wave].map(e => ({ ...e })); F.wave++; F.qt = 0; F.banner = 1.6; }
+    }
+    if (F.queue.length) { F.qt += dt; while (F.queue.length && F.queue[0].at <= F.qt) spawn(F.queue.shift()); if (!F.queue.length) F.waveT = 1.6; }
+    if (F.banner) F.banner = Math.max(0, F.banner - dt);
+    const allies = F.allies.filter(a => !a.dead), foes = F.foes.filter(e => !e.dead);
+    // your fighters
+    for (const o of allies) {
+      if (o.lead) {
+        if (F.ptr) steer(o, F.ptr.x, F.ptr.y - (F.ptr.touch ? 18 : 0), o.spd * 1.5, 8, dt); // the one you fly answers the finger quickly
+        else { const k = Math.max(0, 1 - 2.5 * dt); o.vx *= k; o.vy *= k; }
+      } else {
+        const tg = nearest({ x: 80, y: ST_Y }, foes, 140) || nearest(o, foes);
+        if (tg) { o.orbit += dt * 1.6; steer(o, tg.x + Math.cos(o.orbit) * (28 + tg.r), tg.y + Math.sin(o.orbit) * (28 + tg.r) + 8, o.spd * 0.85, 3, dt); }
+        else { const ld = allies.find(a => a.lead) || o; steer(o, ld.x + Math.cos(o.orbit) * 22, ld.y + 16, o.spd * 0.7, 2, dt); o.orbit += dt; }
+      }
+      o.x = Math.max(F.L, Math.min(F.R, o.x + o.vx * dt)); o.y = Math.max(20, Math.min(ST_Y - 10, o.y + o.vy * dt));
+      const tg = nearest(o, foes, 95), sp = Math.hypot(o.vx, o.vy);
+      const off = tg ? turn(o, angTo(o, tg), 7, dt) : (sp > 8 ? turn(o, Math.atan2(o.vy, o.vx), 6, dt) : 9);
+      o.cd -= dt; o.mcd -= dt; if (o.hit) o.hit = Math.max(0, o.hit - dt);
+      if (tg && off < 0.45 && o.cd <= 0) {
+        o.cd = 1 / o.rate;
+        if (o.twin) { const p = o.a + Math.PI / 2; for (const s of [-2, 2]) shoot({ x: o.x + Math.cos(p) * s, y: o.y + Math.sin(p) * s }, o.a, 170, 0, o.dmg * (o.lead ? 1 : 0.7), 0.6, 'y'); }
+        else shoot(o, o.a + rnd(-0.04, 0.04), 170, 0, o.dmg * (o.lead ? 1 : 0.7), 0.6, o.t === 'dart' ? 'c' : 'y');
+        F.shots[F.shots.length - 1].by = o.id; if (o.twin) F.shots[F.shots.length - 2].by = o.id;
+        if (o.lead) Sfx.play('pew');
+      }
+      if (o.miss && o.mcd <= 0) { const mt = nearest(o, foes, 130); if (mt) { o.mcd = 1 / o.miss[1]; F.shots.push({ x: o.x, y: o.y, vx: Math.cos(o.a) * 50, vy: Math.sin(o.a) * 50, side: 0, dmg: o.miss[0], life: 2.6, miss: mt, by: o.id, col: 'o' }); Sfx.play('missile'); } }
+    }
+    // the station's turret, if the platform has one
+    if (F.turret) { F.tcd -= dt; const tg = nearest({ x: 80, y: ST_Y - 4 }, foes, 100); if (tg && F.tcd <= 0) { F.tcd = 2.2 - 0.3 * F.turret; const a = angTo({ x: 80, y: ST_Y - 6 }, tg); shoot({ x: 80, y: ST_Y - 6 }, a, 150, 0, 0.8 + 0.5 * F.turret, 0.9, 'c'); } }
+    // the raiders
+    const fm = 1 + 0.12 * (F.tier - 1);
+    for (const e of foes) {
+      if (e.hit) e.hit = Math.max(0, e.hit - dt);
+      e.cd -= dt;
+      if (e.type === 'pirate') {
+        const tg = e.goSt ? null : nearest(e, allies, 90), aim = tg || { x: Math.max(20, Math.min(140, e.x)), y: ST_Y };
+        if (e.goSt === undefined) e.goSt = Math.random() < 0.4;
+        steer(e, aim.x + Math.cos(e.ph + F.t) * 25, aim.y - 30 + Math.sin(e.ph + F.t * 1.3) * 15, 50 + F.tier * 2, 1.6, dt);
+        const off = turn(e, angTo(e, aim), 4, dt);
+        if (off < 0.35 && e.cd <= 0 && dist(e, aim) < 85) { e.cd = rnd(1.1, 1.8); shoot(e, e.a, 105, 1, 1 * fm, 1.1, 'r'); Sfx.play('epew'); }
+      } else if (e.type === 'gunboat' || e.type === 'hive') {
+        steer(e, 80 + Math.sin(F.t * 0.5) * (F.R - F.L) * 0.3, 42, 22, 1, dt); e.a = Math.PI / 2;
+        if (e.cd <= 0) {
+          if (e.type === 'gunboat') { e.cd = 1.7; const tg = nearest(e, allies, 200) || { x: 80, y: ST_Y }, a = angTo(e, tg); for (const s of [-0.25, 0, 0.25]) shoot(e, a + s, 90, 1, 1.2 * fm, 2, 'r'); Sfx.play('epew'); }
+          else { e.cd = Math.max(1.6, 3.2 - F.tier * 0.15); if (foes.length < 14) { F.total++; F.foes.push({ type: 'alien', x: e.x + rnd(-6, 6), y: e.y + 6, vx: 0, vy: 30, a: Math.PI / 2, hp: foeHp('alien'), maxHp: foeHp('alien'), cd: rnd(1, 2), ph: rnd(0, 6.28), r: 4 }); } }
+        }
+      } else if (e.type === 'alien') {
+        e.vy = 18 + F.tier * 1.2; e.vx = Math.cos(F.t * 2.2 + e.ph) * 34; e.a = Math.atan2(e.vy, e.vx);
+        if (e.cd <= 0) { e.cd = rnd(2, 3.2); const tg = nearest(e, allies, 70); if (tg) { shoot(e, angTo(e, tg), 70, 1, 0.8 * fm, 2, 'L'); } }
+      } else if (e.type === 'rock') e.spin += dt * (3 / e.size);
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      if (e.type !== 'gunboat' && e.type !== 'hive' && e.y > ST_Y - 2 - (e.r || 3) * 0.5) { // reached the station
+        e.dead = true; F.done++; hurtStation(e.type === 'rock' ? e.size : 1, e.x);
+      }
+      if (e.x < F.L - 30 || e.x > F.R + 30) { e.x = Math.max(F.L, Math.min(F.R, e.x)); e.vx *= -1; }
+      // ramming: a fighter flying into a rock or a drone hurts both
+      for (const o of allies) if (!o.dead && !e.dead && dist(o, e) < (e.r || 3) + 5 && (e.type === 'rock' || e.type === 'alien')) { hurtAlly(o, 1.5); hurtFoe(e, 2, o.id); o.vx -= (e.x - o.x) * 3; o.vy -= (e.y - o.y) * 3; }
+    }
+    // shots
+    for (const s of F.shots) {
+      s.life -= dt;
+      if (s.miss) { const tg = s.miss.dead ? nearest(s, foes.filter(e => !e.dead), 120) : s.miss; if (tg) { s.miss = tg; const a = Math.atan2(s.vy, s.vx), w = angTo(s, tg), d = wrapA(w - a), na = a + Math.max(-4.5 * dt, Math.min(4.5 * dt, d)), sp = Math.min(130, Math.hypot(s.vx, s.vy) + 120 * dt); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; } if (Math.random() < 0.6) F.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.25, c: Math.random() < 0.5 ? 'G' : 'o' }); }
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.side === 0) { for (const e of F.foes) if (!e.dead && dist(s, e) < (e.r || 3) + 2) { hurtFoe(e, s.dmg, s.by); s.life = 0; boom(s.x, s.y, 3, ['W', 'y'], 20); break; } }
+      else {
+        for (const o of allies) if (!o.dead && dist(s, o) < 6) { hurtAlly(o, s.dmg); s.life = 0; boom(s.x, s.y, 3, ['W', 'r'], 20); break; }
+        if (s.life > 0 && s.y > ST_Y - 1) { hurtStation(s.dmg * 0.5, s.x); s.life = 0; }
+      }
+    }
+    F.shots = F.shots.filter(s => s.life > 0 && s.y > -20 && s.y < H + 10 && s.x > F.L - 30 && s.x < F.R + 30);
+    F.foes = F.foes.filter(e => !e.dead);
+    for (const p of F.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 1.5; p.vy *= 1 - dt * 1.5; p.life -= dt; }
+    F.parts = F.parts.filter(p => p.life > 0);
+    if (F.stHp <= 0) return finish(false, 'The station took too many hits');
+    if (!F.allies.some(a => !a.dead)) return finish(false, 'Your squad was shot down');
+  }
+  function finish(win, why) {
+    if (F.end) return;
+    F.end = { win, why: why || '', done: Math.min(F.done, F.total), total: F.total }; F.endT = 0; F.ptr = null;
+    Sfx.play(win ? 'fanfare' : 'no');
+  }
+  function retreat() { if (F && !F.end) finish(false, 'You pulled back'); }
+
+  // ---- drawing the fight ----
+  function rock(c, e) {
+    const R = Math.ceil(e.r / Z), X = Math.round(e.x), Y = Math.round(e.y);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const a = Math.atan2(dy, dx), lump = R * (0.82 + 0.18 * Math.sin(a * 3 + e.seed) * Math.cos(a * 2 + e.spin * 0.3));
+      const d = Math.hypot(dx, dy); if (d > lump) continue;
+      const lit = (-dx - dy) / (R * 1.6) + 0.5, crater = Math.sin((dx + e.seed) * 1.3) * Math.cos((dy - e.seed) * 1.1) > 0.75;
+      px(c, e.hit ? 'W' : d > lump - 1 ? 'k' : crater ? 'n' : lit > 0.65 ? 'N' : lit > 0.25 ? 'n' : 'h', X + dx * Z, Y + dy * Z, Z, Z);
+    }
+  }
+  function draw(c, S, t, pad, cw) {
+    if (!F) return;
+    const now = performance.now() / 1000, dt = Math.min(0.05, F.last ? now - F.last : 0); F.last = now;
+    update(dt);
+    const L = -pad, sh = F.shake > 0 ? Math.round(rnd(-1.5, 1.5)) : 0;
+    c.fillStyle = '#05060f'; c.fillRect(L, 0, cw, H);
+    c.save(); c.translate(sh, 0);
+    for (const s of F.stars) { s[1] += s[3] * dt; if (s[1] > H) { s[1] = 0; s[0] = rnd(F.L - 4, F.R + 4); } px(c, s[2], s[0], s[1]); }
+    // the station deck along the bottom, with the platform's turret
+    px(c, 'k', L, ST_Y - 1, cw, H - ST_Y + 1); px(c, 'g', L, ST_Y, cw, 2); px(c, 'G', L, ST_Y, cw, 1);
+    for (let x = Math.floor(L / 12) * 12; x < L + cw; x += 12) { px(c, 's', x, ST_Y + 3, 10, 8); px(c, blink(t, 1, x * 0.07) ? 'y' : 'o', x + 4, ST_Y + 5, 2, 2); }
+    hazard(c, L, ST_Y + 12, cw, 1);
+    if (F.turret) { px(c, 'k', 76, ST_Y - 6, 9, 6); px(c, 'G', 77, ST_Y - 5, 7, 5); px(c, 'c', 79, ST_Y - 4, 3, 2); }
+    // raiders, rocks, fighters, shots, sparks
+    for (const e of F.foes) {
+      if (e.type === 'rock') { rock(c, e); continue; }
+      drawRot(c, SP[e.type], e.x, e.y, e.a, e.hit ? { k: 'W', r: 'W', R: 'W', L: 'W', l: 'W', p: 'W', P: 'W' } : null, Z);
+      if (e.type === 'gunboat' || e.type === 'hive') { const w = 30; px(c, 'k', e.x - w / 2 - 1, e.y - 21, w + 2, 4); px(c, e.type === 'hive' ? 'L' : 'r', e.x - w / 2, e.y - 20, Math.max(0, Math.round(w * e.hp / e.maxHp)), 2); }
+    }
+    for (const o of F.allies) {
+      if (o.dead) continue;
+      const fl = Math.hypot(o.vx, o.vy) > 15 && blink(t, 12) ? 'o' : 'y';
+      drawRot(c, SP[o.t], o.x, o.y, o.a, o.hit ? { G: 'r', g: 'r', w: 'W' } : { y: fl }, Z);
+      if (o.lead) { px(c, blink(t, 2) ? 'c' : 'b', o.x - 5, o.y + 11, 11, 1); }
+      if (o.hp < o.maxHp) { px(c, 'k', o.x - 6, o.y + 13, 13, 3); px(c, o.hp / o.maxHp > 0.4 ? 'l' : 'r', o.x - 5, o.y + 14, Math.max(1, Math.round(11 * o.hp / o.maxHp)), 1); }
+    }
+    for (const s of F.shots) { if (s.miss) { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, 'o', s.x - s.vx * 0.03 - 1, s.y - s.vy * 0.03 - 1, 2, 2); } else { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, s.col, s.x - s.vx * 0.015 - 1, s.y - s.vy * 0.015 - 1, 2, 2); px(c, s.col, s.x - s.vx * 0.03 - 1, s.y - s.vy * 0.03 - 1, 2, 2); } }
+    for (const p of F.parts) px(c, p.c, p.x - 1, p.y - 1, p.life > 0.3 ? 2 : 1, p.life > 0.3 ? 2 : 1);
+    if (F.ptr && !F.end) { const X = Math.round(F.ptr.x), Y = Math.round(F.ptr.y - (F.ptr.touch ? 18 : 0)); px(c, 'c', X - 3, Y, 2, 1); px(c, 'c', X + 2, Y, 2, 1); px(c, 'c', X, Y - 3, 1, 2); px(c, 'c', X, Y + 2, 1, 2); }
+    c.restore();
+    // the top line: back out, the wave, the station's shield
+    const R = W + pad;
+    px(c, 'k', L + 1, 1, 30, 11); px(c, 'r', L + 2, 2, 28, 9); drawText(c, 'LEAVE', L + 6, 4, '#ffffff', null);
+    const wv = `WAVE ${Math.max(1, F.wave)}/3`; drawText(c, wv, Math.round(80 - textWidth(wv) / 2), 3, '#ffd34d');
+    const bw = 40; px(c, 'k', R - bw - 3, 2, bw + 2, 7); px(c, 's', R - bw - 2, 3, bw, 5); px(c, F.stHp / F.hpMax > 0.35 ? 'c' : 'r', R - bw - 2, 3, Math.round(bw * F.stHp / F.hpMax), 5);
+    drawText(c, 'SHIELD', R - bw - 3, 11, '#c9d1e0');
+    if (F.banner > 0 && blink(F.banner, 4)) { const s = F.wave === 3 ? (F.kind === 'meteors' ? 'BIG ROCKS!' : 'BIG ONE!') : 'WAVE ' + F.wave; drawText(c, s, Math.round(80 - textWidth(s) / 2), 70, '#ffffff'); }
+    if (F.hint > 0 && F.t < 12 && !F.end) { const s = 'HOLD AND DRAG TO FLY'; drawText(c, s, Math.round(80 - textWidth(s) / 2), 150, blink(t, 2) ? '#ffffff' : '#4fd6e8'); }
+    if (F.end) {
+      const a = Math.min(1, F.endT * 2); c.globalAlpha = a * 0.7; c.fillStyle = '#05060f'; c.fillRect(L, 0, cw, H); c.globalAlpha = 1;
+      const t1 = F.end.win ? 'VICTORY!' : 'FALL BACK', t2 = F.end.win ? 'THE STATION IS SAFE' : F.end.why.toUpperCase(), t3 = `${F.end.done}/${F.end.total} DOWN`;
+      drawText(c, t1, Math.round(80 - textWidth(t1) / 2), 70, F.end.win ? '#ffd34d' : '#e2453c');
+      drawText(c, t2, Math.round(80 - textWidth(t2) / 2), 84, '#c9d1e0'); drawText(c, t3, Math.round(80 - textWidth(t3) / 2), 94, '#c9d1e0');
+      if (F.endT > 0.8 && blink(t, 1.5)) { const s = 'TAP TO GO ON'; drawText(c, s, Math.round(80 - textWidth(s) / 2), 120, '#ffffff'); }
+    }
+  }
+  // the pointer in the fight: 'down', 'move' (only while held) or 'up'
+  function point(x, y, kind, touch) {
+    if (!F) return;
+    if (F.end) { if (kind === 'down' && F.endT > 0.8) close(); return; }
+    if (kind === 'down' && x < -F.pad + 32 && y < 13) { retreat(); return; }
+    if (kind === 'up') { F.ptr = null; return; }
+    if (kind === 'down' || F.ptr) F.ptr = { x, y, touch };
+  }
+  function close() {
+    if (!F || !F.end) return;
+    const r = { win: F.end.win, raid: F.raid, kind: F.kind, lost: F.lost.slice(), kills: { ...F.kills }, done: F.end.done, total: F.end.total };
+    F = null; if (onEnd) onEnd(r);
+  }
+
+  // ---- the hangar: the inside of the defense platform ----
+  const BAY = i => ({ x: 6 + (i % 2) * 78, y: 22 + Math.floor(i / 2) * 64, w: 70, h: 58 });
+  const LAUNCH = { x: 30, y: 158, w: 100, h: 22 };
+  function drawHangar(c, S, t, sel, pad, cw) {
+    const d = E.def(S) || {}, L = -pad, now = Date.now();
+    c.fillStyle = '#0e1120'; c.fillRect(L, 0, cw, H);
+    // back wall panels and girders
+    for (let x = Math.floor(L / 16) * 16; x < L + cw; x += 16) { px(c, 's', x, 14, 15, 140); px(c, 't', x + 15, 14, 1, 140); }
+    for (let y = 18; y < 150; y += 22) px(c, 'm', L, y, cw, 1);
+    if (!d.on) {
+      const s = 'NO PLATFORM YET', s2 = 'BUILD IT IN THE MENU BELOW';
+      drawText(c, s, Math.round(80 - textWidth(s) / 2), 80, '#ffd34d'); drawText(c, s2, Math.round(80 - textWidth(s2) / 2), 92, '#c9d1e0');
+    } else for (let i = 0; i < E.D.defense.bay.max; i++) {
+      const b = BAY(i), f = d.fighters[i], open = i < d.bays;
+      px(c, 'k', b.x, b.y, b.w, b.h); px(c, open ? 't' : '#0a0c16', b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+      if (!open) { const s = 'LOCKED'; drawText(c, s, b.x + Math.round((b.w - textWidth(s)) / 2), b.y + 25, '#3b4252'); continue; }
+      hazard(c, b.x + 1, b.y + b.h - 4, b.w - 2, 2);
+      for (let k = 0; k < 4; k++) px(c, blink(t, 2, k * 0.25 + i * 0.1) ? 'y' : 'n', b.x + 6 + k * 18, b.y + 3, 3, 1);
+      if (!f) { const bl = blink(t, 1.2, i * 0.3); px(c, bl ? 'w' : 'G', b.x + 34, b.y + 20, 2, 10); px(c, bl ? 'w' : 'G', b.x + 30, b.y + 24, 10, 2); drawText(c, 'EMPTY', b.x + 26, b.y + 36, '#6b7387'); }
+      else {
+        const down = !E.fighterReady(f, now), spr = SP[f.t];
+        // the fighter, twice the size, nose up
+        const h = spr.length, w = spr[0].length, X0 = b.x + 35 - Math.round(h * 1.5), Y0 = b.y + 24 - Math.round(w * 1.5);
+        for (let sy = 0; sy < h; sy++) for (let sx = 0; sx < w; sx++) { const ch = spr[sy][sx]; if (ch === '.') continue; px(c, down ? (ch === 'k' ? 'k' : 'g') : ch === 'y' ? (blink(t, 6) ? 'o' : 'y') : ch, X0 + sy * 3, Y0 + (w - 1 - sx) * 3, 3, 3); }
+        drawText(c, f.n.toUpperCase(), b.x + 3, b.y + 44, d.lead === f.id ? '#ffd34d' : '#c9d1e0');
+        for (let k = 0; k < f.lv; k++) px(c, 'y', b.x + 3 + k * 3, b.y + 51, 2, 1);
+        if (f.home) drawText(c, 'HOME', b.x + 50, b.y + 51, '#6b7387');
+        if (down) { const s = Math.ceil((f.down - now) / 1000), m = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; drawText(c, m, b.x + 4, b.y + 6, '#e2453c'); if (blink(t + i, 5)) px(c, 'y', b.x + 30 + (Math.floor(t * 7) % 12), b.y + 14 + (Math.floor(t * 5) % 9)); }
+      }
+      if (sel && sel.bay === i && blink(t, 3)) { for (let a = 0; a < b.w; a++) { px(c, 'y', b.x + a, b.y); px(c, 'y', b.x + a, b.y + b.h - 1); } for (let a = 0; a < b.h; a++) { px(c, 'y', b.x, b.y + a); px(c, 'y', b.x + b.w - 1, b.y + a); } }
+    }
+    // the launch button, red and flashing when a raid waits
+    if (d.on) {
+      const raid = d.raid, hot = raid && blink(t, 2), B = LAUNCH, s = raid ? 'DEFEND!' : 'PRACTICE';
+      px(c, 'k', B.x, B.y, B.w, B.h); px(c, raid ? (hot ? 'r' : 'R') : 'b', B.x + 1, B.y + 1, B.w - 2, B.h - 2);
+      drawText(c, s, B.x + Math.round((B.w - textWidth(s)) / 2), B.y + 5, '#ffffff', null);
+      const s2 = raid ? E.RAID[raid.kind].n.toUpperCase() : 'SORTIE'; drawText(c, s2, B.x + Math.round((B.w - textWidth(s2)) / 2), B.y + 13, raid ? '#ffd34d' : '#c9d1e0', null);
+      if (raid) for (const x of [B.x - 8, B.x + B.w + 4]) px(c, hot ? 'r' : 'R', x, B.y + 7, 4, 8);
+    }
+    // the header, like the other inside views
+    px(c, 'k', L, 0, cw, 14); px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<UP', 7, 4, '#0b0d1a', null);
+    const nm = 'DEFENSE PLATFORM'; drawText(c, nm, Math.round(93 - textWidth(nm) / 2), 4, '#ffd34d');
+  }
+  // a tap in the hangar: 'back', 'launch', { bay } or null
+  function hitHangar(S, x, y) {
+    if (x < 28 && y < 13) return 'back';
+    const d = E.def(S); if (!d || !d.on) return null;
+    const B = LAUNCH; if (x >= B.x - 10 && x < B.x + B.w + 10 && y >= B.y - 3 && y < B.y + B.h + 3) return 'launch';
+    for (let i = 0; i < d.bays; i++) { const b = BAY(i); if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return { bay: i }; }
+    return null;
+  }
+
+  // ---- the platform in the outside picture (or its empty mooring), drawn about its centre ----
+  function platform(c, S, t, x, y) {
+    const d = E.def(S);
+    if (!d || !d.on) { // a dashed mooring ring with a blinking +
+      for (let a = 0; a < 6.28; a += 0.35) if (blink(t + a, 1)) px(c, 'G', x + Math.cos(a) * 9, y + Math.sin(a) * 5);
+      const bl = blink(t, 1.2); px(c, bl ? 'w' : 'G', x - 1, y - 3, 2, 6); px(c, bl ? 'w' : 'G', x - 3, y - 1, 6, 2);
+      return;
+    }
+    // a flat hexagonal deck, a hangar mouth, a turret, the tether back to the station
+    px(c, 'k', x - 14, y - 3, 29, 8); px(c, 'k', x - 11, y - 5, 23, 12);
+    px(c, 'G', x - 13, y - 2, 27, 6); px(c, 'G', x - 10, y - 4, 21, 10); px(c, 'w', x - 10, y - 4, 21, 1); px(c, 'g', x - 13, y + 3, 27, 1); px(c, 'g', x - 10, y + 5, 21, 1);
+    px(c, 'k', x - 5, y, 11, 4); px(c, d.raid ? (blink(t, 3) ? 'r' : 'R') : 't', x - 4, y + 1, 9, 2);
+    for (let k = 0; k < Math.min(d.bays, 4); k++) px(c, blink(t, 1.5, k * 0.25) ? 'y' : 'o', x - 9 + k * 6, y - 3, 1, 1);
+    if (d.turret) { px(c, 'k', x + 6, y - 9, 6, 5); px(c, 'G', x + 7, y - 8, 4, 3); px(c, 'k', x + 10, y - 11, 1, 3); px(c, 'k', x + 11, y - 12, 1, 1); }
+    if (d.shield) { const k = 0.5 + 0.5 * Math.sin(t * 2); for (let a = 3.3; a < 6.1; a += 0.18) if (blink(t * 2 + a * 3, 1) && k > 0.3) px(c, 'c', x + Math.cos(a) * 17, y + 2 + Math.sin(a) * 11); }
+    if (d.raid && blink(t, 2)) { px(c, 'r', x - 14, y - 4, 1, 1); px(c, 'r', x + 14, y - 4, 1, 1); drawText(c, '!', x - 1, y - 14, '#e2453c'); }
+  }
+
+  return { start, draw, point, retreat, active: () => !!F, fighting: () => !!(F && !F.end), drawHangar, hitHangar, platform, SP, drawRot };
+})();

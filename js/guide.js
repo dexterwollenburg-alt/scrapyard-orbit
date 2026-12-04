@@ -16,6 +16,7 @@ const OPENS = {
   mascot: 'Opens when you have the station interior and 2 crew.',
   weekly: 'Opens when you have scrapped 50 ships.',
   freight: 'Opens when you found your first town.',
+  defense: `Opens when you have reached ${E.D.defense.unlock} planets.`,
 };
 function drawGuide() {
   const D = E.D, pc = v => Math.round(v * 100) + '%';
@@ -205,6 +206,14 @@ function drawGuide() {
     `On ${D.planets[D.hazard.from].n} and deeper, storms sometimes knock a building out. Land there and tap it to fix it. Deflector Plating research makes storms rarer.`,
     'Each planet digs up its own good with Extractors:',
   ]) + D.colonyTowns.slice(0, D.planets.length).map((t, p) => it('planet:' + p, `${t.town} · ${D.planets[p].n}`, `${esc(t.good)}: ${t.key === 'section' ? 'ship sections pay' : t.key === 'exp' ? 'expedition loot' : t.key === 'pods' ? 'pods come' : t.key === 'relic' ? 'relic finds' : t.key === 'tap' ? 'taps' : t.key} +${pc(t.per)} per level, everywhere.`)).join('')) +
+  sec('defense', 'ftr:dart', 'Defense and dogfights', 'defense', `<p>Raiders come for your station. A <b>defense platform</b> moors beside it: tap the platform (or its empty mooring) in the picture, or open <b>Station, Defense</b>. The platform, its fighters and its parts stay when you warp.</p>` + li([
+    `Every so often while you play, an alarm sounds: a <b>raid</b> waits for you for ${D.defense.raidStay} minutes. Pirates, an alien swarm or a meteor storm, in three waves; the last brings something big (a gunboat, a hive ship, giant rocks that split).`,
+    '<b>You fly the lead fighter</b>: hold a finger (or the mouse button) in the picture and drag. It flies there, turns to whatever is near and fires on its own. Your other fighters fly as wingmen. Keep the raiders off the station; tap LEAVE (or press Escape) to pull back.',
+    `A won raid pays about ${Math.round(D.defense.pay.sec / 60)} minutes of credit income, the same of alloy, some rare parts, and a ${Math.round(D.defense.pay.relic * 100)}% chance of a relic. Every two raids won, the next ones get tougher. A lost fight still pays a little for what you shot down.`,
+    `<b>Practice sorties</b> fly any time against a random raider and pay a quarter of a raid, at most every ${D.defense.practiceGap} minutes (after that you can still fly for fun).`,
+    `A fighter shot down is back after ${Math.round(D.defense.repairSec / 60)} minutes of repairs. Tap a hangar bay to build or upgrade (+${Math.round(D.defense.perLv * 100)}% hit points and damage a level), pick who you fly, or keep one home.`,
+    `<b>Hangar bays</b> (up to ${D.defense.bay.max}) hold one fighter each. The <b>turret</b> shoots at raiders in a fight and shoots down some of the debris coming at the station outside. The <b>shield</b> lets the station take more hits.`,
+  ]) + D.defense.fighters.map(f => it('ftr:' + f.id, f.n, esc(f.d))).join('')) +
   sec('shipwright', 'spr:wrench', 'The Shipyard', null, `<p>Once expeditions are open and you have scrapped a Freighter, <b>Fleet, Shipyard</b> lets you build your own ships. They stay when you warp.</p>` + li([
     'Every section you cut leaves a <b>spare</b> of its type (boss sections leave 3).',
     `Lay a keel on the frame of any ship class you have scrapped (bigger frames have more slots), then fill each slot with spares: ${D.wright.spareBase} + the frame's size per slot. You have ${D.wright.berths} berths.`,
@@ -256,7 +265,7 @@ function drawGuide() {
     ['grow', 'spr:drone', 'Growing your station', 'Drones, upgrades, modules, rooms and style', ['drones', 'ups', 'modules', 'inside', 'style']],
     ['people', 'spr:person', 'Crew, gear and relics', 'Hiring crew, crafting gear, collecting relics', ['crew', 'stories', 'mascot', 'workshop', 'relics']],
     ['lab', 'spr:flask', 'Research', 'Rare parts, research and the cutter drone', ['lab', 'cutter']],
-    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, events, debris, bosses, operations, the weekly wreck, expeditions and the shipyard', ['planets', 'colonies', 'events', 'hazards', 'boss', 'ops', 'weekly', 'exps', 'shipwright']],
+    ['space', 'spr:rocket', 'Out in space', 'Planets, colonies, defense, events, debris, bosses, operations, the weekly wreck, expeditions and the shipyard', ['planets', 'colonies', 'defense', 'events', 'hazards', 'boss', 'ops', 'weekly', 'exps', 'shipwright']],
     ['trade', 'spr:credits', 'Trade', 'Contracts, factions, daily goals, the market and galactic trade', ['contracts', 'factions', 'daily', 'market', 'freight']],
     ['long', 'spr:chart', 'The long game', 'Achievements, the Codex, warping, star charts and perks', ['ach', 'codex', 'warp']],
   ];
