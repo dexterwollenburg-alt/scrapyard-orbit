@@ -176,8 +176,55 @@ const Colony = (() => {
     }
   }
 
+  // ---- the 3D town (js/colony3d.js, with three.js): loaded the first time a colony is shown; until then, and on devices
+  // without WebGL, the flat street below is drawn instead ----
+  let want3d = false, padNow = 0, cwNow = W;
+  function load3d() { if (want3d) return; want3d = true; import('./colony3d.js').catch(() => { }); }
+  const has3d = () => !!(window.Colony3D);
+  // the sky for the 3D view: the planet's sky colours over the whole picture, stars at night
+  let skc = null, skKey = '';
+  function skyBg(p, light, cw) {
+    const lq = Math.round(light * 8) / 8, key = p + '|' + lq + '|' + cw; if (key === skKey && skc) return skc;
+    skKey = key; skc = skc || document.createElement('canvas'); skc.width = cw; skc.height = H;
+    const g = skc.getContext('2d'), L = Scene.look(p), top = mix('#05060f', mix(L.night, L.limb, 0.3), lq), bot = mix(mix(L.night, '#070816', 0.3), mix(L.night, L.limb, 0.75), lq);
+    const n = 12; for (let k = 0; k < n; k++) { const y0 = Math.floor(H * k / n), y1 = Math.floor(H * (k + 1) / n); g.fillStyle = mix(top, bot, k / (n - 1)); g.fillRect(0, y0, cw, y1 - y0); if (k) { g.fillStyle = mix(top, bot, (k - 1) / (n - 1)); for (let x = (k % 2); x < cw; x += 2) g.fillRect(x, y0, 1, 1); } }
+    let q = p * 97 + 13; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    g.globalAlpha = Math.max(0.15, 1 - lq * 1.6); for (let i = 0; i < cw * 0.5; i++) { g.fillStyle = r() < 0.2 ? '#ffffff' : '#8a93a8'; g.fillRect(Math.floor(r() * cw), Math.floor(r() * H), 1, 1); } g.globalAlpha = 1;
+    return skc;
+  }
+  function draw3d(c, S, t, sel, pad, cw) {
+    const p = view(S), col = E.colony(S, p), T = E.town(p), s = sky(t), L = Scene.look(p);
+    c.drawImage(skyBg(p, s.light, cw), -pad, 0);
+    if (s.up) { const sx = -pad + s.a * (W + pad * 2), sy = 70 - Math.sin(Math.PI * s.a) * 52; for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) { const d = Math.hypot(dx, dy); if (d < 5) px(c, d < 3.5 ? '#fff3c4' : '#f0c060', sx + dx, sy + dy); else if (d < 9 && BAY[(dy + 12) & 3][(dx + 12) & 3] < (9 - d) / 4 * 0.5) px(c, '#f0c060', sx + dx, sy + dy); } }
+    else { const mx = -pad + s.a * (W + pad * 2), my = 50 - Math.sin(Math.PI * s.a) * 30; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dy) < 3.4) px(c, dx > 1 ? '#3b4252' : '#c9d1e0', mx + dx, my + dy); }
+    const so = (t % 70) / 70, stx = -pad - 10 + so * (W + pad * 2 + 20);
+    if (so < 1) { px(c, '#3b4252', stx, 24, 9, 1); px(c, '#6b7387', stx + 3, 22, 3, 3); if (blink(t, 1.5)) px(c, 'r', stx + 4, 21); }
+    Colony3D.draw(c, col, p, L, t, s, sel, pad, cw);
+    weather(c, p, t, pad);
+    if (!col) {
+      const label = 'COLONIZE', w = textWidth(label) + 10, x = Math.round(80 - w / 2), hot = blink(t, 1.5);
+      px(c, 'k', x, 44, w, 15); px(c, hot ? 'y' : 'o', x + 1, 45, w - 2, 13); drawText(c, label, x + 5, 49, '#0b0d1a', null);
+      drawText(c, T.good.toUpperCase(), Math.round(80 - textWidth(T.good) / 2), 64, '#c9d1e0');
+      return header(c, E.D.planets[p % E.D.planets.length].n.toUpperCase(), 'NO TOWN YET');
+    }
+    // levels as dots in front of each plot; a broken building smokes and blinks TAP
+    col.b.forEach((b, i) => {
+      if (!b || b.t === 'pad') return;
+      const [x, y] = Colony3D.screen(Colony3D.plotX(i) + 0.32, 0.02, 0.36, pad, cw);
+      for (let k = 0; k < E.D.colony.maxLevel; k++) px(c, k < b.l ? 'y' : 't', Math.round(x) - 6 + k * 3, Math.round(y), 2, 1);
+    });
+    if (col.dmg >= 0 && col.b[col.dmg]) {
+      const [x, y] = Colony3D.screen(Colony3D.plotX(col.dmg), 0.6, 0, pad, cw);
+      for (let k = 0; k < 6; k++) { const a = (t * 0.6 + k / 6) % 1, sx = x + Math.sin(k * 2.3 + t) * 3 + a * 4, sy = y - a * 26; px(c, a < 0.4 ? 'G' : 'g', sx, sy, a < 0.5 ? 3 : 2, a < 0.5 ? 3 : 2); }
+      if (blink(t, 3)) { px(c, 'r', x - 1, y + 2, 2, 2); drawText(c, 'TAP', Math.round(x) - 5, Math.round(y) - 34, '#ffd34d'); }
+    }
+    header(c, T.town.toUpperCase(), `POP ${col.pop}/${E.homes(col)}`);
+  }
+
   // ---- the whole view ----
   function draw(c, S, t, sel, pad = 0, cw = W) {
+    load3d(); padNow = pad; cwNow = cw;
+    if (has3d()) return draw3d(c, S, t, sel, pad, cw);
     const p = view(S), col = E.colony(S, p), T = E.town(p), s = sky(t), night = 1 - s.light;
     c.drawImage(background(p, s.light, pad, cw), -pad, 0);
     // the sun crosses the sky by day, a moon by night; your station drifts over now and then
@@ -238,6 +285,7 @@ const Colony = (() => {
     if (x < 28 && y < 13) return 'back';
     const col = E.colony(S, view(S));
     if (!col) return y > 38 && y < 72 ? 'found' : null;
+    if (has3d()) return Colony3D.pick(x, y, padNow, cwNow);
     if (y < GY - 42 || y > GY + 8) return null;
     const i = Math.floor((x - PX0) / PW); return i >= 0 && i < E.D.colony.plots ? i : null;
   }

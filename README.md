@@ -26,3 +26,7 @@ Play online and install it on a phone: https://dexterwollenburg-alt.github.io/sc
 - Every station module has a fixed slot in `scene.js` (`SLOT`) so the station never gets crowded.
 - Run the simulator after changing numbers in `data.js`.
 - Before each push run `node tools/bump.js "what changed"` so the in-game Check for update button sees the new version.
+
+## Third-party code
+
+- `lib/three.module.js`, `lib/three.core.js`: three.js r187 (MIT licence, see `lib/THREE-LICENSE`). Used for the 3D colony view (`js/colony3d.js`).
