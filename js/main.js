@@ -496,12 +496,19 @@ function foldIntro(k) {
 }
 
 // live numbers in the lists (cheap, a few times a second)
+// the top bar: short numbers (at most 3 digits) so the letters (K, M, B, T, Qa...) always show; a number still too wide shrinks to fit
+function topNum(id, n) {
+  const b = $(id).querySelector('b'), txt = n >= 1000 && isFinite(n) && n < 1e300 ? fmt(n).replace(/^(\d)\.(\d)\d/, '$1.$2').replace(/^(\d\d)\.\d/, '$1') : fmt(n);
+  if (b.textContent === txt) return;
+  b.textContent = txt; b.style.fontSize = '';
+  for (let fs = 15; fs >= 10 && b.scrollWidth > b.clientWidth; fs--) b.style.fontSize = fs + 'px';
+}
 function refresh() {
   const f = E.flows(S), pl = E.P(S);
-  $('rScrap').querySelector('b').textContent = fmt(pl.scrap);
-  $('rCred').querySelector('b').textContent = fmt(S.credits);
-  $('rAlloy').hidden = !S.planets.some((_, p) => E.lv(S, 'foundry', p)) && !S.alloy; $('rAlloy').querySelector('b').textContent = fmt(S.alloy);
-  $('rParts').hidden = !S.partsEver && !S.parts; $('rParts').querySelector('b').textContent = fmt(S.parts);
+  topNum('rScrap', pl.scrap);
+  topNum('rCred', S.credits);
+  $('rAlloy').hidden = !S.planets.some((_, p) => E.lv(S, 'foundry', p)) && !S.alloy; topNum('rAlloy', S.alloy);
+  $('rParts').hidden = !S.partsEver && !S.parts; topNum('rParts', S.parts);
   const other = E.totalPerSec(S) - f.sps, sh = pl.ship;
   $('rate').innerHTML = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
