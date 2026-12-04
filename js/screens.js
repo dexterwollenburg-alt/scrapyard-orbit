@@ -295,8 +295,7 @@ function drawExps() {
   if (site && E.siteOpen(S, site)) return drawFleetPlan(site);
   expPick = null;
   const n = E.expShips(S), free = E.freeShips(S).length, now = Date.now();
-  let h = `<canvas id="chart" width="160" height="110"></canvas>
-    <p class="note">Send fleets to far wrecks. Tap a place to pick which ships go: <b>Haulers</b> bring more credits and alloy, <b>Science</b> ships more rare parts and relics, <b>Gunships</b> keep raiders off the haul, and <b>Scouts</b> are fast (a fleet flies at its slowest ship). Some places need guns or science: short of it, part of the loot is lost. New <b>signals</b> show up on the chart every so often and fade after a few hours. Ships: <b>${free}</b> of ${n} home (build Hangars inside, or your own ships in the Shipyard, for more).</p>`;
+  let h = `<p class="note">Send fleets to far wrecks. Tap a place on the map (or in the list below) and fill its fleet slots with ships that are home: <b>Haulers</b> bring more credits and alloy, <b>Science</b> ships more rare parts and relics, <b>Gunships</b> keep raiders off the haul, and <b>Scouts</b> are fast (a fleet flies at its slowest ship). Some places need guns or science: short of it, part of the loot is lost. New <b>signals</b> show up on the chart every so often and fade after a few hours. Ships: <b>${free}</b> of ${n} home (build Hangars inside, or your own ships in the Shipyard, for more).</p>`;
   if (S.exps.length) h += `<h3>Out there</h3>` + S.exps.map((e, i) => { const names = (e.ships || []).map(k => (E.shipOf(S, k) || { n: '?' }).n); const ys = e.ship && E.yardShip(S, e.ship); if (ys) names.push(ys.n);
     return `<div class="row">${iconImg('spr:rocket')}<span><b>${esc(E.expName(S, e))}</b><small>${names.length ? esc(names.join(', ')) + ' · ' : ''}${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('');
   const row = (d, extra) => rowHtml(`data-epick="${d.id}"`, 'spr:rocket', d.n, `${esc(d.d)} ${dur(E.expTime(S, d))} trip${d.need ? ' · needs ' + needText(d.need) : ''}${extra || ''}`, '<span class="cost">Plan</span>');
@@ -313,7 +312,7 @@ function drawExps() {
 }
 function drawFleetPlan(d) {
   const free = E.freeShips(S), P = E.plan(S, d, expFleet), now = Date.now();
-  let h = `<div class="btns"><button data-epick="">◀ All places</button></div><canvas id="chart" width="160" height="110"></canvas>
+  let h = `<div class="btns"><button data-epick="">◀ All places</button></div>
     <h3>${esc(d.n)}</h3><p class="note">${esc(d.d)}${d.sig ? ` A signal: it fades in <span data-sig-t="${d.id}"></span>.` : ''}</p>`;
   if (d.need) h += `<p>Needs ${needText(d.need, P || { guns: 0, sci: 0 })}.</p>`;
   if (P) {
@@ -338,36 +337,7 @@ function liveExps() {
   document.querySelectorAll('#view [data-sig-t]').forEach(el => { const g = E.site(S, el.dataset.sigT); el.textContent = g ? dur(Math.max(0, (g.until - now) / 1000)) : 'gone'; });
   document.querySelectorAll('#view [data-exp-t]').forEach(el => { const e = S.exps[+el.dataset.expT]; if (!e) return; const f = (now - e.start) / (e.end - e.start); el.textContent = now >= e.end ? 'Home!' : dur((e.end - now) / 1000) + ' left'; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(Math.min(1, f) * 100) + '%'; });
   document.querySelectorAll('#view [data-collect]').forEach(el => { const e = S.exps[+el.dataset.collect]; ok(el, e && now >= e.end); });
-  drawChart();
 }
-// the star chart: home on the left, routes to every known wreck, ships flying out and back
-function drawChart() {
-  const cv = $('chart'); if (!cv) return;
-  const c = cv.getContext('2d'), t = performance.now() / 1000, now = Date.now(), hx = 8, hy = 100;
-  c.fillStyle = '#070816'; c.fillRect(0, 0, 160, 110);
-  for (let i = 0; i < 50; i++) px(c, i % 7 ? 'g' : 'w', (i * 67) % 160, (i * 31) % 110);
-  E.D.dests.forEach(d => {
-    const open = E.destOpen(S, d);
-    if (expPick === d.id) for (let k = 0; k < 24; k++) px(c, 'y', hx + (d.x - hx) * k / 24, hy + (d.y - hy) * k / 24);
-    if (open) for (let k = 0; k < 24; k++) { if ((k + Math.floor(t * 4)) % 3) continue; const q = k / 24; px(c, 'B', hx + (d.x - hx) * q, hy + (d.y - hy) * q); }
-    const col = open ? ['L', 'c', 'y', 'o', 'p'][Math.min(4, Math.floor(d.tier / 2))] : 'g';
-    px(c, 'k', d.x - 2, d.y - 2, 5, 5); px(c, col, d.x - 1, d.y - 1, 3, 3); if (open && blink(t, .8, d.x)) px(c, 'W', d.x, d.y);
-  });
-  // signals: a blinking diamond in their own colour
-  E.sigs(S).forEach(g => {
-    if (expPick === g.id) for (let k = 0; k < 24; k++) px(c, 'y', hx + (g.x - hx) * k / 24, hy + (g.y - hy) * k / 24);
-    px(c, 'k', g.x - 2, g.y - 2, 5, 5); px(c, g.c || 'p', g.x - 1, g.y, 3, 1); px(c, g.c || 'p', g.x, g.y - 1, 1, 3); if (blink(t, 1.2, g.x)) px(c, 'W', g.x, g.y);
-  });
-  px(c, 'k', hx - 3, hy - 3, 7, 7); px(c, 'G', hx - 2, hy - 2, 5, 5); px(c, 'c', hx - 1, hy - 1, 3, 3);
-  S.exps.forEach(e => {
-    const d = e.x !== undefined ? e : E.D.dests.find(x => x.id === e.d) || { x: 80, y: 50 }, f = Math.min(1, (now - e.start) / (e.end - e.start)), q = f < .5 ? f * 2 : 2 - f * 2;
-    const x = hx + (d.x - hx) * q, y = hy + (d.y - hy) * q;
-    px(c, 'k', x - 2, y - 1, 5, 3); px(c, 'w', x - 1, y, 3, 1); px(c, f < .5 ? 'o' : 'y', f < .5 ? x - 2 : x + 2, y);
-    if (now >= e.end && blink(t, 2)) px(c, 'L', hx - 4, hy - 6, 9, 1);
-  });
-  drawText(c, 'HOME', hx - 2, hy - 10, '#8a93a8');
-}
-
 // ================= TRADE =================
 function drawContracts() {
   return `<p class="note">Buyers post jobs here. Finish them before the timer runs out. Slots: <b>${S.contracts.length} / ${E.contractSlots(S)}</b> (a Trade Office inside adds more). <span data-next-contract></span></p>` +
