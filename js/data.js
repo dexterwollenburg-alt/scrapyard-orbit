@@ -277,6 +277,8 @@
   // Each level costs `grow` times the last. The next project in a branch opens once the one before has its first level.
   const rc = [10, 50, 300, 1500, 6000, 25000];
   const research = [
+    // Grip Servos is first and cheap: holding to cut is meant to be one of the first things you research
+    ['h', 'Handling', [['Grip Servos', 'Hold your finger (or the mouse button) on the ship to keep cutting: 2 taps a second, +1 per level.', 6, { cost: 3, grow: 2.5 }]]],
     ['c', 'Cutting', [['Focused Lasers', 'Taps cut +1 point off a section per level.', 5], ['Auto-Cutter', 'A cutter drone cuts the ship once a second per level.', 10],
       ['Section Scanner', 'Ship sections pay +100% per level.', 5], ['Demolition Charges', 'Finishing a ship pays +100% per level.', 5],
       ['Arc Splitter', 'Tap damage x1.5 per level.', 3], ['Breach AI', 'The cutter drone works 50% faster per level.', 5]]],
@@ -292,8 +294,7 @@
       ['Relic Hunters', 'Relics on expeditions 50% more likely per level.', 3], ['Warp Sails', 'Expeditions 15% faster per level.', 3], ['Armada', '+2 expedition ships; loot x2.', 1]]],
     ['s', 'Shielding', [['Deflector Plating', 'Debris that hits a station does 25% less damage per level.', 3], ['Point Defense', 'A station turret shoots down 25% of incoming debris by itself per level.', 3],
       ['Scrap Nets', 'Debris you shoot down pays x2 per level.', 3]]],
-    ['h', 'Handling', [['Grip Servos', 'Hold your finger on the ship to keep cutting: 2 taps a second, +1 per level.', 6]]],
-  ].flatMap(([p, br, list]) => list.map(([n, d, max], i) => ({ id: p + (i + 1), br, n, d, max, cost: rc[i] })));
+  ].flatMap(([p, br, list]) => list.map(([n, d, max, o], i) => ({ id: p + (i + 1), br, n, d, max, cost: (o && o.cost) || rc[i], grow: o && o.grow })));
   const researchGrow = 4;
   // repeatable research for when the tree is done
   const deep = { n: 'Salvage Theory', d: 'All drones x1.12 per level (it stacks). Can be researched again and again.', cost: 2000, grow: 1.5 };

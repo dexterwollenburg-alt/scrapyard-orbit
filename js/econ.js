@@ -399,7 +399,7 @@
     const br = D.research.filter(x => x.br === r.br), i = br.indexOf(r);
     return i === 0 || rl(s, br[i - 1].id) > 0;
   }
-  const researchCost = (s, r) => Math.round(r.cost * D.researchGrow ** rl(s, r.id));
+  const researchCost = (s, r) => Math.round(r.cost * (r.grow || D.researchGrow) ** rl(s, r.id));
   const researchLevels = s => Object.values(s.research).reduce((t, v) => t + (+v || 0), 0);
   const deepCost = s => Math.round(D.deep.cost * D.deep.grow ** s.deep);
   const deepOpen = s => researchLevels(s) >= 24;
