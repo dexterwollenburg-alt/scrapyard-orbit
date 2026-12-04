@@ -117,16 +117,24 @@ const Scene = (() => {
     const cr = L.cracks && [trig(CW, x => (x + spin) * .3), trig(CW, x => (x + spin) * .11)], crC = L.cracks && P(L.cracks);
     const lv = L.lava && [trig(CW, x => (x + spin) * .25), trig(CW, x => (x + spin) * .09)], lvC = L.lava && L.lava.map(P), lt = Math.floor(T * 3);
     const cl = L.clouds && [trig(CW, x => (x + spin * 1.8) * .12), trig(CW, x => (x + spin * 1.8) * .05)], clC = L.clouds && P(L.clouds);
-    const stormX = ((20 + spin * 0.9 + 140) % 280) - 140, stormC = P(L.storm);
+    const stormX = ((20 + spin * 0.9 + 140) % 280) - 140, stormY = PY - 104, stormC = P(L.storm);
     for (let i = 0; i < day.length; i += 2) {
       const x = day[i], y = day[i + 1];
-      const band = r45[0][y] * bkc[x] + r45[1][y] * bks[x];
+      // near the storm the stripes swirl round it: sample the bands from a point turned about the storm's centre
+      let bx = x, by = y;
+      const wdx = x - px_ - stormX, wdy = y - stormY, wr = (wdx / 24) ** 2 + (wdy / 9) ** 2;
+      if (wr < 1) {
+        const a = (1 - wr) ** 2 * 2.6, ca = Math.cos(a), sa = Math.sin(a), u = wdx / 2.7;
+        bx = Math.min(CW - 1, Math.max(0, Math.round(x - wdx + (u * ca - wdy * sa) * 2.7)));
+        by = Math.min(H - 1, Math.max(0, Math.round(y - wdy + u * sa + wdy * ca)));
+      }
+      const band = r45[0][by] * bkc[bx] + r45[1][by] * bks[bx];
       let c = band > .5 ? B[0] : band > -.3 ? B[1] : B[2];
       if (cr && Math.abs(cr[0][0][x] * r7[1][y] + cr[0][1][x] * r7[0][y] + cr[1][0][x] * r4[1][y] - cr[1][1][x] * r4[0][y]) < .08) c = crC;
       if (lv && Math.abs((lv[0][0][x] * r5[1][y] + lv[0][1][x] * r5[0][y]) * (lv[1][1][x] * r3[1][y] + lv[1][0][x] * r3[0][y])) < .07) c = (x + y + lt) % 3 ? lvC[0] : lvC[1];
       if (cl && cl[0][0][x] * r9[1][y] + cl[0][1][x] * r9[0][y] + cl[1][0][x] * r3[1][y] - cl[1][1][x] * r3[0][y] > 1.5) c = clC;
       // the storm: a soft oval with a dithered rim (not a block), squashed and swirling a little as it turns
-      const sdx = (x - px_ - stormX) / 10, sdy = (y - (PY - 104) + Math.round(sdx * 1.2)) / 3.6, sd = sdx * sdx + sdy * sdy;
+      const sdx = (x - px_ - stormX) / 10, sdy = (y - stormY + Math.round(sdx * 1.2)) / 3.6, sd = sdx * sdx + sdy * sdy;
       if (sd < 0.4 || (sd < 1 && (x + y + (sd < 0.7 ? 0 : x >> 1)) % 2 === 0)) c = stormC;
       u32[y * CW + x] = c;
     }
