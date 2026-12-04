@@ -30,7 +30,7 @@ const Scene = (() => {
   let bg, PAD = 0, CW = W; // the world is drawn CW wide; the 160-wide play area sits in the middle, PAD from the left
   // the camera: outside, the screen shows a VW x VH window of the world starting at (CX0, CY0), so zooming in makes every
   // pixel bigger; inside the station the whole world height is shown. PY = where the planet sits (it moves up when zoomed).
-  let VW = W, VH = H, CX0 = 0, CY0 = 0, PY = 282, Z = { ship: 1, station: 1, pod: 1, drone: 1 }, kIn = 1, kOut = 1, dprNow = 1, viewIn = null, wcv, vctx;
+  let VW = W, VH = H, CX0 = 0, CY0 = 0, PY = 282, Z = { ship: 1, station: 1, pod: 1, drone: 1 }, WIDE = 0, kIn = 1, kOut = 1, dprNow = 1, viewIn = null, wcv, vctx;
   let dust = null;
   const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   // purple space dust: three slow waves added together; where they pile up high enough there is dust (dithered).
@@ -53,7 +53,7 @@ const Scene = (() => {
         const s1 = b1s[y], k1 = b1c[y], s2 = b2s[y], k2 = b2c[y], s3 = b3s[y], k3 = b3c[y], s4 = b4s[y] * .35, k4 = b4c[y] * .35, row = y * CW;
         for (let x = (y & 1); x < CW; x += 2) {
           const n = a1s[x] * k1 + a1c[x] * s1 + a2s[x] * k2 + a2c[x] * s2 + a3s[x] * k3 + a3c[x] * s3 + a4s[x] * k4 + a4c[x] * s4;
-          if (n >= 1.3) u32[row + x] = n > 2.05 ? c1 : c0;
+          if (n >= 1.3 - 0.3 * WIDE) u32[row + x] = n > 2.05 - 0.2 * WIDE ? c1 : c0;
         }
       }
       dust.g.putImageData(dust.img, 0, 0);
@@ -71,10 +71,10 @@ const Scene = (() => {
     dust = { cols: neb.map(hexRgb), ph: galaxy * 1.7, at: -1, c: null };
     const img = bg.getContext('2d').createImageData(CW, H), inside = (x, y) => x >= 0 && x < CW && y >= 0 && y < H;
     // sun: every point of its rings (later points paint over earlier ones, as before)
-    const sx = CX0 + VW - 14, sy = CY0 + 14, sunPts = [];
-    for (let rr = 28; rr > 0; rr -= 1) for (let a = 0; a < 360; a += 2) {
+    const sR = 1 + 0.55 * WIDE, sx = CX0 + VW - 14 - Math.round(4 * WIDE), sy = CY0 + 14 + Math.round(4 * WIDE), sunPts = [];
+    for (let rr = Math.ceil(28 * sR * 1.15); rr > 0; rr -= 1) for (let a = 0; a < 360; a += 1 + (rr < 30)) {
       const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr);
-      if (inside(x, y)) sunPts.push(y * CW + x, rr, (x + y) & 1);
+      if (inside(x, y)) sunPts.push(y * CW + x, rr / sR, (x + y) & 1);
     }
     // planet: rim and night pixels keep one colour; day pixels get their surface worked out each repaint
     const px_ = 80 + PAD, py_ = PY, pr = 112, rim = [], night = [], day = [], y0 = Math.max(0, PY - 132);
@@ -103,7 +103,7 @@ const Scene = (() => {
   function paintBg(T) {
     const { L, sun, img, u32, sunPts, rim, night, day, px_, r45, r7, r4, r5, r3, r9, rings } = world; u32.fill(0);
     // sun: slowly breathes bigger and smaller, its glow ring shimmering
-    const pulse = 1 + 0.07 * Math.sin(T * 0.9) + 0.025 * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2, sc = sun.map(P);
+    const pulse = 1 + (0.07 + 0.06 * WIDE) * Math.sin(T * 0.9) + (0.025 + 0.02 * WIDE) * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2, sc = sun.map(P);
     for (let i = 0; i < sunPts.length; i += 3) {
       const q = sunPts[i + 1] / pulse;
       if (q > 26 || (q > 18 && (sunPts[i + 2] + shim) % 2)) continue;
@@ -257,13 +257,13 @@ const Scene = (() => {
     if (!ship) return;
     if (!art || art.seed !== ship.seed || art.at !== S.at) { art = buildShipArt(ship); art.at = S.at; enter = 0; picked = -1; }
     const k = enter < 1 ? 1 - (1 - enter) ** 3 : 1;
-    const cx = Math.max(WX, CX0 - PAD + Math.ceil(art.total / 2) + 4), boss = ship.boss !== undefined;
+    const cx = Math.max(WX - Math.round(28 * WIDE), CX0 - PAD + Math.ceil(art.total / 2) + 4), boss = ship.boss !== undefined;
     const ox = Math.round(cx - (1 - k) * 110 + Math.sin(t * .4) * 1.5), oy = Math.round(WY + 4 + Math.sin(t * .6) * 1.5);
     art.cx = cx;
     art.ox = ox; art.oy = oy;
     // grown ships stay inside the picture: pushed right off the left edge and down off the top
     const hw = art.total / 2 + 4, top = art.hmax / 2 + (boss ? 11 : 4), cy0 = WY + 4;
-    const zs = Z.ship, gx = cx - hw * zs < viewL() + 1 ? viewL() + 1 + hw * zs - cx : 0, gy = cy0 - top * zs < CY0 + 2 ? CY0 + 2 + top * zs - cy0 : 0;
+    const zs = Z.ship * (1 + 0.35 * WIDE), gx = cx - hw * zs < viewL() + 1 ? viewL() + 1 + hw * zs - cx : 0, gy = cy0 - top * zs < CY0 + 2 ? CY0 + 2 + top * zs - cy0 : 0;
     shipM = { ax: cx, ay: cy0, bx: cx + gx, by: cy0 + gy, z: zs };
     mapped(shipM, () => drawShipArt(S, ship, art, ox, oy, cx, k, boss));
   }
@@ -364,8 +364,8 @@ const Scene = (() => {
   // ---- the station ----
   function drawStation(S) {
     // grown station stays inside the picture and below the ship
-    const bx_ = stationBox(S); let sx = HX, sy = HY;
-    const zt = Z.station;
+    const bx_ = stationBox(S); let sx = HX + Math.round(26 * WIDE), sy = HY + Math.round(4 * WIDE);
+    const zt = Z.station * (1 + 0.35 * WIDE);
     if (sx + bx_.r * zt > viewR()) sx = viewR() - bx_.r * zt; if (sx + bx_.l * zt < viewL()) sx = (viewL() - bx_.l * zt + sx) / 2;
     if (sy + bx_.b * zt > viewB() - 2) sy = viewB() - 2 - bx_.b * zt;
     staM = { ax: HX, ay: HY, bx: Math.round(sx), by: Math.round(sy), z: zt };
@@ -587,7 +587,7 @@ const Scene = (() => {
     const keep = ctx; ctx = bctx; frame(S, dt); ctx = keep;
     const e = q * q * (3 - 2 * q), z = 1 + e * 7;
     ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, H);
-    const cx = (inKind === 'colony' ? 80 : HX) + PAD, cy = inKind === 'colony' ? H - 6 : HY; // the station hub, or down to the planet
+    const cx = (inKind === 'colony' ? 80 : staM.bx) + PAD, cy = inKind === 'colony' ? H - 6 : staM.by; // the station hub, or down to the planet
     ctx.drawImage(buf, cx - cx / z, cy - cy / z, CW / z, H / z, 0, 0, CW, H);
     black(fadeIn ? e * 1.2 : Math.max(0, (q - .55) / .45));
   }
@@ -722,6 +722,7 @@ const Scene = (() => {
       VH = Math.min(H, Math.round(H * kIn / kOut)); VW = Math.min(cw, Math.ceil(sw / kOut)); // same picture height at every zoom
       CY0 = Math.max(0, Math.min(6, H - VH)); PY = 282 - Math.round((H - CY0 - VH) * 0.6);
       CW = cw; PAD = (CW - W) / 2; CX0 = Math.round((CW - VW) / 2);
+      WIDE = Math.max(0, Math.min(1, (VW - 200) / 90)); // 0 on a phone, 1 on a wide computer screen: more room, so bigger sun, station and ships
       wcv.width = CW; wcv.height = H; ctx = wcv.getContext('2d');
       look = null; buf = null; makeStars(); viewIn = null; art = null;
     },
