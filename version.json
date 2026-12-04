@@ -1,5 +1,5 @@
 {
-  "build": 57,
-  "date": "2026-12-04 17:14",
-  "note": "Fix: the picture froze when a fleet came home from a signal"
+  "build": 58,
+  "date": "2026-12-04 18:17",
+  "note": "The colony opens straight into the 3D town; no more flat 2D flash"
 }

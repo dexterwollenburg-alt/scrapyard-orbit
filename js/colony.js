@@ -176,11 +176,16 @@ const Colony = (() => {
     }
   }
 
-  // ---- the 3D town (js/colony3d.js, with three.js): loaded the first time a colony is shown; until then, and on devices
-  // without WebGL, the flat street below is drawn instead ----
-  let want3d = false, padNow = 0, cwNow = W;
-  function load3d() { if (want3d) return; want3d = true; import('./colony3d.js').catch(() => { }); }
+  // ---- the 3D town (js/colony3d.js, with three.js): loaded in the background soon after the game starts (preload), or the
+  // first time a colony is shown. While it loads the picture says so; only devices without WebGL get the flat street below ----
+  let want3d = false, failed3d = false, padNow = 0, cwNow = W;
+  function load3d() { if (want3d) return; want3d = true; import('./colony3d.js').then(() => { if (!window.Colony3D) failed3d = true; }, () => { failed3d = true; }); }
   const has3d = () => !!(window.Colony3D);
+  function drawLoading(c, t, pad, cw) {
+    px(c, '#0b0d1a', -pad, 0, cw, 200);
+    const label = 'LANDING' + '...'.slice(0, Math.floor(t * 3) % 4), w = textWidth('LANDING...');
+    drawText(c, label, Math.round(80 - w / 2), 96, '#c9d1e0');
+  }
   function draw3d(c, S, t, sel, pad, cw) {
     const p = view(S), col = E.colony(S, p), T = E.town(p), s = sky(t), L = Scene.look(p);
     // the ground fills the whole picture; the time of day shows in the light and the shadows
@@ -210,6 +215,7 @@ const Colony = (() => {
   function draw(c, S, t, sel, pad = 0, cw = W) {
     load3d(); padNow = pad; cwNow = cw;
     if (has3d()) return draw3d(c, S, t, sel, pad, cw);
+    if (!failed3d) return drawLoading(c, t, pad, cw);
     const p = view(S), col = E.colony(S, p), T = E.town(p), s = sky(t), night = 1 - s.light;
     c.drawImage(background(p, s.light, pad, cw), -pad, 0);
     // the sun crosses the sky by day, a moon by night; your station drifts over now and then
@@ -271,6 +277,7 @@ const Colony = (() => {
     const col = E.colony(S, view(S));
     if (!col) return y > 38 && y < 72 ? 'found' : null;
     if (has3d()) return Colony3D.pick(x, y, padNow, cwNow);
+    if (!failed3d) return null; // still loading
     if (y < GY - 42 || y > GY + 8) return null;
     const i = Math.floor((x - PX0) / PW); return i >= 0 && i < E.D.colony.plots ? i : null;
   }
@@ -281,5 +288,5 @@ const Colony = (() => {
     const glow = []; building(g, id, 4, 21, id === 'mine' ? 2 : 2, 0.5, 0, glow, 0);
     return c;
   }
-  return { draw, hit, buildIcon, view, GY };
+  return { draw, hit, buildIcon, view, GY, preload: load3d };
 })();
