@@ -1,6 +1,7 @@
 // Scrapyard Orbit - the game: loop, cutting ships, pods, buying, menus, and everything the buttons do.
 let S = Save.load() || E.fresh();
 let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'galaxy' };
+let labSel = null; // the research project picked on the tree (Yard, Research)
 let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 // the orange "something to do" dots on the menus can be hidden for a while (Log, Stats & save)
 const Dots = (() => {
@@ -227,6 +228,12 @@ Scene.init($('scene'), {
     if (tab !== 'colony' || sub.colony !== 'galaxy') show('colony', 'galaxy');
   },
   onPlatform: goDefense,
+  labSel: () => labSel,
+  onLab: h => {
+    if (h === 'back') { goOutside(); return; }
+    labSel = h === 'none' || h === labSel ? null : h; if (labSel) LabTree.focus(labSel);
+    Sfx.play('blip'); dirty = true; redrawNow();
+  },
   onExp: h => {
     if (h === 'back') { goOutside(); return; }
     if (h === 'unpick') { if (expPick) { expPick = null; expFleet = []; Sfx.play('blip'); } }
@@ -320,7 +327,7 @@ function colAction(kind, id) {
 }
 function goOutside() {
   if (placeOf(tab, sub[tab]) === 'out' || !placeOf(tab, sub[tab])) { Sfx.play('whooshOut'); Galaxy.unfocus(); Scene.leave(); Scene.select(null); dirty = true; return; }
-  if (tab === 'station') show('station', 'outside'); else show('yard');
+  if (tab === 'station') show('station', 'outside'); else show('yard', sub.yard === 'research' ? 'drones' : sub.yard);
 }
 
 // ---------- buying ----------
@@ -337,7 +344,7 @@ function buildModule(id) {
   const c = E.moduleCost(S, id, l); if (!E.canPay(S, c)) return;
   E.pay(S, c); E.P(S).mods[id] = l + 1; dirty = true; E.touch(S); Sfx.play('build');
   toast(l ? `${m.n} upgraded to level ${l + 1}` : `${m.n} bolted onto the station!`, 'mod:' + id);
-  if (id === 'drive' && !l) toast(S.at === E.LAST ? 'Jump Drive online. You can warp to a new galaxy: see <b>Fleet</b>.' : `Jump Drive online. ${esc(planetName(S.at + 1))} is in reach: see <b>Fleet</b>.`, 'spr:chart');
+  if (id === 'drive' && !l) toast(S.at === E.LAST ? 'Jump Drive online. You can warp to a new galaxy (Planets, Travel).' : `Jump Drive online. ${esc(planetName(S.at + 1))} is in reach (Planets, Travel).`, 'spr:chart');
 }
 function buyResearch(id) {
   const r = E.R[id]; if (!E.researchOpen(S, r)) return;
@@ -439,17 +446,18 @@ function show(t, s) {
 }
 // the picture follows the menu: each screen has a place it shows (none: the picture stays where it is)
 const PLACE = {
-  yard: 'out', fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
+  yard: { drones: 'out', ups: 'out', research: 'lab', workshop: 'out' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
   station: { outside: 'out', style: 'out', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
 const placeOf = (t, s) => { const p = PLACE[t]; return p && typeof p === 'object' ? p[s] || null : p || null; };
 function follow() {
   const want = placeOf(tab, currentScreen()[0]), now = Scene.view();
+  document.body.dataset.sub = currentScreen()[0]; // Yard, Research hides the sell bar: the list below explains the tree instead
   if (!want || want === now || now === 'fight' || Dogfight.active()) return; // a fight in progress keeps the picture
   if (want === 'station' && !S.feat.interior) return;
   if (want === 'out') { Sfx.play('whooshOut'); Galaxy.unfocus(); Scene.leave(); }
-  else { Scene.enter(want); Sfx.play('whoosh'); }
+  else { Scene.enter(want); Sfx.play('whoosh'); if (want === 'lab' && labSel) LabTree.focus(labSel); }
   Scene.select(null);
 }
 const subOpen = (t, sc) => !sc[4] || sc[4](S);
@@ -474,7 +482,7 @@ function structure() {
     tab === 'fleet' ? (S.sigs || []).map(g => g.id).join() + expPick + expFleet.join() + JSON.stringify(S.runRoles || 0) + E.freeShips(S).length + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
-    tab === 'yard' ? S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
+    tab === 'yard' ? labSel + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
@@ -580,6 +588,7 @@ $('view').addEventListener('click', e => {
   else if (d.u) buyUpgrade(d.u);
   else if (d.m) buildModule(d.m);
   else if (d.r) buyResearch(d.r);
+  else if (d.lsel !== undefined) { labSel = d.lsel === 'none' ? null : d.lsel; if (labSel) LabTree.focus(labSel); $('panel').scrollTop = 0; }
   else if (d.deep) buyDeep();
   else if (d.p) buyPerk(d.p);
   else if (d.go) goTo(+d.go);

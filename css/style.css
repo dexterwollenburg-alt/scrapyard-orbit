@@ -265,4 +265,5 @@ details.grp > summary::-webkit-details-marker { display: none; }
 details.grp > summary h3 { display: flex; align-items: center; gap: 6px; }
 details.cxg > summary .cxc { margin: 6px 0; }
 p.note.done-list { margin: -2px 0 6px; color: var(--green); opacity: .8; }
+body[data-tab=yard][data-sub=research] #sell { display: none; } /* the research tree's list explains it instead */
 body[data-tab]:not([data-tab=yard]):not([data-tab=station]) #sell label, body[data-tab]:not([data-tab=yard]):not([data-tab=station]) #share { display: none; }

@@ -192,18 +192,41 @@ function liveCrew() {
 
 // ================= LAB =================
 function drawLab() {
-  const brs = [...new Set(E.D.research.map(r => r.br))];
-  return `<p class="note">Research uses ${iconImg('spr:parts')} rare parts: cut reactors and bridges off big ships to find them. Most projects can be researched again for more. The next project in a branch opens after one level of the one before. Research resets when you warp.</p>
-    <p>${iconImg('spr:parts')} <b data-parts>${fmt(S.parts)}</b> rare parts · ${E.researchLevels(S)} levels researched</p>` +
-    brs.map(br => { const all = E.D.research.filter(r => r.br === br), done = all.filter(r => E.rl(S, r.id) >= r.max);
-      return `<h3>${esc(br)} <small>${done.length} / ${all.length} done</small></h3>` + (done.length ? `<p class="note done-list">✓ ${done.map(r => esc(r.n)).join(', ')}</p>` : '') + `<div class="tree">` + all.map((r, k) => {
-      const l = E.rl(S, r.id), open = E.researchOpen(S, r), dots = `<span class="lvl">${Array.from({ length: r.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
-      if (l >= r.max) return '';
-      if (!open) { const shut = all.filter(x => !E.researchOpen(S, x) && E.rl(S, x.id) < x.max); return shut[0] !== r ? '' : card('spr:lock', r.n, esc(r.d) + (shut.length > 1 ? ` <i>(${shut.length - 1} more after this)</i>` : ''), `<span class="cost no">${fmt(E.researchCost(S, r))} parts</span>`, dots, 'myst'); }
-      return rowHtml(`data-r="${r.id}"`, 'spr:flask', r.n + (l ? ` (level ${l + 1})` : ''), esc(r.d), `<span class="cost">${fmt(E.researchCost(S, r))} parts</span>`, dots);
-    }).join('') + '</div>'; }).join('') +
-    (E.deepOpen(S) ? `<h3>Endless</h3>` + rowHtml('data-deep="1"', 'spr:chart', E.D.deep.n + ' (level ' + (S.deep + 1) + ')', esc(E.D.deep.d) + ` Now x${(1.12 ** S.deep).toFixed(2)}.`, `<span class="cost">${fmt(E.deepCost(S))} parts</span>`)
-      : `<p class="note">Research 24 levels to open ${E.D.deep.n}, which never runs out.</p>`);
+  const intro = `<p class="note">Research uses ${iconImg('spr:parts')} rare parts: cut reactors and bridges off big ships to find them. Drag the tree in the picture to look around, and tap a project to see it here. A project opens once every project with a line into it has at least one level. Most can be researched several times, each level costing more. Research 24 levels in all to open ${E.D.deep.n}, which never runs out.</p>`;
+  const top = `<p>${iconImg('spr:parts')} <b data-parts>${fmt(S.parts)}</b> rare parts · ${E.researchLevels(S)} levels researched</p>`;
+  if (labSel === 'deep') return top + labBack() + labDeep();
+  const r = labSel && E.R[labSel];
+  if (!r) {
+    const ready = E.D.research.filter(x => E.researchOpen(S, x));
+    return intro + top + `<h3>Ready to research · ${ready.length}</h3>` + (ready.length ? ready.map(x => rowHtml(`data-lsel="${x.id}"`, 'spr:' + x.pic, x.n + (E.rl(S, x.id) ? ` (level ${E.rl(S, x.id) + 1})` : ''), esc(x.br) + ' · ' + esc(x.d), `<span class="cost">${fmt(E.researchCost(S, x))} parts</span>`)).join('')
+      : '<p class="note">Nothing is open right now. Everything you can reach is fully researched.</p>') +
+      (E.deepOpen(S) ? rowHtml('data-lsel="deep"', 'spr:chart', `${E.D.deep.n} (level ${S.deep + 1})`, 'Endless · ' + esc(E.D.deep.d), `<span class="cost">${fmt(E.deepCost(S))} parts</span>`) : '');
+  }
+  const l = E.rl(S, r.id), dots = `<span class="lvl">${Array.from({ length: r.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
+  let h = top + labBack() + `<h3>${esc(r.n)} <small>${esc(r.br)}</small></h3>` + card('spr:' + r.pic, r.n, `Level ${l} of ${r.max}. ${esc(r.d)}`, '', dots);
+  const nx = LabTree.nextOf(S, r.id);
+  if (l >= r.max) h += `<p class="note">Fully researched.${nx ? ' Its part: <b>' + esc(nx.now) + '</b>.' : ''}</p>`;
+  else if (!E.researchReady(S, r)) h += `<p class="note">${iconImg('spr:lock')} Needs a level of <b>${r.req.filter(id => E.rl(S, id) < 1).map(id => esc(E.R[id].n)).join('</b> and <b>')}</b> first.</p>`;
+  else h += rowHtml(`data-r="${r.id}"`, 'spr:flask', `Research level ${l + 1}`, nx ? `Its part: ${esc(nx.now)} now, ${esc(nx.next)} after this level.` : esc(r.d), `<span class="cost">${fmt(E.researchCost(S, r))} parts</span>`);
+  h += labAdds(r.id);
+  const kids = E.D.research.filter(x => (x.req || []).includes(r.id));
+  if (kids.length) h += `<h3>Opens the way to</h3>` + kids.map(x => rowHtml(`data-lsel="${x.id}"`, 'spr:' + x.pic, x.n, esc(x.d), E.researchReady(S, x) ? '<small>open</small>' : `<small>needs ${x.req.filter(id => E.rl(S, id) < 1).length}</small>`)).join('');
+  if (r.id === 'd5' || r.id === 'h1') h += `<p class="note">Research 24 levels in all to open ${esc(E.D.deep.n)} (under the Drones branch). You have ${E.researchLevels(S)}.</p>`;
+  return h;
+}
+const labBack = () => `<div class="btns"><button data-lsel="none">◀ All research</button></div>`;
+// how a project adds up with the others that change the same thing: the total now and every project's part in it
+function labAdds(id) {
+  const gs = LabTree.groupsOf(S, id); if (!gs.length) return '';
+  return `<h3>How it adds up</h3>` + gs.map(g => `<p class="note"><b>${esc(g.n)}: ${esc(g.total)}</b><br>` + g.parts.map(p => `${p.id === id ? '<b>' : ''}${esc(p.n)}${p.id === 'deep' ? '' : ` (level ${p.lv})`}: ${esc(p.v)}${p.id === id ? '</b>' : ''}`).join(g.parts.every(p => p.num !== null) ? ' × ' : ' + ') + '</p>').join('') +
+    (gs.some(g => g.parts.length > 1 && g.parts.every(p => p.num !== null)) ? '<p class="note">Parts shown as x multiply together, so a project counts for more once the others in its group have levels.</p>' : '');
+}
+function labDeep() {
+  const nx = LabTree.nextOf(S, 'deep');
+  let h = `<h3>${esc(E.D.deep.n)} <small>Endless</small></h3>` + card('spr:chart', E.D.deep.n, `Level ${S.deep}. ${esc(E.D.deep.d)}`);
+  h += E.deepOpen(S) ? rowHtml('data-deep="1"', 'spr:flask', `Research level ${S.deep + 1}`, `Its part: ${esc(nx.now)} now, ${esc(nx.next)} after this level.`, `<span class="cost">${fmt(E.deepCost(S))} parts</span>`)
+    : `<p class="note">${iconImg('spr:lock')} Opens after 24 levels of research in all. You have ${E.researchLevels(S)}.</p>`;
+  return h + labAdds('deep');
 }
 function liveLab() {
   const p = document.querySelector('#view [data-parts]'); if (p) p.textContent = fmt(S.parts);

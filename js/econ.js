@@ -393,12 +393,10 @@
     if (n.credAll !== undefined) return s.credAll >= n.credAll || s.chartsEver > 0;
     return true;
   }
-  // can the next level of this project be bought? (the one before it in the branch needs a level first)
-  function researchOpen(s, r) {
-    if (rl(s, r.id) >= r.max) return false;
-    const br = D.research.filter(x => x.br === r.br), i = br.indexOf(r);
-    return i === 0 || rl(s, br[i - 1].id) > 0;
-  }
+  // can the next level of this project be bought? Every project it needs has a level (see researchTree); one you already
+  // have a level of can always be raised
+  const researchReady = (s, r) => rl(s, r.id) > 0 || (r.req || []).every(id => rl(s, id) > 0);
+  const researchOpen = (s, r) => rl(s, r.id) < r.max && researchReady(s, r);
   const researchCost = (s, r) => Math.round(r.cost * (r.grow || D.researchGrow) ** rl(s, r.id));
   const researchLevels = s => Object.values(s.research).reduce((t, v) => t + (+v || 0), 0);
   const deepCost = s => Math.round(D.deep.cost * D.deep.grow ** s.deep);
@@ -497,7 +495,7 @@
     crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
-    moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, deepCost, deepOpen,
+    moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, researchReady, deepCost, deepOpen,
     canTravel, travelNew, canWarp, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;
 })(this);

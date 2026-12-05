@@ -89,7 +89,9 @@ function drawGuide() {
   ]) + D.roles.map(r => it('role:' + r.id, r.n, esc(r.d))).join('')) +
 
   sec('lab', 'spr:flask', 'Rare parts and research', 'lab', `<p><b>Rare parts</b> come from Reactor and Bridge sections, finishing big ships, boss wrecks, expeditions, contracts and daily goals. Spend them in Yard, Research.</p>` + li([
-    'Research comes in 6 branches. In each branch, the next project opens once the one before it has at least one level.',
+    'Research is a tree, drawn in the big picture when you open Yard, Research: drag it to look around, tap a project to read it in the list. Grip Servos at the top leads to the branches; Fleet grows out of Cutting, Expeditions out of Fleet, and Crew out of Drones.',
+    'Inside a branch the path splits in two and joins again at its last project. A project opens once every project with a line into it has at least one level.',
+    'Tap a project to see how it adds up: everything that changes the same thing (drone output, credits, tap damage...) is listed with its part, and parts shown as x multiply together.',
     `Most projects can be bought several times (the dots show levels). Each level costs ${D.researchGrow}x the last.`,
     `When you have ${24} research levels in a galaxy, <b>${D.deep.n}</b> opens: ${esc(D.deep.d)}`,
     'Research is lost when you warp, but every galaxy after the first gives more rare parts.',

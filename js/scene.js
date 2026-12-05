@@ -607,6 +607,7 @@ const Scene = (() => {
     if (inKind === 'colony') { ctx.save(); ctx.translate(PAD, 0); Colony.draw(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
     if (inKind === 'galaxy') { ctx.save(); ctx.translate(PAD, 0); Galaxy.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (inKind === 'exps') { ctx.save(); ctx.translate(PAD, 0); ExpMap.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'lab') { ctx.save(); ctx.translate(PAD, 0); LabTree.draw(ctx, S, t, PAD, CW, cb.labSel ? cb.labSel() : null); ctx.restore(); return; }
     if (inKind === 'defense') { ctx.save(); ctx.translate(PAD, 0); Dogfight.drawHangar(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
     if (inKind === 'fight') { ctx.save(); ctx.translate(PAD, 0); Dogfight.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (PAD) { ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); stars.forEach(s => px(ctx, s.z === 3 ? 'w' : 'g', s.x, s.y)); }
@@ -705,6 +706,20 @@ const Scene = (() => {
       cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open the phone's menu
       // the globe (galaxy view, a planet zoomed in): drags turn it, a lift that hardly moved is a tap
       let globeId = null, fightId = null;
+      // the research tree: drag to look around; a press that hardly moved is a tap
+      let labP = null;
+      cv.addEventListener('pointermove', e => {
+        if (!labP || labP.id !== e.pointerId) return;
+        const [x, y] = toWorld(e), dx = x - labP.x, dy = y - labP.y;
+        if (!labP.moved && Math.abs(x - labP.x0) + Math.abs(y - labP.y0) > 4) labP.moved = true;
+        if (labP.moved) { LabTree.drag(dx, dy); labP.x = x; labP.y = y; }
+      });
+      ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, e => {
+        if (!labP || labP.id !== e.pointerId) return;
+        const p = labP; labP = null;
+        if (ev === 'pointerup' && !p.moved && mode === 'in' && inKind === 'lab') { const h = LabTree.hit(p.x0, p.y0); if (h !== null) cb.onLab(h); }
+      }));
+      cv.addEventListener('wheel', e => { if (mode === 'in' && inKind === 'lab') { e.preventDefault(); LabTree.drag(-(e.shiftKey ? e.deltaY : e.deltaX) * 0.25, -(e.shiftKey ? 0 : e.deltaY) * 0.25); } }, { passive: false });
       // the dogfight: the lead fighter follows a held finger or mouse button
       cv.addEventListener('pointermove', e => { if (fightId === e.pointerId && mode === 'in' && inKind === 'fight') { const [x, y] = toWorld(e); Dogfight.point(x, y, 'move', e.pointerType !== 'mouse'); } });
       ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, e => { if (fightId === e.pointerId) { fightId = null; Dogfight.point(0, 0, 'up'); } }));
@@ -720,7 +735,7 @@ const Scene = (() => {
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
-        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'exps') { const h = ExpMap.hit(x, y); if (h !== null) cb.onExp(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else if (inKind === 'fight') { fightId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } Dogfight.point(x, y, 'down', e.pointerType !== 'mouse'); } else if (inKind === 'defense') { const h = Dogfight.hitHangar(lastS, x, y); if (h !== null) cb.onDefense(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
+        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'lab') { const h = LabTree.hit(x, y); if (h === 'back') { cb.onLab(h); return; } labP = { id: e.pointerId, x0: x, y0: y, x, y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } } else if (inKind === 'exps') { const h = ExpMap.hit(x, y); if (h !== null) cb.onExp(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else if (inKind === 'fight') { fightId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } Dogfight.point(x, y, 'down', e.pointerType !== 'mouse'); } else if (inKind === 'defense') { const h = Dogfight.hitHangar(lastS, x, y); if (h !== null) cb.onDefense(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
         const ti = thingAt(x, y);
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
@@ -768,7 +783,7 @@ const Scene = (() => {
       }
       else if (inKind !== kind) { inKind = kind; sel = null; mode = 'zoomIn'; mt = ZOOM_IN; } // from one inside view to the other: a quick fade
     },
-    // what the picture shows: 'out' (space), 'station' (inside it), 'colony' (a town on the ground), 'galaxy' (the whole galaxy), 'exps' (the expedition map)
+    // what the picture shows: 'out' (space), 'station' (inside it), 'colony' (a town on the ground), 'galaxy' (the whole galaxy), 'exps' (the expedition map), 'lab' (the research tree)
     view: () => (mode === 'out' || mode === 'zoomOut' ? 'out' : inKind),
     look: p => PLANET_LOOK[p % PLANET_LOOK.length],
     leave() {

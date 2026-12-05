@@ -296,6 +296,21 @@
       ['Scrap Nets', 'Debris you shoot down pays x2 per level.', 3]]],
   ].flatMap(([p, br, list]) => list.map(([n, d, max, o], i) => ({ id: p + (i + 1), br, n, d, max, cost: (o && o.cost) || rc[i], grow: o && o.grow })));
   const researchGrow = 4;
+  // the research tree (Yard, Research, drawn on the big picture): Grip Servos at the top feeds the branches; inside a branch the
+  // path splits in two and joins again at the end. [column -1/0/1 in its branch, row, the projects it needs (one level each),
+  // picture]. A project you already have a level of can always be raised, whatever it needs.
+  const researchLanes = ['e', 'f', 'c', 'd', 'r', 't', 's'];
+  const researchTree = {
+    h1: [0, 0, [], 'glove'],
+    c1: [0, 0, ['h1'], 'torch'], c2: [-1, 1, ['c1'], 'cutbot'], c3: [1, 1, ['c1'], 'radar'], c6: [-1, 2, ['c2'], 'chip'], c4: [1, 2, ['c3'], 'press'], c5: [0, 3, ['c6', 'c4'], 'lance'],
+    d1: [0, 0, ['h1'], 'swarm'], d2: [-1, 1, ['d1'], 'forge'], d3: [1, 1, ['d1'], 'bolt'], d6: [-1, 2, ['d2'], 'drone'], d4: [1, 2, ['d3'], 'hive'], d5: [0, 3, ['d6', 'd4'], 'star'],
+    t1: [0, 0, ['h1'], 'credits'], t2: [-1, 1, ['t1'], 'alloy'], t4: [1, 1, ['t1'], 'graph'], t3: [-1, 2, ['t2'], 'pod'], t5: [1, 2, ['t4'], 'paper'], t6: [0, 3, ['t3', 't5'], 'medal'],
+    f1: [0, 0, ['c1'], 'claw'], f2: [-1, 1, ['f1'], 'parts'], f3: [1, 1, ['f1'], 'radar'], f4: [-1, 2, ['f2'], 'chart'], f5: [1, 2, ['f3'], 'skull'], f6: [0, 3, ['f4', 'f5'], 'navy1'],
+    r1: [0, 0, ['d1'], 'person'], r2: [-1, 1, ['r1'], 'calendar'], r3: [1, 1, ['r1'], 'wrench'], r4: [-1, 2, ['r2'], 'medal'], r5: [1, 2, ['r3'], 'paper'], r6: [0, 3, ['r4', 'r5'], 'star'],
+    e1: [0, 0, ['f1'], 'rocket'], e2: [-1, 1, ['e1'], 'plate'], e3: [1, 1, ['e1'], 'crate'], e5: [-1, 2, ['e2'], 'antenna'], e4: [1, 2, ['e3'], 'parts'], e6: [0, 3, ['e4', 'e5'], 'navy2'],
+    s1: [0, 0, ['h1'], 'plate'], s2: [-1, 1, ['s1'], 'lance'], s3: [1, 1, ['s1'], 'net'],
+  };
+  research.forEach(r => { const t = researchTree[r.id]; r.col = t[0]; r.row = t[1]; r.req = t[2]; r.pic = t[3]; });
   // repeatable research for when the tree is done
   const deep = { n: 'Salvage Theory', d: 'All drones x1.12 per level (it stacks). Can be researched again and again.', cost: 2000, grow: 1.5 };
 
@@ -694,7 +709,7 @@
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, deep, jump, perks,
+  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
