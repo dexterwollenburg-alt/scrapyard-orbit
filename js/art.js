@@ -722,10 +722,10 @@ const MOD_ART = {
     },
   },
   anchor: {
-    box: [-9, 0, 18, 18],
-    // hangs below the station: 1 a heavy block; 2 a spike under it; 3 glowing runes; 4 chains out to the sides; 5 gravity rings pulsing down the spike
+    box: [-9, -16, 18, 34],
+    // hangs under a solar wing: 1 a heavy block; 2 a spike under it; 3 glowing runes; 4 chains out to the sides; 5 gravity rings pulsing down the spike
     draw(ctx, x, y, L, t) {
-      px(ctx, 'k', x - 1, y - 4, 3, 5); px(ctx, 'g', x, y - 4, 1, 5); // a strut up to the station
+      px(ctx, 'k', x - 1, y - 16, 3, 17); px(ctx, 'G', x, y - 16, 1, 17); // a strut up the solar mast it hangs from
       hull(ctx, x - 5, y, 11, 6, RUST);
       if (L >= 2) for (let i = 0; i < 9; i++) { const w = Math.max(1, 7 - Math.floor(i * 0.8)); px(ctx, 'k', x - Math.floor(w / 2) - 1 + (w % 2 ? 0 : 1), y + 6 + i, w + 1, 1); if (w > 2) px(ctx, 'G', x - Math.floor(w / 2) + (w % 2 ? 0 : 1), y + 6 + i, w - 1, 1); }
       if (L >= 3) { const c = blink(t, 1.5) ? 'c' : 'b'; px(ctx, c, x - 3, y + 2, 1, 2); px(ctx, c, x - 1, y + 2, 3, 1); px(ctx, c, x + 3, y + 2, 1, 2); if (L >= 2) px(ctx, c, x, y + 8, 1, 4); }
@@ -734,10 +734,10 @@ const MOD_ART = {
     },
   },
   vault: {
-    box: [-9, -4, 18, 20],
-    // hangs below the station: 1 a small safe; 2 data racks with blinking lights; 3 a round vault door that turns; 4 a memory crystal on top; 5 a gold door and a hologram
+    box: [-9, -16, 18, 32],
+    // hangs under a solar wing: 1 a small safe; 2 data racks with blinking lights; 3 a round vault door that turns; 4 a memory crystal on top; 5 a gold door and a hologram
     draw(ctx, x, y, L, t) {
-      px(ctx, 'k', x - 1, y - 4, 3, 5); px(ctx, 'g', x, y - 4, 1, 5); // a strut up to the station
+      px(ctx, 'k', x - 1, y - 16, 3, 17); px(ctx, 'G', x, y - 16, 1, 17); // a strut up the solar mast it hangs from
       const w = L >= 3 ? 16 : 12, h = L >= 3 ? 13 : 10, x0 = x - w / 2;
       hull(ctx, x0, y, w, h);
       if (L >= 2) for (const d of [0, 1]) { const rx = d ? x0 + w - 4 : x0 + 1; px(ctx, 'k', rx, y + 2, 3, h - 4); for (let i = 0; i < h - 5; i += 2) px(ctx, blink(t, 3, i * 0.3 + d) ? 'L' : 'l', rx + 1, y + 3 + i); }

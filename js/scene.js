@@ -9,7 +9,7 @@ const Scene = (() => {
   // a slot on the station for each module: where it sits relative to the hub
   const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-35, -21]], dock: [[22, 17]], drive: [[-36, 19]],
     hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 35]],
-    gate: [[-36, -46]], core: [[0, -50]], vault: [[-38, 44]], anchor: [[32, 43]] }; // the Rift parts (end game): above and below the station // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
+    gate: [[-36, -46]], core: [[0, -50]], vault: [[-54, 32]], anchor: [[54, 32]] }; // the Rift parts (end game): gate and core above the station, vault and anchor hanging under the solar wings // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
   const TRUSS = 55;
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
