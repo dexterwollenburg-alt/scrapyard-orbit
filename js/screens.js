@@ -113,9 +113,28 @@ function drawMods() {
     const lv = `<span class="lvl">${Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
     if (l >= m.max) return card('mod:' + m.id, m.n, esc(m.fx), 'MAX', lv, 'done');
     return rowHtml(`data-m="${m.id}"`, 'mod:' + m.id, m.n + (l ? '' : ' (new!)'), esc(l ? m.fx : m.d + ' ' + m.fx), '', lv + '<small class="cost mcost"></small>');
+  }).join('') + drawGmods();
+}
+// the defense and colony parts: open once raids begin, paid in credits, kept when you warp and shown on every station
+const GM_LEVELS = {
+  hangar: l => { const f = E.D.defense.fighters.find(x => x.hl === l + 1); return `Next: bay ${l + 1}${f ? ', the ' + f.n : ''}, fighters up to level ${E.D.defense.hangar.cap[l]}.`; },
+  turret: l => `Next: ${l + 1 === 2 ? 'a second turret, ' : l + 1 === 3 ? 'twin barrels, ' : ''}shoots ${((l + 1) * E.D.defense.turret.meteor).toFixed(1)} meteors a second in a shower, ${Math.round((l + 1) * E.D.defense.turret.autoChance * 100)}% of debris.`,
+  shield: l => `Next: +${E.D.defense.shield.perLv} hits in a fight, stops ${Math.round((l + 1) * E.D.defense.shield.block * 100)}% of debris.`,
+  shuttle: l => `Next: +${(l + 1) * E.D.defense.shuttle.homes} homes in every town, settlers ${Math.round((l + 1) * E.D.defense.shuttle.grow2 * 100)}% faster.`,
+};
+function drawGmods() {
+  if (!E.gOpen(S)) return '';
+  const K = E.D.defense;
+  return `<h3>Defense and colony parts</h3><p class="note">Raiders are about. These parts are paid in credits, stay when you warp, and show on every station.${E.gLv(S, 'hangar') ? ' Tap the hangar in the picture to manage your fighters.' : ''}</p>` + K.mods.map(g => {
+    const l = E.gLv(S, g.id), max = K[g.id].max, lv = `<span class="lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
+    if (l >= max) return card('mod:' + g.id, g.n, esc(g.fx), 'MAX', lv, 'done');
+    return rowHtml(`data-gm="${g.id}"`, 'mod:' + g.id, g.n + (l ? '' : ' (new!)'), esc((l ? '' : g.d + ' ') + g.fx + ' ' + GM_LEVELS[g.id](l)), '', lv + '<small class="cost mcost"></small>');
   }).join('');
 }
-function liveMods() { document.querySelectorAll('#view [data-m]').forEach(el => { const id = el.dataset.m, c = E.moduleCost(S, id, E.lv(S, id)); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); }); }
+function liveMods() {
+  document.querySelectorAll('#view [data-m]').forEach(el => { const id = el.dataset.m, c = E.moduleCost(S, id, E.lv(S, id)); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); });
+  document.querySelectorAll('#view [data-gm]').forEach(el => { const c = E.gCost(S, el.dataset.gm); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); });
+}
 
 function roomLevelDots(l) { return `<span class="lvl">${Array.from({ length: E.D.interior.roomMax }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`; }
 function drawInside() {
@@ -829,23 +848,23 @@ function liveOp() {
   const l = document.getElementById('opLeft'); if (l) l.textContent = `It leaves in ${dur((op.end - Date.now()) / 1000)}.`;
 }
 
-// ================= DEFENSE PLATFORM =================
-const defPart = k => ({ bay: ['Hangar bay', 'Room for one more fighter.'], turret: ['Turret', 'Shoots at raiders in a fight, and shoots down some of the debris coming at the station.'], shield: ['Station shield', `More hits the station can take in a fight (+${E.D.defense.shield.perLv}).`] })[k];
+// ================= ATTACK HANGAR =================
 function drawDefense() {
   const d = E.def(S), K = E.D.defense, view = Scene.view();
-  if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go to the defense platform</button>
-    <p class="note">Tap the platform (or its empty mooring) beside your station in the picture, or this button.</p>`;
+  if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go into the Attack Hangar</button>
+    <p class="note">Tap the hangar under your station's hab ring in the picture, or this button.</p>`;
   if (view === 'fight') return `<p class="note"><b>In the fight!</b> Hold a finger (or the mouse button) in the picture and drag: your lead fighter flies there and shoots at whatever is near. Your wingmen pick their own targets. Keep the raiders off the station. Tap LEAVE (or press Escape) to pull back.</p>`;
   let html = `<div class="btns"><button data-leave="1">◀ Back outside</button></div>`;
-  if (!d || !d.on) return html + `<p class="note">Raiders have found your stations. A <b>defense platform</b> moors beside the station: hangar bays for fighters you fly yourself, a turret and a shield. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The platform and its fighters stay when you warp.</p>` +
-    rowHtml('data-dplat="1"', 'ftr:hammer', 'Build the defense platform', 'One hangar bay to start with.', '', '<small class="cost mcost" data-dcost="plat"></small>');
+  if (!E.defBuilt(S)) return html + `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on Station, Outside: it holds fighters you fly yourself. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The hangar and its fighters stay when you warp.</p>` +
+    `<button class="big" data-hgo="station:outside">${iconImg('mod:hangar')} Station, Outside</button>`;
   const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, f = bay !== null ? d.fighters[bay] : null;
   if (bay !== null && !f) {
-    html += `<h3>Hangar bay ${bay + 1} · build a fighter</h3>` + K.fighters.map(T => rowHtml(`data-dbuild="${T.id}"`, 'ftr:' + T.id, T.n, `${esc(T.d)} Hit points ${T.hp}, speed ${T.spd}.`, '', '<small class="cost mcost" data-dcost="ftr"></small>')).join('');
+    html += `<h3>Hangar bay ${bay + 1} · build a fighter</h3>` + K.fighters.map(T => E.fighterOpen(S, T.id) ? rowHtml(`data-dbuild="${T.id}"`, 'ftr:' + T.id, T.n, `${esc(T.d)} Hit points ${T.hp}, speed ${T.spd}.`, '', '<small class="cost mcost" data-dcost="ftr"></small>')
+      : card('ftr:' + T.id, T.n, `${esc(T.d)} Needs the Attack Hangar at level ${T.hl} (Station, Outside).`, '', '', 'myst')).join('');
   } else if (f) {
     const T = E.FT[f.t], st = E.fighterStats(f), down = !E.fighterReady(f);
     html += `<h3>${esc(f.n)} · ${esc(T.n)}</h3>` + card('ftr:' + f.t, `Level ${f.lv} · ${f.kills} kill${f.kills === 1 ? '' : 's'}`, `Hit points ${fmt(st.hp)}, damage ${st.dmg.toFixed(1)}${st.miss ? `, missiles ${st.miss[0].toFixed(1)}` : ''}. ${down ? `<b class="no" data-repair="${f.id}">Under repair</b>` : f.home ? 'Staying home.' : d.lead === f.id ? '<b>Squad lead</b>: you fly this one.' : 'In the squad.'}`) +
-      (f.lv < K.maxLv ? rowHtml(`data-dup="${f.id}"`, 'spr:wrench', 'Upgrade to level ' + (f.lv + 1), `+${Math.round(K.perLv * 100)}% hit points and damage.`, '', '<small class="cost mcost" data-dcost="up"></small>') : '<p class="note">Top level.</p>') +
+      (f.lv < E.fighterCap(S) ? rowHtml(`data-dup="${f.id}"`, 'spr:wrench', 'Upgrade to level ' + (f.lv + 1), `+${Math.round(K.perLv * 100)}% hit points and damage.`, '', '<small class="cost mcost" data-dcost="up"></small>') : (E.fighterCap(S) < K.hangar.cap[K.hangar.max - 1] ? `<p class="note">Level ${E.fighterCap(S)} is the most this hangar can train. A higher Attack Hangar level (Station, Outside) trains fighters further.</p>` : '<p class="note">Top level.</p>')) +
       `<div class="btns">${d.lead !== f.id ? `<button data-dlead="${f.id}">Fly this one (lead)</button>` : ''}<button data-dhome="${f.id}">${f.home ? 'Back in the squad' : 'Stay home'}</button><button data-dscrap="${f.id}" class="warn">Scrap</button></div>`;
   } else {
     const sq = squadOf();
@@ -853,18 +872,17 @@ function drawDefense() {
       : `<p class="note">No raid right now. The next one comes while you play, in a while. A won raid pays about ${Math.round(K.pay.sec / 60)} minutes of income, alloy, rare parts and maybe a relic.</p>`;
     html += `<button class="big" data-dfight="practice">${iconImg('ftr:dart')} Practice sortie</button><p class="note" id="pracNote"></p>`;
     html += `<h3>Squad · ${sq.length} ready</h3>` + (d.fighters.length ? d.fighters.map((x, i) => rowHtml(`data-dsel="${i}"`, 'ftr:' + x.t, x.n + ' · level ' + x.lv, `${esc(E.FT[x.t].n)}. ${!E.fighterReady(x) ? `<span class="no" data-repair="${x.id}">Under repair</span>` : x.home ? 'Staying home.' : d.lead === x.id || (sq[0] && sq[0].id === x.id) ? '<b>Lead</b> (you fly it).' : 'Wingman.'}`, '')).join('') : '<p class="note">No fighters yet. Tap an empty hangar bay in the picture to build one.</p>');
-    html += `<h3>Platform</h3>` + ['bay', 'turret', 'shield'].map(k => { const lv = k === 'bay' ? d.bays : d[k], max = K[k].max, [n, ds] = defPart(k);
-      return lv >= max ? card('spr:wrench', `${n} · ${k === 'bay' ? lv + ' bays' : 'level ' + lv}`, 'Fully built.') : rowHtml(`data-dpart="${k}"`, k === 'bay' ? 'ftr:wasp' : 'spr:wrench', k === 'bay' ? `Open hangar bay ${lv + 1}` : `${n} level ${lv + 1}`, esc(ds), '', `<small class="cost mcost" data-dcost="${k}"></small>`); }).join('');
+    html += `<p class="note">Attack Hangar level ${E.gLv(S, 'hangar')}: ${d.bays} bay${d.bays > 1 ? 's' : ''}, fighters up to level ${E.fighterCap(S)}. Point Defense level ${E.gLv(S, 'turret')}, Shield Generator level ${E.gLv(S, 'shield')}. Build them up on Station, Outside.</p>`;
     html += `<p class="note">Raids won: ${d.wins}. Each two wins, raids get a little tougher (and pay the same share of a bigger income).</p>`;
   }
   return html;
 }
 function liveDefense() {
-  const d = E.def(S); if (!d) { const el = document.querySelector('#view [data-dcost]'); if (el) { const c = E.platformCost(S); el.innerHTML = costHtml(c); ok(el.closest('button'), E.canPay(S, c)); } return; }
+  const d = E.def(S); if (!d) return;
   const sel = Scene.selected(), f = sel && sel.bay !== undefined ? d.fighters[sel.bay] : null;
   document.querySelectorAll('#view [data-dcost]').forEach(el => {
     const k = el.dataset.dcost, btn = el.closest('button');
-    const c = k === 'plat' ? E.platformCost(S) : k === 'ftr' ? E.fighterCost(S, btn.dataset.dbuild) : k === 'up' ? E.upCost(S, f) : k === 'bay' ? E.bayCost(S) : E.partCost(S, k);
+    const c = k === 'ftr' ? E.fighterCost(S, btn.dataset.dbuild) : E.upCost(S, f);
     el.innerHTML = costHtml(c); ok(btn, E.canPay(S, c) && (k !== 'ftr' || d.fighters.length < d.bays));
   });
   document.querySelectorAll('#view [data-repair]').forEach(el => { const x = E.fighter(S, +el.dataset.repair); if (x) el.textContent = E.fighterReady(x) ? 'Ready' : `Under repair: ${dur((x.down - Date.now()) / 1000)}`; });

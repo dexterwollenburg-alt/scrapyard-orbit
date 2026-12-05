@@ -269,7 +269,7 @@
       { id: 'lucky', n: 'Lucky Sevens', c: ['y', 'W', 'o'], twinkle: 1, uq: 'u.casino' },
     ],
     sec: 300, min: 150, grow: 0.35, // price = credits from this many seconds of income (at least min), x(1 + grow x its place in the list)
-    topSlots: 6, hangSlots: 2,
+    topSlots: 4, hangSlots: 1,
   };
   const boss = { time: 75, gapMin: 540, gapMax: 900, secPay: 4, donePay: 3 };
 
@@ -483,7 +483,7 @@
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
     colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Planets tab (Town). They stay when you warp.' },
     boss:        { n: 'Boss wrecks', d: 'Huge wrecks drift past now and then. Cut them up before they leave.' },
-    defense:     { n: 'Defense platform', d: 'Raiders have noticed you. Build a defense platform beside your station (tap the empty mooring in the picture, or Station, Defense).' },
+    defense:     { n: 'Attack Hangar', d: 'Raiders have noticed you. New station parts are open on Station, Outside: an Attack Hangar for fighters, point defense turrets, a shield generator and a shuttle port.' },
   };
 
   // ---- defense: a platform moored beside the station, with hangar bays for fighters. Raids come now and then; you pick a squad
@@ -492,12 +492,23 @@
     unlock: 4,                       // planets reached
     platform: 1800,                  // seconds of credit income
     bay: { sec: 900, grow: 2.2, max: 4 },
-    turret: { sec: 600, grow: 1.9, max: 5, autoChance: 0.15 }, // shoots at raiders in a fight; also shoots down incoming debris outside
-    shield: { sec: 600, grow: 1.9, max: 5, hp: 12, perLv: 5 },  // the station's hit points in a fight
+    turret: { sec: 600, grow: 1.9, max: 5, autoChance: 0.15, meteor: 0.3 }, // shoots at raiders in a fight; shoots down incoming debris; in a meteor shower each level shoots 0.3 rocks a second for you
+    shield: { sec: 600, grow: 1.9, max: 5, hp: 12, perLv: 5, block: 0.12 },  // the station's hit points in a fight; each level stops 12% of debris hits
+    hangar: { sec: 1800, grow: 1.8, max: 5, cap: [4, 6, 8, 10, 12] }, // one bay per level; each level opens a better fighter and raises the top fighter level
+    shuttle: { sec: 1200, grow: 1.9, max: 5, homes: 2, grow2: 0.2 },   // per level: +2 homes in every town, settlers come 20% faster
+    // the station parts for defense and the colonies: open with raids, kept when you warp, drawn on every station
+    mods: [
+      { id: 'hangar', n: 'Attack Hangar', d: 'Bays for the fighters you fly in raids.', fx: 'One bay per level. Each level opens a better fighter and lets fighters train higher.' },
+      { id: 'turret', n: 'Point Defense', d: 'Gun turrets on the truss.', fx: 'Shoot raiders in fights, shoot down debris, and shoot meteors for you in a meteor shower (more each level).' },
+      { id: 'shield', n: 'Shield Generator', d: 'Throws a shield round the station.', fx: 'The station takes more hits in a fight, and stops some debris before it hits.' },
+      { id: 'shuttle', n: 'Shuttle Port', d: 'Shuttles up and down to your colonies.', fx: 'More homes in every town and settlers arrive faster, so towns fill up and work harder.' },
+    ],
     fighters: [
-      { id: 'dart', n: 'Dart interceptor', d: 'Fast and nimble, light guns.', sec: 600, hp: 4, spd: 78, gun: [1, 7], miss: 0 },
-      { id: 'hammer', n: 'Hammer gunship', d: 'Slow and tough, twin heavy guns.', sec: 900, hp: 9, spd: 52, gun: [1.6, 5], twin: 1, miss: 0 },
-      { id: 'wasp', n: 'Wasp missile boat', d: 'Homing missiles that hit hard, plus a light gun.', sec: 1200, hp: 5, spd: 62, gun: [0.7, 4], miss: [5, 0.9] },
+      { id: 'dart', n: 'Dart interceptor', d: 'Fast and nimble, light guns.', sec: 600, hp: 4, spd: 78, gun: [1, 7], miss: 0, hl: 1 },
+      { id: 'hammer', n: 'Hammer gunship', d: 'Slow and tough, twin heavy guns.', sec: 900, hp: 9, spd: 52, gun: [1.6, 5], twin: 1, miss: 0, hl: 2 },
+      { id: 'wasp', n: 'Wasp missile boat', d: 'Homing missiles that hit hard, plus a light gun.', sec: 1200, hp: 5, spd: 62, gun: [0.7, 4], miss: [5, 0.9], hl: 3 },
+      { id: 'lancer', n: 'Lancer heavy fighter', d: 'Quick for its size, twin cannons that hit very hard.', sec: 1800, hp: 8, spd: 70, gun: [2.2, 4.5], twin: 1, miss: 0, hl: 4 },
+      { id: 'valk', n: 'Valkyrie strike fighter', d: 'The best there is: tough, fast, twin guns and missiles.', sec: 2400, hp: 10, spd: 74, gun: [1.4, 6], twin: 1, miss: [6, 1.1], hl: 5 },
     ],
     upSec: 480, upGrow: 1.6, maxLv: 10, perLv: 0.25,   // each fighter level: +25% hit points and damage
     repairSec: 240,                                    // a fighter shot down is back after 4 minutes

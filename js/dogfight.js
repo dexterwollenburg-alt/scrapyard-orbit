@@ -9,12 +9,14 @@ const Dogfight = (() => {
     dart: ['kk.......', '.kGk.....', '..kGwk...', 'ykGGGccWk', '..kGwk...', '.kGk.....', 'kk.......'],
     hammer: ['.kkk.....', 'kGGGkkkk.', 'kGgGGGGWk', 'ykGGGGk..', 'ykGcGGk..', 'ykGGGGk..', 'kGgGGGGWk', 'kGGGkkkk.', '.kkk.....'],
     wasp: ['..kk.....', '.krGk....', 'kkGGGwk..', 'ykGGGGcWk', 'kkGGGwk..', '.krGk....', '..kk.....'],
+    lancer: ['kk.........', 'kGk........', '.kGGkkkk...', 'ykGGGGcwwWk', '.kGGkkkk...', 'kGk........', 'kk.........'],
+    valk: ['.kk.......', 'kGGk......', 'kNGGk.....', '.kGGGkk...', 'ykGGcGGwWk', '.kGGGkk...', 'kNGGk.....', 'kGGk......', '.kk.......'],
     pirate: ['k.......', 'kRk.....', '.krRk...', 'okrrrrWk', '.krRk...', 'kRk.....', 'k.......'],
     gunboat: ['...kkkk........', '..kRRRRkk......', 'kkkrrrrrRkkkk..', 'kRkrrwwrrrrrRkk', 'okRrrrrrrrrrrrW', 'okRrrrrrrrrrrrW', 'kRkrrwwrrrrrRkk', 'kkkrrrrrRkkkk..', '..kRRRRkk......', '...kkkk........'],
     alien: ['.k...k.', 'kLk.kLk', '.kLLLk.', 'kLlWlLk', '.kLLLk.', 'kLk.kLk', '.k...k.'],
     hive: ['....kkkkkkk....', '..kkPpPpPpPkk..', '.kPppLpppLppPk.', 'kPpLLlpWplLLpPk', 'kPppppLLLppppPk', '.kPpPpPpPpPpPk.', '..kkLkkLkkLkk..', '....k..k..k....'],
   };
-  const SIZE = { dart: 7, hammer: 9, wasp: 7, pirate: 7, gunboat: 15, alien: 7, hive: 15 }; // hit radius; the fight is drawn with 2 x 2 pixels
+  const SIZE = { dart: 7, hammer: 9, wasp: 7, lancer: 8, valk: 9, pirate: 7, gunboat: 15, alien: 7, hive: 15 }; // hit radius; the fight is drawn with 2 x 2 pixels
   const Z = 2;
   // a sprite turned to angle a, centred on (x, y): each screen pixel looks up the sprite pixel it came from
   function drawRot(c, spr, x, y, a, tint, z = 1) {
@@ -253,7 +255,7 @@ const Dogfight = (() => {
   }
 
   // ---- the hangar: the inside of the defense platform ----
-  const BAY = i => ({ x: 6 + (i % 2) * 78, y: 22 + Math.floor(i / 2) * 64, w: 70, h: 58 });
+  const BAY = i => ({ x: 5 + (i % 3) * 51, y: 22 + Math.floor(i / 3) * 64, w: 48, h: 58 }); // up to 5 bays, one per Attack Hangar level
   const LAUNCH = { x: 30, y: 158, w: 100, h: 22 };
   function drawHangar(c, S, t, sel, pad, cw) {
     const d = E.def(S) || {}, L = -pad, now = Date.now();
@@ -262,23 +264,23 @@ const Dogfight = (() => {
     for (let x = Math.floor(L / 16) * 16; x < L + cw; x += 16) { px(c, 's', x, 14, 15, 140); px(c, 't', x + 15, 14, 1, 140); }
     for (let y = 18; y < 150; y += 22) px(c, 'm', L, y, cw, 1);
     if (!d.on) {
-      const s = 'NO PLATFORM YET', s2 = 'BUILD IT IN THE MENU BELOW';
+      const s = 'NO HANGAR YET', s2 = 'BUILD IT: STATION, OUTSIDE';
       drawText(c, s, Math.round(80 - textWidth(s) / 2), 80, '#ffd34d'); drawText(c, s2, Math.round(80 - textWidth(s2) / 2), 92, '#c9d1e0');
-    } else for (let i = 0; i < E.D.defense.bay.max; i++) {
+    } else for (let i = 0; i < E.D.defense.hangar.max; i++) {
       const b = BAY(i), f = d.fighters[i], open = i < d.bays;
       px(c, 'k', b.x, b.y, b.w, b.h); px(c, open ? 't' : '#0a0c16', b.x + 1, b.y + 1, b.w - 2, b.h - 2);
       if (!open) { const s = 'LOCKED'; drawText(c, s, b.x + Math.round((b.w - textWidth(s)) / 2), b.y + 25, '#3b4252'); continue; }
       hazard(c, b.x + 1, b.y + b.h - 4, b.w - 2, 2);
       for (let k = 0; k < 4; k++) px(c, blink(t, 2, k * 0.25 + i * 0.1) ? 'y' : 'n', b.x + 6 + k * 18, b.y + 3, 3, 1);
-      if (!f) { const bl = blink(t, 1.2, i * 0.3); px(c, bl ? 'w' : 'G', b.x + 34, b.y + 20, 2, 10); px(c, bl ? 'w' : 'G', b.x + 30, b.y + 24, 10, 2); drawText(c, 'EMPTY', b.x + 26, b.y + 36, '#6b7387'); }
+      if (!f) { const bl = blink(t, 1.2, i * 0.3), m = b.x + b.w / 2; px(c, bl ? 'w' : 'G', m - 1, b.y + 20, 2, 10); px(c, bl ? 'w' : 'G', m - 5, b.y + 24, 10, 2); drawText(c, 'EMPTY', Math.round(m - textWidth('EMPTY') / 2), b.y + 36, '#6b7387'); }
       else {
         const down = !E.fighterReady(f, now), spr = SP[f.t];
         // the fighter, twice the size, nose up
-        const h = spr.length, w = spr[0].length, X0 = b.x + 35 - Math.round(h * 1.5), Y0 = b.y + 24 - Math.round(w * 1.5);
+        const h = spr.length, w = spr[0].length, X0 = b.x + Math.round(b.w / 2) - Math.round(h * 1.5), Y0 = b.y + 24 - Math.round(w * 1.5);
         for (let sy = 0; sy < h; sy++) for (let sx = 0; sx < w; sx++) { const ch = spr[sy][sx]; if (ch === '.') continue; px(c, down ? (ch === 'k' ? 'k' : 'g') : ch === 'y' ? (blink(t, 6) ? 'o' : 'y') : ch, X0 + sy * 3, Y0 + (w - 1 - sx) * 3, 3, 3); }
         drawText(c, f.n.toUpperCase(), b.x + 3, b.y + 44, d.lead === f.id ? '#ffd34d' : '#c9d1e0');
         for (let k = 0; k < f.lv; k++) px(c, 'y', b.x + 3 + k * 3, b.y + 51, 2, 1);
-        if (f.home) drawText(c, 'HOME', b.x + 50, b.y + 51, '#6b7387');
+        if (f.home) drawText(c, 'HOME', b.x + b.w - 3 - textWidth('HOME'), b.y + 4, '#6b7387');
         if (down) { const s = Math.ceil((f.down - now) / 1000), m = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; drawText(c, m, b.x + 4, b.y + 6, '#e2453c'); if (blink(t + i, 5)) px(c, 'y', b.x + 30 + (Math.floor(t * 7) % 12), b.y + 14 + (Math.floor(t * 5) % 9)); }
       }
       if (sel && sel.bay === i && blink(t, 3)) { for (let a = 0; a < b.w; a++) { px(c, 'y', b.x + a, b.y); px(c, 'y', b.x + a, b.y + b.h - 1); } for (let a = 0; a < b.h; a++) { px(c, 'y', b.x, b.y + a); px(c, 'y', b.x + b.w - 1, b.y + a); } }
@@ -293,7 +295,7 @@ const Dogfight = (() => {
     }
     // the header, like the other inside views
     px(c, 'k', L, 0, cw, 14); px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<UP', 7, 4, '#0b0d1a', null);
-    const nm = 'DEFENSE PLATFORM'; drawText(c, nm, Math.round(93 - textWidth(nm) / 2), 4, '#ffd34d');
+    const nm = 'ATTACK HANGAR'; drawText(c, nm, Math.round(93 - textWidth(nm) / 2), 4, '#ffd34d');
   }
   // a tap in the hangar: 'back', 'launch', { bay } or null
   function hitHangar(S, x, y) {

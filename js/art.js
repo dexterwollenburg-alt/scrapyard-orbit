@@ -261,9 +261,15 @@ const textWidth = str => String(str).length * 4 - 1;
 // ---- station decorations (Station, Style). (x, y) = the point it stands on, on top of the truss ----
 function drawDecor(ctx, id, x, y, t, len = 12) {
   x = Math.round(x); y = Math.round(y);
-  if (id === 'lights') { // a string of bulbs; len = how far each side
-    const cols = ['r', 'y', 'l', 'c', 'p'];
-    for (let i = 0, dx = -len; dx <= len; dx += 3, i++) { if (Math.abs(dx) < 11 && len > 12) continue; px(ctx, blink(t, 1.3, i * 0.37) ? cols[i % 5] : 'W', x + dx, y + (i % 2)); }
+  if (id === 'lights') { // a string of big bulbs on a sagging wire; len = how far each side
+    const cols = ['r', 'y', 'L', 'c', 'p'], SPAN = 12;
+    for (let dx = -len; dx <= len; dx++) { if (Math.abs(dx) < 11 && len > 12) continue; const f = ((dx + len) % SPAN) / SPAN, sag = Math.round(Math.sin(f * Math.PI) * 3); px(ctx, 'k', x + dx, y + sag); }
+    for (let i = 0, dx = -len + 2; dx <= len - 2; dx += 4, i++) {
+      if (Math.abs(dx) < 12 && len > 12) continue;
+      const f = ((dx + len) % SPAN) / SPAN, sy = y + Math.round(Math.sin(f * Math.PI) * 3) + 1, on = blink(t, 0.9, i * 0.37), c = cols[i % 5];
+      if (on) { ctx.globalAlpha = 0.35; px(ctx, c, x + dx - 1, sy - 1, 4, 4); ctx.globalAlpha = 1; }
+      px(ctx, 'k', x + dx, sy, 2, 3); px(ctx, on ? c : 'G', x + dx, sy + 1, 2, 2); if (on) px(ctx, 'W', x + dx, sy + 1);
+    }
     return;
   }
   if (id === 'flag') {
@@ -589,6 +595,87 @@ const MOD_ART = {
       const fl = 3 + L + (Math.floor(t * 12) % 3);
       for (let i = 0; i < fl; i++) { const w = Math.max(1, 9 - i * 1.3 | 0); px(ctx, i < 2 ? 'W' : i < 4 ? 'c' : 'b', x - Math.floor(w / 2), y + 9 + i, w, 1); }
       if (L >= 5) { const k = 0.6 + 0.4 * Math.sin(t * 4); ctx.globalAlpha = k; for (let a = 0; a < 32; a++) { const r = a / 32 * Math.PI * 2; px(ctx, a % 4 ? 'p' : 'W', x - 0.5 + Math.cos(r) * 7, y + 13 + Math.sin(r) * 2.5); } ctx.globalAlpha = 1; }
+    },
+  },
+  // ---- the defense and colony parts (open with raids, kept when you warp) ----
+  hangar: {
+    box: [-15, 0, 30, 16],
+    // 1 a small hangar with one door; 2 wider, two doors; 3 runway lights and a fighter waiting inside; 4 armour plates and a radar; 5 gold trim and a fighter flying patrol loops
+    draw(ctx, x, y, L, t) {
+      const w = [20, 24, 26, 28, 28][Math.min(5, Math.max(1, L)) - 1], x0 = x - w / 2;
+      px(ctx, 'k', x - 4, y - 1, 2, 2); px(ctx, 'k', x + 2, y - 1, 2, 2); // hangers up to the ring
+      hull(ctx, x0, y, w, 13);
+      if (L >= 5) px(ctx, 'y', x0 + 1, y + 1, w - 2, 1); else hazard(ctx, x0 + 1, y + 1, w - 2, 1);
+      const nd = L >= 2 ? 2 : 1, dw = 8;
+      for (let i = 0; i < nd; i++) {
+        const dx = nd === 1 ? x - dw / 2 : x - dw - 1 + i * (dw + 2), open = Math.max(0, Math.min(5, Math.round((Math.sin(t * 0.7 + i * 2) + 0.4) * 6)));
+        px(ctx, 'k', dx - 1, y + 3, dw + 2, 9); px(ctx, '#0f1426', dx, y + 4, dw, 7);
+        if (L >= 3) { px(ctx, 'G', dx + 3, y + 8, 2, 2); px(ctx, 'w', dx + 2, y + 9, 4, 1); px(ctx, blink(t, 4, i) ? 'o' : 'y', dx + 3, y + 10, 2, 1); } // a fighter waiting, nose out
+        px(ctx, 'g', dx, y + 4, dw, 7 - open); for (let r = 0; r < 7 - open; r += 2) px(ctx, 'G', dx, y + 4 + r, dw, 1); // the roller door
+      }
+      if (L >= 3) for (let i = 0; i < w - 2; i += 3) px(ctx, (Math.floor(t * 6) % 4) === (i / 3) % 4 ? 'y' : 'o', x0 + 1 + i, y + 13, 2, 1);
+      if (L >= 4) {
+        for (const d of [-1, 1]) { const ax = d < 0 ? x0 - 2 : x0 + w - 1; px(ctx, 'k', ax, y + 2, 3, 10); px(ctx, 'N', ax + (d < 0 ? 1 : 0), y + 3, 2, 8); px(ctx, 'n', ax + (d < 0 ? 1 : 0), y + 10, 2, 1); px(ctx, 'y', ax + (d < 0 ? 1 : 0), y + 5); }
+        const rx = x0 + w - 4, a = Math.cos(t * 1.5); px(ctx, 'k', rx, y - 2, 1, 2); px(ctx, 'w', rx - Math.round(2 * a), y - 3, Math.max(1, Math.round(4 * Math.abs(a)) + 1), 1);
+      }
+      if (L >= 5) { const a = t * 1.3, fx = x + Math.cos(a) * (w / 2 + 6), fy = y + 7 + Math.sin(a) * 9, dir = Math.sin(a) > 0 ? -1 : 1; px(ctx, 'k', fx - 2, fy - 1, 5, 3); px(ctx, 'w', fx - 1, fy, 3, 1); px(ctx, 'c', fx + dir, fy); px(ctx, 'o', fx - 2 * dir, fy); }
+    },
+  },
+  turret: {
+    box: [-5, -13, 11, 13],
+    // stands on the truss at both ends. 1 one turret (left); 2 a second turret (right); 3 twin barrels; 4 a bigger dome with a radar; 5 gold domes and muzzle flashes
+    draw(ctx, x, y, L, t, side = 0) {
+      if (side > 0 && L < 2) return;
+      px(ctx, 'k', x - 4, y - 3, 9, 3); px(ctx, 'G', x - 3, y - 3, 7, 1); px(ctx, 'g', x - 3, y - 2, 7, 1);
+      const big = L >= 4 ? 1 : 0, dw = 5 + big * 2, dh = 4 + big;
+      const a = -Math.PI / 2 + Math.sin(t * 0.9 + side * 1.7) * 0.9 + (side || 0) * 0.15, cx = x + 0.5, cy = y - 3 - dh + 1;
+      const len = L >= 4 ? 7 : 5, twin = L >= 3, ox = Math.cos(a + Math.PI / 2), oy = Math.sin(a + Math.PI / 2);
+      for (const k of twin ? [-1, 1] : [0]) for (let i = 2; i < len; i++) px(ctx, 'k', cx + Math.cos(a) * i + ox * k, cy + Math.sin(a) * i + oy * k);
+      if (L >= 5 && blink(t, 3, side) && Math.floor(t * 3) % 5 === 0) px(ctx, 'W', cx + Math.cos(a) * len, cy + Math.sin(a) * len, 2, 2);
+      px(ctx, 'k', x - Math.floor(dw / 2), y - 3 - dh, dw, dh); px(ctx, L >= 5 ? 'y' : 'G', x - Math.floor(dw / 2) + 1, y - 2 - dh, dw - 2, dh - 2); px(ctx, L >= 5 ? 'W' : 'w', x - Math.floor(dw / 2) + 1, y - 2 - dh, dw - 2, 1);
+      px(ctx, blink(t, 2, side) ? 'r' : 'R', x, y - 4);
+      if (L >= 4) { const sx = x + (side < 0 ? -4 : 4); px(ctx, 'k', sx, y - 10, 1, 7); px(ctx, blink(t, 1.5) ? 'c' : 'b', sx, y - 11); }
+    },
+  },
+  shield: {
+    box: [-6, 0, 12, 21],
+    // hangs under the truss. 1 a small emitter; 2 side prongs; 3 a spinning ring; 4 capacitor cells on a longer mast; 5 a second ring and sparks
+    draw(ctx, x, y, L, t) {
+      const m = L >= 4 ? 7 : 4; // the mast
+      px(ctx, 'k', x - 2, y, 5, 3); px(ctx, 'G', x - 1, y, 3, 2);
+      px(ctx, 'k', x - 1, y + 2, 3, m); px(ctx, 'g', x, y + 2, 1, m);
+      if (L >= 4) for (const d of [-1, 1]) { px(ctx, 'k', x + d * 3 - 1, y + 4, 3, 5); px(ctx, blink(t, 1.2, d > 0 ? 0.5 : 0) ? 'c' : 'b', x + d * 3, y + 5, 1, 3); }
+      const oy = y + 2 + m + 2, k = 0.5 + 0.5 * Math.sin(t * 3);
+      if (L >= 2) for (const d of [-1, 1]) { px(ctx, 'k', x + d * 4 - 1, oy - 3, 3, 6); px(ctx, 'G', x + d * 4, oy - 2, 1, 4); px(ctx, 'c', x + d * 4, oy + 2); }
+      px(ctx, 'k', x - 2, oy - 2, 5, 5); px(ctx, k > 0.5 ? 'W' : 'c', x - 1, oy - 1, 3, 3); px(ctx, 'c', x, oy - 2); px(ctx, 'c', x, oy + 2);
+      if (L >= 3) for (let i = 0; i < 16; i++) { const r = i / 16 * Math.PI * 2 + t * 2; if (Math.sin(r) < 0 && i % 2) continue; px(ctx, i % 4 ? 'c' : 'W', x + Math.cos(r) * 6, oy + Math.sin(r) * 1.6); }
+      if (L >= 5) { for (let i = 0; i < 12; i++) { const r = i / 12 * Math.PI * 2 - t * 2.6; px(ctx, 'b', x + Math.cos(r) * 4, oy + 2 + Math.sin(r) * 1); } if (blink(t, 5)) px(ctx, 'W', x + Math.round(Math.sin(t * 7) * 5), oy - 3 + Math.round(Math.cos(t * 9) * 2)); }
+    },
+  },
+  shuttle: {
+    box: [-16, 0, 32, 12],
+    // a terminal for shuttles to the colonies below. 1 a small terminal with one pad; 2 a departures board and a second pad; 3 an arched roof, a third pad and a shuttle flying down and back; 4 a fourth pad and guide beacons; 5 five pads, a gold sign and busy traffic
+    draw(ctx, x, y, L, t) {
+      const n = Math.min(5, Math.max(1, L)), w = [16, 20, 24, 28, 30][n - 1], x0 = x - w / 2;
+      px(ctx, 'k', x - 3, y - 1, 2, 2); px(ctx, 'k', x + 1, y - 1, 2, 2);
+      if (L >= 3) { for (let i = 0; i < w; i++) { const h = Math.round(Math.sin(Math.PI * (i + 0.5) / w) * 3); px(ctx, 'k', x0 + i, y - h, 1, h + 1); if (h) px(ctx, 'c', x0 + i, y - h + 1, 1, 1); } }
+      hull(ctx, x0, y, w, 6);
+      px(ctx, 'k', x0 + 2, y + 2, w - 4, 2); for (let i = 0; i < w - 4; i += 2) px(ctx, blink(t, 0.6, i * 0.3) ? 'y' : 'o', x0 + 2 + i, y + 2); // lit windows
+      if (L >= 2) { const bx = x - 3; px(ctx, 'k', bx, y + 2, 7, 3); for (let i = 0; i < 3; i++) px(ctx, (Math.floor(t * 2) + i) % 3 ? 'l' : 'L', bx + 1 + i * 2, y + 3, 1, 1); }
+      if (L >= 5) { px(ctx, 'k', x - 4, y - 5, 9, 3); px(ctx, 'y', x - 3, y - 4, 7, 1); }
+      // the pads underneath, each with a shuttle docked unless it is out on a run
+      px(ctx, 'k', x0, y + 6, w, 2); px(ctx, 'g', x0 + 1, y + 6, w - 2, 1);
+      const gap = w / n;
+      for (let i = 0; i < n; i++) {
+        const sx = Math.round(x0 + gap * (i + 0.5)), ph = (t * 0.12 + i * 0.37) % 1, out = L >= 3 && (i % 2 === 0 || L >= 5) && ph < 0.5;
+        if (L >= 4 && i === 0) px(ctx, blink(t, 2) ? 'r' : 'R', x0, y + 8);
+        if (L >= 4 && i === n - 1) px(ctx, blink(t, 2, 1) ? 'L' : 'l', x0 + w - 1, y + 8);
+        if (!out) { px(ctx, 'k', sx - 2, y + 8, 4, 3); px(ctx, 'w', sx - 1, y + 8, 2, 2); px(ctx, 'c', sx - 1, y + 9); continue; }
+        const q = ph / 0.5, dy = Math.round(Math.sin(q * Math.PI) * 26) + 2; // down to the planet and back up
+        ctx.globalAlpha = 1 - Math.sin(q * Math.PI) * 0.6;
+        px(ctx, 'k', sx - 2, y + 8 + dy, 4, 3); px(ctx, 'w', sx - 1, y + 8 + dy, 2, 2); px(ctx, q < 0.5 ? 'o' : 'c', sx - 1, y + 7 + dy + (q < 0.5 ? -1 : 4));
+        ctx.globalAlpha = 1;
+      }
     },
   },
 };

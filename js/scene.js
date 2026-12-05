@@ -7,7 +7,8 @@ const Scene = (() => {
   const parts = [], floats = [];
   let pod = null;
   // a slot on the station for each module: where it sits relative to the hub
-  const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-35, -21]], dock: [[0, 16]], drive: [[-36, 19]] }; // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
+  const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-35, -21]], dock: [[22, 17]], drive: [[-36, 19]],
+    hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 35]] }; // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
   const TRUSS = 55;
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
@@ -366,17 +367,11 @@ const Scene = (() => {
   }
   const viewL = () => CX0 - PAD + 1, viewR = () => CX0 - PAD + VW - 1, viewB = () => CY0 + VH - 1;
 
-  // ---- the defense platform: moored down and to the left of the station (or its empty mooring, once raids can come) ----
+  // ---- the Attack Hangar under the hab ring: where a tap opens Station, Defense, and where the picture zooms to ----
   let platM = null;
   function drawPlatform(S) {
-    platM = null; if (!S.feat || !S.feat.defense) return;
-    const z = Math.max(1, Z.station * (1 + 0.35 * WIDE) * 0.9), bx = stationBox(S);
-    let x = Math.max(viewL() + 16 * z, Math.min(staM.bx + bx.l * staM.z - 14 * z, staM.bx - 60 * z)), y = Math.min(viewB() - 26 * z, staM.by + bx.b * staM.z * 0.6 + 8 * z);
-    if (shipFoot && x + 16 * z > shipFoot.l && y - 12 * z < shipFoot.y) y = shipFoot.y + 12 * z;
-    platM = { ax: 0, ay: 0, bx: Math.round(x), by: Math.round(y), z };
-    const d = E.def(S);
-    if (d && d.on) { const [hx, hy] = mapPt(staM, HX + bx.l * 0.6, HY + 6); for (let q = 0.1; q < 0.95; q += 0.06) px(ctx, 'g', x + (hx - x) * q, y + (hy - y) * q); } // the tether
-    mapped(platM, () => Dogfight.platform(ctx, S, t, 0, 0));
+    platM = null; if (!S.feat || !S.feat.defense || !E.gLv(S, 'hangar')) return;
+    const [hx, hy] = mapPt(staM, HX, HY + 24); platM = { ax: 0, ay: 0, bx: Math.round(hx), by: Math.round(hy), z: staM.z };
   }
   // ---- the station ----
   function drawStation(S) {
@@ -400,6 +395,7 @@ const Scene = (() => {
     const z3 = zt * staShrink; sy += staDrop; staM = { ax: HX, ay: HY, bx: Math.round(sx), by: Math.round(sy), z: z3 };
     mapped(staM, () => drawStationArt(S));
   }
+  const solarTop = S => { const n = 1 + Math.max(1, E.lv(S, 'solar')); return Math.min(SOLAR_ROWS, n) * 7 + 2; }; // how high the main solar mast reaches
   function drawStationArt(S) {
     // paint job: the station's metal (G, g, w) in other colours while it is drawn
     const st = S.style || {}, paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
@@ -408,24 +404,26 @@ const Scene = (() => {
     // decorations, in front
     // each one that is up takes the next free spot of its kind
     // with the beacon up on the right of the truss, the top decorations keep clear of it
-    const { out } = E.decorSlots(S), TOP = [-16, 16, -42, 42, -49, 49];
+    const { out } = E.decorSlots(S), TOP = [[-16, -4], [16, -4], [-54, -solarTop(S)], [54, -solarTop(S)]]; // on the truss either side of the scanner, then on top of the solar wing masts
     for (const d of E.D.style.decor) {
       const k = out[d.id]; if (k === undefined) continue;
       const at = d.at || 'top';
       if (at === 'line') drawDecor(ctx, d.id, HX, HY - 5, t, TRUSS - 2);
-      else if (at === 'hang') drawDecor(ctx, d.id, HX, HY + 42 + k * 11, t); // under the docking clamp
+      else if (at === 'hang') { if (!k) drawDecor(ctx, d.id, HX, HY + 2, t); } // on the front of the hub
       else if (at === 'cap') drawDecor(ctx, d.id, HX, HY - 17, t);
-      else drawDecor(ctx, d.id, HX + TOP[k], HY - 4, t);
+      else if (TOP[k]) drawDecor(ctx, d.id, HX + TOP[k][0], HY + TOP[k][1], t);
     }
   }
   function stationBody(S) {
     const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
+    const gOn = S.feat && S.feat.defense, GL = id => E.gLv(S, id);
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
+    const gmod = () => E.D.defense.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, TRUSS);
     const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
-    mod(false);
+    mod(false); gmod();
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
     mod(true);
     if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 9, L('hab'), t);
@@ -753,7 +751,7 @@ const Scene = (() => {
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
-        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'lab') { const h = LabTree.hit(x, y); if (h === 'back') { cb.onLab(h); return; } labP = { id: e.pointerId, x0: x, y0: y, x, y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } } else if (inKind === 'exps') { const h = ExpMap.hit(x, y); if (h !== null) cb.onExp(h); } else if (inKind === 'shop') { const h = ShopView.hit(x, y); if (h !== null) cb.onShop(h); } else if (inKind === 'bays') { const h = BaysView.hit(x, y); if (h !== null) cb.onBays(h); } else if (inKind === 'refit') { const h = RefitView.hit(x, y); if (h !== null) cb.onRefit(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else if (inKind === 'fight') { fightId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } Dogfight.point(x, y, 'down', e.pointerType !== 'mouse'); } else if (inKind === 'exterior') { const [hx, hy] = unmap(staM, x, y); if (Math.abs(hx - HX) < 14 && Math.abs(hy - HY) < 18) cb.onStation(); } else if (inKind === 'defense') { const h = Dogfight.hitHangar(lastS, x, y); if (h !== null) cb.onDefense(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
+        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'lab') { const h = LabTree.hit(x, y); if (h === 'back') { cb.onLab(h); return; } labP = { id: e.pointerId, x0: x, y0: y, x, y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } } else if (inKind === 'exps') { const h = ExpMap.hit(x, y); if (h !== null) cb.onExp(h); } else if (inKind === 'shop') { const h = ShopView.hit(x, y); if (h !== null) cb.onShop(h); } else if (inKind === 'bays') { const h = BaysView.hit(x, y); if (h !== null) cb.onBays(h); } else if (inKind === 'refit') { const h = RefitView.hit(x, y); if (h !== null) cb.onRefit(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else if (inKind === 'fight') { fightId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } Dogfight.point(x, y, 'down', e.pointerType !== 'mouse'); } else if (inKind === 'exterior') { const [hx, hy] = unmap(staM, x, y); if (lastS.feat.defense && E.gLv(lastS, 'hangar') && Math.abs(hx - HX) < 15 && hy > HY + 16 && hy < HY + 31) cb.onPlatform && cb.onPlatform(); else if (Math.abs(hx - HX) < 14 && Math.abs(hy - HY) < 16) cb.onStation(); } else if (inKind === 'defense') { const h = Dogfight.hitHangar(lastS, x, y); if (h !== null) cb.onDefense(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
         const ti = thingAt(x, y);
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
@@ -831,6 +829,14 @@ const Scene = (() => {
     spawnMeteor() { const L = viewL(), R = viewR(), x = L + Math.random() * (R - L + 40), sp = 34 + Math.random() * 18, a = Math.PI * (0.62 + Math.random() * 0.1); things.push({ kind: 'meteor', x, y: CY0 - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 12 }); },
     // hazard: a chunk of debris comes in from a side and heads for the station; tap it before it hits
     spawnDebris(sec = 9, doom = 0) { const left = Math.random() < .5, x = left ? viewL() - 4 : viewR() + 4, y = CY0 + 10 + Math.random() * 40, [hx, hy] = mapPt(staM, HX, HY); things.push({ kind: 'debris', x, y, sp: Math.hypot(hx - x, hy - y) / sec, age: 0, life: 60, doom }); },
+    // Point Defense: a turret shoots the lowest meteor in the picture (true if it shot one)
+    shootMeteor(S) {
+      let best = -1; things.forEach((o, i) => { if (o.kind === 'meteor' && o.y > CY0 + 4 && o.x > viewL() && o.x < viewR() && (best < 0 || o.y > things[best].y)) best = i; });
+      if (best < 0) return false;
+      const o = things.splice(best, 1)[0], L = E.gLv(S, 'turret'), tx = L >= 2 && o.x > staM.bx ? 43 : -43, [gx, gy] = mapPt(staM, HX + tx, HY - 10);
+      zaps.push({ x0: gx, y0: gy, x1: o.x, y1: o.y, life: 0.18 }); burst(o.x, o.y, 16, ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing('meteor', o.x, o.y, true);
+      return true;
+    },
     thingCount: kind => things.filter(o => !kind || o.kind === kind).length,
     clearThings() { things.length = 0; },
     float(text, x = 80, y = 60, col = '#ffffff') { floats.push({ x, y, text, col, life: 80, m: false }); },

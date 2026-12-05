@@ -5,7 +5,7 @@ let labSel = null; // the research project picked on the tree (Yard, Research)
 let refitSel = null; // the upgrade whose cradle was tapped (Yard, Upgrades)
 let baySel = null; // the drone bay tapped (Yard, Drones): its row in the list is shown
 let shopSel = null; // the bench picked in the workshop (a number), or 'more' for the dim one (Yard, Workshop)
-let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
+let dirty = true, meteorAcc = 0, turAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 // the orange "something to do" dots on the menus can be hidden for a while (Log, Stats & save)
 const Dots = (() => {
   const K = 'scrapyardOrbit.dotsOff';
@@ -176,16 +176,17 @@ function openCrate() {
   Scene.float(r.k === 'lucky' ? 'LUCKY!' : '+' + fmt(r.v), 80, 30, { credits: '#ffd34d', alloy: '#7fd8ff', parts: '#c58bff', lucky: '#a6f06a' }[r.k]);
   toast(`Salvage crate: ${what}`, { credits: 'spr:credits', alloy: 'spr:alloy', parts: 'spr:parts', lucky: 'spr:crate' }[r.k]);
 }
-function onThing(kind, x, y) {
+function onThing(kind, x, y, auto) {
   if (kind === 'crate') openCrate();
-  if (kind === 'meteor') meteorHit(x, y);
+  if (kind === 'meteor') meteorHit(x, y, auto);
   if (kind === 'debris') debrisShot(x, y);
   if (kind === 'auto') debrisShot(x, y, true);
 }
 
-function meteorHit(x, y) { const v = E.rockValue(S, 'meteor'); E.gain(S, v); E.count(S, 'meteors'); Sfx.play('crack'); Scene.float('+' + fmt(v), x, y, '#ffb08a'); }
+function meteorHit(x, y, auto) { const v = E.rockValue(S, 'meteor'); E.gain(S, v); E.count(S, 'meteors'); Sfx.play(auto ? 'zap' : 'crack'); Scene.float('+' + fmt(v), x, y, '#ffb08a'); }
 function debrisShot(x, y, auto) { const v = E.rockValue(S, 'debris'); E.gain(S, v); E.count(S, 'debris'); Sfx.play(auto ? 'zap' : 'crack'); Scene.float('+' + fmt(v), x, y, '#a6f06a'); }
 function debrisHit() {
+  if (Math.random() < E.shieldBlock(S)) { Sfx.play('zap'); toast('Debris hit the shield and broke up. No harm done.', 'mod:shield'); dirty = true; return; } // the Shield Generator
   const d = E.debrisHit(S); Sfx.play('thud'); dirty = true;
   toast(`Debris hit the station! Drones at ${Math.round((1 - d) * 100)}% for a minute.${E.rl(S, 's1') ? '' : ' Research <b>Shielding</b> (Yard, Research) to soften it.'}`, 'spr:skull');
 }
@@ -288,6 +289,13 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape') { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; }
 });
 function goInside() { show('station', 'inside'); }
+// the defense and colony station parts
+function buildGmod(id) {
+  if (!E.gBuild(S, id)) { dirty = true; return; }
+  const g = E.GM[id], lv = E.gLv(S, id); Sfx.play('build'); Save.store(S);
+  const more = { hangar: lv === 1 ? ' Tap it to build your first fighter.' : ` Bay ${lv} is open${E.D.defense.fighters.find(f => f.hl === lv) ? ', and the ' + E.D.defense.fighters.find(f => f.hl === lv).n + ' can be built' : ''}.`, turret: '', shield: '', shuttle: '' }[id];
+  toast(`<b>${esc(g.n)}</b> is now level ${lv}.${more}`, 'mod:' + id, 5000); dirty = true; structKey = '';
+}
 // ---------- the defense platform and its fights ----------
 function goDefense() { show('station', 'defense'); }
 function squadOf() {
@@ -503,7 +511,7 @@ function drawSub() {
 let structKey = '';
 function structure() {
   const pl = E.P(S), sc = currentScreen();
-  const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
+  const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.defense.mods.map(g => E.gLv(S, g.id)).join(), !!S.feat.defense, E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? (S.sigs || []).map(g => g.id).join() + expPick + expFleet.join() + JSON.stringify(S.runRoles || 0) + E.freeShips(S).length + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
@@ -568,7 +576,7 @@ function readyNow() {
   const pl = E.P(S);
   return {
     'yard:ups': openUps().some(u => S.credits >= u.cost),
-    'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))),
+    'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))) || (E.gOpen(S) && E.D.defense.mods.some(g => E.gLv(S, g.id) < E.D.defense[g.id].max && E.canPay(S, E.gCost(S, g.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
     'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
     'station:pet': !!S.feat.mascot && (!S.pet || S.pet.box.length >= E.D.petCfg.box),
@@ -630,8 +638,7 @@ $('view').addEventListener('click', e => {
   else if (d.travel) travel();
   else if (d.goIn) goInside();
   else if (d.goDef) goDefense();
-  else if (d.dplat) { if (E.buildPlatform(S)) { Sfx.play('build'); toast('The defense platform is moored beside the station. Tap a hangar bay to build a fighter.', 'spr:wrench', 6000); Save.store(S); } dirty = true; }
-  else if (d.dpart) { if (E.buildPart(S, d.dpart)) { Sfx.play('build'); toast({ bay: 'A new hangar bay is open.', turret: `Turret now level ${E.def(S).turret}.`, shield: `Station shield now level ${E.def(S).shield}.` }[d.dpart], 'spr:wrench'); } dirty = true; }
+  else if (d.gm) buildGmod(d.gm);
   else if (d.dbuild) { const f = E.buildFighter(S, d.dbuild); if (f) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b>, a ${esc(E.FT[f.t].n)}, rolls into the hangar.`, 'spr:rocket'); } dirty = true; }
   else if (d.dup) { const f = E.fighter(S, +d.dup); if (E.upgradeFighter(S, +d.dup)) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b> is now level ${f.lv}.`, 'spr:wrench'); } dirty = true; }
   else if (d.dlead) { E.def(S).lead = +d.dlead; const f = E.fighter(S, +d.dlead); if (f) f.home = 0; Sfx.play('blip'); dirty = true; }
@@ -882,6 +889,7 @@ function loop(nowMs) {
     while (cutAcc >= 1) { cutAcc--; const i = cutterTarget(); if (i >= 0) { fired = i; cutSection(i); } ensureShip(); }
     if (fired >= 0 && fxAcc > 0.09) { fxAcc = 0; Scene.autoCutFx(fired); Sfx.play('cutter'); }
   }
+  if (E.eventOn(S, 'meteor') && !Scene.inside() && E.turretMeteorRate(S)) { turAcc = Math.min(2, turAcc + dt * E.turretMeteorRate(S)); while (turAcc >= 1) { turAcc--; Scene.shootMeteor(S); } } // Point Defense shoots rocks for you
   if (E.eventOn(S, 'meteor') && !Scene.inside()) { meteorAcc += dt; if (meteorAcc > 0.9) { meteorAcc = Math.random() * 0.4; Scene.spawnMeteor(); } }
   podTimer += dt;
   if (podTimer > E.podGap(S) * (0.7 + Math.random() * 0.6) && !Scene.hasPod() && S.scrapEver > 50) { podTimer = 0; Scene.spawnPod(pickPod()); }
@@ -936,7 +944,7 @@ function systems(now) {
     E.routeTick(S, now);
   }
   const rd = Dogfight.active() ? null : E.raidTick(S, now);
-  if (rd === 'raid') { const R = E.RAID[E.def(S).raid.kind]; Sfx.play('alarm'); toast(`<b>${esc(R.n)}!</b> ${esc(R.d)} Tap the defense platform to scramble your fighters.`, 'spr:skull', 9000); dirty = true; }
+  if (rd === 'raid') { const R = E.RAID[E.def(S).raid.kind]; Sfx.play('alarm'); toast(`<b>${esc(R.n)}!</b> ${esc(R.d)} Tap the Attack Hangar under your station to scramble your fighters.`, 'spr:skull', 9000); dirty = true; }
   if (rd === 'gone') { toast('The raiders gave up and left. Another raid will come.', 'spr:skull'); dirty = true; }
   const ch = E.colonyHazard(S, now);
   if (ch) { const T = E.town(ch.p), b = E.colony(S, ch.p).b[ch.i]; Sfx.play('no'); toast(`<b>${esc(T.storm)}</b> hit ${esc(T.town)}: the ${esc(E.CB[b.t].n)} is down. Land there and tap it to fix it.`, 'col:' + b.t, 7000); dirty = true; }

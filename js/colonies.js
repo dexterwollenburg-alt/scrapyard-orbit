@@ -18,7 +18,7 @@
   const canFound = (s, p) => !!s.feat.colony && !colony(s, p) && p < s.reached;
 
   const levels = c => c.b.reduce((t, b) => t + (b && b.t !== 'pad' ? b.l : 0), 0);
-  const homes = c => C.padHomes + c.b.reduce((t, b) => t + (b && CB[b.t] && CB[b.t].homes ? CB[b.t].homes * b.l : 0), 0);
+  const homes = c => C.padHomes + (c.port || 0) * D.defense.shuttle.homes + c.b.reduce((t, b) => t + (b && CB[b.t] && CB[b.t].homes ? CB[b.t].homes * b.l : 0), 0);
   const jobs = c => c.b.reduce((t, b) => t + (b && CB[b.t] ? CB[b.t].jobs * b.l : 0), 0);
   const staffed = c => { const j = jobs(c); return j ? Math.min(1, c.pop / j) : 1; };
   const working = (c, i) => !!c.b[i] && c.dmg !== i;
@@ -26,7 +26,9 @@
   const boost = c => 1 + c.b.reduce((t, b, i) => t + (b && b.t === 'cantina' && working(c, i) ? CB.cantina.boost * b.l : 0), 0);
   // how hard one building works: its level, x1.5 if powered, x staffing, x the cantina boost (0 while broken)
   const output = (c, i) => (working(c, i) ? c.b[i].l * (powered(c, i) ? C.power : 1) * staffed(c) * boost(c) : 0);
-  const growGap = c => C.growSec * 1000 / (1 + c.b.reduce((t, b, i) => t + (b && b.t === 'farm' ? CB.farm.grow * output(c, i) : 0), 0));
+  const growGap = c => C.growSec * 1000 / (1 + (c.port || 0) * D.defense.shuttle.grow2 + c.b.reduce((t, b, i) => t + (b && b.t === 'farm' ? CB.farm.grow * output(c, i) : 0), 0));
+  // the Shuttle Port (a station part, kept when you warp): its level is copied onto every town
+  const portSync = s => { const lv = (s.def && s.def.shuttle) || 0; colonyList(s).forEach(p => { colony(s, p).port = lv; }); };
 
   // ---- deposits: fixed ore fields on each planet (the same in every galaxy, so kept towns keep theirs) ----
   // A spot on the globe is { lon, lat } in radians; lat runs from -pi/2 (top) to pi/2 (bottom).
@@ -108,7 +110,7 @@
 
   // colonists move in one at a time while there are free homes (works offline too: it just catches up)
   function colonyTick(s, now = Date.now()) {
-    let moved = 0;
+    let moved = 0; portSync(s);
     colonyList(s).forEach(p => {
       const c = colony(s, p), cap = homes(c);
       if (c.pop >= cap) { c.next = now + growGap(c); return; }
@@ -143,7 +145,7 @@
   }
   const colonists = s => colonyList(s).reduce((t, p) => t + colony(s, p).pop, 0);
 
-  Object.assign(E, { CB, colony, colonyList, colonySites, town, canFound, colLevels: levels, homes, jobs, staffed, powered: E.powered, colPowered: powered, colBoost: boost, colOutput: output, growGap,
+  Object.assign(E, { portSync, CB, colony, colonyList, colonySites, town, canFound, colLevels: levels, homes, jobs, staffed, powered: E.powered, colPowered: powered, colBoost: boost, colOutput: output, growGap,
     townBonus, colonyBonus, depositsOf, siteFinds, claimSite, siteArc: arc, foundCost, buildCost, found, colBuild, colUpgrade, colClear, colRepair, colonyTick, settle, colonyHazard, colonists });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

@@ -12,28 +12,34 @@
 
   E.OPEN.defense = s => s.reached >= K.unlock;
 
-  const def = s => s.def || null;
-  const built = s => !!(s.def && s.def.on);
-  function ensure(s) { return (s.def = s.def || { on: 0, bays: 1, turret: 0, shield: 0, fighters: [], fid: 1, wins: 0, fights: 0, raid: null, raidAt: 0, practiceAt: 0 }); }
+  // the old moored platform became the Attack Hangar: its bays carry over as hangar levels
+  function migrate(d) { if (d && d.hangar === undefined) { d.hangar = d.on ? Math.min(K.hangar.max, d.bays || 1) : 0; d.shuttle = d.shuttle || 0; } if (d) { d.bays = d.hangar; d.on = d.hangar > 0 ? 1 : 0; } return d; }
+  const def = s => migrate(s.def || null);
+  const built = s => !!(def(s) && s.def.hangar > 0);
+  function ensure(s) { return migrate(s.def = s.def || { on: 0, hangar: 0, shuttle: 0, bays: 0, turret: 0, shield: 0, fighters: [], fid: 1, wins: 0, fights: 0, raid: null, raidAt: 0, practiceAt: 0 }); }
 
-  // ---- building ----
-  const platformCost = s => ({ credits: mins(s, K.platform) });
-  function buildPlatform(s) {
-    const d = ensure(s); if (d.on) return false;
-    const c = platformCost(s); if (!E.canPay(s, c)) return false;
-    E.pay(s, c); d.on = 1; d.raidAt = Date.now() + 8 * 60e3; E.touch(s); return true;
+  // ---- the defense station parts (Station, Outside): Attack Hangar, Point Defense, Shield Generator, Shuttle Port ----
+  // They open with raids (the defense feature), cost minutes of credit income, and are kept when you warp.
+  const GM = Object.fromEntries(K.mods.map(m => [m.id, m]));
+  const gLv = (s, id) => { const d = def(s); return d ? d[id] || 0 : 0; };
+  const gOpen = s => !!(s.feat && s.feat.defense);
+  const gCost = (s, id) => ({ credits: mins(s, K[id].sec * K[id].grow ** gLv(s, id)) });
+  function gBuild(s, id) {
+    if (!GM[id] || !gOpen(s)) return false;
+    const d = ensure(s); if ((d[id] || 0) >= K[id].max) return false;
+    const c = gCost(s, id); if (!E.canPay(s, c)) return false;
+    E.pay(s, c); d[id] = (d[id] || 0) + 1;
+    if (id === 'hangar') { if (d.hangar === 1) d.raidAt = Date.now() + 8 * 60e3; migrate(d); }
+    if (id === 'shuttle' && E.portSync) E.portSync(s);
+    E.touch(s); return true;
   }
-  const bayCost = s => ({ credits: mins(s, K.bay.sec * K.bay.grow ** (def(s).bays - 1)) });
-  const partCost = (s, k) => ({ credits: mins(s, K[k].sec * K[k].grow ** def(s)[k]) });
-  function buildPart(s, k) { // 'bay', 'turret' or 'shield'
-    const d = def(s); if (!built(s)) return false;
-    const lv = k === 'bay' ? d.bays : d[k], max = K[k].max; if (lv >= max) return false;
-    const c = k === 'bay' ? bayCost(s) : partCost(s, k); if (!E.canPay(s, c)) return false;
-    E.pay(s, c); if (k === 'bay') d.bays++; else d[k]++; E.touch(s); return true;
-  }
+  const fighterOpen = (s, t) => !!FT[t] && gLv(s, 'hangar') >= (FT[t].hl || 1);
+  const fighterCap = s => K.hangar.cap[Math.max(0, Math.min(K.hangar.max, gLv(s, 'hangar')) - 1)] || K.hangar.cap[0];
+  const turretMeteorRate = s => gLv(s, 'turret') * K.turret.meteor; // rocks a second
+  const shieldBlock = s => gLv(s, 'shield') * K.shield.block;
   const fighterCost = (s, t) => ({ credits: mins(s, FT[t].sec * (1 + 0.5 * def(s).fighters.length)) });
   function buildFighter(s, t) {
-    const d = def(s); if (!built(s) || !FT[t] || d.fighters.length >= d.bays) return null;
+    const d = def(s); if (!built(s) || !fighterOpen(s, t) || d.fighters.length >= d.bays) return null;
     const c = fighterCost(s, t); if (!E.canPay(s, c)) return null;
     E.pay(s, c);
     const names = ['Blue', 'Red', 'Gold', 'Ghost', 'Viper', 'Echo', 'Rook', 'Kestrel', 'Nova', 'Bandit'];
@@ -42,7 +48,7 @@
   }
   const upCost = (s, f) => ({ credits: mins(s, K.upSec * K.upGrow ** (f.lv - 1)) });
   function upgradeFighter(s, id) {
-    const f = fighter(s, id); if (!f || f.lv >= K.maxLv) return false;
+    const f = fighter(s, id); if (!f || f.lv >= fighterCap(s)) return false;
     const c = upCost(s, f); if (!E.canPay(s, c)) return false;
     E.pay(s, c); f.lv++; E.touch(s); return true;
   }
@@ -55,7 +61,7 @@
     const T = FT[f.t], m = 1 + K.perLv * (f.lv - 1);
     return { hp: T.hp * m, spd: T.spd, dmg: T.gun[0] * m, rate: T.gun[1], twin: !!T.twin, miss: T.miss ? [T.miss[0] * m, T.miss[1]] : null };
   }
-  const stationHp = s => K.shield.hp + K.shield.perLv * (def(s) ? def(s).shield : 0);
+  const stationHp = s => K.shield.hp + K.shield.perLv * gLv(s, 'shield');
   const tier = s => Math.min(12, 1 + Math.floor((def(s) ? def(s).wins : 0) / 2));
 
   // ---- raids: one waits for you every so often while you play ----
@@ -94,10 +100,10 @@
   const hazardTick0 = E.hazardTick;
   E.hazardTick = (s, now, rnd = Math.random) => {
     const h = hazardTick0(s, now, rnd);
-    return h === 'debris' && built(s) && rnd() < K.turret.autoChance * s.def.turret ? 'auto' : h;
+    return h === 'debris' && gLv(s, 'turret') && rnd() < K.turret.autoChance * gLv(s, 'turret') ? 'auto' : h;
   };
 
-  Object.assign(E, { FT, RAID, def, defBuilt: built, defEnsure: ensure, platformCost, buildPlatform, bayCost, partCost, buildPart, fighterCost, buildFighter, upCost, upgradeFighter, scrapFighter,
+  Object.assign(E, { FT, RAID, def, defBuilt: built, defEnsure: ensure, GM, gLv, gOpen, gCost, gBuild, fighterOpen, fighterCap, turretMeteorRate, shieldBlock, fighterCost, buildFighter, upCost, upgradeFighter, scrapFighter,
     fighter, fighterReady: ready, readyList, fighterStats: stats, stationHp, raidTier: tier, raidTick, fightDone });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);
