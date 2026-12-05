@@ -142,7 +142,7 @@ const SPR_META = {};
 // a sprite drawn big, with real detail rather than bigger blocks (the refit bay's cradle): k pixels for every pixel of the sprite,
 // the black outlines kept 1 pixel thin (so slopes come out smooth), every surface lit from above with a highlight and a shadow edge,
 // panel seams and rivets on the hull, a glint on the glass, rivets on bronze armour and a shine on gold. Kept once made.
-const HD = {};
+const HD = {}, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 function hdSprite(name, k) {
   const key = name + '#' + k; if (HD[key]) return HD[key];
   const rows = SPR[name], w = Math.max(...rows.map(r => r.length)), h = rows.length, W = w * k, H = h * k;
@@ -172,17 +172,24 @@ function hdSprite(name, k) {
   // colours: each letter's base colour with a lighter and a darker tone
   const hex = c => { c = PAL[c] || c; return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); };
   const mix = (a, b, f) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',') + ')';
-  const tone = {}; const T = (ch, n) => { if (!tone[ch]) { const b = hex(ch); tone[ch] = [mix(b, [0, 0, 0], 0.42), mix(b, [0, 0, 0], 0.2), mix(b, b, 0), mix(b, [255, 255, 255], 0.3), mix(b, [255, 255, 255], 0.62)]; } return tone[ch][n + 2]; };
+  const tone = {}; const T = (ch, n) => { if (!tone[ch]) { const b = hex(ch); tone[ch] = [mix(b, [0, 0, 0], 0.58), mix(b, [0, 0, 0], 0.4), mix(b, [0, 0, 0], 0.2), mix(b, b, 0), mix(b, [255, 255, 255], 0.22), mix(b, [255, 255, 255], 0.45), mix(b, [255, 255, 255], 0.7)]; } return tone[ch][Math.max(-3, Math.min(3, n)) + 3]; };
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const open = (X, Y) => { const v = get(X, Y); return !v || v === 'k'; };
   for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
     const v = get(X, Y); if (!v) continue;
     if (v === 'k') { g.fillStyle = PAL.k; g.fillRect(X, Y, 1, 1); continue; }
-    let n = 0; // light from the top left
-    if (open(X, Y - 1)) n = 2; else if (open(X, Y - 2) && k > 2) n = 1;
-    else if (open(X, Y + 1)) n = -2; else if (open(X, Y + 2) && k > 2) n = -1;
-    else if (open(X - 1, Y)) n = 1; else if (open(X + 1, Y)) n = -1;
+    // light from the top left: each surface is rounded, bright where it faces up and dark where it turns under, the tones
+    // blended with an ordered dither (a checker of two tones where one fades into the next); a bright rim on top edges
+    let du = 0, dd = 0, dl = 0, dr = 0;
+    while (du < 14 && !open(X, Y - du - 1)) du++; while (dd < 14 && !open(X, Y + dd + 1)) dd++;
+    while (dl < 14 && !open(X - dl - 1, Y)) dl++; while (dr < 14 && !open(X + dr + 1, Y)) dr++;
+    const fy = (du + 0.5) / (du + dd + 1), fx = (dl + 0.5) / (dl + dr + 1);
+    let f = 1.1 - fy * 2.9 - (fx - 0.5) * 0.7 - (Y / H) * 0.5;
+    f += BAYER[(Y & 3) * 4 + (X & 3)] - 0.5;
+    let n = Math.round(f);
+    if (open(X, Y - 1)) n = Math.max(n, 2); else if (open(X, Y + 1)) n = Math.min(n, -2);
     if (v === 'W') n = Math.max(0, n);
+    if (v === 'c' || v === 'L' || v === 'y') n = Math.max(-1, n); // glass and lights stay bright
     g.fillStyle = T(v, n); g.fillRect(X, Y, 1, 1);
   }
   // details on top: hull seams and rivets, glass glints, armour rivets, gold shine, a stripe with a light line
