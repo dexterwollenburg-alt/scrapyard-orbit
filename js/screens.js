@@ -552,12 +552,25 @@ function drawRelics() {
     E.D.relicSets.map(set => {
       const have = set.items.filter((_, i) => S.relics[set.id + i]).length;
       return `<h3>${esc(set.n)} <small>${have}/4 · ${set.key} +${pct(rb[set.key] || 0)} in all${have === 4 ? ' · set complete!' : ''}</small></h3><div class="relics">` +
-        set.items.map((n, i) => { const l = S.relics[set.id + i] || 0; return `<div class="relic ${l ? '' : 'no'}" title="${esc(n)}">${iconImg(l ? 'relic:' + set.id + i : 'spr:lock')}<small>${l ? esc(n) : '???'}</small>${l ? `<span class="lvl">${Array.from({ length: 5 }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('')}</span>${l < 5 && (S.relicBits || {})[set.id + i] ? `<small class="shard">${S.relicBits[set.id + i]} / ${l + 1} shards</small>` : ''}` : ''}</div>`; }).join('') + '</div>';
+        set.items.map((n, i) => { const id = set.id + i, l = S.relics[id] || 0, max = E.D.relicCfg.maxLevel;
+          return `<button class="relic ${l ? '' : 'no'} ${relSel.id === id ? 'sel' : ''}" data-relic="${id}">${iconImg(l ? 'relic:' + id : 'spr:lock')}<small>${l ? esc(n) : '???'}</small>${l ? `<small class="rlv${l >= max ? ' max' : ''}">${l >= max ? 'Complete' : 'Level ' + l}</small>${l < max ? shardBoxes(id, l) : ''}` : ''}</button>`; }).join('') +
+        (set.items.some((_, i) => relSel.id === set.id + i) ? relicDetail(set, +relSel.id.slice(set.id.length)) : '') + '</div>';
     }).join('');
 }
 // achievements: a drop-down in the Codex, closed until you open it
 // tap a square to read it under its row; tap it again to put it away
 const achSel = { id: null };
+// relics: tap one to read about it under its set. The boxes are the shards the next level needs.
+const relSel = { id: null };
+const shardBoxes = (id, l) => { const have = (S.relicBits || {})[id] || 0; return `<span class="lvl">${Array.from({ length: l + 1 }, (_, k) => `<i class="${k < have ? 'on' : ''}"></i>`).join('')}</span>`; };
+function relicDetail(set, i) {
+  const id = set.id + i, n = set.items[i], l = S.relics[id] || 0, max = E.D.relicCfg.maxLevel, lore = E.D.relicLore[id] || ['', ''];
+  if (!l) return `<div class="sdetail">${iconImg('spr:lock')}<div><b>???</b><p>Not found yet. Relics turn up in wrecks, on expeditions, in boss wrecks, from contracts and in daily crates.</p></div></div>`;
+  const have = (S.relicBits || {})[id] || 0, left = E.D.relics.length;
+  const prog = l >= max ? 'Every shard found.' : `Level ${l} of ${max}. Shards to level ${l + 1}: <b>${have} / ${l + 1}</b> (each box is one shard; finding this relic again adds one).`;
+  const story = l >= max ? `<p><b>What it really is:</b> ${esc(lore[1])}</p>` : `<p><i>A scavenger's guess: "${esc(lore[0])}"</i></p><p>Collect every shard (level ${max}) to learn what it really is.</p>`;
+  return `<div class="sdetail">${iconImg('relic:' + id)}<div><b>${esc(n)}</b> <small>${esc(set.n)}</small><p>${prog} Gives <span class="up">+${pct(set.per * l)} ${BONUS_N[set.key] || set.key}</span>.</p>${story}</div></div>`;
+}
 function drawAch() {
   const n = Object.keys(S.ach).length, i = E.ACH.findIndex(a => a.id === achSel.id), after = i < 0 ? -1 : Math.min(E.ACH.length - 1, Math.floor(i / 5) * 5 + 4);
   const detail = a => `<div class="sdetail">${iconImg(a.icon || 'spr:medal')}<div><b>${esc(a.n)}</b><p>${esc(a.d)}</p><p>${S.ach[a.id] ? `<span class="up">Done: adds +1% to all drones</span>, 1 of the +${n}% your ${n} achievements give right now.` : `Not done yet: it would add +1% to all drones, on top of the +${n}% your ${n} achievements give right now.`}</p></div></div>`;

@@ -217,6 +217,13 @@ button.x { color: var(--red); }
 .relic img.ico { width: 32px; height: 32px; }
 .relic small { font-size: 10px; color: var(--text); font-weight: 500; }
 .relic.no { opacity: .35; }
+button.relic { color: inherit; font: inherit; }
+.relic.sel { border-color: var(--orange); box-shadow: inset 0 0 0 2px var(--orange); opacity: 1; }
+.relic .rlv { color: var(--mute); }
+.relic .rlv.max { color: var(--yellow); }
+.relic .lvl { flex-wrap: wrap; justify-content: center; }
+.relics .sdetail { grid-column: 1 / -1; margin: 0; }
+.relics .sdetail small { color: var(--mute); font-size: 11px; }
 
 /* expedition chart */
 #chart { display: block; width: 100%; max-width: 480px; margin: 0 auto 8px; image-rendering: pixelated; border: 2px solid var(--line); background: var(--void); }

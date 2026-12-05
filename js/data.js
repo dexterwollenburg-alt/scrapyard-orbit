@@ -479,6 +479,105 @@
     { id: 'explorer', n: 'Lost Explorers', key: 'exp',     per: 0.06, items: ['Torn Flag', 'Field Journal', 'Old Helmet', 'Signal Flare'] },
   ];
   const relics = relicSets.flatMap(s => s.items.map((n, i) => ({ id: s.id + i, set: s.id, n })));
+  // relic lore: [a scavenger's guess, the true story once every shard is in (level 5)]
+  const relicLore = {
+    "navy0": [
+      "A shiny badge. Probably a prize from some cargo-hauling race.",
+      "The Star of the Long Watch, given to Captain Ines Varro for holding the Kessel Gate for eleven days with one damaged frigate. She handed it to her drone mechanic, saying the drones had done the real work. It has rattled around in wrecks ever since, and drones near it seem to work a little harder."
+    ],
+    "navy1": [
+      "A compass. In space. Someone was having a laugh.",
+      "Navy cadets were handed brass compasses on their first day as a joke: there is no north in space. The joke stuck, and the compasses were tuned to point at the fleet's home dock instead. This one still points at a dock that was scrapped a century ago."
+    ],
+    "navy2": [
+      "A scorched flag. Could be anyone's.",
+      "The ensign of the carrier Steadfast, flown at the last stand of the Old Navy before its fleets were sold off as scrap. The crew cut it down and hid it in a drone bay so the buyers would never get it. You may be the first to unfold it since."
+    ],
+    "navy3": [
+      "A targeting lens. Cracked, but the crosshair still glows.",
+      "From the forward battery of the dreadnought Iron Saint. Its gunners swore the sight found targets before the scanner did. Navy engineers studied it for years and found nothing unusual, except that it never once missed."
+    ],
+    "guild0": [
+      "Gold. Looks real. Probably painted lead.",
+      "Real gold, stamped with the Guild mark from the first trade run between two galaxies. The Guild minted one ingot per ship on that run. Seven ships left and three came back. This one rode home in a smuggler's boot."
+    ],
+    "guild1": [
+      "A cracked data slate full of numbers.",
+      "The ledger of a Guild factor who wrote down every deal she made, to the last credit, for forty years. The final entry reads: Paid in full. Nobody knows what she bought."
+    ],
+    "guild2": [
+      "A heavy stamp. Somebody's signature, maybe.",
+      "The seal that made a deal binding across the whole Guild. Only twelve were made, and each was meant to be destroyed when its keeper died. This one clearly was not, which means some very old contracts are still open."
+    ],
+    "guild3": [
+      "A coin. Worth a drink at most.",
+      "Every Guild trader carried one coin minted on the day they joined, to be spent only on the deal they were proudest of. This one was never spent. Its owner either never made that deal or never found one good enough."
+    ],
+    "core0": [
+      "A glassy bead, warm to the touch. Pretty, at least.",
+      "Formed when a mining drill punched into a planet's core and the pressure squeezed molten metal into a perfect sphere. It has been cooling for three hundred years and is still warm. Smelters keep one by the furnace for luck."
+    ],
+    "core1": [
+      "A tube of rock. Miners leave these everywhere.",
+      "The deepest core sample ever pulled, from the dead world Hadra. The bottom layer is a metal no lab has managed to name. The survey team sealed it, labelled it do not open, and left the planet the next morning."
+    ],
+    "core2": [
+      "A red crystal that glows. Could be a lamp.",
+      "Grown inside a refinery that kept running for a century after its crew left. It soaked up the heat of every melt and still gives it back, slowly. Alloy poured near it sets cleaner."
+    ],
+    "core3": [
+      "A metal tile scratched with odd marks.",
+      "Old smelter crews scratched a rune into the first plate from every new furnace, for a good melt. Most were melted down later. This one survived. Its marks match no alphabet: the crews made them up as they went, and it worked anyway."
+    ],
+    "alien0": [
+      "A cube that glows. Probably a toy.",
+      "Not a toy. The cube is a seed: given time and scrap, it slowly turns metal into rare parts. Whoever made it planted thousands across the galaxy. We only ever find the ones that did not take."
+    ],
+    "alien1": [
+      "A shard of glass with dots on it.",
+      "A piece of a map showing stars that have not formed yet. Astronomers matched three of its dots to stars born in the last fifty years. Nobody wants to say out loud what that means."
+    ],
+    "alien2": [
+      "A squishy lens. Some kind of eye? Gross.",
+      "It is an eye: grown, not built. Held up to a wreck, it shows where the rare parts are buried. It also, now and then, blinks."
+    ],
+    "alien3": [
+      "A stone that hums. Probably a loose battery inside.",
+      "There is no battery. It hums at the same pitch as every other hum stone in the galaxy, all at once, all the time. It is a call sign, and something out there is still listening for the answer."
+    ],
+    "pirate0": [
+      "A sword with a laser edge. Very impractical.",
+      "The blade of Red Marrow, the pirate queen who boarded ships by cutting straight through their hulls. She said she never needed a cutting drone. Your cutters seem to agree: they slice quicker when it is near."
+    ],
+    "pirate1": [
+      "A helmet painted like a skull. Subtle.",
+      "Worn by the boarding chief of the raider Grinning Jack. The stripes are not decoration: every boarding he led added one. There are a lot of stripes."
+    ],
+    "pirate2": [
+      "A data chip. Probably empty.",
+      "A map to the hoard of the raiders who hit the Guild convoys for twenty years. Half the data is burned. The half that is left points somewhere inside this very scrapyard."
+    ],
+    "pirate3": [
+      "An old telescope. It does not even zoom.",
+      "Pirates used it to read the cargo tags on passing freighters from a safe distance. It does zoom: straight through hull plating. That is how they always picked the richest target."
+    ],
+    "explorer0": [
+      "Half a flag. The other half is somewhere else.",
+      "Planted by the Farlight expedition on the first world past the galaxy's edge. The other half was carried home to prove they made it. The two halves have never met since."
+    ],
+    "explorer1": [
+      "A notebook. Mostly doodles.",
+      "The journal of the Farlight's pilot. The doodles are star charts drawn from memory after the nav computer died, and every one is accurate. Expedition crews still copy them before a long run."
+    ],
+    "explorer2": [
+      "A dented helmet. The visor is scratched.",
+      "The scratches are a tally: one for every world the explorer Tomas Reede set foot on. There are two hundred and twelve. He was looking for one more, and wrote its name inside the rim."
+    ],
+    "explorer3": [
+      "An unlit flare. Might still work.",
+      "The last flare of the lost Seventh Expedition, saved to light the moment they found the way home. It is still unlit. Crews who carry it come home faster, as if it remembers its job."
+    ]
+  };
   const relicCfg = { maxLevel: 5, setBonus: 0.5, secChance: 0.001, find: 0.25 }; // find: scales relic odds from wrecks and expeditions
 
   // when each part of the game opens up (checked by the game; once open it stays open)
@@ -758,6 +857,6 @@
 
   const DATA = { rift, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
-    relicSets, relics, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
+    relicSets, relics, relicLore, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

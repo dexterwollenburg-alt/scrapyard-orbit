@@ -753,6 +753,7 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
+  else if (d.relic) { relSel.id = relSel.id === d.relic ? null : d.relic; Sfx.play('blip'); dirty = true; structKey = ''; }
   else if (d.achi) { achSel.id = achSel.id === d.achi ? null : d.achi; Sfx.play('blip'); dirty = true; structKey = ''; }
   else if (d.stile) { // tap to see it (or use it, if owned); tap an unowned one again to buy it
     const [kind, id] = d.stile.split(':'), it = E.styleItem(kind, id), again = styleSel[kind] === id; styleSel[kind] = id;
