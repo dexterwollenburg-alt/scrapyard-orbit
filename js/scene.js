@@ -793,7 +793,7 @@ const Scene = (() => {
       const snap = k => { const w = Math.floor(k); return w >= 1 && (k - w) / k <= 0.12 ? w : k; };
       dprNow = dpr;
       kIn = snap(h / H0); kOut = kIn; const Hwas = H; H = hTall ? Math.max(H0, Math.floor(hTall / kIn / 2) * 2) : H0; // the camera never zooms; sizes only grow the objects
-      const cw = Math.max(W, Math.round(Math.min(Math.ceil(sw / kIn), 300) / 2) * 2);
+      const cw = Math.max(W, Math.round(Math.min(Math.ceil(sw / kIn), 720) / 2) * 2);
       VH = Math.min(H, Math.round(H * kIn / kOut)); VW = Math.min(cw, Math.ceil(sw / kOut)); // same picture height at every zoom
       CY0 = Math.max(0, Math.min(6, H - VH)); PY = 282 - Math.round((H - CY0 - VH) * 0.6) + (H - H0); // the planet stays at the bottom
       const cwWas = CW; CW = cw; PAD = (CW - W) / 2; CX0 = Math.round((CW - VW) / 2);
