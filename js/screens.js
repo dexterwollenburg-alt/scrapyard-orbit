@@ -103,7 +103,7 @@ function liveStyle() { document.querySelectorAll('#view [data-cost]').forEach(b 
 function drawMods() {
   let shownLocked = false;
   const pl = E.D.planets[S.at];
-  return `<p class="note">The outside of the <b>${esc(pl.n)}</b> station. ${S.at ? esc(pl.bt) + '. ' : ''}Modules bolt onto fixed slots. Build them with this station's kept scrap: lower the sell slider on Home to keep more.</p>` + E.D.modules.map(m => {
+  return `<h3>Station modules</h3><p class="note">The outside of the <b>${esc(pl.n)}</b> station. ${S.at ? esc(pl.bt) + '. ' : ''}Modules bolt onto fixed slots. Build them with this station's kept scrap: lower the sell slider on Home to keep more.</p>` + E.D.modules.map(m => {
     const l = E.lv(S, m.id);
     if (!E.moduleUnlocked(S, m.id)) {
       if (shownLocked) return ''; shownLocked = true;
@@ -124,7 +124,7 @@ const GM_LEVELS = {
 function drawGmods() {
   if (!E.gOpen(S)) return '';
   const K = E.D.defense;
-  return `<h3>Defense and colony parts</h3><p class="note">Raiders are about. These parts are paid in credits, stay when you warp, and show on every station.${E.gLv(S, 'hangar') ? ' Tap the hangar in the picture to manage your fighters.' : ''}</p>` + K.mods.map(g => {
+  return `<h3>Defense and colony parts</h3><p class="note">Raiders are about. These parts are paid in credits, stay when you warp, and show on every station.${E.gLv(S, 'hangar') ? ' Manage your fighters on the Hangar tab.' : ''}</p>` + K.mods.map(g => {
     const l = E.gLv(S, g.id), max = K[g.id].max, lv = `<span class="lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
     if (l >= max) return card('mod:' + g.id, g.n, esc(g.fx), 'MAX', lv, 'done');
     return rowHtml(`data-gm="${g.id}"`, 'mod:' + g.id, g.n + (l ? '' : ' (new!)'), esc((l ? '' : g.d + ' ') + g.fx + ' ' + GM_LEVELS[g.id](l)), '', lv + '<small class="cost mcost"></small>');
