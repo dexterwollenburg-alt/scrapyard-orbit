@@ -76,26 +76,40 @@ function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => {
 // a folding group: title row always shown, body only when open; remembers each group's state while the game runs
 const grpOpen = {};
 const grp = (k, title, body, open = false) => `<details class="grp" ${(grpOpen[k] ?? open) ? 'open' : ''} ontoggle="grpOpen['${k}']=this.open"><summary><h3>${title}</h3></summary>${body}</details>`;
+// Station, Style: each list is a grid of small tiles; tap one to use it (or see it, if you do not own it yet).
+// The tapped tile's details show in a box under its grid, with a Buy button when it can be bought.
+const styleSel = {};
 function drawStyle() {
   const st = E.styleOf(S), steel = ['#6b7387', '#3b4252', '#c9d1e0'], cx = S.codex || {}, D = E.D.style;
   const sw = cols => `<span class="sw">${cols.map(x => `<i style="background:${PAL[x] || x}"></i>`).join('')}</span>`;
-  const row = (kind, it, ico, on, onTxt) => {
-    const own = E.styleOwned(S, kind, it.id);
-    if (!own && it.fac) { const f = E.FAC[it.fac]; return `<div class="row sty myst">${iconImg('spr:lock')}<span><b>${esc(it.n)}</b><small>A gift from the <b>${esc(f.n)}</b> when you reach Honored (Trade, Factions).</small></span><span class="r"></span></div>`; }
-    if (!own && it.uq) { const u = E.MODEL[it.uq]; return `<div class="row sty myst">${iconImg('spr:lock')}<span><b>??? keepsake</b><small>Drops now and then from ${cx[it.uq] ? `the unique wreck <b>${esc(u.n)}</b>` : 'a unique wreck you have not found yet'}.</small></span><span class="r"></span></div>`; }
-    const c = own ? 0 : E.styleCost(S, kind, it.id);
-    const sub = it.uq ? `<i>Keepsake from ${esc(E.MODEL[it.uq].n)}.</i> ` : '';
-    return `<button class="row sty ${on ? 'ok' : ''}" data-sty="${kind}:${it.id}" ${own ? '' : `data-cost="${c}"`}>${ico}<span><b>${esc(it.n)}</b><small>${sub}${it.d ? esc(it.d) + ' ' : ''}${onTxt(own)}</small></span><span class="r">${own ? (on ? (kind === 'decor' ? 'On' : '✓') : (kind === 'decor' ? 'Off' : '')) : fmt(c) + ' cr'}</span></button>`;
+  const isOn = (kind, id) => kind === 'decor' ? !!(E.styleOwned(S, 'decor', id) && st.decor[id]) : st[{ paint: 'paint', dpaint: 'drone', trail: 'trail' }[kind]] === id;
+  const icon = (kind, it) => kind === 'decor' ? iconImg('decor:' + it.id) : sw(kind === 'trail' ? it.c.slice(0, 3) : it.c || steel);
+  const tile = (kind, it) => {
+    const own = E.styleOwned(S, kind, it.id), on = isOn(kind, it.id), lock = !own && (it.fac || it.uq), sel = styleSel[kind] === it.id;
+    const tag = on ? (kind === 'decor' ? 'up' : 'in use') : own ? '✓' : lock ? (it.fac ? 'gift' : 'keepsake') : fmt(E.styleCost(S, kind, it.id)) + ' cr';
+    return `<button class="tile ${on ? 'on' : ''} ${own ? 'own' : ''} ${lock ? 'lock' : ''} ${sel ? 'sel' : ''}" data-stile="${kind}:${it.id}">${lock ? iconImg('spr:lock') : icon(kind, it)}<b>${lock && it.uq && !cx[it.uq] ? '???' : esc(it.n)}</b><small>${tag}</small></button>`;
   };
-  const pick = (own, on, what) => on ? `On ${what} now.` : own ? 'Owned. Tap to use it.' : 'Tap to buy and use it.';
+  const detail = (kind, list) => {
+    const it = list.find(x => x.id === styleSel[kind]); if (!it) return '';
+    const own = E.styleOwned(S, kind, it.id), on = isOn(kind, it.id);
+    let txt = it.d ? esc(it.d) + ' ' : '', btn = '';
+    if (!own && it.fac) txt += `A gift from the <b>${esc(E.FAC[it.fac].n)}</b> when you reach Honored (Trade, Factions).`;
+    else if (!own && it.uq) txt += `A keepsake: it drops now and then from ${cx[it.uq] ? `the unique wreck <b>${esc(E.MODEL[it.uq].n)}</b>` : 'a unique wreck you have not found yet'}.`;
+    else if (it.uq) txt += `<i>Keepsake from ${esc(E.MODEL[it.uq].n)}.</i> `;
+    if (own) txt += on ? (kind === 'decor' ? 'Up on your station. Tap it again to take it down.' : 'In use now.') : (kind === 'decor' ? 'Tap it again to put it up.' : 'Owned.');
+    else if (!it.fac && !it.uq) { const c = E.styleCost(S, kind, it.id); txt += 'Not yet owned. Buying it puts it to use straight away.'; btn = `<div class="btns"><button data-sty="${kind}:${it.id}" data-cost="${c}">Buy and use · ${fmt(c)} cr</button></div>`; }
+    return `<div class="sdetail">${icon(kind, it)}<div><b>${esc(it.n)}</b><p>${txt}</p>${btn}</div></div>`;
+  };
+  const name = (list, id) => (list.find(x => x.id === id) || list[0]).n;
   const { used } = E.decorSlots(S), have = list => list.filter(x => x.uq && E.styleOwned(S, Object.keys(E.STYLE_LIST).find(k => E.STYLE_LIST[k] === list), x.id)).length;
   const keeps = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + have(l), 0), keepAll = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + l.filter(x => x.uq).length, 0);
-  let h = `<p class="note">Make your station and drones yours. All of this is for looks only, kept forever (even when you warp) and shown at every station. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
-  h += grp('paint', 'Station paint', D.paints.map(p => row('paint', p, sw(p.c || steel), st.paint === p.id, own => pick(own, st.paint === p.id, 'your station'))).join(''), true);
-  h += grp('decor', 'Decorations', `<p class="note">Room for ${E.D.style.topSlots} on top (${used.top} up), ${E.D.style.hangSlots} hanging below (${used.hang} up), one on the hub's cap and the string lights.</p>` +
-    D.decor.map(d => { const own = E.styleOwned(S, 'decor', d.id), on = own && st.decor[d.id]; return row('decor', d, iconImg('decor:' + d.id), on, o => o ? (on ? 'Tap to take it down.' : 'Tap to put it up.') : ''); }).join(''));
-  h += grp('dpaint', 'Drone paint', D.dpaints.map(p => row('dpaint', p, sw(p.c || steel), st.drone === p.id, own => pick(own, st.drone === p.id, 'your drones'))).join(''));
-  h += grp('trail', 'Drone trails', D.trails.map(p => row('trail', p, sw(p.c.slice(0, 3)), st.trail === p.id, own => pick(own, st.trail === p.id, 'your drones'))).join(''));
+  const up = D.decor.filter(d => isOn('decor', d.id)).length;
+  const group = (k, kind, title, list, extra = '') => grp(k, title, extra + `<div class="tiles">${list.map(it => tile(kind, it)).join('')}</div>` + detail(kind, list));
+  let h = `<p class="note">Make your station and drones yours: the picture shows them off. All of this is for looks only, kept forever (even when you warp) and shown at every station. Tap a tile to use it, or to see it if you do not own it yet. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
+  h += group('paint', 'paint', `Station paint · ${esc(name(D.paints, st.paint))}`, D.paints);
+  h += group('decor', 'decor', `Decorations · ${up} up`, D.decor, `<p class="note">Room for ${D.topSlots} on top (${used.top} up), ${D.hangSlots} hanging below (${used.hang} up), one on the hub's cap and the string lights.</p>`);
+  h += group('dpaint', 'dpaint', `Drone paint · ${esc(name(D.dpaints, st.drone))}`, D.dpaints);
+  h += group('trail', 'trail', `Drone trails · ${esc(name(D.trails, st.trail))}`, D.trails);
   return h;
 }
 function liveStyle() { document.querySelectorAll('#view [data-cost]').forEach(b => { b.disabled = S.credits < +b.dataset.cost; }); }

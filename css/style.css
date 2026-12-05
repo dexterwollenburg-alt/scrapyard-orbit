@@ -305,7 +305,7 @@ details.grp > summary::-webkit-details-marker { display: none; }
 details.grp > summary h3 { display: flex; align-items: center; gap: 6px; }
 details.cxg > summary .cxc { margin: 6px 0; }
 p.note.done-list { margin: -2px 0 6px; color: var(--green); opacity: .8; }
-body[data-tab=yard][data-sub=research] #sell, body[data-tab=yard][data-sub=workshop] #sell, body[data-tab=station][data-sub=outside] #sell, body[data-tab=station][data-sub=inside] #sell, body[data-tab=station][data-sub=crew] #sell { display: none; } /* the research tree's list explains it instead */
+body[data-tab=yard][data-sub=research] #sell, body[data-tab=yard][data-sub=workshop] #sell, body[data-tab=station][data-sub=outside] #sell, body[data-tab=station][data-sub=inside] #sell, body[data-tab=station][data-sub=crew] #sell, body[data-tab=station][data-sub=style] #sell { display: none; } /* the research tree's list explains it instead */
 body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #sell label, body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #share { display: none; }
 @keyframes flash { 0%, 60% { box-shadow: inset 0 0 0 2px var(--yellow), 0 3px 0 var(--ink); } }
 .row.flash { animation: flash 1.2s ease-out; }
@@ -320,3 +320,19 @@ body[data-tab=home] #scene { height: min(140vw, 56dvh); }
 .now { display: grid; grid-template-columns: 24px 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; margin-bottom: 4px; }
 .now span:nth-child(3n+2) { color: var(--mute); }
 .now b { color: var(--text); }
+
+/* Station, Style: small tiles in a grid */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0 6px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 4px; min-width: 0; background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--panel2); color: var(--text); font: inherit; cursor: pointer; }
+.tile img.ico, .tile .sw { width: 26px; height: 26px; }
+.tile b { font-size: 10px; line-height: 1.15; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.tile small { font-size: 9px; color: var(--mute); white-space: nowrap; }
+.tile.own small { color: var(--green); }
+.tile.on { border-color: var(--yellow); }
+.tile.on small { color: var(--yellow); }
+.tile.lock { opacity: .5; }
+.tile.sel { box-shadow: inset 0 0 0 2px var(--orange); }
+.sdetail { display: flex; gap: 8px; align-items: flex-start; padding: 8px; margin-bottom: 6px; border: 2px solid var(--orange); background: var(--panel2); }
+.sdetail > img.ico, .sdetail > .sw { width: 32px; height: 32px; flex: none; }
+.sdetail p { margin: 4px 0; font-size: 12px; color: var(--mute); }
+.sdetail .btns { margin: 4px 0 0; }

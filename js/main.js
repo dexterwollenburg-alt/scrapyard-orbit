@@ -195,6 +195,13 @@ function storyAnswer(k) {
   if (r.relic) relicToast(r.relic, first + ' found it');
   dirty = true; structKey = '';
 }
+// Station, Style: use (or buy and use) one item
+function styleTap(kind, id) {
+  const r = E.styleUse(S, kind, id), it = E.styleItem(kind, id);
+  if (r === 'full' || r === 'bought-full') toast(`${r === 'bought-full' ? `Bought the ${esc(it.n)}, but there` : 'There'} is no room for it on the station. Take another decoration down first.`, 'decor:' + id);
+  else if (r) { Sfx.play(r === 'bought' ? 'buy' : 'build'); if (r === 'bought') toast(`<b>${esc(it.n)}</b>: ${{ paint: 'your station is repainted', decor: 'put up on your station', dpaint: 'your drones are repainted', trail: 'your drones leave a new trail' }[kind]}!`, kind === 'decor' ? 'decor:' + id : 'spr:wrench'); }
+  dirty = true; structKey = '';
+}
 function openCrate() {
   const r = E.openCrate(S); Sfx.play('chime'); dirty = true; E.touch(S);
   if (r.k === 'relic') { relicToast(r.relic, 'In the crate'); return; }
@@ -507,7 +514,7 @@ function show(t, s) {
 const PLACE = {
   home: 'out',
   yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
-  station: { outside: 'exterior', style: 'out', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
+  station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
 const placeOf = (t, s) => { const p = PLACE[t]; return p && typeof p === 'object' ? p[s] || null : p || null; };
@@ -740,12 +747,8 @@ $('view').addEventListener('click', e => {
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
-  else if (d.sty) {
-    const [kind, id] = d.sty.split(':'), r = E.styleUse(S, kind, id), it = E.styleItem(kind, id);
-    if (r === 'full' || r === 'bought-full') toast(`${r === 'bought-full' ? `Bought the ${esc(it.n)}, but there` : 'There'} is no room for it on the station. Take another decoration down first.`, 'decor:' + id);
-    else if (r) { Sfx.play(r === 'bought' ? 'buy' : 'build'); if (r === 'bought') toast(`<b>${esc(it.n)}</b>: ${{ paint: 'your station is repainted', decor: 'put up on your station', dpaint: 'your drones are repainted', trail: 'your drones leave a new trail' }[kind]}!`, kind === 'decor' ? 'decor:' + id : 'spr:wrench'); }
-    dirty = true; structKey = '';
-  }
+  else if (d.stile) { const [kind, id] = d.stile.split(':'); styleSel[kind] = id; if (E.styleOwned(S, kind, id)) styleTap(kind, id); dirty = true; structKey = ''; }
+  else if (d.sty) { const [kind, id] = d.sty.split(':'); styleTap(kind, id); }
   else if (d.notify !== undefined) {
     Notify.toggle().then(r => { toast({ on: 'Notifications on. You will hear about expeditions, crafting, full storage and new daily goals while the game is in the background.', off: 'Notifications off.', denied: 'Notifications are blocked for this app. Allow them in your phone settings (Apps, Chrome or Scrapyard Orbit, Notifications), then try again.', unsupported: 'This browser cannot show notifications.' }[r], 'spr:calendar', 6000); structKey = ''; dirty = true; redrawNow(); });
   }
