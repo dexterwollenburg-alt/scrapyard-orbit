@@ -39,6 +39,7 @@ const SPR = {
   alloy: ['...kkkk', '..kwwWk', '.kwwwGk', 'kGGGGkk', 'kGGGGk.', 'kkkkk..'],
   chart: ['k.....k', '.kbbbk.', 'kbWbyBk', 'kbbBbbk', 'kByBbWk', '.kbbbk.', 'k.....k'],
   star: ['...y...', '...y...', 'yyyWyyy', '.yyWyy.', '..yyy..', '.yy.yy.', 'y.....y'],
+  bell: ['....kk....', '...kyyk...', '..kyyyyk..', '.kyyWyyyk.', '.kyWyyyyk.', '.kyWyyyyk.', '.kyyyyyyk.', 'kyyyyyyyyk', 'kyyyyyyyyk', 'kkkkkkkkkk', '...koook..', '....kk....'],
   glove: ['.kkkk.', 'kGGGGk', 'kGGGGk', 'kGwGGk', '.kGGk.', '.kooko'],
   torch: ['......y', '.....oy', 'kkkkkko', 'kGGGGk.', 'kGwGGk.', 'kkkkkk.'],
   press: ['kkkkkkk', 'kGGGGGk', 'kkkgkkk', '..kgk..', 'kkkgkkk', 'kyyyyyk', 'kkkkkkk'],

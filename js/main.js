@@ -35,23 +35,30 @@ const Dots = (() => {
     ${ups.length ? `<br>${iconImg('spr:person')} your crew gained ${ups.length} level${ups.length > 1 ? 's' : ''}` : ''}${home ? `<br>${iconImg('spr:rocket')} ${home} expedition${home > 1 ? 's are' : ' is'} home` : ''}</p>`), 300);
 })();
 
-// ---------- toasts and modal ----------
-// one message at a time along the bottom of the picture; others wait in line. The same message is never
-// queued twice, nor shown again within a few seconds. Tap a message to dismiss it.
-const toastQ = [], toastSeen = new Map(); let toastCur = null;
+// ---------- messages: a news ticker and the bell ----------
+// Messages no longer pop up as boxes you have to tap away. Each one slides along a thin ticker at the bottom of the
+// picture for a few seconds (tap it to jump to the menu it names), and goes into the bell's list at the top, where
+// the last ones can be read again. The same message is never queued twice, nor shown again within a few seconds.
+const toastQ = [], toastSeen = new Map(), news = []; let toastCur = null, unread = 0;
+const NEWS_MAX = 60;
 function toast(html, ico, ms = 3800) {
   const now = Date.now();
   if ((toastCur && toastCur.html === html) || toastQ.some(t => t.html === html) || now - (toastSeen.get(html) || 0) < 6000) return;
+  news.unshift({ html, ico, at: now }); if (news.length > NEWS_MAX) news.pop();
+  unread++; bellCount();
   toastQ.push({ html, ico, ms });
   if (!toastCur) nextToast(); else toastCount();
 }
+function bellCount() { const n = $('bellN'); if (!n) return; n.hidden = !unread; n.textContent = unread > 99 ? '99+' : unread; }
 function toastCount() { if (toastCur) toastCur.el.querySelector('.more').textContent = toastQ.length ? '+' + toastQ.length : ''; }
 function nextToast() {
   toastCur = null; const t = toastQ.shift(); if (!t) return;
-  Sfx.play('toast');
-  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = (t.ico ? iconImg(t.ico) : '') + `<span>${t.html}</span><b class="more"></b>`;
+  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = (t.ico ? iconImg(t.ico) : '') + `<span class="tx"><span>${t.html}</span></span><b class="more"></b>`;
   $('toasts').appendChild(el); toastCur = { ...t, el };
-  const stay = toastQ.length ? Math.min(t.ms, 2600) : t.ms; // a line of messages moves along a bit faster
+  // a message too long for one line scrolls along it
+  const box = el.querySelector('.tx'), inner = box.firstChild, over = inner.scrollWidth - box.clientWidth;
+  let stay = toastQ.length ? Math.min(t.ms, 2600) : Math.min(t.ms, 4000); // a line of messages moves along a bit faster
+  if (over > 4) { const sec = 1 + over / 40; inner.style.setProperty('--dx', -over + 'px'); inner.style.animation = `tick ${sec}s linear 0.8s forwards`; stay = Math.max(stay, (sec + 1.8) * 1000); }
   toastCur.timer = setTimeout(() => dropToast(el), stay);
   toastCount();
 }
@@ -61,7 +68,7 @@ function dropToast(el) {
   el.classList.add('gone'); setTimeout(() => el.remove(), 350);
   nextToast();
 }
-// tapping a message closes it; one that names a menu, like "(Fleet, Expeditions)" or "the Station tab", also takes you there
+// a message that names a menu, like "(Fleet, Expeditions)" or "the Station tab", takes you there when tapped
 function placeIn(html) {
   const txt = html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), tabOf = {};
   document.querySelectorAll('#tabs button').forEach(b => { tabOf[b.querySelector('span').textContent] = b.dataset.t; });
@@ -76,6 +83,19 @@ $('toasts').addEventListener('pointerdown', e => {
   const go = toastCur && toastCur.el === el ? placeIn(toastCur.html) : null;
   dropToast(el);
   if (go) { Sfx.play('tab'); show(go[0], go[1]); redrawNow(); }
+});
+// the bell: the last messages, newest first; tap one to go to the menu it names
+const ago = ms => { const s = Math.round(ms / 1000); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : Math.round(s / 3600) + 'h'; };
+function openNews() {
+  unread = 0; bellCount();
+  const now = Date.now();
+  modal(`<h2>Messages</h2>` + (news.length ? `<div class="news">${news.map((n, i) => `<button class="nrow" data-news="${i}">${n.ico ? iconImg(n.ico) : ''}<span>${n.html}</span><small>${ago(now - n.at)}</small></button>`).join('')}</div>` : '<p class="note">Nothing yet. News from around your stations shows up here.</p>'), 'Close');
+}
+$('bell').addEventListener('click', () => { Sfx.play('tab'); openNews(); });
+$('mBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-news]'); if (!b) return;
+  const go = placeIn(news[+b.dataset.news].html); if (!go) return;
+  $('modal').hidden = true; Sfx.play('tab'); show(go[0], go[1]); redrawNow();
 });
 function modal(html, okTxt = 'OK', onOk = null, cancel = null) {
   $('mBody').innerHTML = html; $('mOk').textContent = okTxt; $('modal').hidden = false;
