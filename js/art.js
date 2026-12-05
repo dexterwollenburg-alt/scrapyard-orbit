@@ -170,7 +170,7 @@ const SPR_META = {};
 // a sprite drawn big, with real detail rather than bigger blocks (the refit bay's cradle): k pixels for every pixel of the sprite,
 // the black outlines kept 1 pixel thin (so slopes come out smooth), every surface lit from above with a highlight and a shadow edge,
 // panel seams and rivets on the hull, a glint on the glass, rivets on bronze armour and a shine on gold. Kept once made.
-const HD = {}, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+const HD = {};
 function hdSprite(name, k) {
   const key = name + '#' + k; if (HD[key]) return HD[key];
   const rows = SPR[name], w = Math.max(...rows.map(r => r.length)), h = rows.length, W = w * k, H = h * k;
@@ -200,24 +200,17 @@ function hdSprite(name, k) {
   // colours: each letter's base colour with a lighter and a darker tone
   const hex = c => { c = PAL[c] || c; return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); };
   const mix = (a, b, f) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',') + ')';
-  const tone = {}; const T = (ch, n) => { if (!tone[ch]) { const b = hex(ch); tone[ch] = [mix(b, [0, 0, 0], 0.58), mix(b, [0, 0, 0], 0.4), mix(b, [0, 0, 0], 0.2), mix(b, b, 0), mix(b, [255, 255, 255], 0.22), mix(b, [255, 255, 255], 0.45), mix(b, [255, 255, 255], 0.7)]; } return tone[ch][Math.max(-3, Math.min(3, n)) + 3]; };
+  const tone = {}; const T = (ch, n) => { if (!tone[ch]) { const b = hex(ch); tone[ch] = [mix(b, [0, 0, 0], 0.42), mix(b, [0, 0, 0], 0.2), mix(b, b, 0), mix(b, [255, 255, 255], 0.3), mix(b, [255, 255, 255], 0.62)]; } return tone[ch][n + 2]; };
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const open = (X, Y) => { const v = get(X, Y); return !v || v === 'k'; };
   for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
     const v = get(X, Y); if (!v) continue;
     if (v === 'k') { g.fillStyle = PAL.k; g.fillRect(X, Y, 1, 1); continue; }
-    // light from the top left: each surface is rounded, bright where it faces up and dark where it turns under, the tones
-    // blended with an ordered dither (a checker of two tones where one fades into the next); a bright rim on top edges
-    let du = 0, dd = 0, dl = 0, dr = 0;
-    while (du < 14 && !open(X, Y - du - 1)) du++; while (dd < 14 && !open(X, Y + dd + 1)) dd++;
-    while (dl < 14 && !open(X - dl - 1, Y)) dl++; while (dr < 14 && !open(X + dr + 1, Y)) dr++;
-    const fy = (du + 0.5) / (du + dd + 1), fx = (dl + 0.5) / (dl + dr + 1);
-    let f = 1.1 - fy * 2.9 - (fx - 0.5) * 0.7 - (Y / H) * 0.5;
-    f += BAYER[(Y & 3) * 4 + (X & 3)] - 0.5;
-    let n = Math.round(f);
-    if (open(X, Y - 1)) n = Math.max(n, 2); else if (open(X, Y + 1)) n = Math.min(n, -2);
+    let n = 0; // light from the top left
+    if (open(X, Y - 1)) n = 2; else if (open(X, Y - 2) && k > 2) n = 1;
+    else if (open(X, Y + 1)) n = -2; else if (open(X, Y + 2) && k > 2) n = -1;
+    else if (open(X - 1, Y)) n = 1; else if (open(X + 1, Y)) n = -1;
     if (v === 'W') n = Math.max(0, n);
-    if (v === 'c' || v === 'L' || v === 'y') n = Math.max(-1, n); // glass and lights stay bright
     g.fillStyle = T(v, n); g.fillRect(X, Y, 1, 1);
   }
   // details on top: hull seams and rivets, glass glints, armour rivets, gold shine, a stripe with a light line
@@ -595,31 +588,3 @@ function icon(key) {
 }
 const iconImg = (key, cls = 'ico') => `<img class="${cls}" src="${icon(key)}" alt="">`;
 
-// Shading (Log > Stats & save, on by default): a last pass over the whole picture each frame. Every flat patch of one colour
-// (a wall panel, a crate, a hull plate) is lit from the top left: brighter along its top and left, darker towards its bottom and
-// right, the steps between tones blended with an ordered dither. Black, space and small details (text, thin lines) are left alone.
-const Shade = (() => {
-  let on = localStorage.getItem('scrapyardOrbit.shade') !== '0', up, dn, lf, rt, cap = 0;
-  const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16 - 0.5), M = 40;
-  function pass(ctx, x0, y0, w, h) {
-    if (w <= 0 || h <= 0) return;
-    const img = ctx.getImageData(x0, y0, w, h), d = img.data, u = new Uint32Array(d.buffer), n = w * h;
-    if (cap < n) { up = new Uint8Array(n); dn = new Uint8Array(n); lf = new Uint8Array(n); rt = new Uint8Array(n); cap = n; }
-    for (let x = 0; x < w; x++) { up[x] = 0; for (let i = x + w; i < n; i += w) up[i] = u[i] === u[i - w] ? Math.min(M, up[i - w] + 1) : 0;
-      dn[n - w + x] = 0; for (let i = n - w + x - w; i >= 0; i -= w) dn[i] = u[i] === u[i + w] ? Math.min(M, dn[i + w] + 1) : 0; }
-    for (let y = 0; y < h; y++) { const a = y * w, e = a + w - 1; lf[a] = 0; for (let i = a + 1; i <= e; i++) lf[i] = u[i] === u[i - 1] ? Math.min(M, lf[i - 1] + 1) : 0;
-      rt[e] = 0; for (let i = e - 1; i >= a; i--) rt[i] = u[i] === u[i + 1] ? Math.min(M, rt[i + 1] + 1) : 0; }
-    for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
-      const o = i * 4, r = d[o], g = d[o + 1], b = d[o + 2];
-      if (r < 30 && g < 30 && b < 40) continue; // black, outlines and space
-      const V = up[i] + dn[i] + 1, H = lf[i] + rt[i] + 1; if (V < 4 || H < 4) continue; // text, lines, tiny details
-      const fy = (up[i] + 0.5) / V, fx = (lf[i] + 0.5) / H;
-      const s = (0.5 - fy) * (V > 8 ? 2.2 : 1.4) + (0.5 - fx) * (H > 8 ? 0.9 : 0.5) + BY[((y0 + y) & 3) * 4 + ((x0 + x) & 3)];
-      const k = s >= 0.5 ? (s >= 1.5 ? 2 : 1) : s <= -0.5 ? (s <= -1.5 ? -2 : -1) : 0; if (!k) continue;
-      if (k > 0) { const f = 0.13 * k; d[o] = r + (255 - r) * f; d[o + 1] = g + (255 - g) * f; d[o + 2] = b + (255 - b) * f; }
-      else { const f = 1 + 0.16 * k; d[o] = r * f; d[o + 1] = g * f; d[o + 2] = b * f; }
-    }
-    ctx.putImageData(img, x0, y0);
-  }
-  return { get on() { return on; }, toggle() { on = !on; localStorage.setItem('scrapyardOrbit.shade', on ? '1' : '0'); }, pass };
-})();

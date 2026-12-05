@@ -1,5 +1,5 @@
 {
-  "build": 77,
-  "date": "2026-12-05 05:47",
-  "note": "Drone upgrades bolt real parts on (tail fin, armour and ram, booster engine, gun turret, antenna dish, quantum pod, void spikes, gold wing); shading with dithered shadows on every picture (on/off in Log, Stats & save)"
+  "build": 78,
+  "date": "2026-12-05 05:48",
+  "note": "Shading taken back out (the picture-wide pass and the dither on the refit drone); the bolt-on upgrade parts stay"
 }

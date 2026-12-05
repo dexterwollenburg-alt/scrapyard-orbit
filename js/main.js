@@ -710,7 +710,6 @@ $('view').addEventListener('click', e => {
     Notify.toggle().then(r => { toast({ on: 'Notifications on. You will hear about expeditions, crafting, full storage and new daily goals while the game is in the background.', off: 'Notifications off.', denied: 'Notifications are blocked for this app. Allow them in your phone settings (Apps, Chrome or Scrapyard Orbit, Notifications), then try again.', unsupported: 'This browser cannot show notifications.' }[r], 'spr:calendar', 6000); structKey = ''; dirty = true; redrawNow(); });
   }
   else if (d.meter !== undefined) { Meter.toggle(); structKey = ''; }
-  else if (d.shade !== undefined) { Shade.toggle(); structKey = ''; }
   else if (d.dots !== undefined) { Dots.hideFor(+d.dots); structKey = ''; }
   else if (d.full !== undefined) { Full.toggle(); structKey = ''; }
   else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
