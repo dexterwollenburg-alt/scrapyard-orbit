@@ -41,14 +41,20 @@
 
   // ---- rooms inside a station ----
   const deckOf = i => Math.floor(i / D.interior.perDeck), colOf = i => i % D.interior.perDeck;
-  function powered(pl, i) {
-    const d = deckOf(i), c = colOf(i), at = (dd, cc) => { if (dd < 0 || dd >= D.interior.decks || cc < 0 || cc >= D.interior.perDeck) return null; return pl.rooms[dd * D.interior.perDeck + cc]; };
-    return [[d, c - 1], [d, c + 1], [d - 1, c], [d + 1, c]].some(([a, b]) => { const r = at(a, b); return r && r.t === 'reactor'; });
+  // power is one shared pool per station: every Reactor Room level adds D.interior.perReactor power, every other room
+  // uses 1. Rooms take power in slot order (deck 1 first), so when the pool runs short the highest rooms go dark
+  function power(pl) {
+    const rooms = (pl && pl.rooms) || [];
+    let have = 0, need = 0; const on = [];
+    rooms.forEach(r => { if (r && r.t === 'reactor') have += r.l * D.interior.perReactor; });
+    rooms.forEach((r, i) => { if (r && r.t !== 'reactor') { need++; if (need <= have) on[i] = true; } });
+    return { have, need, on };
   }
+  const powered = (pl, i) => !!power(pl).on[i];
   // a room type's strength at one station: levels added up, powered rooms count 1.5x
   function roomLv(s, id, p = s.at) {
     const pl = P(s, p); if (!pl || !pl.rooms) return 0;
-    let t = 0; pl.rooms.forEach((r, i) => { if (r && r.t === id) t += r.l * (id !== 'reactor' && powered(pl, i) ? D.interior.power : 1); });
+    const pw = power(pl).on; let t = 0; pl.rooms.forEach((r, i) => { if (r && r.t === id) t += r.l * (pw[i] ? D.interior.power : 1); });
     return t;
   }
   const roomAll = (s, id) => s.planets.reduce((t, _, p) => t + roomLv(s, id, p), 0);
@@ -491,7 +497,7 @@
     ACH.push({ id: 'pop' + i, n, d: `Have ${c} colonists`, t: s => nPop(s) >= c, icon: 'col:dome' }));
 
   const E = { cn: (s, k) => s.cnt[k] || 0, D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
-    deckOf, colOf, powered, roomLv, roomAll, roomFx, roomCount, roomsHere, roomCost, deckCost,
+    deckOf, colOf, powered, power, roomLv, roomAll, roomFx, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,

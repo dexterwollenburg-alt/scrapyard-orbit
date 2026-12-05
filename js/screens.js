@@ -156,7 +156,7 @@ function roomLevelDots(l) { return `<span class="lvl">${Array.from({ length: E.D
 // what each room does, as short bright tags (the grey line keeps the flavour). l = 0: per level, for the build list
 const ROOM_TAGS = {
   bunk: l => [l ? `+${l} crew bed${l > 1 ? 's' : ''}` : '+1 crew bed / level'],
-  reactor: l => [l ? `Drones here +${15 * l}%` : 'Drones here +15% / level', 'Powers rooms next to it: +50%'],
+  reactor: l => [l ? `Drones here +${15 * l}%` : 'Drones here +15% / level', l ? `+${3 * l} power` : '+3 power / level'],
   refinery: l => [l ? `Alloy here +${30 * l}%` : 'Alloy here +30% / level'],
   storage: l => [l ? `Offline salvage +${l} h` : 'Offline salvage +1 hour / level'],
   mess: l => [l ? `Crew here level up +${25 * l}% faster` : 'Crew here level up +25% faster / level'],
@@ -166,7 +166,9 @@ const ROOM_TAGS = {
   trade: l => ['+1 contract slot', l ? `Contract rewards +${15 * l}%` : 'Contract rewards +15% / level'],
   gallery: l => [l ? `Relic bonuses +${5 * l}%` : 'Relic bonuses +5% / level'],
 };
-const roomTags = (id, l, pw) => `<span class="tags">${(ROOM_TAGS[id] ? ROOM_TAGS[id](l) : []).map(x => `<i>${esc(x)}</i>`).join('')}${pw ? '<i class="pw">Powered +50%</i>' : ''}</span>`;
+const roomTags = (id, l, pw) => `<span class="tags">${(ROOM_TAGS[id] ? ROOM_TAGS[id](l) : []).map(x => `<i>${esc(x)}</i>`).join('')}${pw === true ? '<i class="pw">Powered +50%</i>' : pw === false ? '<i class="nopw">No power</i>' : ''}</span>`;
+// pw for room i: true / false, or undefined for a Reactor (it makes power, it doesn't use it)
+const roomPw = (pl, i) => pl.rooms[i] && pl.rooms[i].t !== 'reactor' ? E.powered(pl, i) : undefined;
 function drawInside() {
   if (Scene.view() !== 'station') return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
     <p class="note">Tap the middle of your station in the scene, or this button, to go inside. Build rooms in any slot you like: you choose the layout.${roomCount()}</p>` + roomSummary();
@@ -178,12 +180,12 @@ function drawInside() {
   } else if (typeof sel === 'number') {
     const r = pl.rooms[sel], where = `Deck ${E.deckOf(sel) + 1}, slot ${E.colOf(sel) + 1}`;
     if (!r) {
-      html += `<h3>Build a room · ${where}</h3><p class="note">Rooms beside, above or below a Reactor Room are <b>powered</b> (+50% effect). Every room you add makes the next one cost more.</p>` +
+      html += `<h3>Build a room · ${where}</h3><p class="note">Every room uses 1 power from the station's pool, and powered rooms work at +50%. Reactor Rooms fill the pool: +3 power each level. Every room you add makes the next one cost more.</p>` +
         E.D.rooms.map(rm => E.roomOpen(S, rm.id)
           ? rowHtml(`data-room="${rm.id}"`, 'room:' + rm.id, rm.n, esc(rm.d), '', roomTags(rm.id, 0) + '<small class="cost mcost" data-cost="room"></small>')
           : card('spr:lock', rm.n, 'Opens with ' + esc(E.D.features[rm.need].n.toLowerCase()) + '.', '', '', 'myst')).join('');
     } else {
-      const rm = E.RM[r.t], pw = r.t !== 'reactor' && E.powered(pl, sel);
+      const rm = E.RM[r.t], pw = roomPw(pl, sel);
       html += `<h3>${esc(rm.n)} · ${where}</h3>` + card('room:' + r.t, rm.n + ' · level ' + r.l, esc(rm.d), '', roomTags(r.t, r.l, pw) + roomLevelDots(r.l)) +
         (r.l < E.D.interior.roomMax ? rowHtml('data-rup="1"', 'spr:wrench', 'Upgrade to level ' + (r.l + 1), 'Then:', '', roomTags(r.t, r.l + 1) + '<small class="cost mcost" data-cost="rup"></small>') : '<p class="note">This room is at its highest level.</p>') +
         `<div class="btns"><button data-rclr="1" class="warn">Clear this room</button></div>`;
@@ -195,10 +197,11 @@ function drawInside() {
 const roomCount = () => { const pl = E.P(S); return ` Rooms at <b>${esc(planetName())}</b>: ${pl.rooms.filter(Boolean).length} built, ${pl.decks} of ${E.D.interior.decks} decks open.`; };
 function roomSummary() {
   const pl = E.P(S), per = E.D.interior.perDeck, D = E.D.interior.decks;
-  let h = '';
+  const pw = E.power(pl), short = pw.need > pw.have;
+  let h = `<h3>Power · ${Math.min(pw.need, pw.have)} of ${pw.have} used</h3><p class="note">${short ? `<b class="warn">${pw.need - pw.have} room${pw.need - pw.have > 1 ? 's have' : ' has'} no power</b> (dark in the picture): they still work, but without the +50%. Build or upgrade a Reactor Room for more.` : pw.have ? `Every room is powered (+50%). ${pw.have - pw.need} spare.` : 'No Reactor Room yet: build one to power your rooms (+50% each).'}</p>`;
   for (let d = 0; d < pl.decks; d++) {
     const slots = Array.from({ length: per }, (_, c) => d * per + c), built = slots.filter(i => pl.rooms[i]);
-    h += `<h3>Deck ${d + 1} of ${D} · ${built.length} of ${per} built</h3>` + built.map(i => { const r = pl.rooms[i]; return card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, esc(E.RM[r.t].d), '', roomTags(r.t, r.l, r.t !== 'reactor' && E.powered(pl, i)), 'slim'); }).join('');
+    h += `<h3>Deck ${d + 1} of ${D} · ${built.length} of ${per} built</h3>` + built.map(i => { const r = pl.rooms[i]; return card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, esc(E.RM[r.t].d), '', roomTags(r.t, r.l, roomPw(pl, i)), 'slim'); }).join('');
   }
   return h;
 }

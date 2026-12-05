@@ -348,7 +348,7 @@
   // need: which feature must be open before the room can be built
   const rooms = [
     { id: 'bunk',     n: 'Crew Bunks',     d: 'Beds, lockers and a lot of snoring.',      fx: '+1 crew bed per level.', need: 'interior' },
-    { id: 'reactor',  n: 'Reactor Room',   d: 'A humming core that powers its neighbours.', fx: "This station's drones +15% per level. Rooms beside, above and below it are powered (+50% effect).", need: 'interior' },
+    { id: 'reactor',  n: 'Reactor Room',   d: 'A humming core that powers the whole station.', fx: "This station's drones +15% per level. Each level adds 3 power to the station; each other room uses 1, and powered rooms work at +50%.", need: 'interior' },
     { id: 'refinery', n: 'Refinery',       d: 'Pipes, vats and a smell you get used to.',  fx: "This station's alloy +30% per level.", need: 'interior' },
     { id: 'storage',  n: 'Cold Storage',   d: 'Racks of frozen crates.',                   fx: 'Offline salvage lasts +1 hour per level.', need: 'interior' },
     { id: 'mess',     n: 'Mess Hall',      d: 'Hot food, loud stories.',                   fx: 'Crew at this station level up 25% faster per level.', need: 'crew' },
@@ -358,7 +358,7 @@
     { id: 'trade',    n: 'Trade Office',   d: 'Screens full of buyers and sellers.',        fx: '+1 contract slot; contract rewards +15% per level.', need: 'contracts' },
     { id: 'gallery',  n: 'Relic Gallery',  d: 'Glass cases for the strange things you find.', fx: 'Relic bonuses +5% per level.', need: 'museum' },
   ];
-  const interior = { decks: 5, perDeck: 3, roomMax: 5, roomCost: { scrap: 1500, credits: 800 }, roomGrow: 2, levelGrow: 6, deckCost: { scrap: 1e4, credits: 5e3 }, deckGrow: 40, power: 1.5 };
+  const interior = { decks: 5, perDeck: 3, roomMax: 5, roomCost: { scrap: 1500, credits: 800 }, roomGrow: 2, levelGrow: 6, deckCost: { scrap: 1e4, credits: 5e3 }, deckGrow: 40, power: 1.5, perReactor: 3 };
 
   // ---- crew ----
   const roles = [

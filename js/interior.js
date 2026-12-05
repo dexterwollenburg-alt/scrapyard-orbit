@@ -101,11 +101,13 @@ const Interior = (() => {
     for (let i = 11; i < ROOM_W; i += 11) px(c, 't', x + i, y, 1, ROOM_H);
     px(c, 'k', x, y, ROOM_W, 1);
     if (id) {
-      const on = !blink(t, .13, x * .01) || id !== 'storage';
+      const dark = opts.powered === false, on = !dark && (!blink(t, .13, x * .01) || id !== 'storage');
       px(c, on ? look[0] : 'g', x + 8, y + 1, ROOM_W - 16, 1);
       if (on) { c.globalAlpha = .12; px(c, look[0], x + 4, y + 2, ROOM_W - 8, 6); c.globalAlpha = 1; }
       furniture(c, id, x, y, room.l, t, S);
       for (let i = 0; i < E.D.interior.roomMax; i++) px(c, i < room.l ? 'y' : 't', x + 2 + i * 3, y + ROOM_H - 2, 2, 1);
+      // no power: the room goes dim, the ceiling light is off and a red lamp blinks now and then
+      if (dark) { c.globalAlpha = .55; px(c, '#05060c', x, y + 1, ROOM_W, ROOM_H - 1); c.globalAlpha = 1; for (let i = 0; i < E.D.interior.roomMax; i++) px(c, i < room.l ? 'y' : 't', x + 2 + i * 3, y + ROOM_H - 2, 2, 1); if (blink(t, .7, x * .03)) px(c, 'r', x + ROOM_W - 4, y + 3, 2, 2); }
       if (opts.powered) drawSprite(c, 'bolt', x + ROOM_W - 6, y + 2);
     } else {
       for (let i = 0; i < ROOM_W; i += 2) { px(c, 'g', x + i, y + 1); px(c, 'g', x + i, y + ROOM_H - 1); }
@@ -283,7 +285,7 @@ const Interior = (() => {
       if (d < pl.decks) {
         for (let k = 0; k < PER(); k++) {
           const i = d * PER() + k, rx = roomX(k), ry = y + 2;
-          drawRoom(c, rx, ry, pl.rooms[i], t, S, { powered: pl.rooms[i] && pl.rooms[i].t !== 'reactor' && E.powered(pl, i) });
+          drawRoom(c, rx, ry, pl.rooms[i], t, S, { powered: pl.rooms[i] && pl.rooms[i].t !== 'reactor' ? E.powered(pl, i) : null });
           if (sel === i && blink(t, 3)) { for (let a = 0; a < ROOM_W + 2; a++) { px(c, 'y', rx - 1 + a, ry - 1); px(c, 'y', rx - 1 + a, ry + ROOM_H); } for (let b = 0; b < ROOM_H + 2; b++) { px(c, 'y', rx - 1, ry - 1 + b); px(c, 'y', rx + ROOM_W, ry - 1 + b); } }
           // ladder between rooms on the left wall of each gap
           if (k < PER() - 1) { px(c, 'k', rx + ROOM_W, ry, ROOM_GAP, ROOM_H); for (let j = 1; j < ROOM_H; j += 3) px(c, 'g', rx + ROOM_W + 1, ry + j, 2, 1); }
