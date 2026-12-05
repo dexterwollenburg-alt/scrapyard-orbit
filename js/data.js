@@ -319,16 +319,16 @@
   // income), lost when you warp (you build them again for the next one). The Rift Gate must be finished before you can warp.
   const rift = {
     unlock: 8, // planets reached
-    gate:   { sec: 900,  grow: 1.5, max: 5 },
+    gate:   { sec: 2400, grow: 1.8, max: 5 },                 // the last thing you build: each stage costs more than any other Rift part at that level
     core:   { sec: 1200, grow: 1.8, max: 5, charts: 0.05 },  // +5% star charts per level when you warp
     anchor: { sec: 1200, grow: 1.8, max: 5 },                 // the next galaxy's first station starts with these modules at its level
     vault:  { sec: 1500, grow: 1.8, max: 5, keep: 0.05 },    // keeps 5% of each research project's levels per level
     anchorMods: ['solar', 'dock', 'foundry'],
     mods: [
-      { id: 'gate', n: 'Rift Gate', d: 'A ring that tears a way into a parallel universe.', fx: 'No bonus: you need all 5 stages built before you can warp.' },
       { id: 'core', n: 'Singularity Core', d: 'A tiny black hole, held in a cage.', fx: 'More star charts when you warp: +5% per level.' },
       { id: 'anchor', n: 'Rift Anchor', d: 'A spike driven into the next universe.', fx: "The next galaxy's first station starts with Solar Wings, Docking Clamp and Foundry at this level." },
       { id: 'vault', n: 'Echo Vault', d: 'Keeps a copy of what you learned.', fx: 'Keeps 5% of your research levels per level through the warp.' },
+      { id: 'gate', n: 'Rift Gate', d: 'A ring that tears a way into a parallel universe.', fx: 'The last and biggest part: no bonus, but you need all 5 stages built before you can warp.' },
     ],
   };
   const jump = { chartFrom: 64, chartPerDecade: 4, chartBonus: 0.05 }; // charts = 4 per power of ten of scrap past 1e64 this galaxy
