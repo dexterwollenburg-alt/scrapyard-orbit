@@ -1,145 +1,184 @@
-// Scrapyard Orbit - the workshop (Yard, Workshop): fills the big picture. A workshop deep in the station: steel walls, pipes,
-// shelves of parts, a robot arm and a welder throwing sparks at the back. In front stand your crafting benches, one for every
-// Work Bay room (up to 16): 1 to 4 stand in one row and get bigger the fewer there are, more fill up to four rows of four.
-// Each bench shows what it is making, a bar and the time left; a free bench blinks +. Tap a bench to pick it (the list below
-// shows what it can make); the dim bench after the last one shows where the next Work Bay would add one.
+// Scrapyard Orbit - the workshop (Yard, Workshop): fills the big picture. A busy workshop deep in the station, top to bottom:
+// a crane running along the ceiling with a hull plate, vents and portholes, a catwalk with a welder at the rail, then three
+// work bays: a robot arm welding a hull section, a stamping press feeding a conveyor that runs across the room, and a bank
+// of consoles with someone at the controls. Your crafting benches are not things in the room: they are slots laid over the
+// bottom of the picture (one per bench, up to 16), each with what it is making and a bar. A free slot blinks +; the dim
+// slot after the last shows where the next Work Bay would add one. Tap a slot to pick it (the list below shows it).
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const ShopView = (() => {
-  const W = 160, H = 200, TOP = 16;
-  let FLOOR = 112; // the floor line: it moves up as more rows of benches need the room, so every bench stands on the floor
+  const W = 160, H = 200, TOP = 16, CAT = 46, FLOOR = 150, BELT = 132;
   let hits = [];
-  const durS = sec => sec >= 3600 ? Math.floor(sec / 3600) + 'H' + String(Math.floor(sec / 60) % 60).padStart(2, '0') : sec >= 60 ? Math.ceil(sec / 60) + 'M' : Math.max(0, Math.ceil(sec)) + 'S';
 
   // ---- the room: drawn once per width ----
   let bg = null, bgKey = '';
   function background(pad, cw) {
-    const key = pad + ':' + cw + ':' + FLOOR; if (bg && bgKey === key) return bg;
+    const key = pad + ':' + cw; if (bg && bgKey === key) return bg;
     bg = document.createElement('canvas'); bg.width = cw; bg.height = H; bgKey = key;
     const g = bg.getContext('2d'), P = (c, x, y, w = 1, h = 1) => px(g, c, x + pad, y, w, h);
-    let r = 777; const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-    // the back wall: steel panels with rivets
-    P('#161b2b', -pad, 0, cw, FLOOR);
-    for (let x = -pad - (pad % 24); x < W + pad; x += 24) for (let y = TOP + 2; y < FLOOR - 4; y += 22) {
-      P('#1d2337', x + 1, y + 1, 22, 20); P('#232a40', x + 1, y + 1, 22, 1); P('#11151f', x + 1, y + 20, 22, 1);
-      P('#2f3852', x + 3, y + 3); P('#2f3852', x + 20, y + 3); P('#2f3852', x + 3, y + 18); P('#2f3852', x + 20, y + 18);
+    let r = 4242; const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const L = -pad, R = W + pad;
+    // the back wall: big steel panels with rivets and a few darker patches
+    P('#141927', L, 0, cw, FLOOR);
+    for (let x = L - ((L % 26) + 26) % 26; x < R; x += 26) for (let y = TOP; y < FLOOR; y += 24) {
+      const shade = rnd() < 0.15 ? '#191f30' : '#1b2133';
+      P(shade, x + 1, y + 1, 24, 22); P('#232a40', x + 1, y + 1, 24, 1); P('#10141f', x + 1, y + 22, 24, 1);
+      P('#2c3550', x + 3, y + 3); P('#2c3550', x + 22, y + 3); P('#2c3550', x + 3, y + 20); P('#2c3550', x + 22, y + 20);
     }
-    // pipes along the top, with valves and a drip of steam later
-    P('#3b4252', -pad, TOP + 4, cw, 3); P('#6b7387', -pad, TOP + 4, cw, 1); P('#2a2f3d', -pad, TOP + 9, cw, 2); P('#4a5266', -pad, TOP + 9, cw, 1);
-    for (let x = 10; x < W; x += 46) { P('#e2453c', x, TOP + 2, 3, 7); P('#ff8a7a', x, TOP + 2, 3, 1); }
-    // the big hatch at the back, hazard stripes round it
-    const hx = 58, hy = 30, hw = 44, hh = 58;
-    P('#0b0d1a', hx - 3, hy - 3, hw + 6, hh + 3);
-    for (let i = 0; i < hw + 6; i += 4) { P('#f0c020', hx - 3 + i, hy - 3, 2, 2); }
-    for (let j = 0; j < hh; j += 4) { P('#f0c020', hx - 3, hy + j, 2, 2); P('#f0c020', hx + hw + 1, hy + j, 2, 2); }
-    P('#262d42', hx, hy, hw, hh); P('#2f3852', hx, hy, hw / 2 - 1, hh); P('#1d2337', hx + hw / 2, hy, 1, hh);
-    P('#3b4252', hx + hw / 2 - 6, hy + 24, 4, 10); P('#3b4252', hx + hw / 2 + 3, hy + 24, 4, 10);
-    P('#4fd6e8', hx + hw / 2 - 2, hy + 6, 4, 2);
-    // shelves on the right with crates and parts
-    for (const sy of [40, 62, 84]) {
-      P('#4a5266', 112, sy, 44, 2); P('#2a2f3d', 112, sy + 2, 44, 1); P('#3b4252', 113, sy + 2, 2, 20); P('#3b4252', 153, sy + 2, 2, 20);
-      let x = 116; while (x < 150) { const w = 5 + Math.floor(rnd() * 6), h = 4 + Math.floor(rnd() * 8), col = ['#8a6a3a', '#6b7387', '#3e6b8a', '#7a4a3a', '#5a7a3a'][Math.floor(rnd() * 5)];
-        if (x + w > 152) break; P('k', x, sy - h, w, h); P(col, x + 1, sy - h + 1, w - 2, h - 1); P('#ffffff22', x + 1, sy - h + 1, w - 2, 1); x += w + 1; }
+    // the ceiling: an I-beam for the crane, pipes and cables
+    P('#0d1019', L, TOP, cw, 4); P('#3b4252', L, TOP + 4, cw, 3); P('#6b7387', L, TOP + 4, cw, 1); P('#262d42', L, TOP + 7, cw, 1);
+    P('#2a2f3d', L, TOP + 10, cw, 2); P('#4a5266', L, TOP + 10, cw, 1); P('#3e6b8a', L, TOP + 13, cw, 2); P('#5f8fb0', L, TOP + 13, cw, 1);
+    for (let x = L + 6; x < R; x += 34) { P('#e2453c', x, TOP + 9, 3, 7); P('#ff8a7a', x, TOP + 9, 3, 1); }
+    for (let x = L + 20; x < R; x += 30) for (let k = 0; k < 6; k++) P('#0b0d1a', x + Math.round(Math.sin(k * 0.8) * 2), TOP + 16 + k, 1, 1); // sagging cables
+    // portholes on the upper wall, stars and a slice of a planet outside
+    for (const ox of [10, 130]) {
+      P('#0b0d1a', ox - 1, 25, 22, 14); P('#4a5266', ox, 26, 20, 12); P('#050611', ox + 2, 28, 16, 8);
+      for (let k = 0; k < 6; k++) P(rnd() < 0.5 ? '#c9d1e0' : '#5a6380', ox + 3 + Math.floor(rnd() * 14), 29 + Math.floor(rnd() * 6));
+      if (ox === 130) { P('#3e6b8a', ox + 11, 33, 7, 3); P('#5f8fb0', ox + 12, 33, 5, 1); }
+      P('#8a93a8', ox, 26, 20, 1);
     }
-    // a tool board on the left
-    P('#262d42', 4, 34, 30, 26); P('#1d2337', 5, 35, 28, 24);
-    [[8, 38, 2, 14], [13, 38, 2, 10], [18, 40, 6, 2], [18, 46, 7, 2], [27, 38, 2, 12]].forEach(([x, y, w, h], i) => P(['#c9d1e0', '#8a93a8', '#e2453c', '#f0c020', '#c9d1e0'][i], x, y, w, h));
-    // hanging lamps
-    for (const lx of [30, 80, 130]) { P('#3b4252', lx, TOP + 11, 1, 6); P('#6b7387', lx - 4, TOP + 17, 9, 3); P('#fff3c4', lx - 2, TOP + 20, 5, 1); }
-    // the floor: plates, a hazard edge, and the glow from the lamps
-    P('#121624', -pad, FLOOR, cw, H - FLOOR);
-    for (let x = -pad - (pad % 20); x < W + pad; x += 20) P('#0d1019', x, FLOOR + 3, 1, H - FLOOR);
-    for (let y = FLOOR + 22; y < H; y += 22) P('#0d1019', -pad, y, cw, 1);
-    for (let x = -pad; x < W + pad; x += 6) { P('#f0c020', x, FLOOR, 3, 2); P('#0b0d1a', x + 3, FLOOR, 3, 2); }
+    // vent grilles (the fans spin later)
+    for (const vx of [44, 98]) { P('#0b0d1a', vx - 1, 24, 18, 18); P('#2a2f3d', vx, 25, 16, 16); P('#11151f', vx + 2, 27, 12, 12); }
+    P('#f0c020', 70, 26, 18, 6); P('#0b0d1a', 71, 27, 16, 4); drawText(g, 'BAY 7', 72 + pad, 27, '#f0c020', null);
+    // the catwalk: grating, a rail, and stairs down on the right
+    P('#0b0d1a', L, CAT, cw, 5); P('#4a5266', L, CAT, cw, 2); P('#6b7387', L, CAT, cw, 1);
+    for (let x = L; x < R; x += 3) P('#2a2f3d', x, CAT + 2, 1, 3);
+    P('#8a93a8', L, CAT - 8, cw, 1); for (let x = L + 2; x < R; x += 12) P('#6b7387', x, CAT - 8, 1, 8);
+    for (let k = 0; k < 8; k++) { P('#4a5266', 148 - k * 2, CAT + 5 + k * 4, 8, 1); P('#2a2f3d', 148 - k * 2, CAT + 6 + k * 4, 8, 1); }
+    // pillars between the three bays, hazard stripes at their feet
+    for (const x of [L + 1, 52, 106, R - 6]) {
+      P('#0b0d1a', x - 1, CAT + 5, 7, FLOOR - CAT - 5); P('#3b4252', x, CAT + 5, 5, FLOOR - CAT - 5); P('#6b7387', x, CAT + 5, 1, FLOOR - CAT - 5);
+      for (let y = FLOOR - 12; y < FLOOR; y += 4) { P('#f0c020', x, y, 5, 2); P('#0b0d1a', x, y + 2, 5, 2); }
+    }
+    // bay 1: a hull section on a cradle (the arm comes later)
+    P('#0b0d1a', 10, 96, 36, 22); P('#4a5266', 11, 97, 34, 20); P('#6b7387', 11, 97, 34, 2); P('#3b4252', 11, 108, 34, 1);
+    for (let x = 14; x < 44; x += 6) P('#2a2f3d', x, 99, 1, 16);
+    P('#2e8a3e', 30, 100, 10, 6); P('#a6f06a', 31, 101, 3, 1);
+    P('#3b4252', 14, 118, 4, BELT - 118); P('#3b4252', 38, 118, 4, BELT - 118); P('#262d42', 12, 117, 32, 2);
+    // bay 2: the press frame (the ram moves later), a hopper feeding it
+    P('#0b0d1a', 62, 58, 36, 64); P('#5a4a32', 63, 59, 34, 6); P('#7a6440', 63, 59, 34, 1);
+    P('#3b4252', 63, 65, 5, 56); P('#3b4252', 92, 65, 5, 56); P('#262d42', 68, 116, 24, 5); P('#4a5266', 68, 116, 24, 1);
+    for (let k = 0; k < 6; k++) { P('#f0c020', 63 + k * 6, 59, 3, 2); }
+    P('#0b0d1a', 74, 50, 12, 8); P('#6b7387', 75, 51, 10, 6);
+    // bay 3: consoles and shelves
+    P('#0b0d1a', 112, 54, 38, 28); P('#262d42', 113, 55, 36, 26);
+    for (const sy of [62, 72]) { P('#4a5266', 113, sy, 36, 1); let x = 114; while (x < 146) { const w = 3 + Math.floor(rnd() * 5), h = 3 + Math.floor(rnd() * 5); if (x + w > 148) break; P(['#8a6a3a', '#6b7387', '#3e6b8a', '#7a4a3a', '#5a7a3a'][Math.floor(rnd() * 5)], x, sy - h, w, h); x += w + 1; } }
+    P('#0b0d1a', 110, 94, 42, 30); P('#3b4252', 111, 95, 40, 28); P('#4a5266', 111, 95, 40, 1); P('#262d42', 111, 112, 40, 11);
+    // the conveyor's frame across the whole room
+    P('#0b0d1a', L, BELT - 1, cw, 7); P('#2a2f3d', L, BELT + 5, cw, 2);
+    for (let x = L + 4; x < R; x += 22) P('#3b4252', x, BELT + 6, 3, FLOOR - BELT - 6);
+    // the floor
+    P('#10131f', L, FLOOR, cw, H - FLOOR);
+    for (let x = L - ((L % 20) + 20) % 20; x < R; x += 20) P('#0b0e18', x, FLOOR + 3, 1, H - FLOOR);
+    for (let y = FLOOR + 16; y < H; y += 16) P('#0b0e18', L, y, cw, 1);
+    for (let x = L; x < R; x += 6) { P('#f0c020', x, FLOOR, 3, 2); P('#0b0d1a', x + 3, FLOOR, 3, 2); }
     return bg;
   }
 
-  // ---- what moves at the back: the robot arm welding a hull plate, a welder in a mask, sparks, steam ----
+  // ---- everything that moves ----
   const sparks = [];
-  function spark(x, y, n) { for (let i = 0; i < n; i++) sparks.push({ x, y, vx: (Math.random() - 0.5) * 1.6, vy: -Math.random() * 1.4, life: 12 + Math.random() * 14 }); }
-  function backAction(c, t) {
-    // robot arm on the left, swinging a little over a hull plate on a stand
-    const bx = 26, by = FLOOR - 2, a = Math.sin(t * 1.3) * 0.18, l1 = 20, l2 = 16;
-    const ex = bx + Math.sin(0.5 + a) * l1, ey = by - 8 - Math.cos(0.5 + a) * l1, tx = ex + Math.sin(2.1 - a * 1.5) * l2, ty = ey - Math.cos(2.1 - a * 1.5) * l2;
-    px(c, '#3a3010', 32, FLOOR - 20, 22, 3); px(c, '#6b7387', 34, FLOOR - 32, 18, 12); px(c, '#8a93a8', 34, FLOOR - 32, 18, 1); px(c, '#3b4252', 42, FLOOR - 17, 2, 15); // the plate on its stand
-    px(c, 'k', bx - 6, by - 7, 13, 8); px(c, '#f08a24', bx - 5, by - 6, 11, 6); px(c, '#ffb060', bx - 5, by - 6, 11, 1);
-    const seg = (x1, y1, x2, y2, col) => { const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1)); for (let i = 0; i <= n; i++) { const k = i / n; px(c, 'k', x1 + (x2 - x1) * k - 1, y1 + (y2 - y1) * k - 1, 4, 4); } for (let i = 0; i <= n; i++) { const k = i / n; px(c, col, x1 + (x2 - x1) * k, y1 + (y2 - y1) * k, 2, 2); } };
-    seg(bx, by - 8, ex, ey, '#f08a24'); seg(ex, ey, tx, ty, '#f0a040'); px(c, '#3b4252', ex - 1, ey - 1, 4, 4); px(c, '#c9d1e0', tx, ty, 2, 3);
-    const weld = Math.sin(t * 7) > -0.2;
-    if (weld) { px(c, '#ffffff', tx, ty + 3, 2, 2); if (blink(t, 9)) px(c, '#9fe8ff', tx - 1, ty + 2, 4, 4); if (Math.random() < 0.6) spark(tx + 1, ty + 4, 2); }
-    // a welder in a mask by the shelves
-    const wx = 100, wy = FLOOR - 15;
-    px(c, '#3b4252', wx + 10, wy - 8, 10, 14); px(c, '#6b7387', wx + 10, wy - 8, 10, 1); // a panel on a trestle
-    c.save(); c.translate(wx - 8, wy - 2); c.scale(2, 2); drawSprite(c, 'person', 0, 0); px(c, '#2a2f3d', 1, 0, 5, 3); px(c, '#4fd6e8', 2, 1, 3, 1); c.restore(); // the welder, in a mask
-    if (Math.sin(t * 5 + 1) > 0.1) { px(c, '#ffffff', wx + 9, wy - 2, 2, 2); if (Math.random() < 0.5) spark(wx + 10, wy - 1, 2); }
-    // the sparks fall and bounce off the floor
+  function spark(x, y, n, up = 1.4) { for (let i = 0; i < n; i++) sparks.push({ x, y, vx: (Math.random() - 0.5) * 1.6, vy: -Math.random() * up, life: 12 + Math.random() * 14 }); }
+  const seg = (c, x1, y1, x2, y2, col) => { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1))); for (let i = 0; i <= n; i++) { const k = i / n; px(c, 'k', x1 + (x2 - x1) * k - 1, y1 + (y2 - y1) * k - 1, 4, 4); } for (let i = 0; i <= n; i++) { const k = i / n; px(c, col, x1 + (x2 - x1) * k, y1 + (y2 - y1) * k, 2, 2); } };
+  function action(c, t, pad, cw) {
+    // the crane: a trolley running along the beam, a cable and a hull plate that sways
+    const span = W + pad * 2 - 40, cx = -pad + 20 + (Math.sin(t * 0.25) * 0.5 + 0.5) * span, sway = Math.sin(t * 1.6) * 2, hy = 34 + Math.sin(t * 0.5) * 3;
+    px(c, 'k', cx - 6, TOP + 2, 12, 6); px(c, '#f08a24', cx - 5, TOP + 3, 10, 4); px(c, '#ffb060', cx - 5, TOP + 3, 10, 1); px(c, '#0b0d1a', cx - 4, TOP + 7, 2, 1); px(c, '#0b0d1a', cx + 2, TOP + 7, 2, 1);
+    for (let y = TOP + 8; y < hy; y++) px(c, '#8a93a8', cx + sway * (y - TOP) / (hy - TOP), y, 1, 1);
+    px(c, 'k', cx + sway - 9, hy, 18, 7); px(c, '#6b7387', cx + sway - 8, hy + 1, 16, 5); px(c, '#8a93a8', cx + sway - 8, hy + 1, 16, 1); px(c, '#e2453c', cx + sway - 1, hy - 1, 2, 2);
+    // vent fans
+    for (const vx of [44, 98]) { const a = t * 6 + vx; for (let k = 0; k < 3; k++) { const q = a + k * 2.094; seg(c, vx + 8, 33, vx + 8 + Math.cos(q) * 5, 33 + Math.sin(q) * 5, '#4a5266'); } px(c, '#8a93a8', vx + 7, 32, 2, 2); }
+    // a welder on the catwalk, fixing the rail
+    const wx = 26; c.save(); c.translate(wx, CAT - 16); c.scale(2, 2); drawSprite(c, 'person', 0, 0); px(c, '#2a2f3d', 1, 0, 5, 3); px(c, '#4fd6e8', 2, 1, 3, 1); c.restore();
+    if (Math.sin(t * 5 + 1) > 0.1) { px(c, '#ffffff', wx + 15, CAT - 6, 2, 2); if (blink(t, 9)) px(c, '#9fe8ff', wx + 14, CAT - 7, 4, 4); if (Math.random() < 0.5) spark(wx + 16, CAT - 5, 2); }
+    // a warning beacon on the middle pillar
+    const on = (t * 2) % 1 < 0.5; px(c, 'k', 52, CAT + 8, 5, 5); px(c, on ? '#ffd34d' : '#8a6a20', 53, CAT + 9, 3, 3); if (on) { c.save(); c.globalAlpha = 0.25; px(c, '#ffd34d', 46, CAT + 5, 17, 11); c.restore(); }
+    // bay 1: the robot arm welding the hull section
+    const bx = 28, by = 92, a = Math.sin(t * 1.3) * 0.22, l1 = 18, l2 = 14;
+    const ex = bx + Math.sin(-0.6 + a) * l1, ey = by - Math.cos(-0.6 + a) * l1, tx = ex + Math.sin(2.4 - a * 1.6) * l2, ty = ey - Math.cos(2.4 - a * 1.6) * l2;
+    px(c, 'k', bx - 6, by - 2, 13, 7); px(c, '#f08a24', bx - 5, by - 1, 11, 5); px(c, '#ffb060', bx - 5, by - 1, 11, 1); px(c, '#3b4252', bx - 2, by + 4, 5, 2);
+    seg(c, bx, by, ex, ey, '#f08a24'); seg(c, ex, ey, tx, ty, '#f0a040'); px(c, '#3b4252', ex - 1, ey - 1, 4, 4); px(c, '#c9d1e0', tx, ty, 2, 3);
+    if (Math.sin(t * 7) > -0.2) { px(c, '#ffffff', tx, ty + 3, 2, 2); if (blink(t, 9)) px(c, '#9fe8ff', tx - 1, ty + 2, 4, 4); if (Math.random() < 0.6) spark(tx + 1, ty + 4, 2); }
+    // bay 2: the press stamps a plate, the conveyor carries the parts away
+    const ph = (t * 0.8) % 1, down = ph < 0.15 ? ph / 0.15 : ph < 0.3 ? 1 : ph < 0.6 ? 1 - (ph - 0.3) / 0.3 : 0, ram = 66 + Math.round(down * 40);
+    px(c, '#4a5266', 78, 65, 4, ram - 65); px(c, 'k', 68, ram, 24, 8); px(c, '#8a93a8', 69, ram + 1, 22, 6); px(c, '#c9d1e0', 69, ram + 1, 22, 1);
+    px(c, '#e2453c', 66, 70, 2, 2); if (down >= 1) { px(c, '#ffd34d', 66, 70, 2, 2); if (Math.random() < 0.5) spark(80, 114, 3, 1.8); }
+    const belt = (t * 14) % 6;
+    for (let x = -pad - 6 + belt; x < W + pad; x += 6) px(c, '#3b4252', x, BELT, 3, 1);
+    px(c, '#262d42', -pad, BELT + 1, cw, 4);
+    for (let k = 0; k < 5; k++) { // parts riding the belt
+      const x = ((t * 14 + k * 46) % (W + pad * 2 + 20)) - pad - 10, col = ['#8a93a8', '#6b7387', '#c9d1e0', '#8a6a3a', '#3e6b8a'][k];
+      px(c, 'k', x - 1, BELT - 6, k % 2 ? 9 : 7, 6); px(c, col, x, BELT - 5, k % 2 ? 7 : 5, 4); px(c, '#ffffff33', x, BELT - 5, k % 2 ? 7 : 5, 1);
+    }
+    // bay 3: the consoles, their screens and someone at the controls
+    const scr = [[114, 98, 11, 9], [127, 98, 11, 9], [140, 98, 9, 9]];
+    scr.forEach(([x, y, w, h], i) => {
+      px(c, '#050611', x, y, w, h);
+      if (i === 0) for (let k = 0; k < w - 2; k++) px(c, '#a6f06a', x + 1 + k, y + h - 2 - Math.round((Math.sin(t * 3 + k * 0.8) * 0.5 + 0.5) * (h - 4)), 1, 1);
+      if (i === 1) for (let k = 0; k < 3; k++) { const v = Math.round((Math.sin(t * 2 + k * 1.7) * 0.5 + 0.5) * (h - 3)); px(c, '#4fd6e8', x + 2 + k * 3, y + h - 1 - v, 2, v + 1); }
+      if (i === 2) { const sw = (t * 1.5) % 1; px(c, '#3b4252', x + 4, y + 1, 1, h - 2); px(c, '#3b4252', x + 1, y + 4, w - 2, 1); px(c, '#e2453c', x + 1 + Math.round(sw * (w - 3)), y + 4, 1, 1); }
+    });
+    for (let k = 0; k < 8; k++) px(c, blink(t + k * 0.37, 1.5 + k * 0.2) ? ['#a6f06a', '#e2453c', '#ffd34d', '#4fd6e8'][k % 4] : '#2a2f3d', 114 + k * 4, 110, 2, 1);
+    c.save(); c.translate(124, 106); c.scale(2, 2); drawSprite(c, 'person', 0, 0, true); c.restore();
+    // sparks fall and bounce off whatever they land on
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.vy += 0.12; s.life--;
-      if (s.y > FLOOR - 1) { s.y = FLOOR - 1; s.vy *= -0.35; s.vx *= 0.6; }
+      const ground = s.y > BELT - 8 && s.y < BELT ? BELT - 1 : s.y > CAT - 1 && s.y < CAT + 3 ? CAT - 1 : FLOOR - 1;
+      if (s.y > ground && s.vy > 0) { s.y = ground; s.vy *= -0.35; s.vx *= 0.6; }
       if (s.life <= 0) { sparks.splice(i, 1); continue; }
       px(c, s.life > 16 ? '#fff3c4' : s.life > 8 ? '#ffd34d' : '#f08a24', s.x, s.y, 1, 1);
     }
-    if (sparks.length > 120) sparks.splice(0, sparks.length - 120);
-    // steam from a valve now and then
-    const q = (t % 6) / 6; if (q < 0.4) for (let k = 0; k < 4; k++) px(c, '#8a93a855', 56 + k * 2 + Math.sin(t * 3 + k) * 2, TOP + 2 - q * 10 - k * 2 + 10, 2, 2);
+    if (sparks.length > 140) sparks.splice(0, sparks.length - 140);
   }
 
-  // ---- the benches ----
-  // where each bench goes: 1-4 in one big row, then rows of four (smaller as the rows grow), with a dim one after the last
+  // ---- the bench slots, over the bottom of the picture ----
+  // 1-5 in one row of big slots, 6-10 in two rows of five, 11-16 in two rows of eight; one dim slot after the last if a row has room
   function layout(n) {
-    const slots = n + (n < 16 && (n < 4 || n % 4) ? 1 : 0), cols = slots <= 4 ? slots : 4, rows = Math.ceil(slots / cols); // the dim next bench only where a row has room
-    const size = rows === 1 ? (slots <= 3 ? [44, 56] : [36, 48]) : [null, null, [34, 40], [32, 34], [32, 30]][rows], [bw, bh] = size;
-    const top = rows === 1 ? (slots <= 3 ? 122 : 128) : [0, 0, 90, 70, 54][rows], gap = [0, 0, 50, 40, 34][rows];
-    FLOOR = [0, 112, 96, 78, 62][rows];
-    const step = Math.min(rows === 1 && slots <= 3 ? 52 : 40, W / cols), out = [];
+    const per = n <= 9 ? 5 : 8, slots = n + (n < 16 && n % per ? 1 : 0);
+    const rows = Math.ceil(slots / per), size = slots <= 5 ? 28 : slots <= 10 ? 22 : 17, gap = size >= 28 ? 5 : size >= 22 ? 4 : 2;
+    const y0 = H - 4 - rows * size - (rows - 1) * gap, out = [];
     for (let i = 0; i < slots; i++) {
-      const row = Math.floor(i / cols), inRow = Math.min(cols, slots - row * cols), col = i % cols;
-      const x = Math.round(W / 2 - (inRow * step) / 2 + col * step + (step - bw) / 2), y = top + row * gap;
-      out.push({ x, y, w: bw, h: bh, ghost: i >= n });
+      const row = Math.floor(i / per), inRow = Math.min(per, slots - row * per), col = i % per, rw = inRow * size + (inRow - 1) * gap;
+      out.push({ x: Math.round(W / 2 - rw / 2 + col * (size + gap)), y: y0 + row * (size + gap), s: size, ghost: i >= n });
     }
-    return out;
+    return { slots: out, top: y0 };
   }
-  function gearPic(c, rid, cx, cy, big) {
-    const name = GEAR_SPR[rid] || 'wrench', [w, h] = sprSize(name), m = Math.max(w, h), k = big === 3 && m <= 8 ? 3 : big && m <= 9 ? 2 : 1;
+  function gearPic(c, rid, cx, cy, s) {
+    const name = GEAR_SPR[rid] || 'wrench', [w, h] = sprSize(name), m = Math.max(w, h), k = Math.max(1, Math.min(3, Math.floor((s - 8) / m)));
     c.save(); c.translate(Math.round(cx - w * k / 2), Math.round(cy - h * k / 2)); c.scale(k, k); drawSprite(c, name, 0, 0); c.restore();
   }
-  function bench(c, S, b, i, craft, t, sel, now) {
-    const { x, y, w, h } = b, top = y + Math.round(h * 0.5); // the bench top is halfway down; what it makes sits above it
-    if (sel) { px(c, '#ffffff', x - 3, y - 3, w + 6, h + 6); px(c, '#070816', x - 2, y - 2, w + 4, h + 4); }
-    if (b.ghost) { // where the next Work Bay adds a bench
-      for (let k = 0; k < w; k += 3) { px(c, '#2a3150', x + k, top, 2, 1); px(c, '#2a3150', x + k, y + h - 1, 2, 1); }
-      for (let k = 0; k < h - (top - y); k += 3) { px(c, '#2a3150', x, top + k, 1, 2); px(c, '#2a3150', x + w - 1, top + k, 1, 2); }
-      px(c, '#3b4252', x + w / 2 - 3, top - 9, 6, 5); px(c, '#3b4252', x + w / 2 - 2, top - 12, 4, 3); px(c, '#161b2b', x + w / 2 - 1, top - 11, 2, 2);
-      hits.push({ box: [x - 3, y - 3, w + 6, h + 6], h: 'more' }); return;
+  function slot(c, b, i, craft, t, sel, now) {
+    const { x, y, s } = b;
+    if (sel) px(c, '#ffffff', x - 2, y - 2, s + 4, s + 4);
+    px(c, 'k', x - 1, y - 1, s + 2, s + 2);
+    if (b.ghost) {
+      px(c, '#0b0d1a', x, y, s, s); for (let k = 0; k < s; k += 3) { px(c, '#2a3150', x + k, y, 2, 1); px(c, '#2a3150', x + k, y + s - 1, 2, 1); px(c, '#2a3150', x, y + k, 1, 2); px(c, '#2a3150', x + s - 1, y + k, 1, 2); }
+      const cx = Math.floor(x + s / 2), cy = Math.floor(y + s / 2); px(c, '#3b4252', cx - 3, cy - 1, 6, 5); px(c, '#3b4252', cx - 2, cy - 4, 4, 3); px(c, '#0b0d1a', cx - 1, cy - 3, 2, 2);
+      hits.push({ box: [x - 2, y - 2, s + 4, s + 4], h: 'more' }); return;
     }
-    // legs, the top, a vice and a lamp
-    px(c, 'k', x + 2, top + 3, 3, y + h - top - 3); px(c, 'k', x + w - 5, top + 3, 3, y + h - top - 3);
-    px(c, '#4a5266', x + 3, top + 3, 1, y + h - top - 4); px(c, '#4a5266', x + w - 4, top + 3, 1, y + h - top - 4);
-    px(c, '#2a2f3d', x + 3, y + h - 6, w - 6, 2);
-    px(c, 'k', x, top - 1, w, 5); px(c, craft ? '#8a6a3a' : '#5a4a32', x + 1, top, w - 2, 3); px(c, craft ? '#b08a50' : '#7a6440', x + 1, top, w - 2, 1);
-    px(c, '#6b7387', x + 2, top - 3, 4, 2); px(c, '#3b4252', x + 3, top - 5, 2, 2);
-    // the number
-    drawText(c, String(i + 1), x + 1, y + 1, '#5a6380', null);
-    if (craft) {
-      const f = Math.min(1, (now - craft.start) / (craft.end - craft.start)), q = blink(t, 4);
-      gearPic(c, craft.r, x + w / 2, top - (h >= 50 ? 14 : h >= 36 ? 10 : 7), h >= 50 ? 3 : h >= 30);
-      if (q) { px(c, '#fff3c4', x + w / 2 + 4, top - 2, 1, 1); px(c, '#ffd34d', x + w / 2 - 5, top - 3, 1, 1); }
-      px(c, 'k', x + 1, top + 5, w - 2, 4); px(c, '#2a3150', x + 2, top + 6, w - 4, 2); px(c, '#a6f06a', x + 2, top + 6, Math.round((w - 4) * f), 2);
-      const ts = durS((craft.end - now) / 1000); if (h >= 30) drawText(c, ts, Math.round(x + w / 2 - textWidth(ts) / 2), top + 11, '#c9d1e0');
+    const busy = !!craft, frame = busy ? '#4fd6e8' : blink(t, 1.4) ? '#ffd34d' : '#8a6a20';
+    px(c, frame, x, y, s, s); px(c, busy ? '#10182a' : '#141927', x + 1, y + 1, s - 2, s - 2);
+    if (s >= 22) drawText(c, String(i + 1), x + 2, y + 2, '#5a6380', null);
+    if (busy) {
+      const f = Math.min(1, (now - craft.start) / (craft.end - craft.start));
+      gearPic(c, craft.r, x + s / 2, y + s / 2 - (s >= 22 ? 2 : 1), s);
+      px(c, '#2a3150', x + 2, y + s - 4, s - 4, 2); px(c, '#a6f06a', x + 2, y + s - 4, Math.round((s - 4) * f), 2);
     } else {
-      const on = blink(t, 1.4);
-      px(c, on ? '#ffd34d' : '#8a6a20', x + w / 2 - 1, top - 10, 3, 9); px(c, on ? '#ffd34d' : '#8a6a20', x + w / 2 - 4, top - 7, 9, 3);
-      if (h >= 30) drawText(c, 'FREE', Math.round(x + w / 2 - textWidth('FREE') / 2), top + 8, '#5a6380');
+      const on = blink(t, 1.4), cx = x + Math.floor(s / 2), cy = y + Math.floor(s / 2), a = Math.max(2, Math.floor(s / 5));
+      px(c, on ? '#ffd34d' : '#8a6a20', cx - 1, cy - a, 2, a * 2); px(c, on ? '#ffd34d' : '#8a6a20', cx - a, cy - 1, a * 2, 2);
     }
-    hits.push({ box: [x - 3, y - 3, w + 6, h + 6], h: { bench: i } });
+    hits.push({ box: [x - 2, y - 2, s + 4, s + 4], h: { bench: i } });
   }
 
   function draw(c, S, t, pad, cw, sel) {
     hits = []; const now = Date.now();
-    const n = E.benches(S), at = E.benchMap(S), L = layout(n);
     c.drawImage(background(pad, cw), -pad, 0);
-    backAction(c, t);
-    L.forEach((b, i) => bench(c, S, b, i, !b.ghost && at[i] >= 0 ? S.crafting[at[i]] : null, t, sel === i || (b.ghost && sel === 'more'), now));
-    // the header: back out, the title, how many benches are busy, the storeroom
+    action(c, t, pad, cw);
+    const n = E.benches(S), at = E.benchMap(S), L = layout(n);
+    // a dark band behind the slots, so they read over the busy room
+    c.save(); c.globalAlpha = 0.72; px(c, '#070816', -pad, L.top - 11, cw, H - L.top + 11); c.restore();
+    px(c, '#2a3150', -pad, L.top - 11, cw, 1);
+    drawText(c, `BENCHES ${S.crafting.length}/${n} BUSY`, 3, L.top - 8, '#8a93a8', null);
+    L.slots.forEach((b, i) => slot(c, b, i, !b.ghost && at[i] >= 0 ? S.crafting[at[i]] : null, t, sel === i || (b.ghost && sel === 'more'), now));
+    // the header: back out, the title, the storeroom
     px(c, '#070816', -pad, 0, cw, TOP - 1); px(c, '#2a3150', -pad, TOP - 1, cw, 1);
     px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<OUT', 5, 4, '#0b0d1a', null); hits.push({ box: [0, 0, 28, 13], h: 'back' });
     drawText(c, 'WORKSHOP', 32, 4, '#ffd34d');
