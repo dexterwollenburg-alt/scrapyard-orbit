@@ -71,11 +71,9 @@
     const f = siteFinds(p, c.site); for (const k in f) add(D.deposits[k].key, f[k].v);
     return out;
   }
-  // a town helps the station over its own planet, and any station it has a trade route to or from; the rest get nothing from it
-  const colonyLinked = (s, p, here = s.at) => p === here || (s.routes || []).some(r => (r.p === p && r.q === here) || (r.p === here && r.q === p));
-  function colonyBonus(s, here = s.at) {
+  function colonyBonus(s) { // every town helps every station
     const out = {};
-    colonyList(s).filter(p => colonyLinked(s, p, here)).forEach(p => { const b = townBonus(p, colony(s, p)); for (const k in b) out[k] = (out[k] || 0) + b[k]; });
+    colonyList(s).forEach(p => { const b = townBonus(p, colony(s, p)); for (const k in b) out[k] = (out[k] || 0) + b[k]; });
     return out;
   }
 
@@ -147,7 +145,7 @@
   }
   const colonists = s => colonyList(s).reduce((t, p) => t + colony(s, p).pop, 0);
 
-  Object.assign(E, { colonyLinked, portSync, CB, colony, colonyList, colonySites, town, canFound, colLevels: levels, homes, jobs, staffed, powered: E.powered, colPowered: powered, colBoost: boost, colOutput: output, growGap,
+  Object.assign(E, { portSync, CB, colony, colonyList, colonySites, town, canFound, colLevels: levels, homes, jobs, staffed, powered: E.powered, colPowered: powered, colBoost: boost, colOutput: output, growGap,
     townBonus, colonyBonus, depositsOf, siteFinds, claimSite, siteArc: arc, foundCost, buildCost, found, colBuild, colUpgrade, colClear, colRepair, colonyTick, settle, colonyHazard, colonists });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

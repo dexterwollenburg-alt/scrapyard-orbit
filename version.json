@@ -1,5 +1,5 @@
 {
-  "build": 125,
-  "date": "2026-12-05 21:05",
-  "note": "Stations keep their own helpers. A colony's town bonus now helps the station over its own planet and any station it has a trade route to or from, not every station. Crew stories only happen to the crew of the station you are at. Crew and pets already only help the station they live at; the guide now says so"
+  "build": 126,
+  "date": "2026-12-05 21:08",
+  "note": "Colonies: every town helps every station again, trade route or not. Rooms stay as they were: Reactor Rooms, Refineries and Mess Halls only help their own station, the rest help everywhere"
 }
