@@ -150,6 +150,10 @@ p img.ico, .note img.ico { width: 18px; height: 18px; vertical-align: -4px; }
 button.x { color: var(--red); }
 .warn { color: var(--red) !important; border-color: var(--red) !important; }
 .pw { color: var(--yellow); display: inline !important; }
+/* what a room does, as bright tags under its name */
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.tags i { font-style: normal; font-size: 13px; font-weight: 700; color: var(--green); background: #16241a; border: 1px solid #3c6a2a; padding: 1px 6px; }
+.tags i.pw { color: var(--yellow); background: #2a2410; border-color: #6a5a20; }
 .row.slim { padding: 4px 8px; }
 .row.slim img.ico { width: 24px; height: 24px; }
 .row.crew select { font: inherit; font-size: 12px; background: var(--ink); color: var(--text); border: 1px solid var(--line); }

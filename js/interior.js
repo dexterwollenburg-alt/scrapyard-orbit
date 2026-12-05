@@ -172,8 +172,6 @@ const Interior = (() => {
     for (let i = 0; i < 6; i++) { const fl = 2 + (Math.floor(t * 12 + i) % 3); px(c, 'c', 48 + i * 12, bottom + 10, 4, fl); px(c, 'W', 49 + i * 12, bottom + 10, 2, 1); }
     const name = (E.D.planets[S.at].n + ' station').toUpperCase();
     drawText(c, name, Math.round(80 - textWidth(name) / 2), 10, '#0b0d1a', null);
-    // back button
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<OUT', 5, 4, '#0b0d1a', null);
     for (let d = 0; d < DECKS(); d++) {
       const y = deckY(d);
       // portholes in the outer walls
@@ -214,7 +212,6 @@ const Interior = (() => {
 
   // what a tap at (x, y) means: 'back', 'deck', a slot number, or null
   function hit(S, x, y) {
-    if (x < 28 && y < 13) return 'back';
     if (petAt && Math.abs(x - (petAt.x + 4)) <= 8 && y >= petAt.y - 9 && y <= petAt.y + 7) return 'pet';
     const pl = E.P(S);
     for (let d = 0; d < DECKS(); d++) {

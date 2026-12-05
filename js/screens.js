@@ -153,6 +153,20 @@ function liveMods() {
 }
 
 function roomLevelDots(l) { return `<span class="lvl">${Array.from({ length: E.D.interior.roomMax }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`; }
+// what each room does, as short bright tags (the grey line keeps the flavour). l = 0: per level, for the build list
+const ROOM_TAGS = {
+  bunk: l => [l ? `+${l} crew bed${l > 1 ? 's' : ''}` : '+1 crew bed / level'],
+  reactor: l => [l ? `Drones here +${15 * l}%` : 'Drones here +15% / level', 'Powers rooms next to it: +50%'],
+  refinery: l => [l ? `Alloy here +${30 * l}%` : 'Alloy here +30% / level'],
+  storage: l => [l ? `Offline salvage +${l} h` : 'Offline salvage +1 hour / level'],
+  mess: l => [l ? `Crew here level up +${25 * l}% faster` : 'Crew here level up +25% faster / level'],
+  workbay: l => ['+1 workshop bench', l ? `Crafting +${10 * l}% faster` : 'Crafting +10% faster / level'],
+  hangar: l => ['+1 expedition ship', l ? `Expedition loot +${10 * l}%` : 'Expedition loot +10% / level'],
+  science: l => [l ? `Rare parts +${5 * l}%` : 'Rare parts +5% / level'],
+  trade: l => ['+1 contract slot', l ? `Contract rewards +${15 * l}%` : 'Contract rewards +15% / level'],
+  gallery: l => [l ? `Relic bonuses +${5 * l}%` : 'Relic bonuses +5% / level'],
+};
+const roomTags = (id, l, pw) => `<span class="tags">${(ROOM_TAGS[id] ? ROOM_TAGS[id](l) : []).map(x => `<i>${esc(x)}</i>`).join('')}${pw ? '<i class="pw">Powered +50%</i>' : ''}</span>`;
 function drawInside() {
   if (Scene.view() !== 'station') return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
     <p class="note">Tap the middle of your station in the scene, or this button, to go inside. Build rooms in any slot you like: you choose the layout.</p>` + roomSummary();
@@ -166,20 +180,26 @@ function drawInside() {
     if (!r) {
       html += `<h3>Build a room · ${where}</h3><p class="note">Rooms beside, above or below a Reactor Room are <b>powered</b> (+50% effect). Every room you add makes the next one cost more.</p>` +
         E.D.rooms.map(rm => E.roomOpen(S, rm.id)
-          ? rowHtml(`data-room="${rm.id}"`, 'room:' + rm.id, rm.n, esc(rm.d + ' ' + rm.fx), '', '<small class="cost mcost" data-cost="room"></small>')
+          ? rowHtml(`data-room="${rm.id}"`, 'room:' + rm.id, rm.n, esc(rm.d), '', roomTags(rm.id, 0) + '<small class="cost mcost" data-cost="room"></small>')
           : card('spr:lock', rm.n, 'Opens with ' + esc(E.D.features[rm.need].n.toLowerCase()) + '.', '', '', 'myst')).join('');
     } else {
       const rm = E.RM[r.t], pw = r.t !== 'reactor' && E.powered(pl, sel);
-      html += `<h3>${esc(rm.n)} · ${where}</h3>` + card('room:' + r.t, rm.n + ' · level ' + r.l, esc(rm.fx) + (pw ? ' <b class="pw">Powered: +50%.</b>' : ''), '', roomLevelDots(r.l)) +
-        (r.l < E.D.interior.roomMax ? rowHtml('data-rup="1"', 'spr:wrench', 'Upgrade to level ' + (r.l + 1), 'More of the same effect.', '', '<small class="cost mcost" data-cost="rup"></small>') : '<p class="note">This room is at its highest level.</p>') +
+      html += `<h3>${esc(rm.n)} · ${where}</h3>` + card('room:' + r.t, rm.n + ' · level ' + r.l, esc(rm.d), '', roomTags(r.t, r.l, pw) + roomLevelDots(r.l)) +
+        (r.l < E.D.interior.roomMax ? rowHtml('data-rup="1"', 'spr:wrench', 'Upgrade to level ' + (r.l + 1), 'Then:', '', roomTags(r.t, r.l + 1) + '<small class="cost mcost" data-cost="rup"></small>') : '<p class="note">This room is at its highest level.</p>') +
         `<div class="btns"><button data-rclr="1" class="warn">Clear this room</button></div>`;
     }
   } else html += `<p class="note">Tap an empty slot (the blinking +) to build a room, a room to upgrade it, or <b>Open deck</b> for more space.</p>` + roomSummary();
   return html;
 }
 function roomSummary() {
-  const pl = E.P(S), n = pl.rooms.filter(Boolean).length;
-  return `<h3>Rooms at ${esc(planetName())} · ${n} built · ${pl.decks} of ${E.D.interior.decks} decks open</h3>` + (n ? pl.rooms.map((r, i) => r ? card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, `Deck ${E.deckOf(i) + 1}. ${esc(E.RM[r.t].fx)}`, '', '', 'slim') : '').join('') : '<p class="note">No rooms yet.</p>');
+  const pl = E.P(S), n = pl.rooms.filter(Boolean).length, per = E.D.interior.perDeck, D = E.D.interior.decks;
+  let h = `<p class="note">Rooms at <b>${esc(planetName())}</b>: ${n} built, ${pl.decks} of ${D} decks open.</p>`;
+  for (let d = 0; d < pl.decks; d++) {
+    const slots = Array.from({ length: per }, (_, c) => d * per + c), built = slots.filter(i => pl.rooms[i]);
+    h += `<h3>Deck ${d + 1} of ${D} · ${built.length} of ${per} built</h3>` + built.map(i => { const r = pl.rooms[i]; return card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, esc(E.RM[r.t].d), '', roomTags(r.t, r.l, r.t !== 'reactor' && E.powered(pl, i)), 'slim'); }).join('') +
+      (built.length < per ? `<p class="note">${per - built.length} empty slot${per - built.length > 1 ? 's' : ''}: tap the blinking + in the picture to build.</p>` : '');
+  }
+  return h;
 }
 function liveInside() {
   const pl = E.P(S), sel = Scene.selected();
