@@ -97,15 +97,17 @@ function drawStyle() {
     else if (!own && it.uq) txt += `A keepsake: it drops now and then from ${cx[it.uq] ? `the unique wreck <b>${esc(E.MODEL[it.uq].n)}</b>` : 'a unique wreck you have not found yet'}.`;
     else if (it.uq) txt += `<i>Keepsake from ${esc(E.MODEL[it.uq].n)}.</i> `;
     if (own) txt += on ? (kind === 'decor' ? 'Up on your station. Tap it again to take it down.' : 'In use now.') : (kind === 'decor' ? 'Tap it again to put it up.' : 'Owned.');
-    else if (!it.fac && !it.uq) { const c = E.styleCost(S, kind, it.id); txt += 'Not yet owned. Buying it puts it to use straight away.'; btn = `<div class="btns"><button data-sty="${kind}:${it.id}" data-cost="${c}">Buy and use · ${fmt(c)} cr</button></div>`; }
+    else if (!it.fac && !it.uq) { const c = E.styleCost(S, kind, it.id); txt += 'Not yet owned. Tap the tile again, or the button, to buy it and use it straight away.'; btn = `<div class="btns"><button data-sty="${kind}:${it.id}" data-cost="${c}">Buy and use · ${fmt(c)} cr</button></div>`; }
     return `<div class="sdetail">${icon(kind, it)}<div><b>${esc(it.n)}</b><p>${txt}</p>${btn}</div></div>`;
   };
   const name = (list, id) => (list.find(x => x.id === id) || list[0]).n;
   const { used } = E.decorSlots(S), have = list => list.filter(x => x.uq && E.styleOwned(S, Object.keys(E.STYLE_LIST).find(k => E.STYLE_LIST[k] === list), x.id)).length;
   const keeps = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + have(l), 0), keepAll = [D.paints, D.decor, D.dpaints, D.trails].reduce((t, l) => t + l.filter(x => x.uq).length, 0);
   const up = D.decor.filter(d => isOn('decor', d.id)).length;
-  const group = (k, kind, title, list, extra = '') => grp(k, title, extra + `<div class="tiles">${list.map(it => tile(kind, it)).join('')}</div>` + detail(kind, list));
-  let h = `<p class="note">Make your station and drones yours: the picture shows them off. All of this is for looks only, kept forever (even when you warp) and shown at every station. Tap a tile to use it, or to see it if you do not own it yet. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
+  // the details open right under the row of the tapped tile, so its Buy button is where you are looking
+  const group = (k, kind, title, list, extra = '') => { const i = list.findIndex(x => x.id === styleSel[kind]), after = i < 0 ? -1 : Math.min(list.length - 1, Math.floor(i / 4) * 4 + 3);
+    return grp(k, title, extra + `<div class="tiles">${list.map((it, j) => tile(kind, it) + (j === after ? detail(kind, list) : '')).join('')}</div>`); };
+  let h = `<p class="note">Make your station and drones yours: the picture shows them off. All of this is for looks only, kept forever (even when you warp) and shown at every station. Tap a tile to use it, or to see it if you do not own it yet: its details open right under it, and tapping it again buys it. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
   h += group('paint', 'paint', `Station paint · ${esc(name(D.paints, st.paint))}`, D.paints);
   h += group('decor', 'decor', `Decorations · ${up} up`, D.decor, `<p class="note">Room for ${D.topSlots} on top (${used.top} up), ${D.hangSlots} hanging below (${used.hang} up), one on the hub's cap and the string lights.</p>`);
   h += group('dpaint', 'dpaint', `Drone paint · ${esc(name(D.dpaints, st.drone))}`, D.dpaints);
