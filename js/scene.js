@@ -427,20 +427,22 @@ const Scene = (() => {
   // When sent it drops away towards the planet and fades; the last few seconds of the trip it climbs back in.
   function recruitShuttle(S) {
     if (!S.feat || !S.feat.crew) return;
-    // dock on the right of the lowest part in the middle of the station (the hub, or whatever is built under it), held on a
-    // short arm that reaches into that part's body (for the Shuttle Port: its building, above the pads its own shuttles use)
+    // it hangs under the lowest part of the station's middle column (the hub, or whatever is built under it) on a short
+    // arm, so it is always attached; with the Shuttle Port it docks beside the port's building, above the pads instead
     const PORT_W = [16, 20, 24, 28, 30];
     let low = { id: 'hub', r: HX + 14, top: HY - 18, b: HY + 18 };
     for (const id in SLOT) {
       const art = MOD_ART[id]; if (!art || !art.box) continue;
       const lv = GPART.has(id) ? E.gLv(S, id) : RPART.has(id) ? E.riftLv(S, id) : E.lv(S, id); if (!lv) continue;
       for (const [sx, sy] of SLOT[id]) {
-        if (Math.abs(sx) > 30) continue; const [bx, by, bw, bh] = art.box;
+        if (Math.abs(sx) > 2) continue; const [bx, by, bw, bh] = art.box; // only the middle column (not the Foundry or the Docking Clamp beside it)
         if (HY + sy + by + bh > low.b) low = { id, r: HX + sx + (id === 'shuttle' ? PORT_W[Math.min(5, lv) - 1] / 2 : bx + bw), top: HY + sy + by, b: HY + sy + by + bh };
       }
     }
-    const sh = S.shuttle, now = Date.now(), FLY = 4, dx = low.r + 7, dy = low.id === 'shuttle' ? low.top + 1 : low.b - 6;
-    px(ctx, 'k', low.r - 3, dy + 1, dx - low.r + 2, 3); px(ctx, 'G', low.r - 3, dy + 2, dx - low.r + 2, 1); px(ctx, blink(t, 1.5) ? 'y' : 'o', low.r + 1, dy, 2, 1); // the docking arm and its lamp
+    const sh = S.shuttle, now = Date.now(), FLY = 4, port = low.id === 'shuttle';
+    const dx = port ? low.r + 7 : HX - 4, dy = port ? low.top + 1 : low.b + 6;
+    if (port) { px(ctx, 'k', low.r - 3, dy + 1, dx - low.r + 2, 3); px(ctx, 'G', low.r - 3, dy + 2, dx - low.r + 2, 1); px(ctx, blink(t, 1.5) ? 'y' : 'o', low.r + 1, dy, 2, 1); } // the docking arm and its lamp
+    else { px(ctx, 'k', HX, low.b - 2, 3, dy - low.b); px(ctx, 'G', HX + 1, low.b - 2, 1, dy - low.b); px(ctx, blink(t, 1.5) ? 'y' : 'o', HX + 3, low.b + 1, 2, 1); } // the arm down to its top fin, and its lamp
     let x = dx, y = dy, a = 1, burn = 0;
     if (sh) {
       const go = (now - sh.sent) / 1000, left = (sh.back - now) / 1000;
