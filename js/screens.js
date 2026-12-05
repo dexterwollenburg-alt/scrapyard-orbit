@@ -940,11 +940,12 @@ function liveOp() {
 
 // ================= ATTACK HANGAR =================
 const fSel = {}; // the fighter tile picked in the build grid
+const hTab = { v: 'squad' }; // the Hangar list: the squad, or the squad upgrades
 function drawDefense() {
   const d = E.def(S), K = E.D.defense, view = Scene.view();
   if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go into the Attack Hangar</button>
     <p class="note">Tap this button to go into the hangar.</p>`;
-  if (view === 'fight') return `<p class="note"><b>In the fight!</b> Hold a finger (or the mouse button) in the picture and drag: your lead fighter flies there and shoots at whatever is near. Your wingmen pick their own targets. Keep the raiders off the station. Tap LEAVE (or press Escape) to pull back.</p>`;
+  if (view === 'fight') return `<p class="note">Drag anywhere to move your squad; they fire on their own. LEAVE pulls back.</p>`;
   if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on Station, Outside: it holds fighters you fly yourself. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The hangar and its fighters stay when you warp.</p>` +
     `<button class="big" data-hgo="station:outside">${iconImg('mod:hangar')} Station, Outside</button>`;
   const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, sq = squadOf();
@@ -952,6 +953,15 @@ function drawDefense() {
   let html = d.raid
     ? `<div class="dstat raid"><div class="gt">${iconImg('ftr:' + (d.raid.kind === 'aliens' ? 'alien' : 'pirate'))}<span><b>Raid: ${esc(E.RAID[d.raid.kind].n)}</b><small id="raidLeft"></small></span></div><button class="warn" data-dfight="raid">Defend!</button></div>`
     : `<div class="dstat"><div class="gt">${iconImg('ftr:dart')}<span><b>No raid right now</b><small id="pracNote"></small></span></div><button data-dfight="practice">Practice</button></div>`;
+  // the switch: squad or upgrades
+  html += `<div class="hseg"><button class="${hTab.v === 'squad' ? 'on' : ''}" data-htab="squad">Squad</button><button class="${hTab.v === 'up' ? 'on' : ''}" data-htab="up">Upgrades</button></div>`;
+  if (hTab.v === 'up') {
+    html += `<h3>Squad upgrades · every fighter</h3>` + E.D.defense.tech.map(T => {
+      const lv = E.techLv(S, T.id), top = lv >= T.max;
+      return rowHtml(top ? 'disabled' : `data-tech="${T.id}"`, T.ico, `${T.n} · ${lv}/${T.max}`, esc(T.d), top ? '<span class="cost">Top</span>' : `<span class="cost">${costHtml(E.techCost(S, T.id))}</span>`);
+    }).join('');
+    return html + `<p class="note">Upgrades are kept when you warp, like the hangar and its fighters.</p>`;
+  }
   // an empty bay picked: the fighters to build, as tiles (tap one to see it, tap it again to build it)
   if (bay !== null && !d.fighters[bay]) {
     const list = K.fighters, i = list.findIndex(T => T.id === fSel.t), after = i < 0 ? -1 : Math.min(list.length - 1, Math.floor(i / 4) * 4 + 3);
@@ -971,7 +981,7 @@ function drawDefense() {
     const tag = down ? `<i class="no" data-repair="${x.id}">Repair</i>` : x.home ? '<i class="mute">Home</i>' : lead ? '<i class="gold">Lead</i>' : '<i>Wingman</i>';
     let h = `<button class="row crew mini ${open ? 'titled' : ''}" data-dsel="${i}">${iconImg('ftr:' + x.t)}<span><b>${esc(x.n)}</b> <small>${esc(E.FT[x.t].n)} · level ${x.lv} · ${x.kills} kill${x.kills === 1 ? '' : 's'}</small></span><span class="tags">${tag}</span></button>`;
     if (open) {
-      const st = E.fighterStats(x), cap = E.fighterCap(S);
+      const st = E.fighterStats(x, S), cap = E.fighterCap(S);
       h += `<div class="sdetail ddrop"><div><p>Hit points ${fmt(st.hp)}, damage ${st.dmg.toFixed(1)}${st.miss ? `, missiles ${st.miss[0].toFixed(1)}` : ''}. ${down ? 'Being repaired.' : x.home ? 'Staying home: it sits out fights.' : lead ? 'You fly this one.' : 'Flies as your wingman.'}</p>` +
         `<div class="btns">${x.lv < cap ? `<button data-dup="${x.id}">Upgrade to ${x.lv + 1} · <span data-dcost="up"></span></button>` : `<span class="note">${cap < K.hangar.cap[K.hangar.max - 1] ? `Level ${cap} is the most this hangar trains.` : 'Top level.'}</span>`}` +
         `${!lead ? `<button data-dlead="${x.id}">Fly this one</button>` : ''}<button data-dhome="${x.id}">${x.home ? 'Back in the squad' : 'Stay home'}</button><button data-dscrap="${x.id}" class="warn">Scrap</button></div></div></div>`;
@@ -991,6 +1001,7 @@ function liveDefense() {
   });
   document.querySelectorAll('#view [data-repair]').forEach(el => { const x = E.fighter(S, +el.dataset.repair); if (x) el.textContent = E.fighterReady(x) ? 'Ready' : `Repair ${dur((x.down - Date.now()) / 1000)}`; });
   const rl = document.getElementById('raidLeft'); if (rl && d.raid) rl.textContent = `They leave in ${dur((d.raid.until - Date.now()) / 1000)}.`;
+  document.querySelectorAll('#view [data-tech]').forEach(el => { const c = E.techCost(S, el.dataset.tech); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); });
   const pn = document.getElementById('pracNote'); if (pn) pn.textContent = Date.now() >= d.practiceAt ? 'A practice fight pays a quarter of a raid.' : `Practice pays again in ${dur((d.practiceAt - Date.now()) / 1000)} (you can still fly).`;
 }
 

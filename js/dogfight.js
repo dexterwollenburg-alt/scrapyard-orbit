@@ -43,8 +43,8 @@ const Dogfight = (() => {
     onEnd = done;
     const L = -opts.pad + 4, R = W + opts.pad - 4;
     F = { ...opts, t: 0, L, R, wave: 0, waveT: 1.2, queue: [], allies: [], foes: [], shots: [], parts: [], floats: [], hpMax: opts.hp, stHp: opts.hp, tcd: 1,
-      kills: {}, lost: [], total: 0, done: 0, ptr: null, end: null, endT: 0, hint: 1, shake: 0, stars: Array.from({ length: 70 }, () => [rnd(L - 4, R + 4), rnd(0, H), Math.random() < 0.3 ? 'w' : 'g', rnd(4, 14)]) };
-    opts.squad.forEach((f, i) => F.allies.push({ id: f.id, t: f.t, n: f.n, ...f.st, maxHp: f.st.hp, x: 80 + (i - (opts.squad.length - 1) / 2) * 24, y: ST_Y - 14, vx: 0, vy: -40, a: -Math.PI / 2, cd: rnd(0, 0.3), mcd: 1, lead: i === 0, orbit: rnd(0, 6.28) }));
+      kills: {}, lost: [], total: 0, done: 0, drag: null, fx: 80, fy: ST_Y - 16 - Math.ceil((opts.squad.length - 1) / 2) * 10, end: null, endT: 0, hint: 1, shake: 0, stars: Array.from({ length: 70 }, () => [rnd(L - 4, R + 4), rnd(0, H), Math.random() < 0.3 ? 'w' : 'g', rnd(4, 14)]) };
+    opts.squad.forEach((f, i) => F.allies.push({ id: f.id, t: f.t, n: f.n, ...f.st, maxHp: f.st.hp, x: 80 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 13, y: ST_Y + 10, vx: 0, vy: -60, a: -Math.PI / 2, cd: rnd(0, 0.3), mcd: 1, lead: i === 0, orbit: rnd(0, 6.28) }));
     F.total = plan(opts.kind, opts.tier).reduce((t, w) => t + w.filter(e => e.type !== 'note').length, 0);
   }
   // the three waves for a raid kind at a difficulty tier (1 up)
@@ -94,9 +94,17 @@ const Dogfight = (() => {
   }
   function hurtStation(dmg, x) { F.stHp = Math.max(0, F.stHp - dmg); F.shake = 0.3; boom(x, ST_Y, 12, ['o', 'r', 'y', 'G'], 30); Sfx.play('thud'); }
 
+  // the V: the lead fighter at the point, the others behind it, one each side a row
+  function slots(allies) {
+    const lead = allies.find(a => a.lead) || allies[0];
+    return [[lead, 0, 0], ...allies.filter(a => a !== lead).map((o, k) => { const r = Math.floor(k / 2) + 1; return [o, (k % 2 ? 1 : -1) * r * 13, r * 10]; })];
+  }
+  // how far the V's point may go: the whole V stays on screen and above the deck
+  function limits(n) { const r = Math.ceil((n - 1) / 2), sx = r * 13 + 8; return { x0: F.L + sx, x1: F.R - sx, y0: 30, y1: ST_Y - 14 - r * 10 }; }
+  const clampV = () => { const m = limits(Math.max(1, F.allies.filter(a => !a.dead).length)); F.fx = Math.max(m.x0, Math.min(m.x1, F.fx)); F.fy = Math.max(m.y0, Math.min(m.y1, F.fy)); };
   function update(dt) {
     if (!F || F.end) { if (F && F.end) F.endT += dt; return; }
-    F.t += dt; F.hint = Math.max(0, F.hint - (F.ptr ? dt : 0));
+    F.t += dt; F.hint = Math.max(0, F.hint - (F.drag ? dt : 0));
     if (F.shake > 0) F.shake -= dt;
     // waves: each one's ships come in over a few seconds; the next starts once it is cleared
     const waves = F.plan || (F.plan = plan(F.kind, F.tier));
@@ -108,28 +116,22 @@ const Dogfight = (() => {
     if (F.queue.length) { F.qt += dt; while (F.queue.length && F.queue[0].at <= F.qt) spawn(F.queue.shift()); if (!F.queue.length) F.waveT = 1.6; }
     if (F.banner) F.banner = Math.max(0, F.banner - dt);
     const allies = F.allies.filter(a => !a.dead), foes = F.foes.filter(e => !e.dead);
-    // your fighters
-    for (const o of allies) {
-      if (o.lead) {
-        if (F.ptr) steer(o, F.ptr.x, F.ptr.y - (F.ptr.touch ? 18 : 0), o.spd * 1.5, 8, dt); // the one you fly answers the finger quickly
-        else { const k = Math.max(0, 1 - 2.5 * dt); o.vx *= k; o.vy *= k; }
-      } else {
-        const tg = nearest({ x: 80, y: ST_Y }, foes, 140) || nearest(o, foes);
-        if (tg) { o.orbit += dt * 1.6; steer(o, tg.x + Math.cos(o.orbit) * (28 + tg.r), tg.y + Math.sin(o.orbit) * (28 + tg.r) + 8, o.spd * 0.85, 3, dt); }
-        else { const ld = allies.find(a => a.lead) || o; steer(o, ld.x + Math.cos(o.orbit) * 22, ld.y + 16, o.spd * 0.7, 2, dt); o.orbit += dt; }
-      }
-      o.x = Math.max(F.L, Math.min(F.R, o.x + o.vx * dt)); o.y = Math.max(20, Math.min(ST_Y - 10, o.y + o.vy * dt));
-      const tg = nearest(o, foes, 95), sp = Math.hypot(o.vx, o.vy);
-      const off = tg ? turn(o, angTo(o, tg), 7, dt) : (sp > 8 ? turn(o, Math.atan2(o.vy, o.vx), 6, dt) : 9);
+    // your fighters: each flies to its place in the V and fires straight up on its own
+    if (allies.length) clampV();
+    for (const [o, dx, dy] of allies.length ? slots(allies) : []) {
+      steer(o, F.fx + dx, F.fy + dy, o.spd * 2.2, 10, dt);
+      o.x = Math.max(F.L, Math.min(F.R, o.x + o.vx * dt)); o.y = Math.max(20, Math.min(ST_Y + 12, o.y + o.vy * dt));
+      o.a = -Math.PI / 2 + Math.max(-0.35, Math.min(0.35, o.vx * 0.005));
       o.cd -= dt; o.mcd -= dt; if (o.hit) o.hit = Math.max(0, o.hit - dt);
-      if (tg && off < 0.45 && o.cd <= 0) {
-        o.cd = 1 / o.rate;
-        if (o.twin) { const p = o.a + Math.PI / 2; for (const s of [-2, 2]) shoot({ x: o.x + Math.cos(p) * s, y: o.y + Math.sin(p) * s }, o.a, 170, 0, o.dmg * (o.lead ? 1 : 0.7), 0.6, 'y'); }
-        else shoot(o, o.a + rnd(-0.04, 0.04), 170, 0, o.dmg * (o.lead ? 1 : 0.7), 0.6, o.t === 'dart' ? 'c' : 'y');
-        F.shots[F.shots.length - 1].by = o.id; if (o.twin) F.shots[F.shots.length - 2].by = o.id;
+      if (o.cd <= 0) {
+        o.cd = 1 / o.rate; const dmg = o.dmg * (o.lead ? 1 : 0.8), up = -Math.PI / 2, n0 = F.shots.length;
+        if (o.twin) for (const sx of [-2, 2]) shoot({ x: o.x + sx, y: o.y }, up, 210, 0, dmg, 1.1, 'y');
+        else shoot(o, up, 210, 0, dmg, 1.1, o.t === 'dart' || o.t === 'moth' ? 'c' : o.t === 'phantom' ? 'p' : 'y');
+        if (o.spread && (o.lead || o.spread >= 2)) for (const sa of [-0.22, 0.22]) shoot(o, up + sa, 200, 0, dmg * (o.spread >= 3 ? 1 : 0.5), 1, 'c');
+        for (let k = n0; k < F.shots.length; k++) F.shots[k].by = o.id;
         if (o.lead) Sfx.play('pew');
       }
-      if (o.miss && o.mcd <= 0) { const mt = nearest(o, foes, 130); if (mt) { o.mcd = 1 / o.miss[1]; F.shots.push({ x: o.x, y: o.y, vx: Math.cos(o.a) * 50, vy: Math.sin(o.a) * 50, side: 0, dmg: o.miss[0], life: 2.6, miss: mt, by: o.id, col: 'o' }); Sfx.play('missile'); } }
+      if (o.miss && o.mcd <= 0 && foes.length) { const mt = nearest(o, foes); o.mcd = 1 / o.miss[1]; F.shots.push({ x: o.x, y: o.y - 4, vx: 0, vy: -60, side: 0, dmg: o.miss[0], life: 2.6, miss: mt, by: o.id, col: 'o' }); Sfx.play('missile'); }
     }
     // the station's turret, if the platform has one
     if (F.turret) { F.tcd -= dt; const tg = nearest({ x: 80, y: ST_Y - 4 }, foes, 100); if (tg && F.tcd <= 0) { F.tcd = 2.2 - 0.3 * F.turret; const a = angTo({ x: 80, y: ST_Y - 6 }, tg); shoot({ x: 80, y: ST_Y - 6 }, a, 150, 0, 0.8 + 0.5 * F.turret, 0.9, 'c'); } }
@@ -160,7 +162,7 @@ const Dogfight = (() => {
       }
       if (e.x < F.L - 30 || e.x > F.R + 30) { e.x = Math.max(F.L, Math.min(F.R, e.x)); e.vx *= -1; }
       // ramming: a fighter flying into a rock or a drone hurts both
-      for (const o of allies) if (!o.dead && !e.dead && dist(o, e) < (e.r || 3) + 5 && (e.type === 'rock' || e.type === 'alien')) { hurtAlly(o, 1.5); hurtFoe(e, 2, o.id); o.vx -= (e.x - o.x) * 3; o.vy -= (e.y - o.y) * 3; }
+      for (const o of allies) if (!o.dead && !e.dead && dist(o, e) < (e.r || 3) + 5 && (e.type === 'rock' || e.type === 'alien')) { hurtAlly(o, 1.5); hurtFoe(e, 2, o.id); }
     }
     // shots
     for (const s of F.shots) {
@@ -182,7 +184,7 @@ const Dogfight = (() => {
   }
   function finish(win, why) {
     if (F.end) return;
-    F.end = { win, why: why || '', done: Math.min(F.done, F.total), total: F.total }; F.endT = 0; F.ptr = null;
+    F.end = { win, why: why || '', done: Math.min(F.done, F.total), total: F.total }; F.endT = 0; F.drag = null;
     Sfx.play(win ? 'fanfare' : 'no');
   }
   function retreat() { if (F && !F.end) finish(false, 'You pulled back'); }
@@ -225,7 +227,6 @@ const Dogfight = (() => {
     }
     for (const s of F.shots) { if (s.miss) { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, 'o', s.x - s.vx * 0.03 - 1, s.y - s.vy * 0.03 - 1, 2, 2); } else { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, s.col, s.x - s.vx * 0.015 - 1, s.y - s.vy * 0.015 - 1, 2, 2); px(c, s.col, s.x - s.vx * 0.03 - 1, s.y - s.vy * 0.03 - 1, 2, 2); } }
     for (const p of F.parts) px(c, p.c, p.x - 1, p.y - 1, p.life > 0.3 ? 2 : 1, p.life > 0.3 ? 2 : 1);
-    if (F.ptr && !F.end) { const X = Math.round(F.ptr.x), Y = Math.round(F.ptr.y - (F.ptr.touch ? 18 : 0)); px(c, 'c', X - 3, Y, 2, 1); px(c, 'c', X + 2, Y, 2, 1); px(c, 'c', X, Y - 3, 1, 2); px(c, 'c', X, Y + 2, 1, 2); }
     c.restore();
     // the top line: back out, the wave, the station's shield
     const R = W + pad;
@@ -234,7 +235,7 @@ const Dogfight = (() => {
     const bw = 40; px(c, 'k', R - bw - 3, 2, bw + 2, 7); px(c, 's', R - bw - 2, 3, bw, 5); px(c, F.stHp / F.hpMax > 0.35 ? 'c' : 'r', R - bw - 2, 3, Math.round(bw * F.stHp / F.hpMax), 5);
     drawText(c, 'SHIELD', R - bw - 3, 11, '#c9d1e0');
     if (F.banner > 0 && blink(F.banner, 4)) { const s = F.wave === 3 ? (F.kind === 'meteors' ? 'BIG ROCKS!' : 'BIG ONE!') : 'WAVE ' + F.wave; drawText(c, s, Math.round(80 - textWidth(s) / 2), 70, '#ffffff'); }
-    if (F.hint > 0 && F.t < 12 && !F.end) { const s = 'HOLD AND DRAG TO FLY'; drawText(c, s, Math.round(80 - textWidth(s) / 2), 150, blink(t, 2) ? '#ffffff' : '#4fd6e8'); }
+    if (F.hint > 0 && F.t < 12 && !F.end) { const s = 'HOLD AND DRAG TO MOVE'; drawText(c, s, Math.round(80 - textWidth(s) / 2), 150, blink(t, 2) ? '#ffffff' : '#4fd6e8'); }
     if (F.end) {
       const a = Math.min(1, F.endT * 2); c.globalAlpha = a * 0.7; c.fillStyle = '#05060f'; c.fillRect(L, 0, cw, H); c.globalAlpha = 1;
       const t1 = F.end.win ? 'VICTORY!' : 'FALL BACK', t2 = F.end.win ? 'THE STATION IS SAFE' : F.end.why.toUpperCase(), t3 = `${F.end.done}/${F.end.total} DOWN`;
@@ -248,8 +249,9 @@ const Dogfight = (() => {
     if (!F) return;
     if (F.end) { if (kind === 'down' && F.endT > 0.8) close(); return; }
     if (kind === 'down' && x < -F.pad + 32 && y < 13) { retreat(); return; }
-    if (kind === 'up') { F.ptr = null; return; }
-    if (kind === 'down' || F.ptr) F.ptr = { x, y, touch };
+    if (kind === 'up') { F.drag = null; return; }
+    if (kind === 'down') { F.drag = { x0: x, y0: y, fx: F.fx, fy: F.fy }; return; }
+    if (F.drag) { F.fx = F.drag.fx + (x - F.drag.x0) * 1.15; F.fy = F.drag.fy + (y - F.drag.y0) * 1.15; clampV(); const m = { fx: F.fx, fy: F.fy }; if (m.fx !== F.drag.fx + (x - F.drag.x0) * 1.15 || m.fy !== F.drag.fy + (y - F.drag.y0) * 1.15) F.drag = { x0: x, y0: y, fx: F.fx, fy: F.fy }; }
   }
   function close() {
     if (!F || !F.end) return;

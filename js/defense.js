@@ -52,14 +52,27 @@
     const c = upCost(s, f); if (!E.canPay(s, c)) return false;
     E.pay(s, c); f.lv++; E.touch(s); return true;
   }
+  // squad upgrades: one level each, for every fighter
+  const TECH = Object.fromEntries((K.tech || []).map(x => [x.id, x]));
+  const techLv = (s, id) => { const d = def(s); return d && d.tech ? d.tech[id] || 0 : 0; };
+  const techCost = (s, id) => ({ credits: mins(s, TECH[id].sec * TECH[id].grow ** techLv(s, id)) });
+  function buyTech(s, id) {
+    const T = TECH[id]; if (!T || !built(s)) return false;
+    const d = def(s); if (techLv(s, id) >= T.max) return false;
+    const c = techCost(s, id); if (!E.canPay(s, c)) return false;
+    E.pay(s, c); d.tech = d.tech || {}; d.tech[id] = (d.tech[id] || 0) + 1; E.touch(s); return true;
+  }
+  const repairSec = s => K.repairSec * (1 - 0.15 * techLv(s, 'repair'));
   function scrapFighter(s, id) { const d = def(s); if (!d) return; d.fighters = d.fighters.filter(f => f.id !== id); E.touch(s); }
   const fighter = (s, id) => (def(s) ? def(s).fighters.find(f => f.id === id) : null);
   const ready = (f, now = Date.now()) => !f.down || now >= f.down;
   const readyList = (s, now = Date.now()) => (def(s) ? def(s).fighters.filter(f => ready(f, now)) : []);
   // a fighter's fight numbers at its level
-  function stats(f) {
-    const T = FT[f.t], m = 1 + K.perLv * (f.lv - 1);
-    return { hp: T.hp * m, spd: T.spd, dmg: T.gun[0] * m, rate: T.gun[1], twin: !!T.twin, miss: T.miss ? [T.miss[0] * m, T.miss[1]] : null };
+  function stats(f, s = null) {
+    const T = FT[f.t], m = 1 + K.perLv * (f.lv - 1), g = id => (s ? techLv(s, id) : 0);
+    const dm = 1 + 0.15 * g('guns'), sk = g('seekers');
+    const miss = T.miss ? [T.miss[0] * m * (1 + 0.1 * sk), T.miss[1]] : sk ? [T.gun[0] * m * dm * 1.5, 0.25 + 0.1 * sk] : null;
+    return { hp: T.hp * m * (1 + 0.15 * g('armor')), spd: T.spd * (1 + 0.1 * g('engines')), dmg: T.gun[0] * m * dm, rate: T.gun[1] * (1 + 0.1 * g('rate')), twin: !!T.twin, miss, spread: g('spread') };
   }
   const stationHp = s => K.shield.hp + K.shield.perLv * gLv(s, 'shield');
   const tier = s => Math.min(12, 1 + Math.floor((def(s) ? def(s).wins : 0) / 2));
@@ -78,7 +91,7 @@
   function fightDone(s, r, now = Date.now(), rnd = Math.random) {
     const d = def(s); if (!d) return null;
     const raid = r.raid && d.raid ? d.raid : null;
-    d.fights++; r.lost.forEach(id => { const f = fighter(s, id); if (f) f.down = now + K.repairSec * 1000; });
+    d.fights++; r.lost.forEach(id => { const f = fighter(s, id); if (f) f.down = now + repairSec(s) * 1000; });
     Object.entries(r.kills || {}).forEach(([id, n]) => { const f = fighter(s, +id); if (f) f.kills += n; });
     if (raid) { d.raid = null; d.raidAt = now + between(K.raidEvery, rnd); }
     let share = raid ? 1 : now >= d.practiceAt ? K.practice : 0;
@@ -104,6 +117,6 @@
   };
 
   Object.assign(E, { FT, RAID, def, defBuilt: built, defEnsure: ensure, GM, gLv, gOpen, gCost, gBuild, fighterOpen, fighterCap, turretMeteorRate, shieldBlock, fighterCost, buildFighter, upCost, upgradeFighter, scrapFighter,
-    fighter, fighterReady: ready, readyList, fighterStats: stats, stationHp, raidTier: tier, raidTick, fightDone });
+    fighter, fighterReady: ready, TECH, techLv, techCost, buyTech, repairSec, readyList, fighterStats: stats, stationHp, raidTier: tier, raidTick, fightDone });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

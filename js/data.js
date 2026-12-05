@@ -530,6 +530,16 @@
       { id: 'phantom', n: 'Phantom skirmisher', d: 'Very fast and light, it fires a steady stream of small homing missiles.', sec: 2100, hp: 6, spd: 84, gun: [1, 6], miss: [3.5, 1.8], hl: 4 },
       { id: 'valk', n: 'Valkyrie strike fighter', d: 'The best there is: tough, fast, twin guns and missiles.', sec: 2400, hp: 10, spd: 74, gun: [1.4, 6], twin: 1, miss: [6, 1.1], hl: 5 },
     ],
+    // squad upgrades (Hangar, Upgrades): they help every fighter, cost minutes of credit income and are kept when you warp
+    tech: [
+      { id: 'guns', n: 'Laser Coils', ico: 'spr:torch', d: 'Lasers hit harder: +15% damage a level, for every fighter.', sec: 600, grow: 1.9, max: 8 },
+      { id: 'rate', n: 'Rapid Cyclers', ico: 'spr:graph', d: 'Lasers fire faster: +10% a level.', sec: 700, grow: 1.9, max: 6 },
+      { id: 'armor', n: 'Armor Plating', ico: 'spr:wrench', d: 'Tougher hulls: +15% hit points a level.', sec: 600, grow: 1.9, max: 8 },
+      { id: 'engines', n: 'Afterburners', ico: 'spr:rocket', d: 'The squad keeps up with your finger better: +10% speed a level.', sec: 500, grow: 1.8, max: 5 },
+      { id: 'spread', n: 'Spread Lasers', ico: 'spr:star', d: 'Two more lasers fanned out to the sides. Level 1: the lead fighter. Level 2: every fighter. Level 3: they hit as hard as the main laser.', sec: 1500, grow: 2.5, max: 3 },
+      { id: 'seekers', n: 'Seeker Pods', ico: 'ftr:wasp', d: 'Fighters without missiles carry small homing missiles; each level fires them faster (and missile boats hit 10% harder).', sec: 1200, grow: 2.2, max: 4 },
+      { id: 'repair', n: 'Repair Drones', ico: 'spr:drone', d: 'A fighter shot down is fixed sooner: 15% less repair time a level.', sec: 800, grow: 2, max: 4 },
+    ],
     upSec: 480, upGrow: 1.6, maxLv: 10, perLv: 0.25,   // each fighter level: +25% hit points and damage
     repairSec: 240,                                    // a fighter shot down is back after 4 minutes
     raidEvery: [35, 70], raidStay: 5,                  // minutes between raids while you play; how long a raid waits for you

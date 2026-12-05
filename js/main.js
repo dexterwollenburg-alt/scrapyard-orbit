@@ -342,14 +342,14 @@ function launchFight(practice) {
   if (!sq.length) { Sfx.play('no'); toast(d.fighters.length ? 'No fighter is ready to fly: wait for repairs, or send one that is staying home.' : 'Build a fighter in a hangar bay first (tap a bay).', 'spr:wrench'); return; }
   const raid = !practice && d.raid;
   Dogfight.start({ kind: raid ? raid.kind : E.D.defense.raids[Math.floor(Math.random() * 3)].id, tier: raid ? E.raidTier(S) : Math.max(1, E.raidTier(S) - 1), raid: !!raid, hp: E.stationHp(S), turret: d.turret,
-    squad: sq.map(f => ({ id: f.id, t: f.t, n: f.n, st: E.fighterStats(f) })), pad: Scene.pad() }, fightOver);
+    squad: sq.map(f => ({ id: f.id, t: f.t, n: f.n, st: E.fighterStats(f, S) })), pad: Scene.pad() }, fightOver);
   Scene.select(null); Scene.enter('fight'); Sfx.play(raid ? 'alarm' : 'whoosh'); dirty = true;
 }
 function fightOver(r) {
   const out = E.fightDone(S, r); Scene.enter('defense'); follow(); dirty = true; structKey = '';
   if (!out) return;
   const pay = [out.credits && `${fmt(out.credits)} credits`, out.alloy && `${fmt(out.alloy)} alloy`, out.parts && `${fmt(out.parts)} rare parts`].filter(Boolean).join(', ');
-  const lost = r.lost.length ? ` ${r.lost.length} fighter${r.lost.length > 1 ? 's were' : ' was'} shot down and ${r.lost.length > 1 ? 'are' : 'is'} under repair (${Math.round(E.D.defense.repairSec / 60)} min).` : '';
+  const lost = r.lost.length ? ` ${r.lost.length} fighter${r.lost.length > 1 ? 's were' : ' was'} shot down and ${r.lost.length > 1 ? 'are' : 'is'} under repair (${Math.round(E.repairSec(S) / 60)} min).` : '';
   if (out.win) toast(`<b>${out.raid ? 'Raid beaten!' : 'Practice won.'}</b>${pay ? ' +' + pay + '.' : out.raid ? '' : ' (Practice pays again in a few minutes.)'}${lost}`, 'spr:medal', 7000);
   else toast(`<b>${out.raid ? 'The raiders got away.' : 'Practice over.'}</b>${pay ? ' You still salvaged ' + pay + '.' : ''}${lost}`, 'spr:skull', 7000);
   if (out.relic) relicToast(out.relic, 'Raider wreckage');
@@ -687,6 +687,8 @@ $('view').addEventListener('click', e => {
   else if (d.dhome) { const f = E.fighter(S, +d.dhome); if (f) { f.home = f.home ? 0 : 1; Sfx.play('blip'); } dirty = true; }
   else if (d.dscrap) { const f = E.fighter(S, +d.dscrap); if (f) modal(`<h2>Scrap ${esc(f.n)}?</h2><p>The bay is freed. You do not get anything back.</p>`, 'Scrap it', () => { E.scrapFighter(S, f.id); Scene.select(null); dirty = true; }, 'Keep it'); }
   else if (d.dfight !== undefined) launchFight(d.dfight === 'practice');
+  else if (d.htab) { hTab.v = d.htab; Sfx.play('blip'); dirty = true; structKey = ''; }
+  else if (d.tech) { const T = E.TECH[d.tech]; if (E.buyTech(S, d.tech)) { Sfx.play('build'); toast(`<b>${esc(T.n)}</b> is now level ${E.techLv(S, d.tech)}.`, T.ico); } dirty = true; structKey = ''; }
   else if (d.dsel !== undefined) { const cur = Scene.selected(); Scene.select(cur && cur.bay === +d.dsel ? null : { bay: +d.dsel }); Sfx.play('blip'); dirty = true; structKey = ''; }
   else if (d.leave) goOutside();
   else if (d.opgo) { const op = E.startOp(S, now); if (op) { Sfx.play('fanfare'); toast(`The <b>${esc(E.hulkOf(op).n)}</b> is parked nearby. Tap it to start cutting!`, 'spr:skull'); } dirty = true; }
