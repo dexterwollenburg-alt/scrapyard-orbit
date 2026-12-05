@@ -4,6 +4,7 @@ const Interior = (() => {
   const W = 160, H = 200, TOP = 26, DECK_H = 32, ROOM_W = 44, ROOM_H = 22, ROOM_X0 = 9, ROOM_GAP = 4;
   const PER = () => E.D.interior.perDeck, DECKS = () => E.D.interior.decks;
   const roomX = c => ROOM_X0 + c * (ROOM_W + ROOM_GAP), deckY = d => TOP + d * DECK_H;
+  const floorY = d => deckY(d) + 2 + ROOM_H, LIFT_X = W - 1; // where crew stand on a deck; the lift shaft runs down outside the right wall
   // ceiling light colour and back wall tint for each room type
   const LOOK = {
     bunk: ['b', '#232a44'], reactor: ['L', '#1d2a2a'], refinery: ['o', '#2e2420'], storage: ['c', '#22303a'], mess: ['y', '#30281e'],
@@ -160,7 +161,7 @@ const Interior = (() => {
   const PLATE = '#2a3148', SEAM = '#1a1f33', HI = '#4a5370', LO = '#141826', RIVET = '#6b7387';
   function hull(c, S, t, nd, bottom) {
     // outrigger trusses just outside the hull (in the margin on wider screens), with an arm to each deck and nav lights
-    for (const side of [-1, 1]) {
+    for (const side of [-1]) { // the right side has the lift shaft instead
       const bx = side < 0 ? -9 : W + 4;
       px(c, 'k', bx, 22, 5, bottom - 18); px(c, 'g', bx + 1, 22, 3, bottom - 18);
       for (let y = 24; y < bottom + 2; y += 6) { px(c, 'k', bx + 1, y, 3, 1); px(c, 'G', bx + (((y / 6) | 0) % 2 ? 1 : 3), y + 2, 1, 2); }
@@ -192,6 +193,13 @@ const Interior = (() => {
       px(c, 'k', px0 - 1, 20, 3, bottom - 18); px(c, 'B', px0, 20, 1, bottom - 18);
       for (let k = 0; k < 3; k++) { const y = 20 + ((t * 26 + k * 50 + (px0 > 80 ? 25 : 0)) % (bottom - 18)); px(c, 'c', px0, y, 1, 3); px(c, 'W', px0, y + 1); }
     }
+    // the lift: a glass shaft on the outside of the right wall, with a doorway onto every open deck
+    const open = E.P(S).decks;
+    px(c, 'k', LIFT_X - 1, 17, 10, bottom - 11); px(c, '#0f1a2e', LIFT_X, 18, 8, bottom - 13);
+    px(c, 'G', LIFT_X, 18, 1, bottom - 13); px(c, 'G', LIFT_X + 7, 18, 1, bottom - 13); // rails
+    for (let y = 22; y < bottom + 4; y += 4) { c.globalAlpha = .35; px(c, 'c', LIFT_X + 1 + ((y >> 2) % 3) * 2, y, 1, 2); c.globalAlpha = 1; } // glass glints
+    px(c, 'k', LIFT_X - 2, 15, 12, 3); px(c, 'o', LIFT_X - 1, 16, 10, 1); px(c, 'G', LIFT_X + 3, 15, 2, 1); // the winch housing on top
+    for (let d = 0; d < open; d++) { const fy = floorY(d); px(c, 'k', W - 11, fy - 10, LIFT_X - W + 11, 11); px(c, '#1e2a48', W - 10, fy - 9, LIFT_X - W + 10, 9); px(c, 'o', W - 10, fy - 10, LIFT_X - W + 10, 1); px(c, 'G', W - 10, fy, LIFT_X - W + 10, 1); px(c, blink(t, 1.5, d) ? 'L' : 'l', W - 7, fy - 12, 2, 1); } // a lit doorway and walkway onto each open deck
     // the engine skirt: tapered, with a stripe and three engine bells
     for (let j = 0; j < 7; j++) { const inset = 18 + j * 4, w = W - inset * 2; px(c, 'k', inset - 1, bottom + 5 + j, w + 2, 1); px(c, j < 2 ? HI : PLATE, inset, bottom + 5 + j, w, 1); }
     hazard(c, 22, bottom + 7, W - 44, 1);
@@ -199,6 +207,58 @@ const Interior = (() => {
       px(c, 'k', ex - 1, bottom + 11, 10, 4); px(c, 'G', ex, bottom + 11, 8, 3); px(c, 'w', ex, bottom + 11, 8, 1);
       const fl = 2 + (Math.floor(t * 12 + ex) % 3); px(c, 'c', ex + 2, bottom + 15, 4, fl); px(c, 'W', ex + 3, bottom + 15, 2, 1);
     }
+  }
+
+  // ---- crew life: each one walks to a room, works at its station for a while, then goes somewhere else.
+  // Rooms on another deck mean a ride in the lift. Kept per crew member between frames (not saved).
+  const SPOT = { bunk: 31, reactor: 13, refinery: 15, storage: 10, mess: 21, workbay: 14, hangar: 26, science: 9, trade: 21, gallery: 9 }; // where to stand in each room
+  const walkers = new Map(); let walkAt = -1, walkT = 0, carY = null;
+  const rnd = () => Math.random();
+  function pickGoal(w, pl, built) {
+    if (!built.length) { w.goal = { d: 0, x: roomX(0) + 4 + rnd() * (ROOM_W * 3), work: 0 }; return; }
+    let i = built[Math.floor(rnd() * built.length)];
+    if (built.length > 1 && i === w.room) i = built[(built.indexOf(i) + 1) % built.length];
+    w.room = i; w.goal = { d: E.deckOf(i), x: roomX(E.colOf(i)) + (SPOT[pl.rooms[i].t] ?? 18), work: 1 };
+  }
+  function crewWalk(c, S, t, pl) {
+    const dt = Math.max(0, Math.min(0.1, t - walkT)); walkT = t;
+    if (walkAt !== S.at) { walkers.clear(); walkAt = S.at; carY = null; }
+    const here = S.crew.filter(cm => cm.at === S.at), built = pl.rooms.map((r, i) => (r && E.deckOf(i) < pl.decks ? i : -1)).filter(i => i >= 0);
+    for (const id of [...walkers.keys()]) if (!here.some(cm => cm.id === id)) walkers.delete(id);
+    const riders = [];
+    here.forEach(cm => {
+      let w = walkers.get(cm.id);
+      if (!w) { w = { room: -1, wait: 1 + rnd() * 4 }; pickGoal(w, pl, built); w.d = w.goal.d; w.x = w.goal.x; w.ride = null; walkers.set(cm.id, w); }
+      if (w.goal.work && !pl.rooms[w.room]) pickGoal(w, pl, built); // the room was cleared
+      const sp = 9 + (cm.id % 4) * 1.5;
+      let moving = false, working = false;
+      if (w.ride) { // in the lift: down or up to the goal deck, then out
+        const ty = floorY(w.goal.d), dir = Math.sign(ty - w.ride.y); w.ride.y += dir * Math.min(Math.abs(ty - w.ride.y), 28 * dt);
+        if (Math.abs(ty - w.ride.y) < 0.5) { w.d = w.goal.d; w.ride = null; w.x = LIFT_X + 1; }
+        riders.push({ cm, y: w.ride ? w.ride.y : ty });
+        carY = w.ride ? w.ride.y : ty; if (w.ride) return;
+      }
+      if (w.wait > 0) { w.wait -= dt; working = w.goal.work && w.d === w.goal.d && Math.abs(w.x - w.goal.x) < 1; if (w.wait <= 0) pickGoal(w, pl, built); }
+      else {
+        const tx = w.d === w.goal.d ? w.goal.x : LIFT_X + 1; // another deck: walk to the lift first
+        const dx = tx - w.x; moving = Math.abs(dx) > 0.5; w.f = dx >= 0 ? 1 : -1;
+        w.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt);
+        if (!moving) {
+          if (w.d !== w.goal.d) w.ride = { y: floorY(w.d) };
+          else w.wait = w.goal.work ? 5 + rnd() * 9 : 1 + rnd() * 3;
+        }
+      }
+      const y = floorY(w.d) - 6, x = Math.round(w.x);
+      person(c, x, y, cm, moving ? t : 0, cm.id);
+      if (working) { // busy at the station: a hand moving and now and then a spark or a blink of light
+        const k = Math.floor(t * 4 + cm.id) % 4; px(c, PAL.f, x + (k < 2 ? 3 : -1), y + 3); if (k === 0) px(c, 'y', x + 4, y + 2);
+      }
+    });
+    // the lift car: at a rider, or parked where it last stopped
+    const cy = riders.length ? riders[0].y : (carY ?? floorY(0));
+    px(c, 'k', LIFT_X, cy - 9, 8, 10); px(c, 'G', LIFT_X + 1, cy - 8, 6, 8); px(c, '#1a2440', LIFT_X + 2, cy - 7, 4, 6); px(c, 'y', LIFT_X + 1, cy - 9, 6, 1);
+    px(c, 'k', LIFT_X + 3, 18, 1, Math.max(0, cy - 27)); // the cable
+    riders.forEach(r => person(c, LIFT_X + 2, Math.round(r.y) - 6, r.cm, 0, r.cm.id));
   }
 
   // ---- the whole view ----
@@ -233,15 +293,7 @@ const Interior = (() => {
       }
     }
     // crew at this station walk around the rooms that are built (in the corridor if there are none)
-    const here = S.crew.filter(cm => cm.at === S.at), built = pl.rooms.map((r, i) => (r ? i : -1)).filter(i => i >= 0);
-    here.forEach((cm, k) => {
-      const slot = built.length ? built[k % built.length] : -1;
-      const d = slot >= 0 ? E.deckOf(slot) : 0, col = slot >= 0 ? E.colOf(slot) : 1;
-      const left = roomX(col) + 3, span = ROOM_W - 9, sp = 3 + (cm.id % 4), ph = cm.id * 7.3;
-      let q = ((t * sp + ph) % (span * 2)); if (q > span) q = span * 2 - q;
-      const pause = Math.sin(t * .7 + cm.id) > .6 ? 0 : 1;
-      person(c, Math.round(left + q * (pause ? 1 : 1)), deckY(d) + 2 + ROOM_H - 6, cm, t * pause, cm.id);
-    });
+    crewWalk(c, S, t, pl);
     drawPet(c, S, t, pl);
   }
 
