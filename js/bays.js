@@ -8,6 +8,8 @@ const BaysView = (() => {
   const W = 160, H = 200, TOP = 16, DOOR = 46, Y0 = 52, BH = 22, GAP = 2, SX0 = 70, SX1 = 90, MID = 80;
   const SHORT = { claw: 'CLAW', drone: 'DRONE', tug: 'TUG', net: 'NET', crew: 'CREW', barge: 'BARGE', swarm: 'SWARM', tether: 'TETHER', crawl: 'CRAWL', rake: 'RAKE', hive: 'HIVE', forge: 'FORGE' };
   let hits = [];
+  const ROOMS = [[4, 36], [120, 36]]; // the control rooms either side of the door (fixed size: wider screens get more hangar, not stretched rooms)
+  let deco = { workers: [], screens: [], boards: [], lifts: [], gauges: [] }; // the moving bits of the wider screens' side areas
   // where bay i sits: alternating left and right of the shaft, one deck per pair
   const bay = i => { const left = i % 2 === 0, y = Y0 + Math.floor(i / 2) * (BH + GAP); return { x: left ? 2 : SX1 + 2, y, w: SX0 - 4, h: BH, left }; };
 
@@ -29,7 +31,7 @@ const BaysView = (() => {
     for (let x = 44; x < 116; x += 6) { P('#f0c020', x, TOP + 1, 3, 2); P('#0b0d1a', x + 3, TOP + 1, 3, 2); }
     P('#3b4252', 42, TOP + 1, 3, DOOR - TOP); P('#3b4252', 115, TOP + 1, 3, DOOR - TOP); P('#6b7387', 42, TOP + 1, 1, DOOR - TOP); P('#6b7387', 115, TOP + 1, 1, DOOR - TOP);
     // control rooms either side of the door: windows with screens
-    for (const [x, w] of [[L + 2, 40 + pad - 4], [118, 40 + pad - 4]]) {
+    for (const [x, w] of ROOMS) {
       P('#0b0d1a', x, TOP + 4, w, 22); P('#2a2f3d', x + 1, TOP + 5, w - 2, 20); P('#0d1a2a', x + 2, TOP + 6, w - 4, 13);
       P('#1d3a52', x + 2, TOP + 6, w - 4, 1); P('#3b4252', x + 1, TOP + 19, w - 2, 6); P('#4a5266', x + 1, TOP + 19, w - 2, 1);
     }
@@ -43,12 +45,49 @@ const BaysView = (() => {
     for (const x of [SX0 + 2, SX1 - 4]) { P('#3b4252', x, DOOR + 4, 2, H - DOOR - 4); P('#6b7387', x, DOOR + 4, 1, H - DOOR - 4); }
     // the bays' outer frames: a deck girder between each pair
     for (let d = 0; d <= 6; d++) { const y = Y0 + d * (BH + GAP) - 2; P('#0b0d1a', L, y, SX0 - L, 2); P('#0b0d1a', SX1, y, R - SX1, 2); P('#3b4252', L, y, SX0 - L, 1); P('#3b4252', SX1, y, R - SX1, 1); }
-    // the wider screens' sides: pipes and tanks beside the outer bays
-    if (pad >= 6) for (const side of [-1, 1]) {
+    // the wider screens' sides (a computer, a book-style foldable): more hangar, not stretched rooms. Up top a launch board;
+    // down the outer edge a lift carrying drones between the decks; on each deck racks, fuel tanks, crates, barrels,
+    // consoles and a mechanic at a bench.
+    deco = { workers: [], screens: [], boards: [], lifts: [], gauges: [] };
+    const crate = (x, y, w, h, col) => { P('#0b0d1a', x - 1, y - h - 1, w + 2, h + 1); P(col, x, y - h, w, h); P('#ffffff33', x, y - h, w, 1); P('#00000055', x, y - 1, w, 1); if (w > 5 && h > 4) { P('#e8e0c8', x + 1, y - h + 2, Math.min(3, w - 2), 1); for (let yy = y - h + 4; yy < y - 1; yy += 2) P('#00000033', x + 1, yy, w - 2, 1); } };
+    const ITEMS = {
+      crates: (x, fy) => { crate(x, fy, 8, 7, '#8a6a3a'); crate(x + 9, fy, 8, 9, '#5a6b7a'); crate(x + 2, fy - 8, 6, 5, '#3e6b8a'); return 18; },
+      tank: (x, fy) => { P('#0b0d1a', x - 1, fy - 19, 11, 19); P('#7a4a3a', x, fy - 18, 9, 18); P('#a8664a', x + 1, fy - 18, 2, 18); P('#00000044', x + 6, fy - 18, 3, 18); P('#c9d1e0', x, fy - 14, 9, 1); P('#c9d1e0', x, fy - 5, 9, 1); P('#f0c020', x + 2, fy - 11, 5, 3); P('#0b0d1a', x + 3, fy - 10, 3, 1); P('#6b7387', x + 9, fy - 8, 3, 2); deco.gauges.push({ x: x + 2, y: fy - 17 }); return 13; },
+      rack: (x, fy) => { P('#3b4252', x, fy - 19, 1, 19); P('#3b4252', x + 15, fy - 19, 1, 19); for (const sy of [fy - 19, fy - 10, fy - 1]) { P('#6b7387', x, sy, 16, 1); } for (let k = 0; k < 3; k++) { P('#c9d1e0', x + 2 + k * 5, fy - 12, 3, 1); P('#4fd6e8', x + 2 + k * 5, fy - 4, 2, 2); P('#8a93a8', x + 1 + k * 5, fy - 3, 4, 2); } P('#e2453c', x + 6, fy - 13, 2, 2); return 18; },
+      bench: (x, fy) => { P('#0b0d1a', x - 1, fy - 8, 18, 3); P('#6b7387', x, fy - 8, 16, 1); P('#4a5266', x, fy - 7, 16, 1); P('#3b4252', x + 1, fy - 6, 1, 6); P('#3b4252', x + 14, fy - 6, 1, 6); P('#8a93a8', x + 4, fy - 10, 5, 2); P('#f0c020', x + 10, fy - 10, 2, 2); deco.workers.push({ x: x + 16, fy, sx: x + 7, sy: fy - 10 }); return 26; },
+      barrels: (x, fy) => { for (const [bx, col] of [[x, '#3e6b8a'], [x + 8, '#7a4a3a']]) { P('#0b0d1a', bx - 1, fy - 12, 8, 12); P(col, bx, fy - 11, 6, 11); P('#ffffff44', bx + 1, fy - 11, 1, 11); P('#c9d1e0', bx, fy - 12, 6, 1); P('#00000055', bx, fy - 8, 6, 1); P('#00000055', bx, fy - 4, 6, 1); P('#f0c020', bx + 2, fy - 7, 2, 2); } return 16; },
+      console: (x, fy) => { P('#0b0d1a', x - 1, fy - 17, 14, 11); P('#2a2f3d', x, fy - 16, 12, 9); P('#050611', x + 1, fy - 15, 10, 7); P('#3b4252', x + 5, fy - 6, 2, 6); P('#4a5266', x + 2, fy - 1, 8, 1); deco.screens.push({ x: x + 1, y: fy - 15, w: 10, h: 7 }); return 15; },
+    };
+    const KINDS = Object.keys(ITEMS);
+    if (pad >= 10) for (const side of [-1, 1]) {
       const x0 = side < 0 ? L + 1 : W + 1, w = pad - 2;
-      for (let y = Y0; y < H; y += 6) P('#2a2f3d', x0, y, w, 1);
-      P('#3e6b8a', x0 + 1, Y0, 2, H - Y0); P('#5f8fb0', x0 + 1, Y0, 1, H - Y0);
-      if (w >= 8) { P('#0b0d1a', x0 + 4, 120, w - 4, 26); P('#7a4a3a', x0 + 5, 122, w - 6, 22); P('#ffffff33', x0 + 5, 122, 1, 22); P('#f0c020', x0 + 5, 130, w - 6, 2); }
+      // the side wall behind the decks
+      P('#11151f', x0, Y0 - 2, w, H - Y0 + 2); for (let x = x0 + 4; x < x0 + w; x += 12) P('#161b28', x, Y0, 1, H - Y0);
+      // a lift on the outer edge: rails and a cable
+      let ix0 = x0, iw = w;
+      if (w >= 30) {
+        const lx = side < 0 ? x0 + 1 : x0 + w - 13; P('#0b0d1a', lx, Y0 - 2, 12, H - Y0 + 2); P('#3b4252', lx, Y0 - 2, 1, H - Y0 + 2); P('#3b4252', lx + 11, Y0 - 2, 1, H - Y0 + 2);
+        for (let y = Y0; y < H; y += 5) { P('#262d42', lx + 1, y, 10, 1); }
+        deco.lifts.push({ x: lx + 1, w: 10 }); if (side < 0) ix0 += 14; iw -= 14;
+      }
+      // the decks: things standing on each floor, packed in while they fit
+      for (let d = 0; d < 6; d++) {
+        const fy = Y0 + d * (BH + GAP) + BH - 1; let x = side < 0 ? ix0 + 1 : ix0 + 2, j = 0, n = 0;
+        P('#3b4252', ix0, fy, iw, 1);
+        while (n++ < 6) {
+          const kind = KINDS[(d + j + (side > 0 ? 3 : 0)) % KINDS.length], need = { crates: 18, tank: 13, rack: 18, bench: 26, barrels: 16, console: 15 }[kind];
+          if (x + need > ix0 + iw - 1) { j++; if (j > 12) break; continue; }
+          x += ITEMS[kind](x, fy) + 2; j++;
+        }
+      }
+      // up top beside the control rooms: a launch board and a hazard sign
+      const tx0 = side < 0 ? L + 2 : 158, tw = side < 0 ? 2 - (L + 2) : R - 2 - 158;
+      if (tw >= 12) {
+        const bw = Math.min(tw - 2, 40), bx = side < 0 ? tx0 + tw - bw - 1 : tx0 + 1;
+        P('#0b0d1a', bx, TOP + 4, bw, 22); P('#262d42', bx + 1, TOP + 5, bw - 2, 20); P('#050611', bx + 2, TOP + 6, bw - 4, 18);
+        deco.boards.push({ x: bx + 2, y: TOP + 6, w: bw - 4, h: 18 });
+        if (tw >= bw + 12) { const sx = side < 0 ? bx - 10 : bx + bw + 2; for (let k = 0; k < 8; k++) P(k % 2 ? '#0b0d1a' : '#f0c020', sx, TOP + 6 + k * 2, 8, 2); }
+      }
     }
     return bg;
   }
@@ -123,7 +162,7 @@ const BaysView = (() => {
     // the door's force field shimmers
     c.save(); c.globalAlpha = 0.15 + Math.sin(t * 2) * 0.05; for (let y = TOP + 4; y < DOOR - 1; y += 3) px(c, '#4fd6e8', 46, y + (Math.floor(t * 6) % 3), 68, 1); c.restore();
     // control rooms: blinking screens and someone at the desk
-    for (const [x, w] of [[-pad + 2, 40 + pad - 4], [118, 40 + pad - 4]]) {
+    for (const [x, w] of ROOMS) {
       for (let k = 0; k < 3; k++) { const row = Math.floor(t * 1.5) + k + x; px(c, '#2e8a3e', x + 4, TOP + 8 + k * 3, 4 + (row * 7 % 9), 1); }
       px(c, blink(t + x, 1.5) ? '#e2453c' : '#5a2a2a', x + w - 5, TOP + 8, 2, 2);
       drawSprite(c, 'person', x + Math.round(w / 2) + 2, TOP + 12, x > 80);
@@ -136,6 +175,29 @@ const BaysView = (() => {
       drawBay(c, i, h, own, state, t, sel === h.id);
     });
     flyTick(c, S, t, open);
+    // the wider screens' sides: the lift, mechanics at work, screens, gauges and the launch boards
+    deco.lifts.forEach((l, li) => {
+      const ph = (t * 0.12 + li * 0.5) % 2, f = ph < 1 ? ph : 2 - ph, ly = Math.round(Y0 + f * (H - Y0 - 12));
+      for (let y = Y0 - 2; y < ly; y += 2) px(c, '#6b7387', l.x + 5, y, 1, 1);
+      px(c, 'k', l.x, ly, l.w, 10); px(c, '#4a5266', l.x, ly + 8, l.w, 2); px(c, '#f0c020', l.x, ly + 9, l.w, 1);
+      drawSprite(c, E.D.helpers[li * 3 % 6].id, l.x + 1, ly + 3, li > 0);
+      px(c, blink(t, 3) ? '#ffd34d' : '#8a6a20', l.x + 1, ly + 1, 1, 1);
+    });
+    deco.workers.forEach((w, wi) => {
+      drawSprite(c, 'person', w.x, w.fy - 7, true);
+      if (Math.sin(t * 4 + wi * 2) > 0.3) { px(c, '#ffffff', w.sx, w.sy, 1, 1); if (blink(t, 10)) px(c, '#ffd34d', w.sx + (Math.random() < 0.5 ? -1 : 1), w.sy - 1, 1, 1); }
+    });
+    deco.screens.forEach((s, si) => { for (let k = 0; k < s.w - 2; k++) px(c, si % 2 ? '#4fd6e8' : '#a6f06a', s.x + 1 + k, s.y + s.h - 2 - Math.round((Math.sin(t * 2.5 + k * 0.9 + si) * 0.5 + 0.5) * (s.h - 3)), 1, 1); });
+    deco.gauges.forEach((g, gi) => { px(c, '#c9d1e0', g.x, g.y, 4, 3); px(c, '#e2453c', g.x + 1 + Math.round(Math.sin(t * 2 + gi) + 1), g.y + 1, 1, 1); });
+    deco.boards.forEach((b, bi) => {
+      if (b.w >= 27) drawText(c, 'LAUNCH', b.x + 2, b.y + 1, '#f08a24', null); else px(c, blink(t, 2) ? '#f08a24' : '#8a4a20', b.x + 2, b.y + 2, b.w - 4, 2);
+      const rows = Math.floor((b.h - 8) / 3);
+      for (let k = 0; k < rows; k++) {
+        const r = Math.floor(t * 0.8) + k + bi * 5, on = k === 0 && blink(t, 2);
+        px(c, on ? '#a6f06a' : '#2e8a3e', b.x + 2, b.y + 8 + k * 3, Math.min(b.w - 12, 6 + (r * 7) % 14), 1);
+        px(c, (r % 3) ? '#4fd6e8' : '#ffd34d', b.x + b.w - 6, b.y + 8 + k * 3, 4, 1);
+      }
+    });
     // a walker on the walkway under the door
     { const k = (t * 0.08) % 2, f = k < 1 ? k : 2 - k, x = -pad + 6 + f * (W + pad * 2 - 20), bob = Math.abs(Math.sin(t * 8)) < 0.5 ? 0 : 1; drawSprite(c, 'person', Math.round(x), DOOR - 7 - bob, k >= 1); }
     // the header: back out, the title, how many drones
