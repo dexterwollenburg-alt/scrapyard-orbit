@@ -169,7 +169,7 @@ const ROOM_TAGS = {
 const roomTags = (id, l, pw) => `<span class="tags">${(ROOM_TAGS[id] ? ROOM_TAGS[id](l) : []).map(x => `<i>${esc(x)}</i>`).join('')}${pw ? '<i class="pw">Powered +50%</i>' : ''}</span>`;
 function drawInside() {
   if (Scene.view() !== 'station') return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
-    <p class="note">Tap the middle of your station in the scene, or this button, to go inside. Build rooms in any slot you like: you choose the layout.</p>` + roomSummary();
+    <p class="note">Tap the middle of your station in the scene, or this button, to go inside. Build rooms in any slot you like: you choose the layout.${roomCount()}</p>` + roomSummary();
   const pl = E.P(S), sel = Scene.selected();
   let html = '';
   if (sel === 'deck') {
@@ -188,16 +188,17 @@ function drawInside() {
         (r.l < E.D.interior.roomMax ? rowHtml('data-rup="1"', 'spr:wrench', 'Upgrade to level ' + (r.l + 1), 'Then:', '', roomTags(r.t, r.l + 1) + '<small class="cost mcost" data-cost="rup"></small>') : '<p class="note">This room is at its highest level.</p>') +
         `<div class="btns"><button data-rclr="1" class="warn">Clear this room</button></div>`;
     }
-  } else html += `<p class="note">Tap an empty slot (the blinking +) to build a room, a room to upgrade it, or <b>Open deck</b> for more space.</p>` + roomSummary();
+  } else html += `<p class="note">Tap an empty slot (the blinking +) to build a room, a room to upgrade it, or <b>Open deck</b> for more space.${roomCount()}</p>` + roomSummary();
   return html;
 }
+// how many rooms and decks, for the Info note
+const roomCount = () => { const pl = E.P(S); return ` Rooms at <b>${esc(planetName())}</b>: ${pl.rooms.filter(Boolean).length} built, ${pl.decks} of ${E.D.interior.decks} decks open.`; };
 function roomSummary() {
-  const pl = E.P(S), n = pl.rooms.filter(Boolean).length, per = E.D.interior.perDeck, D = E.D.interior.decks;
-  let h = `<p class="note">Rooms at <b>${esc(planetName())}</b>: ${n} built, ${pl.decks} of ${D} decks open.</p>`;
+  const pl = E.P(S), per = E.D.interior.perDeck, D = E.D.interior.decks;
+  let h = '';
   for (let d = 0; d < pl.decks; d++) {
     const slots = Array.from({ length: per }, (_, c) => d * per + c), built = slots.filter(i => pl.rooms[i]);
-    h += `<h3>Deck ${d + 1} of ${D} · ${built.length} of ${per} built</h3>` + built.map(i => { const r = pl.rooms[i]; return card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, esc(E.RM[r.t].d), '', roomTags(r.t, r.l, r.t !== 'reactor' && E.powered(pl, i)), 'slim'); }).join('') +
-      (built.length < per ? `<p class="note">${per - built.length} empty slot${per - built.length > 1 ? 's' : ''}: tap the blinking + in the picture to build.</p>` : '');
+    h += `<h3>Deck ${d + 1} of ${D} · ${built.length} of ${per} built</h3>` + built.map(i => { const r = pl.rooms[i]; return card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, esc(E.RM[r.t].d), '', roomTags(r.t, r.l, r.t !== 'reactor' && E.powered(pl, i)), 'slim'); }).join('');
   }
   return h;
 }
