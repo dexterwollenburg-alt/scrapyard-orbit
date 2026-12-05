@@ -142,7 +142,7 @@ function drawRift() {
   const K = E.D.rift;
   return `<h3>Rift parts · for the warp</h3><p class="note">The end of this galaxy is in sight. These parts are for the warp into the next universe: the <b>Rift Gate</b> must be finished before you can warp, and the others make the next galaxy start stronger. They are paid in credits and are used up by the warp, so you build them again each time.</p>` + K.mods.map(g => {
     const l = E.riftLv(S, g.id), max = K[g.id].max, lv = `<span class="lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
-    if (l >= max) return card('mod:' + g.id, g.n, esc(g.id === 'gate' ? 'Finished: the way is open. You can warp from Planets, Travel.' : g.fx), 'MAX', lv, 'done');
+    if (l >= max) return card('mod:' + g.id, g.n, esc(g.id === 'gate' ? 'Finished: the way is open. The next dimension awaits, traveler.' : g.fx), 'MAX', lv, 'done');
     return rowHtml(`data-rm="${g.id}"`, 'mod:' + g.id, g.n + (l ? '' : ' (new!)'), esc((l ? '' : g.d + ' ') + g.fx + ' ' + RIFT_NEXT[g.id](l)), '', lv + '<small class="cost mcost"></small>');
   }).join('');
 }
