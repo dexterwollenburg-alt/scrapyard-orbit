@@ -514,7 +514,7 @@ function show(t, s) {
 const PLACE = {
   home: 'out',
   yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
-  station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
+  station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'rec', pet: 'rec', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
 const placeOf = (t, s) => { const p = PLACE[t]; return p && typeof p === 'object' ? p[s] || null : p || null; };
@@ -522,7 +522,7 @@ function follow() {
   const want = placeOf(tab, currentScreen()[0]), now = Scene.view();
   document.body.dataset.sub = currentScreen()[0]; // Yard, Research hides the sell bar: the list below explains the tree instead
   if (!want || want === now || now === 'fight' || Dogfight.active()) return; // a fight in progress keeps the picture
-  if (want === 'station' && !S.feat.interior) return;
+  if ((want === 'station' || want === 'rec') && !S.feat.interior) return;
   if (want === 'out') { Sfx.play('whooshOut'); Galaxy.unfocus(); Scene.leave(); }
   else { Scene.enter(want); Sfx.play('whoosh'); if (want === 'lab' && labSel) LabTree.focus(labSel); }
   Scene.select(null);

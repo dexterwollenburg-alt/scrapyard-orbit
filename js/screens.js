@@ -275,7 +275,7 @@ function drawPet() {
       <small>${bar(p.lvl >= C.maxLvl ? 1 : (p.finds - prev) / (need - prev), 'xp')} <span data-pfind></span></small></span></div>
     <p class="note">${esc(p.n)} wanders the station and finds things (best at <b>${FIND_N[k.find]}</b>). Finds wait in the toy box (up to ${C.box}). Tap ${esc(p.n)} inside the station, or here, to collect them. A pat makes it happy for ${C.happyMin} minutes: happy pets find things ${C.happyFast}x as fast.</p>
     <p class="toybox"><b>Toy box:</b> ${p.box.length ? p.box.map(f => `<span>${iconImg({ credits: 'spr:credits', alloy: 'spr:alloy', parts: 'spr:parts', relic: 'spr:star' }[f])} ${f === 'relic' ? 'a relic' : FIND_N[f]}</span>`).join('') : '<i>Empty.</i>'}</p>
-    <div class="btns"><button data-pcollect="1" ${p.box.length ? '' : 'disabled'}>Collect</button><button data-ppat="1">Pat ${esc(p.n)}</button>${Scene.view() !== 'station' ? '<button data-go-in="1">Go inside</button>' : ''}</div>
+    <div class="btns"><button data-pcollect="1" ${p.box.length ? '' : 'disabled'}>Collect</button><button data-ppat="1">Pat ${esc(p.n)}</button>${!['station', 'rec'].includes(Scene.view()) ? '<button data-go-in="1">Go inside</button>' : ''}</div>
     ` + grp('petlook', 'Name and look', `<div class="btns"><button data-pname="1">Rename (${esc(p.n)})</button></div>` +
     E.D.pets.map(o => o.id === p.sp ? '' : rowHtml(`data-pswap="${o.id}"`, 'pet:' + o.id, 'Swap to a ' + o.n, `${esc(o.d)} Best at <b>${FIND_N[o.find]}</b>. Keeps the name and friendship.`, '<span class="cost">Free</span>')).join(''));
 }
