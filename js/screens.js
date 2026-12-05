@@ -232,7 +232,7 @@ function liveInside() {
 
 // Station, Crew: the crew and the pet together (the pet is part of the crew too)
 // the pet sits on top (small), the crew list below it
-function drawCrew() { return (S.feat.mascot ? `<h3>${S.pet ? 'Pet · ' + esc(S.pet.n) : 'Pet'}</h3>` + drawPet() : '') + (S.feat.crew ? drawCrewList() : ''); }
+function drawCrew() { return (S.feat.mascot ? `<h3>${E.pet(S) ? 'Pet · ' + esc(E.pet(S).n) : 'Pet'}</h3>` + drawPet() : '') + (S.feat.crew ? drawCrewList() : ''); }
 // what one crew member gives right now, as short bright tags
 function crewTags(c) {
   const v = Math.round(E.crewBonus(c) * E.crewMult(S) * 1000) / 10;
@@ -270,7 +270,7 @@ function shuttleHtml(cost) {
 const FIND_N = { credits: 'credits', alloy: 'alloy', parts: 'rare parts', relic: 'relics' };
 function drawPet() {
   const p = E.pet(S), C = E.D.petCfg;
-  if (!p) return `<p class="note">A little critter has been sneaking around the station. Give it a home! It wanders the rooms and finds things for you, even while you are away.</p>` +
+  if (!p) return `<p class="note">A little critter has been sneaking around this station. Give it a home! It wanders the rooms and finds things for you, even while you are away. Each station has its own pet: one adopted here stays here.</p>` +
     E.D.pets.map(k => rowHtml(`data-adopt="${k.id}"`, 'pet:' + k.id, k.n, `${esc(k.d)} Best at finding <b>${FIND_N[k.find]}</b>.`, '<span class="cost">Adopt</span>')).join('');
   const k = E.PT[p.sp], need = E.petLvlNeed(p), prev = C.lvlFinds * (p.lvl - 1) * p.lvl / 2;
   return `<div class="row petrow">${iconImg('pet:' + p.sp)}<span><b>${esc(p.n)}</b> <small>${esc(k.n)} · friendship <b>${p.lvl}</b>${p.lvl >= C.maxLvl ? ' (max)' : ''} · finds x${E.petMult(p).toFixed(2)}</small>

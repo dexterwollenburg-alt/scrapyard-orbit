@@ -548,7 +548,7 @@ function structure() {
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? (S.sigs || []).map(g => g.id).join() + expPick + expFleet.join() + JSON.stringify(S.runRoles || 0) + E.freeShips(S).length + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
-    tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.shuttle ? S.shuttle.back : 0) + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
+    tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.shuttle ? S.shuttle.back : 0) + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (E.pet(S) ? E.pet(S).sp + E.pet(S).n + E.pet(S).lvl + E.pet(S).box.join() + E.happy(S) : '') : 0,
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
@@ -617,7 +617,7 @@ function readyNow() {
     'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))) || (E.gOpen(S) && E.D.defense.mods.some(g => E.gLv(S, g.id) < E.D.defense[g.id].max && E.canPay(S, E.gCost(S, g.id)))) || (E.riftOpen(S) && E.D.rift.mods.some(g => E.riftLv(S, g.id) < E.D.rift[g.id].max && E.canPay(S, E.riftCost(S, g.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
     'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
-    'station:crew': !!S.story || S.feat.crew && E.crewHere(S).length < E.beds(S) && (S.recruits.length > 0 && S.credits >= E.hireCost(S) || !S.shuttle && Date.now() >= S.recruitAt) || !!S.feat.mascot && (!S.pet || S.pet.box.length >= E.D.petCfg.box), // the pet lives on the Crew screen
+    'station:crew': !!S.story || S.feat.crew && E.crewHere(S).length < E.beds(S) && (S.recruits.length > 0 && S.credits >= E.hireCost(S) || !S.shuttle && Date.now() >= S.recruitAt) || !!S.feat.mascot && (!E.pet(S) || E.pet(S).box.length >= E.D.petCfg.box), // the pet lives on the Crew screen
     'yard:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
     'yard:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
     'fleet:op': E.opReady(S),
@@ -712,9 +712,9 @@ $('view').addEventListener('click', e => {
   else if (d.wkagain) { wkRun = E.newRun(S); wkFx.sparks.length = 0; dirty = true; }
   else if (d.adopt) { const p = E.adopt(S, d.adopt); if (p) { Sfx.play('fanfare'); toast(`Welcome aboard, <b>${esc(p.n)}</b> the ${esc(E.PT[p.sp].n)}! Find it wandering inside the station.`, 'pet:' + p.sp, 6000); dirty = true; } }
   else if (d.pcollect) petTap();
-  else if (d.ppat) { E.petPet(S); Interior.love(Scene.time()); Sfx.play('blip'); toast(`You pat ${esc(S.pet.n)}. Happy for ${E.D.petCfg.happyMin} minutes.`, 'pet:' + S.pet.sp); dirty = true; }
+  else if (d.ppat) { E.petPet(S); Interior.love(Scene.time()); Sfx.play('blip'); toast(`You pat ${esc(E.pet(S).n)}. Happy for ${E.D.petCfg.happyMin} minutes.`, 'pet:' + E.pet(S).sp); dirty = true; }
   else if (d.pname) { E.renamePet(S); dirty = true; }
-  else if (d.pswap) { if (E.swapPet(S, d.pswap)) { toast(`${esc(S.pet.n)} is now a ${esc(E.PT[d.pswap].n)}. Same old friend.`, 'pet:' + d.pswap); dirty = true; } }
+  else if (d.pswap) { if (E.swapPet(S, d.pswap)) { toast(`${esc(E.pet(S).n)} is now a ${esc(E.PT[d.pswap].n)}. Same old friend.`, 'pet:' + d.pswap); dirty = true; } }
   else if (d.shut !== undefined) { if (E.sendShuttle(S, d.shut === 'hub' ? null : +d.shut, now)) { Sfx.play('build'); dirty = true; structKey = ''; } }
   else if (d.craft) { if (E.startCraft(S, d.craft, now, typeof shopSel === 'number' ? shopSel : -1)) { shopSel = null; toast(`Crafting a ${esc(E.RC[d.craft].n)}…`, 'gear:' + d.craft); dirty = true; } }
   else if (d.eq) { E.equip(S, +d.eq); dirty = true; }
@@ -839,7 +839,7 @@ const Notify = (() => {
   function upcoming(now) {
     const out = [];
     S.exps.forEach(e => { if (e.end > now) out.push([e.end, 'Expedition home', `Your fleet is back from ${E.expName(S, e)}. Collect it in Fleet.`, 'exp' + e.end]); });
-    if (S.pet && S.pet.box.length < E.D.petCfg.box) out.push([S.pet.next + (E.D.petCfg.box - S.pet.box.length - 1) * E.D.petCfg.every * 1000, 'Toy box full', `${S.pet.n} has found lots of things. Come and collect them!`, 'pet' + S.pet.next]);
+    if (E.pet(S) && E.pet(S).box.length < E.D.petCfg.box) out.push([E.pet(S).next + (E.D.petCfg.box - E.pet(S).box.length - 1) * E.D.petCfg.every * 1000, 'Toy box full', `${E.pet(S).n} has found lots of things. Come and collect them!`, 'pet' + E.pet(S).next]);
     if (S.feat.stories && !S.story && S.storyAt > now && S.crew.length) out.push([S.storyAt, 'Crew story', 'Someone on your crew wants a word. See Station, Crew.', 'story' + S.storyAt]);
     S.crafting.forEach(c => { if (c.end > now) out.push([c.end, 'Crafting done', `Your ${E.RC[c.r].n} is ready in the Workshop.`, 'craft' + c.end]); });
     const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomFx(S, 'storage');

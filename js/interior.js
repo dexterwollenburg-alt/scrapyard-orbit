@@ -140,7 +140,7 @@ const Interior = (() => {
   }
   function heart(c, x, y) { px(c, 'r', x, y); px(c, 'r', x + 2, y); px(c, 'r', x, y + 1, 3, 1); px(c, 'r', x + 1, y + 2); }
   function drawPet(c, S, t, pl) {
-    const p = S.pet; petAt = null; if (!p) return;
+    const p = E.pet(S); petAt = null; if (!p) return;
     const built = pl.rooms.map((r, i) => (r ? i : -1)).filter(i => i >= 0 && E.deckOf(i) < pl.decks);
     // it visits a different room every so often, and naps sometimes (never while it has something to show you)
     const seg = Math.floor(t / 22), h = hash(seg + 7 * S.at), slot = built.length ? built[h % built.length] : 1;
@@ -668,7 +668,7 @@ const Interior = (() => {
     c.globalAlpha = 1;
     // the pet wanders the front of the room
     recPet = null;
-    const p = S.pet;
+    const p = E.pet(S);
     if (p) {
       const love = t - loveT < 2.5, x0 = a + 38, span = Math.max(20, (b - 46) - x0), q = (t * 5 + 30) % (span * 2), back2 = q > span, nap = !love && !p.box.length && Math.floor(t / 30) % 4 === 3 && !E.happy(S);
       const x = Math.round(x0 + (nap ? span / 2 : back2 ? span * 2 - q : q)), y = 189, f = back2 ? -1 : 1;

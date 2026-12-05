@@ -20,7 +20,9 @@ const Save = (() => {
 
   function upgrade(data) {
     while (data.v < VERSION) { const f = MIGRATE[data.v]; if (!f) throw new Error('no migration from v' + data.v); data = f(data); data.v++; }
-    return Object.assign(E.fresh(), data); // new fields get their defaults
+    const out = Object.assign(E.fresh(), data); // new fields get their defaults
+    if (out.pet) { out.pets = out.pets || {}; if (!out.pets[0]) out.pets[0] = out.pet; delete out.pet; } // one pet for the whole game: it now lives at the first station
+    return out;
   }
   function load() {
     try { const raw = localStorage.getItem(KEY); return raw ? upgrade(JSON.parse(raw)) : null; } catch (e) { console.warn('save unreadable', e); return null; }

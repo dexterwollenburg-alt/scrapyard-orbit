@@ -8,24 +8,25 @@
 
   E.OPEN.mascot = s => !!s.feat.interior && s.crew.length >= 2;
 
-  const pet = s => s.pet || null;
-  const petGap = (s, now = Date.now()) => C.every * 1000 / (s.pet && s.pet.happy > now ? C.happyFast : 1);
+  const pet = (s, p = s.at) => (s.pets && s.pets[p]) || null; // each station has its own pet (or none)
+  const petGap = (s, now = Date.now()) => C.every * 1000 / (pet(s) && pet(s).happy > now ? C.happyFast : 1);
   const petMult = p => 1 + C.lvlMult * (p.lvl - 1);
-  const happy = (s, now = Date.now()) => !!s.pet && s.pet.happy > now;
+  const happy = (s, now = Date.now()) => !!pet(s) && pet(s).happy > now;
 
   function adopt(s, sp, now = Date.now()) {
-    if (!s.feat.mascot || s.pet || !PT[sp]) return null;
+    if (!s.feat.mascot || pet(s) || !PT[sp]) return null;
     const n = D.petNames[(Object.keys(s.ach).length + s.crew.length) % D.petNames.length];
-    s.pet = { sp, n, lvl: 1, finds: 0, box: [], next: now + C.every * 1000, happy: now + C.happyMin * 60e3, at: now };
-    E.count(s, 'pets'); E.touch(s); return s.pet;
+    const p = { sp, n, lvl: 1, finds: 0, box: [], next: now + C.every * 1000, happy: now + C.happyMin * 60e3, at: now };
+    (s.pets = s.pets || {})[s.at] = p;
+    E.count(s, 'pets'); E.touch(s); return p;
   }
   // swap kind (keeps name and level): it is the same pet in a new outfit, as far as the game cares
-  function swapPet(s, sp) { if (!s.pet || !PT[sp] || s.pet.sp === sp) return false; s.pet.sp = sp; E.touch(s); return true; }
-  function renamePet(s) { if (!s.pet) return; const i = D.petNames.indexOf(s.pet.n); s.pet.n = D.petNames[(i + 1) % D.petNames.length]; }
+  function swapPet(s, sp) { if (!pet(s) || !PT[sp] || pet(s).sp === sp) return false; pet(s).sp = sp; E.touch(s); return true; }
+  function renamePet(s) { if (!pet(s)) return; const i = D.petNames.indexOf(pet(s).n); pet(s).n = D.petNames[(i + 1) % D.petNames.length]; }
 
   // what it digs up: mostly its favourite thing; now and then something else
   function rollFind(s, rnd) {
-    const fav = PT[s.pet.sp].find, kinds = ['credits', 'alloy', 'parts'];
+    const fav = PT[pet(s).sp].find, kinds = ['credits', 'alloy', 'parts'];
     if (fav === 'relic') return rnd() < C.relicChance && s.feat.interior ? 'relic' : kinds[Math.floor(rnd() * kinds.length)];
     return rnd() < 0.7 ? fav : kinds[Math.floor(rnd() * kinds.length)];
   }
@@ -63,7 +64,7 @@
     if (!was && p.box.length < C.box) p.next = now + Math.min(p.next - now, petGap(s, now)); // speed up the wait too
     E.count(s, 'pats'); return true;
   }
-  const nextFind = (s, now = Date.now()) => (s.pet && s.pet.box.length < C.box ? Math.max(0, s.pet.next - now) / 1000 : 0);
+  const nextFind = (s, now = Date.now()) => (pet(s) && pet(s).box.length < C.box ? Math.max(0, pet(s).next - now) / 1000 : 0);
   const petLvlNeed = p => C.lvlFinds * p.lvl * (p.lvl + 1) / 2; // total finds for the next level
 
   Object.assign(E, { PT, pet, adopt, swapPet, renamePet, petTick, collectPet, petPet, petGap, petMult, happy, nextFind, petLvlNeed });

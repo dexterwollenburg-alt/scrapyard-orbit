@@ -111,7 +111,7 @@ function drawGuide() {
     'Stories for their own job come up more often. The last few stories are kept at the bottom of the Crew screen.',
   ])) +
 
-  sec('mascot', 'pet:cat', 'Station mascot', 'mascot', `<p>Adopt a pet in <b>Station, Crew</b>. It wanders the rooms inside your station and finds things, one every ${D.petCfg.every / 60} minutes, even while the game is closed.</p>` + li([
+  sec('mascot', 'pet:cat', 'Station mascot', 'mascot', `<p>Adopt a pet in <b>Station, Crew</b>. Each station can have its own pet, and it stays at that station. It wanders the rooms inside and finds things, one every ${D.petCfg.every / 60} minutes, even while the game is closed.</p>` + li([
     `Finds wait in its toy box (up to ${D.petCfg.box}). Tap the pet inside the station, or Collect in Station, Crew. A <b>!</b> above it means it has something for you.`,
     'Each kind has a favourite find: ' + D.pets.map(p => `${p.n} (${{ credits: 'credits', alloy: 'alloy', parts: 'rare parts', relic: 'relics' }[p.find]})`).join(', ') + `. It finds its favourite most often, worth double; the Void Cat instead turns up a relic about 1 time in ${Math.round(1 / D.petCfg.relicChance)}. You can swap kind for free any time.`,
     `Tap it with an empty toy box to give it a pat: it is happy for ${D.petCfg.happyMin} minutes and finds things ${D.petCfg.happyFast}x as fast. Happy pets show little hearts; bored ones nap.`,

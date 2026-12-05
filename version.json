@@ -1,5 +1,5 @@
 {
-  "build": 123,
-  "date": "2026-12-05 21:00",
-  "note": "Home: the goal box is shorter. Its title and button sit side by side, the description is cut to one line, and the progress bar is thinner"
+  "build": 124,
+  "date": "2026-12-05 21:02",
+  "note": "Station, Crew: each station has its own pet now. A pet adopted at one station stays there and is not at the others, so every station can adopt one of its own. Your current pet lives at Rustbelt"
 }

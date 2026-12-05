@@ -132,8 +132,8 @@ function manage() {
   track('contracts', () => { E.contractTick(s, NOW, rand); s.contracts.slice().forEach(c => E.claimContract(s, c.id, rand)); });
   track('daily', () => { E.dailyTick(s, NOW, rand); s.daily.goals.forEach((_, i) => E.claimDaily(s, i, NOW, rand)); });
   if (s.story) track('stories', () => E.answerStory(s, 0, rand));
-  if (s.feat.mascot && !s.pet) { E.adopt(s, 'pup', NOW); mark('pet', 'pet adopted'); }
-  if (s.pet && s.pet.box.length) track('pet', () => { E.collectPet(s, rand); E.petPet(s, NOW); });
+  if (s.feat.mascot && !E.pet(s)) { E.adopt(s, 'pup', NOW); mark('pet', 'pet adopted'); }
+  if (E.pet(s) && E.pet(s).box.length) track('pet', () => { E.collectPet(s, rand); E.petPet(s, NOW); });
   if (E.opReady(s, NOW)) { E.startOp(s, NOW); mark('op', 'first salvage operation'); }
   // colonies
   if (s.feat.colony) {
