@@ -98,7 +98,7 @@ function drawStyle() {
     else if (it.uq) txt += `<i>Keepsake from ${esc(E.MODEL[it.uq].n)}.</i> `;
     if (own) txt += on ? (kind === 'decor' ? 'Up on your station. Tap it again to take it down.' : 'In use now.') : (kind === 'decor' ? 'Tap it again to put it up.' : 'Owned.');
     else if (!it.fac && !it.uq) { const c = E.styleCost(S, kind, it.id); txt += 'Not yet owned. Tap the tile again, or the button, to buy it and use it straight away.'; btn = `<div class="btns"><button data-sty="${kind}:${it.id}" data-cost="${c}">Buy and use · ${fmt(c)} cr</button></div>`; }
-    return `<div class="sdetail">${icon(kind, it)}<div><b>${esc(it.n)}</b><p>${txt}</p>${btn}</div></div>`;
+    return `<div class="sdetail">${icon(kind, it)}<div><b>${!own && it.uq && !cx[it.uq] ? '???' : esc(it.n)}</b><p>${txt}</p>${btn}</div></div>`;
   };
   const name = (list, id) => (list.find(x => x.id === id) || list[0]).n;
   const { used } = E.decorSlots(S), have = list => list.filter(x => x.uq && E.styleOwned(S, Object.keys(E.STYLE_LIST).find(k => E.STYLE_LIST[k] === list), x.id)).length;

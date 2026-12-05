@@ -1,5 +1,5 @@
 {
-  "build": 116,
-  "date": "2026-12-05 20:30",
-  "note": "Station, Style: tapping a tile you do not own opens its details right under that row of tiles, with the Buy button there, so there is no scrolling down. Tap the same tile again to buy it and use it straight away"
+  "build": 117,
+  "date": "2026-12-05 20:32",
+  "note": "Station, Style: every station paint, drone paint and drone trail has a short story now: where it came from or what it means. Tap any tile, owned or not, to read it"
 }
