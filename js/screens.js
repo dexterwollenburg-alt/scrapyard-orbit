@@ -556,10 +556,13 @@ function drawRelics() {
     }).join('');
 }
 // achievements: a drop-down in the Codex, closed until you open it
+// tap a square to read it under its row; tap it again to put it away
+const achSel = { id: null };
 function drawAch() {
-  const n = Object.keys(S.ach).length;
-  return grp('ach', `Achievements ${n} / ${E.ACH.length} <small>+${n}% drones</small>`, `<div class="ach">` +
-    E.ACH.map(a => `<div class="${S.ach[a.id] ? '' : 'no'}" title="${esc(a.n + ': ' + a.d)}">${iconImg(a.icon || 'spr:medal')}</div>`).join('') + '</div><p class="note">Hold or hover an icon to see what it is for.</p>');
+  const n = Object.keys(S.ach).length, i = E.ACH.findIndex(a => a.id === achSel.id), after = i < 0 ? -1 : Math.min(E.ACH.length - 1, Math.floor(i / 5) * 5 + 4);
+  const detail = a => `<div class="sdetail">${iconImg(a.icon || 'spr:medal')}<div><b>${esc(a.n)}</b><p>${esc(a.d)}</p><p>${S.ach[a.id] ? `<span class="up">Done: adds +1% to all drones</span>, 1 of the +${n}% your ${n} achievements give right now.` : `Not done yet: it would add +1% to all drones, on top of the +${n}% your ${n} achievements give right now.`}</p></div></div>`;
+  return grp('ach', `Achievements ${n} / ${E.ACH.length}`, `<div class="ach">` +
+    E.ACH.map((a, j) => `<button class="${S.ach[a.id] ? '' : 'no'} ${achSel.id === a.id ? 'sel' : ''}" data-achi="${a.id}" aria-label="${esc(a.n)}">${iconImg(a.icon || 'spr:medal')}</button>` + (j === after ? detail(E.ACH[i]) : '')).join('') + '</div><p class="note">Tap a square to read it; tap it again to put it away.</p>');
 }
 // the Codex: every ship type, unique wreck and boss; ones not found yet are dark shapes
 function drawCodex() {

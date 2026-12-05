@@ -94,10 +94,12 @@ p.note { color: var(--mute); font-size: 12px; margin: 0 0 8px; font-weight: 500;
 .big { width: 100%; padding: 12px; font-size: 16px; background: var(--orange); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink); margin: 6px 0 12px; }
 .big:disabled { background: var(--line); color: var(--mute); }
 .chip { display: inline-block; padding: 1px 6px; margin: 2px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; }
-.ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; }
-.ach div { aspect-ratio: 1; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--ink); }
-.ach div.no { opacity: .25; filter: grayscale(1); }
-.ach img { width: 32px; height: 32px; image-rendering: pixelated; }
+.ach { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.ach > button { aspect-ratio: 1; display: grid; place-items: center; padding: 0; background: var(--panel); border: 2px solid var(--ink); }
+.ach > button.no img { opacity: .3; filter: grayscale(1); }
+.ach > button.sel { border-color: var(--orange); box-shadow: inset 0 0 0 2px var(--orange); }
+.ach img { width: 40px; height: 40px; image-rendering: pixelated; }
+.ach .sdetail { grid-column: 1 / -1; margin: 0; }
 textarea { width: 100%; height: 80px; background: var(--ink); color: var(--text); border: 2px solid var(--line); font: 11px var(--font); }
 .btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .btns button { padding: 8px 10px; background: var(--panel2); border: 2px solid var(--line); }
