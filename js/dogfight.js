@@ -9,6 +9,9 @@ const Dogfight = (() => {
     dart: ['kk.......', '.kGk.....', '..kGwk...', 'ykGGGccWk', '..kGwk...', '.kGk.....', 'kk.......'],
     hammer: ['.kkk.....', 'kGGGkkkk.', 'kGgGGGGWk', 'ykGGGGk..', 'ykGcGGk..', 'ykGGGGk..', 'kGgGGGGWk', 'kGGGkkkk.', '.kkk.....'],
     wasp: ['..kk.....', '.krGk....', 'kkGGGwk..', 'ykGGGGcWk', 'kkGGGwk..', '.krGk....', '..kk.....'],
+    moth: ['kkkk....', 'kccck...', '.kkGGk..', 'ykGGGwWk', '.kkGGk..', 'kccck...', 'kkkk....'],
+    bulwark: ['.kkkk.....', 'kGGGGk....', 'kGgggGkk..', 'kkGGGGGGk.', 'ykGGNGGGWk', 'ykGNNNGGWk', 'ykGGNGGGWk', 'kkGGGGGGk.', 'kGgggGkk..', 'kGGGGk....', '.kkkk.....'],
+    phantom: ['....kk.....', '...kPk.....', 'kk.kPPk....', 'ykPPPPpcwWk', 'kk.kPPk....', '...kPk.....', '....kk.....'],
     lancer: ['kk.........', 'kGk........', '.kGGkkkk...', 'ykGGGGcwwWk', '.kGGkkkk...', 'kGk........', 'kk.........'],
     valk: ['.kk.......', 'kGGk......', 'kNGGk.....', '.kGGGkk...', 'ykGGcGGwWk', '.kGGGkk...', 'kNGGk.....', 'kGGk......', '.kk.......'],
     pirate: ['k.......', 'kRk.....', '.krRk...', 'okrrrrWk', '.krRk...', 'kRk.....', 'k.......'],
@@ -16,7 +19,7 @@ const Dogfight = (() => {
     alien: ['.k...k.', 'kLk.kLk', '.kLLLk.', 'kLlWlLk', '.kLLLk.', 'kLk.kLk', '.k...k.'],
     hive: ['....kkkkkkk....', '..kkPpPpPpPkk..', '.kPppLpppLppPk.', 'kPpLLlpWplLLpPk', 'kPppppLLLppppPk', '.kPpPpPpPpPpPk.', '..kkLkkLkkLkk..', '....k..k..k....'],
   };
-  const SIZE = { dart: 7, hammer: 9, wasp: 7, lancer: 8, valk: 9, pirate: 7, gunboat: 15, alien: 7, hive: 15 }; // hit radius; the fight is drawn with 2 x 2 pixels
+  const SIZE = { moth: 6, bulwark: 10, phantom: 7, dart: 7, hammer: 9, wasp: 7, lancer: 8, valk: 9, pirate: 7, gunboat: 15, alien: 7, hive: 15 }; // hit radius; the fight is drawn with 2 x 2 pixels
   const Z = 2;
   // a sprite turned to angle a, centred on (x, y): each screen pixel looks up the sprite pixel it came from
   function drawRot(c, spr, x, y, a, tint, z = 1) {
@@ -258,25 +261,53 @@ const Dogfight = (() => {
   const BAY = i => ({ x: 5 + (i % 3) * 51, y: 22 + Math.floor(i / 3) * 64, w: 48, h: 58 }); // up to 5 bays, one per Attack Hangar level
   function drawHangar(c, S, t, sel, pad, cw) {
     const d = E.def(S) || {}, L = -pad, now = Date.now();
-    c.fillStyle = '#0e1120'; c.fillRect(L, 0, cw, H);
-    // back wall panels and girders
-    for (let x = Math.floor(L / 16) * 16; x < L + cw; x += 16) { px(c, 's', x, 14, 15, 140); px(c, 't', x + 15, 14, 1, 140); }
-    for (let y = 18; y < 150; y += 22) px(c, 'm', L, y, cw, 1);
+    c.fillStyle = '#0c0f1c'; c.fillRect(L, 0, cw, H);
+    // the ribbed back wall: tall steel panels with seams and rivets
+    for (let x = Math.floor(L / 20) * 20; x < L + cw; x += 20) {
+      px(c, 's', x, 22, 19, 126); px(c, 't', x, 22, 1, 126); px(c, 'm', x + 19, 22, 1, 126);
+      for (let y = 34; y < 146; y += 24) { px(c, 't', x + 1, y, 18, 1); px(c, 'g', x + 3, y + 2); px(c, 'g', x + 16, y + 2); }
+    }
+    // the roof truss: two beams with zigzag struts, strip lamps (one flickers) and a crane trolley running along it
+    px(c, 'm', L, 14, cw, 2); px(c, 'm', L, 20, cw, 2);
+    for (let x = Math.floor(L / 8) * 8; x < L + cw; x += 8) for (let k = 0; k < 4; k++) { px(c, 'g', x + k, 16 + k); px(c, 'g', x + 4 + k, 19 - k); }
+    for (let x = Math.floor(L / 40) * 40 + 12; x < L + cw; x += 40) { const fl = x === 52 && Math.floor(t * 9) % 13 === 0; px(c, 'k', x - 1, 21, 10, 2); px(c, fl ? 'g' : 'w', x, 21, 8, 1); }
+    { const cx = Math.round(80 + Math.sin(t * 0.35) * 66); px(c, 'k', cx - 6, 14, 12, 8); px(c, 'o', cx - 5, 15, 10, 6); px(c, 'n', cx - 5, 19, 10, 2); hazard(c, cx - 5, 15, 10, 1); px(c, blink(t, 1.5) ? 'y' : 'n', cx - 1, 22, 2, 1); }
+    // the deck: floor plates with seams and a dashed guide line towards the launch door
+    px(c, 'k', L, 146, cw, 1); px(c, 'm', L, 147, cw, H - 147);
+    for (let x = Math.floor(L / 16) * 16; x < L + cw; x += 16) px(c, 't', x, 147, 1, H - 147);
+    for (let x = Math.floor(L / 6) * 6; x < L + cw; x += 6) px(c, 'n', x, 150, 3, 1);
+    // the corner beside the last bays: a fuel tank with its gauge, a wall screen and a stack of crates
+    if (d.on) {
+      px(c, 'k', 111, 90, 18, 54); px(c, 'B', 112, 92, 16, 51); px(c, 'b', 113, 92, 4, 51); px(c, 'c', 114, 93, 1, 48); px(c, 'k', 111, 104, 18, 1); px(c, 'k', 111, 128, 18, 1);
+      const lvl = 6 + Math.round((Math.sin(t * 0.2) + 1) * 4); px(c, 'k', 121, 108, 4, 18); px(c, 'l', 122, 125 - lvl, 2, lvl);
+      px(c, 'g', 128, 138, 6, 2); px(c, 'g', 133, 132, 2, 8);
+      px(c, 'k', 134, 90, 22, 18); px(c, '#06281f', 135, 91, 20, 16);
+      for (let k = 0; k < 4; k++) { const w = 4 + ((Math.floor(t * 3) + k * 5) % 12); px(c, 'l', 137, 93 + k * 3, w, 1); }
+      px(c, blink(t, 2) ? 'r' : 'R', 153, 92, 1, 1);
+      for (const [x, y, w, h] of [[136, 128, 20, 16], [139, 115, 14, 13]]) { px(c, 'k', x, y, w, h); px(c, 'n', x + 1, y + 1, w - 2, h - 2); px(c, 'N', x + 1, y + 1, w - 2, 1); px(c, 'h', x + 1, y + Math.floor(h / 2), w - 2, 1); px(c, 'h', x + Math.floor(w / 2), y + 1, 1, h - 2); }
+    }
     if (!d.on) {
       const s = 'NO HANGAR YET', s2 = 'BUILD IT: STATION, OUTSIDE';
       drawText(c, s, Math.round(80 - textWidth(s) / 2), 80, '#ffd34d'); drawText(c, s2, Math.round(80 - textWidth(s2) / 2), 92, '#c9d1e0');
     } else for (let i = 0; i < E.D.defense.hangar.max; i++) {
       const b = BAY(i), f = d.fighters[i], open = i < d.bays;
       px(c, 'k', b.x, b.y, b.w, b.h); px(c, open ? 't' : '#0a0c16', b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-      if (!open) { const s = 'LOCKED'; drawText(c, s, b.x + Math.round((b.w - textWidth(s)) / 2), b.y + 25, '#3b4252'); continue; }
+      if (!open) { // a closed shutter
+        for (let y = b.y + 2; y < b.y + b.h - 2; y += 4) { px(c, 's', b.x + 2, y, b.w - 4, 3); px(c, 'k', b.x + 2, y + 3, b.w - 4, 1); }
+        const s = 'LOCKED'; px(c, 'k', b.x + Math.round((b.w - textWidth(s)) / 2) - 2, b.y + 23, textWidth(s) + 3, 9); drawText(c, s, b.x + Math.round((b.w - textWidth(s)) / 2), b.y + 25, '#3b4252'); continue;
+      }
+      // a berth: gantry pillars down both sides, a beam with its lights across the top, hazard paint at the foot
+      px(c, 'g', b.x + 1, b.y + 1, 3, b.h - 2); px(c, 'G', b.x + 1, b.y + 1, 1, b.h - 2); px(c, 'g', b.x + b.w - 4, b.y + 1, 3, b.h - 2); px(c, 'G', b.x + b.w - 4, b.y + 1, 1, b.h - 2);
+      px(c, 'm', b.x + 1, b.y + 1, b.w - 2, 5); px(c, 'g', b.x + 1, b.y + 6, b.w - 2, 1);
+      for (let k = 0; k < 3; k++) { px(c, 'k', b.x + 9 + k * 13, b.y + 7, 4, 2); px(c, 'k', b.x + 10 + k * 13, b.y + 9, 2, 1); }
       hazard(c, b.x + 1, b.y + b.h - 4, b.w - 2, 2);
-      for (let k = 0; k < 4; k++) px(c, blink(t, 2, k * 0.25 + i * 0.1) ? 'y' : 'n', b.x + 6 + k * 18, b.y + 3, 3, 1);
+      for (let k = 0; k < 4; k++) px(c, blink(t, 2, k * 0.25 + i * 0.1) ? 'y' : 'n', b.x + 7 + k * 10, b.y + 3, 3, 1);
       if (!f) { // an empty landing pad: a ring with lights running round it, guide lights down both sides and its number
         const m = b.x + b.w / 2, cy = b.y + 27, R = 12, on = Math.floor(t * 8 + i * 3) % 16;
-        px(c, 's', b.x + 5, b.y + 8, b.w - 10, b.h - 16);
+        px(c, 's', b.x + 6, b.y + 11, b.w - 12, b.h - 18);
         for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.round(m + Math.cos(a) * R), y = Math.round(cy + Math.sin(a) * R); px(c, k === on || k === (on + 8) % 16 ? 'y' : k % 2 ? 'G' : 'g', x, y); }
         px(c, 'g', m - 4, cy, 9, 1); px(c, 'g', m, cy - 4, 1, 9); px(c, blink(t, 1.2, i * 0.3) ? 'c' : 'b', m - 1, cy - 1, 3, 3);
-        for (let k = 0; k < 7; k++) { const lit = (Math.floor(t * 6) + i) % 7 === k; px(c, lit ? 'l' : 'm', b.x + 2, b.y + 9 + k * 6, 2, 2); px(c, lit ? 'l' : 'm', b.x + b.w - 4, b.y + 9 + k * 6, 2, 2); }
+        for (let k = 0; k < 6; k++) { const lit = (Math.floor(t * 6) + i) % 6 === k; px(c, lit ? 'l' : 'k', b.x + 2, b.y + 11 + k * 6, 1, 2); px(c, lit ? 'l' : 'k', b.x + b.w - 3, b.y + 11 + k * 6, 1, 2); }
         const s = 'BAY ' + (i + 1); drawText(c, s, Math.round(m - textWidth(s) / 2), b.y + 43, '#6b7387');
       }
       else {
@@ -294,8 +325,7 @@ const Dogfight = (() => {
     // the launch door along the floor: guide lights run towards it, red and flashing when a raid waits
     if (d.on) {
       const raid = d.raid, y = 156, hot = raid && blink(t, 2);
-      px(c, 'k', L, y - 2, cw, 1); px(c, 'm', L, y - 1, cw, 46);
-      px(c, 'k', 24, y + 6, 112, 30); px(c, raid && hot ? 'R' : 's', 25, y + 7, 110, 28);
+            px(c, 'k', 24, y + 6, 112, 30); px(c, raid && hot ? 'R' : 's', 25, y + 7, 110, 28);
       for (let k = 0; k < 6; k++) px(c, 'g', 26 + k * 18, y + 9, 16, 24);
       px(c, 'k', 79, y + 7, 2, 28); hazard(c, 25, y + 3, 110, 2); hazard(c, 25, y + 37, 110, 2);
       const lab = raid ? 'RAID!' : 'LAUNCH'; drawText(c, lab, Math.round(80 - textWidth(lab) / 2), y + 18, raid ? '#ffd34d' : '#c9d1e0', null);
@@ -304,7 +334,7 @@ const Dogfight = (() => {
     }
     // the header, like the other inside views
     px(c, 'k', L, 0, cw, 14);
-    const nm = 'ATTACK HANGAR'; drawText(c, nm, Math.round(93 - textWidth(nm) / 2), 4, '#ffd34d');
+    const nm = 'ATTACK HANGAR'; drawText(c, nm, Math.round(80 - textWidth(nm) / 2), 4, '#ffd34d');
   }
   // a tap in the hangar: { bay } or null
   function hitHangar(S, x, y) {

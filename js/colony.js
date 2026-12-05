@@ -255,8 +255,8 @@ const Colony = (() => {
     header(c, T.town.toUpperCase(), `POP ${col.pop}/${E.homes(col)}`);
   }
   function header(c, name, sub) {
-    drawText(c, name, Math.round(93 - textWidth(name) / 2), 4, '#ffd34d');
-    if (sub) drawText(c, sub, Math.round(93 - textWidth(sub) / 2), 12, '#c9d1e0');
+    drawText(c, name, Math.round(80 - textWidth(name) / 2), 4, '#ffd34d');
+    if (sub) drawText(c, sub, Math.round(80 - textWidth(sub) / 2), 12, '#c9d1e0');
   }
   // no town yet: survey stakes and a button to found one
   function drawEmpty(c, p, t, pad, night) {

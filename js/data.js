@@ -522,9 +522,12 @@
     ],
     fighters: [
       { id: 'dart', n: 'Dart interceptor', d: 'Fast and nimble, light guns.', sec: 600, hp: 4, spd: 78, gun: [1, 7], miss: 0, hl: 1 },
+      { id: 'moth', n: 'Moth scout', d: 'Cheap and the fastest there is, with a quick light gun. It cannot take many hits.', sec: 450, hp: 3, spd: 92, gun: [0.8, 9], miss: 0, hl: 1 },
       { id: 'hammer', n: 'Hammer gunship', d: 'Slow and tough, twin heavy guns.', sec: 900, hp: 9, spd: 52, gun: [1.6, 5], twin: 1, miss: 0, hl: 2 },
       { id: 'wasp', n: 'Wasp missile boat', d: 'Homing missiles that hit hard, plus a light gun.', sec: 1200, hp: 5, spd: 62, gun: [0.7, 4], miss: [5, 0.9], hl: 3 },
+      { id: 'bulwark', n: 'Bulwark guardian', d: 'A flying wall: very slow, very tough, twin guns. Good for soaking up fire.', sec: 1500, hp: 14, spd: 44, gun: [1.2, 5], twin: 1, miss: 0, hl: 3 },
       { id: 'lancer', n: 'Lancer heavy fighter', d: 'Quick for its size, twin cannons that hit very hard.', sec: 1800, hp: 8, spd: 70, gun: [2.2, 4.5], twin: 1, miss: 0, hl: 4 },
+      { id: 'phantom', n: 'Phantom skirmisher', d: 'Very fast and light, it fires a steady stream of small homing missiles.', sec: 2100, hp: 6, spd: 84, gun: [1, 6], miss: [3.5, 1.8], hl: 4 },
       { id: 'valk', n: 'Valkyrie strike fighter', d: 'The best there is: tough, fast, twin guns and missiles.', sec: 2400, hp: 10, spd: 74, gun: [1.4, 6], twin: 1, miss: [6, 1.1], hl: 5 },
     ],
     upSec: 480, upGrow: 1.6, maxLv: 10, perLv: 0.25,   // each fighter level: +25% hit points and damage
