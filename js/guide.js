@@ -81,7 +81,7 @@ function drawGuide() {
 
   sec('crew', 'spr:person', 'Crew', 'crew', `<p>Hire crew in Station, Crew. Each one has a role and gets better as they level up.</p>` + li([
     `<b>Beds</b> limit how many crew you can have: 1 to start, +1 per Crew Bunks level and Hab Ring level (up to ${D.crewCfg.maxBeds}), plus research.`,
-    `Three recruits are on offer at a time. New ones arrive every ${D.crewCfg.recruitEvery / 60} minutes, or pay to see new ones early. Each hire costs more than the last.`,
+    `Recruits come on the shuttle: send it to the Transit Hub (back in ${D.crewCfg.shuttle.hub / 60} minute with 3 recruits) or to one of your colonies (a bit longer, but bigger towns send more recruits and more experienced ones). It can leave every ${D.crewCfg.recruitEvery / 60} minutes. Bring recruits aboard to hire them; each hire costs more than the last.`,
     `Crew gain experience every second, even offline, and level up on their own. Normal max level is ${D.crewCfg.maxLevel}; the Veterans research raises it. Each level takes longer than the last.`,
     'Level up faster with a Mess Hall where they live, the Field Training research, and the planet Galeheart.',
     'Once you have several stations, choose where each crew member lives. Engineers only help the station they live at; every other role helps everywhere.',

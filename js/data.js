@@ -371,7 +371,8 @@
   ];
   const firstNames = ['Mara', 'Joss', 'Tavi', 'Rook', 'Ines', 'Bram', 'Kesh', 'Lio', 'Nadia', 'Orrin', 'Pell', 'Quill', 'Rena', 'Sol', 'Tamsin', 'Uri', 'Vera', 'Wex', 'Yara', 'Zed', 'Ada', 'Cato', 'Dove', 'Fen', 'Gus', 'Hollis', 'Ivo', 'Juno', 'Kit', 'Lark'];
   const lastNames = ['Voss', 'Kade', 'Marlow', 'Okoro', 'Pike', 'Reyes', 'Strand', 'Tull', 'Vance', 'Wren', 'Ashby', 'Brask', 'Cole', 'Drey', 'Embry', 'Falk', 'Grell', 'Hale', 'Iver', 'Jarro', 'Kell', 'Lund', 'Moss', 'Nyx', 'Orr', 'Quist', 'Rusk', 'Sato', 'Thorn', 'Ulm'];
-  const crewCfg = { maxBeds: 12, baseBeds: 1, maxLevel: 20, xpBase: 90, xpPow: 1.6, recruitEvery: 900, hireSec: 120, hireGrow: 1.35 };
+  const crewCfg = { maxBeds: 12, baseBeds: 1, maxLevel: 20, xpBase: 90, xpPow: 1.6, recruitEvery: 900, hireSec: 120, hireGrow: 1.35,
+    shuttle: { hub: 60, colony: 150, perPop: 8, maxExtra: 2, lvlPop: 15, maxLvl: 3 } }; // the recruit shuttle: trip seconds; a colony sends +1 recruit per perPop colonists and +1 level per lvlPop
 
   // ---- workshop: craft gear from alloy and rare parts ----
   const gearSlots = { rig: { n: 'Drone rig', count: 3 }, tool: { n: 'Cutter', count: 1 }, gadget: { n: 'Station gadget', count: 2 } };

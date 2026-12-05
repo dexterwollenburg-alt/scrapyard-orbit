@@ -21,7 +21,7 @@
       tapsEver: 0, ups: {}, research: {}, deep: 0, perks: {}, ach: {}, classDone: {},
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
       codex: {}, shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
-      feat: {}, cnt: {}, relics: {}, relicBits: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, gear: [], gearId: 1, crafting: [],
+      feat: {}, cnt: {}, relics: {}, relicBits: {}, crew: [], crewId: 1, recruits: [], recruitAt: 0, shuttle: null, gear: [], gearId: 1, crafting: [],
       exps: [], contracts: [], contractAt: 0, eventAt: 0, hazAt: 0, style: { paint: 'steel', own: { steel: 1 }, decor: {} }, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
     };
     s.planets.push(newPlanet(s));
@@ -424,7 +424,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'recruits', 'recruitAt', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned', 'def', 'runRoles']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'recruits', 'recruitAt', 'shuttle', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pet', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned', 'def', 'runRoles']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }

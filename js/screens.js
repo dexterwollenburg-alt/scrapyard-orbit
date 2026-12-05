@@ -235,8 +235,20 @@ function drawCrewList() {
   return `<p class="note">Every station has its own crew. They live and work at <b>${esc(planetName())}</b>, level up over time, and help while you are here. ${E.D.roles.map(r => `<b>${r.n}</b>: ${esc(r.d)}`).join(' ')} Build Crew Bunks inside, or level the Hab Ring, for more beds here.</p>` +
     storyCard() + `<h3>Crew · ${here.length} of ${beds} beds</h3>` +
     (here.length ? groups.map(([r, l]) => `<p class="rolehd">${r.n}${l.length > 1 ? 's' : ''} · ${l.length}</p>` + l.map(row).join('')).join('') : '<p class="note">No crew at this station yet. Hire someone below.</p>') +
-    `<h3>Recruits <small data-recruit-time></small></h3>` + (S.recruits.length ? S.recruits.map(r => rowHtml(`data-hire="${r.id}"`, faceKey(r), r.n, `${E.ROLE[r.role].n} · level ${r.lvl} · ${esc(E.ROLE[r.role].d)}`, `<span class="cost">${fmt(cost)} cr</span>`)).join('') : '<p class="note">Nobody looking for work right now.</p>') +
-    `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>`;
+    shuttleHtml(cost);
+}
+// the recruit shuttle: out on a trip, or docked with whoever it brought, plus where it can go next
+function shuttleHtml(cost) {
+  const sh = S.shuttle, where = p => (p == null ? 'the Transit Hub' : E.town(p).town);
+  let h = `<h3>Recruit shuttle</h3>`;
+  if (sh) return h + card('spr:person', `Out to ${where(sh.p)}`, `Picking up recruits. <span data-shut-back></span>`, '', bar(0, 'gold').replace('<span class="bar', '<span data-shut-bar class="bar'));
+  h += S.recruits.length ? `<p class="rolehd">On board · bring them aboard to hire</p>` + S.recruits.map(r => rowHtml(`data-hire="${r.id}"`, faceKey(r), r.n, `${E.ROLE[r.role].n} · level ${r.lvl} · ${esc(E.ROLE[r.role].d)}`, `<span class="cost">${fmt(cost)} cr</span>`)).join('')
+    : '<p class="note">The shuttle is docked and empty. Send it to pick up recruits.</p>';
+  const dests = [null, ...(E.colonyList ? E.colonyList(S) : [])];
+  h += `<p class="rolehd">Send the shuttle <small data-shut-ready></small></p>` + dests.map(p => { const o = E.shuttleOffer(S, p);
+    return rowHtml(`data-shut="${p == null ? 'hub' : p}"`, p == null ? 'spr:person' : 'col:dome', 'To ' + where(p), `Back in ${dur(o.time)} with <b>${o.n}</b> recruits${o.lvl ? `, <b>+${o.lvl}</b> level${o.lvl > 1 ? 's' : ''}` : ''}.${S.recruits.length ? ' Anyone not hired leaves with it.' : ''}`, '<span class="cost">Free</span>'); }).join('') +
+    (dests.length < 2 ? '<p class="note">Found a colony and the shuttle can pick up recruits there too: more of them, with more experience.</p>' : '');
+  return h;
 }
 // ================= PET =================
 const FIND_N = { credits: 'credits', alloy: 'alloy', parts: 'rare parts', relic: 'relics' };
@@ -278,8 +290,11 @@ function liveCrew() {
   const full = E.crewHere(S).length >= E.beds(S), cost = E.hireCost(S);
   document.querySelectorAll('#view [data-hire]').forEach(el => { ok(el, !full && S.credits >= cost); el.querySelector('.cost').textContent = full ? 'no bed' : fmt(cost) + ' cr'; });
   document.querySelectorAll('#view [data-xp]').forEach(el => { const c = S.crew.find(x => x.id === +el.dataset.xp); if (!c) return; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round((c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl)) * 100) + '%'; el.textContent = c.lvl >= E.crewMax(S) ? '' : `next level in ${dur((E.xpNeed(c.lvl) - c.xp) / E.xpRate(S, c))}`; });
-  const rt = document.querySelector('#view [data-recruit-time]'); if (rt) rt.textContent = `· new faces in ${dur((S.recruitAt - Date.now()) / 1000)}`;
-  const rr = document.querySelector('#view [data-reroll]'); if (rr) rr.disabled = Date.now() < S.recruitAt;
+  const now = Date.now(), sh = S.shuttle, wait = now < S.recruitAt;
+  const sr = document.querySelector('#view [data-shut-ready]'); if (sr) sr.textContent = wait ? `· ready in ${dur((S.recruitAt - now) / 1000)}` : '';
+  document.querySelectorAll('#view [data-shut]').forEach(b => { b.disabled = wait; });
+  if (sh) { const sb = document.querySelector('#view [data-shut-back]'); if (sb) sb.textContent = `Back in ${dur(Math.max(0, sh.back - now) / 1000)}.`;
+    const bi = document.querySelector('#view [data-shut-bar] i'); if (bi) bi.style.width = Math.round(Math.min(1, (now - sh.sent) / (sh.back - sh.sent)) * 100) + '%'; }
 }
 
 // ================= LAB =================

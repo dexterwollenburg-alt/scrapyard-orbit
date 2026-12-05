@@ -56,6 +56,25 @@
     if (!force && now < s.recruitAt && s.recruits.length) return false;
     s.recruits = [0, 1, 2].map(() => makeRecruit(s, rnd)); s.recruitAt = now + D.crewCfg.recruitEvery * 1000; return true;
   }
+  // ---- the recruit shuttle: send it out to fetch new faces, then bring them aboard. The Transit Hub always has three;
+  // a colony sends more, and more experienced ones, the bigger its town. It can leave once every recruitEvery seconds,
+  // and recruits nobody hired ride off with it on the next trip.
+  const SHU = D.crewCfg.shuttle;
+  function shuttleOffer(s, p) { // p: a planet with a colony, or null for the Transit Hub
+    if (p == null) return { n: 3, lvl: 0, time: SHU.hub };
+    const c = E.colony ? E.colony(s, p) : null, pop = c ? c.pop || 0 : 0;
+    return { n: 3 + Math.min(SHU.maxExtra, Math.floor(pop / SHU.perPop)), lvl: 1 + Math.min(SHU.maxLvl, Math.floor(pop / SHU.lvlPop)), time: SHU.colony };
+  }
+  function sendShuttle(s, p, now = Date.now()) {
+    if (s.shuttle || now < s.recruitAt) return false;
+    if (p != null && !(E.colony && E.colony(s, p))) return false;
+    const o = shuttleOffer(s, p); s.recruits = []; s.shuttle = { p, sent: now, back: now + o.time * 1000 }; s.recruitAt = now + D.crewCfg.recruitEvery * 1000; return true;
+  }
+  function shuttleTick(s, now = Date.now(), rnd = Math.random) {
+    const sh = s.shuttle; if (!sh || now < sh.back) return null;
+    const o = shuttleOffer(s, sh.p), got = Array.from({ length: o.n }, () => { const r = makeRecruit(s, rnd); r.lvl += o.lvl; return r; });
+    s.recruits = got.concat(s.recruits).slice(0, 6); s.shuttle = null; return { p: sh.p, got };
+  }
   const hireCost = s => nice(Math.max(200, E.incomes(s).credits * D.crewCfg.hireSec) * D.crewCfg.hireGrow ** E.crewHere(s).length);
   function hire(s, id) {
     const i = s.recruits.findIndex(r => r.id === id); if (i < 0 || E.crewHere(s).length >= E.beds(s)) return false;
@@ -270,7 +289,7 @@
   }
 
   const SYS = { OPEN, checkFeatures, roomOpen, buildRoom, upgradeRoom, clearRoom, openDeck,
-    makeRecruit, refreshRecruits, hireCost, hire, dismiss, xpRate, crewTick,
+    makeRecruit, refreshRecruits, shuttleOffer, sendShuttle, shuttleTick, hireCost, hire, dismiss, xpRate, crewTick,
     GEAR_MAX, BENCH_MAX, craftTier, recipeOpen, benches, benchMap, craftCost, craftTime, startCraft, finishCrafts, equip, scrapGear,
     expShips, destOpen, expTime, expLoot, expPreview, launch, collect,
     contractSlots, makeContract, contractText, contractProgress, contractReady, contractTick, claimContract,

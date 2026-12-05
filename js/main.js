@@ -541,7 +541,7 @@ function structure() {
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? (S.sigs || []).map(g => g.id).join() + expPick + expFleet.join() + JSON.stringify(S.runRoles || 0) + E.freeShips(S).length + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
-    tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
+    tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.shuttle ? S.shuttle.back : 0) + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
@@ -610,7 +610,7 @@ function readyNow() {
     'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))) || (E.gOpen(S) && E.D.defense.mods.some(g => E.gLv(S, g.id) < E.D.defense[g.id].max && E.canPay(S, E.gCost(S, g.id)))) || (E.riftOpen(S) && E.D.rift.mods.some(g => E.riftLv(S, g.id) < E.D.rift[g.id].max && E.canPay(S, E.riftCost(S, g.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
     'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
-    'station:crew': !!S.story || S.feat.crew && S.recruits.length > 0 && E.crewHere(S).length < E.beds(S) && S.credits >= E.hireCost(S) || !!S.feat.mascot && (!S.pet || S.pet.box.length >= E.D.petCfg.box), // the pet lives on the Crew screen
+    'station:crew': !!S.story || S.feat.crew && E.crewHere(S).length < E.beds(S) && (S.recruits.length > 0 && S.credits >= E.hireCost(S) || !S.shuttle && Date.now() >= S.recruitAt) || !!S.feat.mascot && (!S.pet || S.pet.box.length >= E.D.petCfg.box), // the pet lives on the Crew screen
     'yard:research': E.D.research.some(r => E.researchOpen(S, r) && S.parts >= E.researchCost(S, r)),
     'yard:workshop': S.feat.workshop && S.crafting.length < E.benches(S) && S.alloy >= E.craftCost(S).alloy && S.parts >= E.craftCost(S).parts && S.gear.length + S.crafting.length < E.GEAR_MAX,
     'fleet:op': E.opReady(S),
@@ -708,7 +708,7 @@ $('view').addEventListener('click', e => {
   else if (d.ppat) { E.petPet(S); Interior.love(Scene.time()); Sfx.play('blip'); toast(`You pat ${esc(S.pet.n)}. Happy for ${E.D.petCfg.happyMin} minutes.`, 'pet:' + S.pet.sp); dirty = true; }
   else if (d.pname) { E.renamePet(S); dirty = true; }
   else if (d.pswap) { if (E.swapPet(S, d.pswap)) { toast(`${esc(S.pet.n)} is now a ${esc(E.PT[d.pswap].n)}. Same old friend.`, 'pet:' + d.pswap); dirty = true; } }
-  else if (d.reroll) { if (E.refreshRecruits(S, now, Math.random, now >= S.recruitAt)) dirty = true; }
+  else if (d.shut !== undefined) { if (E.sendShuttle(S, d.shut === 'hub' ? null : +d.shut, now)) { Sfx.play('build'); dirty = true; structKey = ''; } }
   else if (d.craft) { if (E.startCraft(S, d.craft, now, typeof shopSel === 'number' ? shopSel : -1)) { shopSel = null; toast(`Crafting a ${esc(E.RC[d.craft].n)}…`, 'gear:' + d.craft); dirty = true; } }
   else if (d.eq) { E.equip(S, +d.eq); dirty = true; }
   else if (d.gscrap) { const g = S.gear.find(x => x.id === +d.gscrap); if (g) modal(`<h2>Scrap this ${esc(E.D.quality[g.q].n)} ${esc(E.RC[g.r].n)}?</h2><p>You get back ${fmt(Math.floor((g.cost || 0) * E.D.craft.salvage))} alloy.</p>`, 'Scrap it', () => { E.scrapGear(S, g.id); dirty = true; }, 'Keep it'); }
@@ -956,7 +956,7 @@ function systems(now) {
   pauseSurprises(now);
   E.checkFeatures(S).forEach(k => { const f = E.D.features[k]; toast(`<b>New: ${esc(f.n)}</b>. ${esc(f.d)}`, { interior: 'room:reactor', crew: 'spr:person', daily: 'spr:calendar', contracts: 'spr:paper', expeditions: 'spr:rocket', workshop: 'spr:wrench', lab: 'spr:flask', market: 'spr:graph', museum: 'spr:navy0', boss: 'spr:skull', colony: 'col:dome', ops: 'spr:skull', shipwright: 'spr:wrench', stories: 'spr:person', mascot: 'pet:cat', weekly: 'spr:medal', freight: 'col:hub', defense: 'spr:rocket' }[k]); dirty = true; });
   E.crewTick(S, 1).forEach(c => { if (c.lvl % 5 === 0) toast(`<b>${esc(c.n)}</b> reached level ${c.lvl}!`, faceKey(c)); dirty = true; });
-  if (S.feat.crew) if (E.refreshRecruits(S, now)) dirty = true;
+  // recruits only come on the shuttle now (Station, Crew)
   E.finishCrafts(S, now).forEach(g => { const q = E.D.quality[g.q]; toast(`Crafted: <b style="color:${q.c}">${esc(q.n)} ${esc(E.RC[g.r].n)}</b> (+${pct(g.v)}).`, 'gear:' + g.r); dirty = true; });
   S.exps.forEach(e => { const k = e.d + e.start; if (now >= e.end && !told.has(k)) { told.add(k); toast(`A fleet is home from <b>${esc(E.expName(S, e))}</b>. Collect it in (Fleet, Expeditions).`, 'spr:rocket'); dirty = true; } });
   const ct = E.contractTick(S, now); if (ct && (ct.added || ct.expired)) dirty = true;
@@ -971,6 +971,8 @@ function systems(now) {
   if (E.petTick(S, now) && E.pet(S).box.length >= E.D.petCfg.box) toast(`<b>${esc(E.pet(S).n)}</b>’s toy box is full. Tap it inside the station.`, 'pet:' + E.pet(S).sp);
   const sy = E.storyTick(S, now);
   if (sy) { Sfx.play('chime'); toast(`<b>${esc(sy.crew.n)}</b> wants a word (Station, Crew).`, faceKey(sy.crew), 6000); dirty = true; }
+  const shu = E.shuttleTick(S, now);
+  if (shu) { Sfx.play('chime'); toast(`The shuttle is back from <b>${esc(shu.p == null ? 'the Transit Hub' : E.town(shu.p).town)}</b> with ${shu.got.length} recruits. Bring them aboard in Station, Crew.`, 'spr:person'); dirty = true; structKey = ''; }
   if (E.colonyTick(S, now)) dirty = true;
   if (S.feat.freight) {
     E.mineTick(S, now);

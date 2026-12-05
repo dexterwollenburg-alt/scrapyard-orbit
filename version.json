@@ -1,5 +1,5 @@
 {
-  "build": 107,
-  "date": "2026-12-05 08:59",
-  "note": "Station, Inside: the lift is one real car now. Crew going to another deck wait at its door; the car sweeps up and down, stopping at every deck where someone is waiting or a rider wants off, and picks up everyone waiting there, so it carries several people at once instead of jumping from rider to rider"
+  "build": 108,
+  "date": "2026-12-05 09:06",
+  "note": "Recruits come on a shuttle now: in Station, Crew send it to the Transit Hub (back in 1 minute with 3 recruits) or to one of your colonies (2.5 minutes; bigger towns send up to 5 recruits, up to 4 levels higher). It can leave every 15 minutes; bring recruits aboard to hire them. The shuttle docks under the station and flies off and back on each trip"
 }

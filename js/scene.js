@@ -421,6 +421,27 @@ const Scene = (() => {
       else if (at === 'cap') drawDecor(ctx, d.id, HX, HY - 17, t);
       else if (TOP[k]) drawDecor(ctx, d.id, HX + TOP[k][0], HY + TOP[k][1], t);
     }
+    recruitShuttle(S);
+  }
+  // the recruit shuttle: docked under the station on a short arm (windows lit while recruits are on board).
+  // When sent it drops away towards the planet and fades; the last few seconds of the trip it climbs back in.
+  function recruitShuttle(S) {
+    if (!S.feat || !S.feat.crew) return;
+    const b = baseBox(S), ax = HX - 20, top = HY + b.b, dx = ax - 4, dy = top + 5, sh = S.shuttle, now = Date.now(), FLY = 4;
+    px(ctx, 'k', ax, top - 1, 2, 6); px(ctx, 'G', ax, top, 1, 5); px(ctx, blink(t, 1.5) ? 'y' : 'o', ax, top + 4, 2, 1); // the docking arm and its lamp
+    let x = dx, y = dy, a = 1, burn = 0;
+    if (sh) {
+      const go = (now - sh.sent) / 1000, left = (sh.back - now) / 1000;
+      const q = go < FLY ? go / FLY : left < FLY ? left / FLY : -1; if (q < 0) return;
+      x = dx - q * q * 46; y = dy + q * q * 34; a = 1 - q * 0.9; burn = go < FLY ? 1 : -1;
+    }
+    ctx.globalAlpha = a;
+    px(ctx, 'k', x - 1, y - 1, 12, 6); px(ctx, 'w', x, y, 10, 4); px(ctx, 'G', x, y + 3, 10, 1); // hull
+    px(ctx, 'k', x + 10, y + 1, 2, 2); px(ctx, 'c', x + 10, y + 1, 1, 1); // the nose and cockpit
+    const lit = !sh && S.recruits.length; for (let i = 0; i < 3; i++) px(ctx, lit && blink(t, 0.8, i * 0.3) ? 'y' : '#1a2440', x + 2 + i * 3, y + 1, 2, 1); // windows
+    px(ctx, 'o', x + 4, y - 2, 3, 1); px(ctx, 'k', x + 5, y - 1, 1, 1); // the top fin
+    if (burn) { px(ctx, blink(t, 8) ? 'y' : 'o', x - 3, y + 1, 2, 2); px(ctx, 'r', x - 4, y + 2); }
+    ctx.globalAlpha = 1;
   }
   function stationBody(S) {
     const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
