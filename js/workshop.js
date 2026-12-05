@@ -6,7 +6,7 @@
 // slot after the last shows where the next Work Bay would add one. Tap a slot to pick it (the list below shows it).
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const ShopView = (() => {
-  const W = 160, H = 200, TOP = 16, CAT = 46, FLOOR = 150, BELT = 132;
+  const W = 160, H = 200, TOP = 16, CAT = 46, FLOOR = 150, BELT = 132; // the catwalk, the floor and the conveyor
   let hits = [];
 
   // ---- the room: drawn once per width ----
@@ -29,16 +29,20 @@ const ShopView = (() => {
     P('#2a2f3d', L, TOP + 10, cw, 2); P('#4a5266', L, TOP + 10, cw, 1); P('#3e6b8a', L, TOP + 13, cw, 2); P('#5f8fb0', L, TOP + 13, cw, 1);
     for (let x = L + 6; x < R; x += 34) { P('#e2453c', x, TOP + 9, 3, 7); P('#ff8a7a', x, TOP + 9, 3, 1); }
     for (let x = L + 20; x < R; x += 30) for (let k = 0; k < 6; k++) P('#0b0d1a', x + Math.round(Math.sin(k * 0.8) * 2), TOP + 16 + k, 1, 1); // sagging cables
-    // portholes on the upper wall, stars and a slice of a planet outside
-    for (const ox of [10, 130]) {
-      P('#0b0d1a', ox - 1, 25, 22, 14); P('#4a5266', ox, 26, 20, 12); P('#050611', ox + 2, 28, 16, 8);
-      for (let k = 0; k < 6; k++) P(rnd() < 0.5 ? '#c9d1e0' : '#5a6380', ox + 3 + Math.floor(rnd() * 14), 29 + Math.floor(rnd() * 6));
-      if (ox === 130) { P('#3e6b8a', ox + 11, 33, 7, 3); P('#5f8fb0', ox + 12, 33, 5, 1); }
-      P('#8a93a8', ox, 26, 20, 1);
-    }
-    // vent grilles (the fans spin later)
-    for (const vx of [44, 98]) { P('#0b0d1a', vx - 1, 24, 18, 18); P('#2a2f3d', vx, 25, 16, 16); P('#11151f', vx + 2, 27, 12, 12); }
-    P('#f0c020', 70, 26, 18, 6); P('#0b0d1a', 71, 27, 16, 4); drawText(g, 'BAY 7', 72 + pad, 27, '#f0c020', null);
+    // a long window behind the catwalk: a ship's frame being built outside, stars and a planet's edge
+    P('#0b0d1a', 35, 21, 90, 22); P('#050611', 36, 22, 88, 20);
+    for (let k = 0; k < 40; k++) P(rnd() < 0.3 ? '#c9d1e0' : '#3b4252', 36 + Math.floor(rnd() * 88), 22 + Math.floor(rnd() * 20));
+    for (let y = 0; y < 8; y++) P('#2e5a7a', 36, 34 + y, Math.round(26 - (y - 8) ** 2 * 0.35), 1); P('#5f8fb0', 36, 34, 14, 1);
+    P('#6b7387', 52, 31, 64, 2); P('#8a93a8', 52, 31, 64, 1); // the ship's spine
+    for (let x = 54; x < 114; x += 5) { const h = 4 + Math.round(Math.sin((x - 54) / 60 * Math.PI) * 6); P('#4a5266', x, 31 - h, 1, h * 2 + 2); }
+    P('#3b4252', 118, 22, 2, 20); P('#3b4252', 106, 23, 14, 1); P('#6b7387', 106, 23, 2, 5); // a gantry outside
+    for (let x = 36; x < 124; x += 22) P('#2a2f3d', x, 22, 1, 20); P('#4a5266', 35, 21, 90, 1); P('#2a2f3d', 35, 42, 90, 1);
+    // wall screens on the left, a vent and a gauge board on the right
+    P('#0b0d1a', 3, 22, 29, 17); P('#2a2f3d', 4, 23, 27, 15); P('#050611', 5, 24, 25, 13);
+    P('#0b0d1a', 129, 22, 16, 16); P('#2a2f3d', 130, 23, 14, 14); P('#11151f', 131, 24, 12, 12);
+    P('#0b0d1a', 147, 22, 11, 16); P('#262d42', 148, 23, 9, 14); for (const gy of [25, 31]) { P('#c9d1e0', 149, gy, 5, 4); P('#0b0d1a', 151, gy + 1, 1, 2); }
+    // hanging chains from the beam
+    for (const cx of [40, 122]) { for (let y = TOP + 8; y < TOP + 24; y += 2) P('#6b7387', cx, y, 1, 1); P('#8a93a8', cx - 1, TOP + 24, 3, 2); P('#8a93a8', cx + 1, TOP + 26, 1, 2); }
     // the catwalk: grating, a rail, and stairs down on the right
     P('#0b0d1a', L, CAT, cw, 5); P('#4a5266', L, CAT, cw, 2); P('#6b7387', L, CAT, cw, 1);
     for (let x = L; x < R; x += 3) P('#2a2f3d', x, CAT + 2, 1, 3);
@@ -63,6 +67,19 @@ const ShopView = (() => {
     P('#0b0d1a', 112, 54, 38, 28); P('#262d42', 113, 55, 36, 26);
     for (const sy of [62, 72]) { P('#4a5266', 113, sy, 36, 1); let x = 114; while (x < 146) { const w = 3 + Math.floor(rnd() * 5), h = 3 + Math.floor(rnd() * 5); if (x + w > 148) break; P(['#8a6a3a', '#6b7387', '#3e6b8a', '#7a4a3a', '#5a7a3a'][Math.floor(rnd() * 5)], x, sy - h, w, h); x += w + 1; } }
     P('#0b0d1a', 110, 94, 42, 30); P('#3b4252', 111, 95, 40, 28); P('#4a5266', 111, 95, 40, 1); P('#262d42', 111, 112, 40, 11);
+    // gas bottles and a tool cart in bay 1, barrels and crates by the belt, pipes with gauges up the press
+    [[3, '#e2453c'], [8, '#2e8a3e'], [13, '#3e6b8a']].forEach(([x, col]) => { P('#0b0d1a', x - 1, 70, 6, 26); P(col, x, 72, 4, 23); P('#ffffff44', x, 72, 1, 23); P('#8a93a8', x + 1, 69, 2, 3); });
+    P('#0b0d1a', 3, 103, 7, 1); P('#8a93a8', 2, 102, 9, 1); P('#4a5266', 3, 104, 1, 16); P('#4a5266', 9, 104, 1, 16); P('#e2453c', 3, 108, 7, 3); P('#f0c020', 3, 113, 7, 3); P('#c9d1e0', 4, 100, 2, 2); P('#c9d1e0', 7, 99, 1, 3);
+    for (const [x, col] of [[46, '#3e6b8a'], [100, '#7a4a3a'], [154, '#5a7a3a']]) { P('#0b0d1a', x - 1, 115, 9, 15); P(col, x, 116, 7, 13); P('#ffffff22', x, 116, 7, 1); P('#0b0d1a', x, 120, 7, 1); P('#0b0d1a', x, 125, 7, 1); }
+    P('#0b0d1a', 140, 118, 11, 12); P('#8a6a3a', 141, 119, 9, 10); P('#b08a50', 141, 119, 9, 1); P('#5a4a32', 145, 119, 1, 10); P('#0b0d1a', 142, 109, 8, 9); P('#6b7387', 143, 110, 6, 7);
+    P('#2a2f3d', 99, 58, 2, 70); P('#4a5266', 99, 58, 1, 70); for (const gy of [70, 90]) { P('#0b0d1a', 100, gy, 6, 6); P('#c9d1e0', 101, gy + 1, 4, 4); }
+    P('#f0c020', 113, 85, 12, 7); P('#0b0d1a', 114, 86, 10, 5); P('#f0c020', 118, 87, 2, 2); // a warning sign
+    for (let k = 0; k < 4; k++) P(['#3e6b8a', '#e2453c', '#f0c020', '#a6f06a'][k], 57, 58 + k * 3, 3, 1); // cable bundle
+    // whatever the wider screens show at the sides: stacked crates and drums
+    for (const side of [-1, 1]) {
+      const x0 = side < 0 ? L + 2 : W + 2, w = pad - 4; if (w < 8) continue;
+      for (let y = 118, k = 0; y > 60 && k < 6; y -= 13, k++) { const cw2 = Math.min(w, 10 + (k % 2) * 4), xx = x0 + ((k * 5) % Math.max(1, w - cw2 + 1)); P('#0b0d1a', xx, y, cw2, 12); P(['#8a6a3a', '#6b7387', '#3e6b8a', '#7a4a3a'][k % 4], xx + 1, y + 1, cw2 - 2, 10); P('#ffffff22', xx + 1, y + 1, cw2 - 2, 1); }
+    }
     // the conveyor's frame across the whole room
     P('#0b0d1a', L, BELT - 1, cw, 7); P('#2a2f3d', L, BELT + 5, cw, 2);
     for (let x = L + 4; x < R; x += 22) P('#3b4252', x, BELT + 6, 3, FLOOR - BELT - 6);
@@ -85,7 +102,7 @@ const ShopView = (() => {
     for (let y = TOP + 8; y < hy; y++) px(c, '#8a93a8', cx + sway * (y - TOP) / (hy - TOP), y, 1, 1);
     px(c, 'k', cx + sway - 9, hy, 18, 7); px(c, '#6b7387', cx + sway - 8, hy + 1, 16, 5); px(c, '#8a93a8', cx + sway - 8, hy + 1, 16, 1); px(c, '#e2453c', cx + sway - 1, hy - 1, 2, 2);
     // vent fans
-    for (const vx of [44, 98]) { const a = t * 6 + vx; for (let k = 0; k < 3; k++) { const q = a + k * 2.094; seg(c, vx + 8, 33, vx + 8 + Math.cos(q) * 5, 33 + Math.sin(q) * 5, '#4a5266'); } px(c, '#8a93a8', vx + 7, 32, 2, 2); }
+    for (const vx of [129]) { const a = t * 6 + vx; for (let k = 0; k < 3; k++) { const q = a + k * 2.094; seg(c, vx + 8, 30, vx + 8 + Math.cos(q) * 4, 30 + Math.sin(q) * 4, '#4a5266'); } px(c, '#8a93a8', vx + 7, 29, 2, 2); }
     // a welder on the catwalk, fixing the rail
     const wx = 26; c.save(); c.translate(wx, CAT - 16); c.scale(2, 2); drawSprite(c, 'person', 0, 0); px(c, '#2a2f3d', 1, 0, 5, 3); px(c, '#4fd6e8', 2, 1, 3, 1); c.restore();
     if (Math.sin(t * 5 + 1) > 0.1) { px(c, '#ffffff', wx + 15, CAT - 6, 2, 2); if (blink(t, 9)) px(c, '#9fe8ff', wx + 14, CAT - 7, 4, 4); if (Math.random() < 0.5) spark(wx + 16, CAT - 5, 2); }
@@ -118,6 +135,33 @@ const ShopView = (() => {
     });
     for (let k = 0; k < 8; k++) px(c, blink(t + k * 0.37, 1.5 + k * 0.2) ? ['#a6f06a', '#e2453c', '#ffd34d', '#4fd6e8'][k % 4] : '#2a2f3d', 114 + k * 4, 110, 2, 1);
     c.save(); c.translate(124, 106); c.scale(2, 2); drawSprite(c, 'person', 0, 0, true); c.restore();
+    // outside the window: sparks on the ship's frame and a little drone flying round it
+    if (Math.random() < 0.25) { const fx = 54 + Math.floor(Math.random() * 12) * 5; px(c, '#ffffff', fx, 25 + Math.floor(Math.random() * 12), 1, 1); }
+    { const dx = 80 + Math.sin(t * 0.7) * 30, dy = 27 + Math.sin(t * 1.3) * 4; px(c, '#c9d1e0', dx, dy, 3, 2); if (blink(t, 3)) px(c, '#e2453c', dx + 3, dy, 1, 1); }
+    // the wall screens: scrolling lines of text and a radar sweep
+    for (let k = 0; k < 6; k++) { const row = Math.floor(t * 2) + k, w = 6 + ((row * 37) % 17); px(c, k === 5 && blink(t, 2) ? '#a6f06a' : '#2e8a3e', 6, 25 + k * 2, w, 1); }
+    { const a2 = t * 2; px(c, '#0b2a1a', 22, 26, 7, 7); seg(c, 25, 29, 25 + Math.cos(a2) * 3, 29 + Math.sin(a2) * 3, '#2e8a3e'); px(c, '#a6f06a', 25, 29, 1, 1); }
+    for (const gy of [25, 31]) px(c, '#e2453c', 150 + Math.round(Math.sin(t * 3 + gy) * 1.5), gy + 1, 1, 2);
+    for (const gy of [70, 90]) px(c, '#e2453c', 102 + Math.round(Math.sin(t * 2.3 + gy)), gy + 2, 1, 2);
+    // someone walking the catwalk with a clipboard
+    { const k = (t * 0.09) % 2, f = k < 1 ? k : 2 - k, wx2 = 64 + f * 70, flip = k >= 1, bob = Math.abs(Math.sin(t * 8)) < 0.5 ? 0 : 1;
+      c.save(); c.translate(Math.round(wx2), CAT - 16 - bob); c.scale(2, 2); drawSprite(c, 'person', 0, 0, flip); c.restore(); px(c, '#c9d1e0', Math.round(wx2) + (flip ? -1 : 12), CAT - 9 - bob, 3, 4); }
+    // someone on the floor carrying a crate from the press to the shelves and back
+    { const k = (t * 0.07 + 0.4) % 2, f = k < 1 ? k : 2 - k, fx = 52 + f * 52, flip = k >= 1, bob = Math.abs(Math.sin(t * 8)) < 0.5 ? 0 : 1, y0 = 110 - bob;
+      c.save(); c.translate(Math.round(fx), y0); c.scale(2, 2); drawSprite(c, 'person', 0, 0, flip); c.restore();
+      if (!flip) { px(c, 'k', Math.round(fx) + 9, y0 + 3, 8, 7); px(c, '#8a6a3a', Math.round(fx) + 10, y0 + 4, 6, 5); px(c, '#b08a50', Math.round(fx) + 10, y0 + 4, 6, 1); } }
+    // a repair drone floating round the room, scanning now and then
+    { const dx = 80 + Math.sin(t * 0.43) * 62, dy = 70 + Math.sin(t * 0.71) * 14;
+      px(c, 'k', dx - 4, dy - 2, 9, 5); px(c, '#8a93a8', dx - 3, dy - 1, 7, 3); px(c, '#c9d1e0', dx - 3, dy - 1, 7, 1); px(c, blink(t, 2.5) ? '#e2453c' : '#5a2a2a', dx, dy, 1, 1);
+      px(c, blink(t, 12) ? '#ffd34d' : '#f08a24', dx - 2, dy + 3, 1, 1); px(c, blink(t, 12) ? '#f08a24' : '#ffd34d', dx + 2, dy + 3, 1, 1);
+      if ((t * 0.3) % 1 < 0.25) { c.save(); c.globalAlpha = 0.3; for (let y = 0; y < 14; y++) px(c, '#4fd6e8', dx - y / 3, dy + 4 + y, 1 + y * 2 / 3, 1); c.restore(); } }
+    // a hologram of a part turning over the consoles
+    { const hx = 131, hy = 87, a3 = t * 1.5; c.save(); c.globalAlpha = 0.65 + Math.sin(t * 7) * 0.1;
+      const pts = [0, 1, 2, 3].map(k => [hx + Math.cos(a3 + k * Math.PI / 2) * 6, hy + Math.sin(a3 + k * Math.PI / 2) * 2]);
+      pts.forEach((p, k) => { const q = pts[(k + 1) % 4]; for (let m = 0; m <= 6; m++) { px(c, '#4fd6e8', p[0] + (q[0] - p[0]) * m / 6, p[1] - 4 + (q[1] - p[1]) * m / 6, 1, 1); px(c, '#2e8aa0', p[0] + (q[0] - p[0]) * m / 6, p[1] + 3 + (q[1] - p[1]) * m / 6, 1, 1); } px(c, '#4fd6e8', p[0], p[1] - 4, 1, 7); });
+      c.globalAlpha = 0.2; px(c, '#4fd6e8', hx - 7, hy - 6, 15, 12); c.restore(); px(c, '#4fd6e8', hx - 1, 94, 3, 1); }
+    // steam from the press and a vent now and then
+    for (const [sx0, sy0, ph0] of [[80, 58, 0], [134, 40, 2.5]]) { const q = ((t + ph0) % 4) / 4; if (q < 0.5) for (let k = 0; k < 4; k++) { c.save(); c.globalAlpha = 0.35 * (1 - q * 2); px(c, '#c9d1e0', sx0 + Math.sin(t * 3 + k) * 2 + k, sy0 - q * 16 - k * 2, 3, 2); c.restore(); } }
     // sparks fall and bounce off whatever they land on
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.vy += 0.12; s.life--;
