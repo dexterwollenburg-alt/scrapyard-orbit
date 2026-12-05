@@ -214,7 +214,7 @@ const Interior = (() => {
   // Rooms on another deck mean a ride in the lift. Kept per crew member between frames (not saved).
   // three places to stand and work in each room, each at a piece of its furniture (bunks and lockers, consoles and the core, vats, shelves, ...)
   const SPOTS = { bunk: [5, 17, 34], reactor: [6, 20, 35], refinery: [6, 20, 34], storage: [6, 17, 32], mess: [10, 22, 38], workbay: [8, 18, 33], hangar: [6, 22, 32], science: [6, 19, 34], trade: [6, 19, 32], gallery: [6, 20, 34] };
-  const walkers = new Map(); let walkAt = -1, walkT = 0, carY = null;
+  const walkers = new Map(); let walkAt = -1, walkT = 0, car = null;
   const rnd = () => Math.random();
   // one worker per spot: a spot someone else is heading to or working at is taken. With none free, they stroll instead.
   function pickGoal(w, pl, built) {
@@ -230,31 +230,53 @@ const Interior = (() => {
     const [i, k] = free[Math.floor(rnd() * free.length)];
     w.room = i; w.spot = k; w.goal = { d: E.deckOf(i), x: roomX(E.colOf(i)) + (SPOTS[pl.rooms[i].t] || [18])[k], work: 1 };
   }
+  // ---- the lift: one car for everyone. Crew going to another deck wait at its door; the car sweeps up and down,
+  // stopping at every deck where someone is waiting or a rider wants off. At a stop the doors stay open a moment:
+  // riders for that deck step out, and everyone waiting there steps in, so it carries several people at once.
+  const LIFT_SPEED = 28, DOOR_TIME = 0.9;
+  function liftTick(dt, list) {
+    const at = d => Math.abs(car.y - floorY(d)) < 0.5;
+    const stops = new Set();
+    list.forEach(([w]) => { if (w.ride) stops.add(w.goal.d); else if (w.call) stops.add(w.d); });
+    if (car.open > 0) {
+      car.open -= dt;
+      list.forEach(([w]) => {
+        if (w.ride && w.goal.d === car.d) { w.ride = false; w.d = car.d; w.x = LIFT_X + 1; w.f = -1; }
+        else if (w.call && w.d === car.d) { w.call = false; w.ride = true; }
+      });
+      return;
+    }
+    if (!stops.size) return; // nobody needs it: parked where it last stopped
+    for (const d of stops) if (at(d)) { car.d = d; car.open = DOOR_TIME; return; }
+    // keep going the way it was going while there is a stop that way, else turn round
+    const ahead = dir => [...stops].filter(d => Math.sign(floorY(d) - car.y) === dir);
+    if (!car.dir || !ahead(car.dir).length) car.dir = ahead(1).length ? 1 : -1;
+    const next = ahead(car.dir).reduce((b, d) => (Math.abs(floorY(d) - car.y) < Math.abs(floorY(b) - car.y) ? d : b));
+    const ty = floorY(next); car.y += Math.sign(ty - car.y) * Math.min(Math.abs(ty - car.y), LIFT_SPEED * dt);
+  }
   function crewWalk(c, S, t, pl) {
     const dt = Math.max(0, Math.min(0.1, t - walkT)); walkT = t;
-    if (walkAt !== S.at) { walkers.clear(); walkAt = S.at; carY = null; }
+    if (walkAt !== S.at || !car) { walkers.clear(); walkAt = S.at; car = { y: floorY(0), d: 0, dir: 0, open: 0 }; }
     const here = S.crew.filter(cm => cm.at === S.at), built = pl.rooms.map((r, i) => (r && E.deckOf(i) < pl.decks ? i : -1)).filter(i => i >= 0);
     for (const id of [...walkers.keys()]) if (!here.some(cm => cm.id === id)) walkers.delete(id);
-    const riders = [];
+    const list = [];
     here.forEach(cm => {
       let w = walkers.get(cm.id);
-      if (!w) { w = { room: -1, wait: 1 + rnd() * 4 }; walkers.set(cm.id, w); pickGoal(w, pl, built); w.d = w.goal.d; w.x = w.goal.x; w.ride = null; }
+      if (!w) { w = { room: -1, wait: 1 + rnd() * 4 }; walkers.set(cm.id, w); pickGoal(w, pl, built); w.d = w.goal.d; w.x = w.goal.x; }
       if (w.goal.work && !pl.rooms[w.room]) pickGoal(w, pl, built); // the room was cleared
+      if (w.call && w.d === w.goal.d) w.call = false; // plans changed while waiting
+      list.push([w, cm]);
+      if (w.ride) return; // drawn inside the car
       const sp = 9 + (cm.id % 4) * 1.5;
       let moving = false, working = false;
-      if (w.ride) { // in the lift: down or up to the goal deck, then out
-        const ty = floorY(w.goal.d), dir = Math.sign(ty - w.ride.y); w.ride.y += dir * Math.min(Math.abs(ty - w.ride.y), 28 * dt);
-        if (Math.abs(ty - w.ride.y) < 0.5) { w.d = w.goal.d; w.ride = null; w.x = LIFT_X + 1; }
-        riders.push({ cm, y: w.ride ? w.ride.y : ty });
-        carY = w.ride ? w.ride.y : ty; if (w.ride) return;
-      }
-      if (w.wait > 0) { w.wait -= dt; working = w.goal.work && w.d === w.goal.d && Math.abs(w.x - w.goal.x) < 1; if (w.wait <= 0) pickGoal(w, pl, built); }
+      if (w.call) { w.f = 1; } // waiting at the lift door
+      else if (w.wait > 0) { w.wait -= dt; working = w.goal.work && w.d === w.goal.d && Math.abs(w.x - w.goal.x) < 1; if (w.wait <= 0) pickGoal(w, pl, built); }
       else {
-        const tx = w.d === w.goal.d ? w.goal.x : LIFT_X + 1; // another deck: walk to the lift first
-        const dx = tx - w.x; moving = Math.abs(dx) > 0.5; w.f = dx >= 0 ? 1 : -1;
+        const tx = w.d === w.goal.d ? w.goal.x : LIFT_X - 1 - (cm.id % 3) * 3; // another deck: walk to the lift door and wait there
+        const dx = tx - w.x; moving = Math.abs(dx) > 0.5; if (moving) w.f = dx >= 0 ? 1 : -1;
         w.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt);
         if (!moving) {
-          if (w.d !== w.goal.d) w.ride = { y: floorY(w.d) };
+          if (w.d !== w.goal.d) w.call = true;
           else w.wait = w.goal.work ? 5 + rnd() * 9 : 1 + rnd() * 3;
         }
       }
@@ -264,11 +286,12 @@ const Interior = (() => {
         const k = Math.floor(t * 4 + cm.id) % 4; px(c, PAL.f, x + (k < 2 ? 3 : -1), y + 3); if (k === 0) px(c, 'y', x + 4, y + 2);
       }
     });
-    // the lift car: at a rider, or parked where it last stopped
-    const cy = riders.length ? riders[0].y : (carY ?? floorY(0));
-    px(c, 'k', LIFT_X, cy - 9, 8, 10); px(c, 'G', LIFT_X + 1, cy - 8, 6, 8); px(c, '#1a2440', LIFT_X + 2, cy - 7, 4, 6); px(c, 'y', LIFT_X + 1, cy - 9, 6, 1);
+    liftTick(dt, list);
+    // the car, with its doors lit while open, and whoever is riding
+    const cy = car.y;
+    px(c, 'k', LIFT_X, cy - 9, 8, 10); px(c, 'G', LIFT_X + 1, cy - 8, 6, 8); px(c, car.open > 0 ? '#3a4a70' : '#1a2440', LIFT_X + 2, cy - 7, 4, 6); px(c, car.open > 0 ? 'w' : 'y', LIFT_X + 1, cy - 9, 6, 1);
     px(c, 'k', LIFT_X + 3, 18, 1, Math.max(0, cy - 27)); // the cable
-    riders.forEach(r => person(c, LIFT_X + 2, Math.round(r.y) - 6, r.cm, 0, r.cm.id));
+    list.filter(([w]) => w.ride).slice(0, 3).forEach(([, cm], k) => person(c, LIFT_X + 1 + k * 2, Math.round(cy) - 6, cm, 0, cm.id));
   }
 
   // ---- the whole view ----
