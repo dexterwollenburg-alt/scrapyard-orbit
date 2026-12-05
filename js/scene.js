@@ -624,7 +624,7 @@ const Scene = (() => {
     const b = stationBox(S), z = Math.max(1, Math.min(2.2, (CW - 10) / (b.r - b.l), H * 0.42 / (b.b - b.t))), bob = Math.round(Math.sin(t * 0.8) * 1.5);
     staM = { ax: HX, ay: HY, bx: Math.round(W / 2 - (b.l + b.r) / 2 * z), by: Math.round(H * 0.68 - (b.t + b.b) / 2 * z) + bob, z };
     mapped(staM, () => drawStationArt(S));
-    const zd = Math.max(2, staM.z * 1.6), dm = { ax: 0, ay: 0, bx: 0, by: 0, z: zd }; // the drones a bit bigger than the station, so you can see them
+    const zd = Z.drone, dm = { ax: 0, ay: 0, bx: 0, by: 0, z: zd }; // the drones at the size they fly at while scrapping ships
     mapped(dm, () => showDrones(S, zd, (staM.by + b.t * staM.z) / zd));
     ctx.restore();
   }
