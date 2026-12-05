@@ -114,10 +114,10 @@ const BaysView = (() => {
     for (let y = b.y; y < b.y + b.h; y += 4) { P('#f0c020', edge, y, 3, 2); P('#0b0d1a', edge, y + 2, 3, 2); }
     P(blink(t + i * 0.3, 1) ? '#a6f06a' : '#2e8a3e', b.left ? edge - 2 : edge + 3, b.y + 3, 1, 2);
     // the plate: name and how many
-    const name = SHORT[h.id] || h.id.toUpperCase(), n = 'x' + fmt(own), tx = s => (b.left ? b.x + 3 : b.x + b.w - 3 - textWidth(s)); // on the back wall
+    const lvl = upLevel(S, h.id), name = SHORT[h.id] || h.id.toUpperCase(), n = 'x' + fmt(own), tx = s => (b.left ? b.x + 3 : b.x + b.w - 3 - textWidth(s)); // on the back wall
     drawText(c, name, tx(name), b.y + 3, '#8a93a8', null); drawText(c, n, tx(n), b.y + 9, '#ffd34d', null);
     // the drones on the pad: a couple more behind when you have them, the front one bigger, bobbing on its thrusters
-    const spr = SPR['bay_' + h.id] ? 'bay_' + h.id : h.id, [sw, sh] = sprSize(spr), k = 1, padY = b.y + b.h - 3, fx = b.left ? b.x + b.w - 4 - sw * k : b.x + 4;
+    const spr = bayUp(h.id, lvl), [sw, sh] = sprSize(spr), k = 1, padY = b.y + b.h - 3, fx = b.left ? b.x + b.w - 4 - sw * k : b.x + 4;
     const bob = Math.round(Math.sin(t * 3 + i) * 1);
     c.save(); c.translate(Math.round(fx), Math.max(b.y + 1, padY - sh * k - 1 + bob)); c.scale(k, k); drawSprite(c, spr, 0, 0, !b.left); c.restore();
     if (blink(t * 2 + i, 2)) P('#4fd6e8', Math.round(fx + sw * k / 2 - 1), padY - 1 + bob, 2, 1); // thruster glow
@@ -126,6 +126,8 @@ const BaysView = (() => {
     const hx0 = b.left ? tx0 + 4 : tx0 - 1, hx1 = Math.round(b.left ? fx + 2 : fx + sw * k - 3);
     for (let x = Math.min(hx0, hx1); x <= Math.max(hx0, hx1); x++) P('#5a2a2a', x, padY, 1, 1);
     
+    // its upgrades: a pip each (8), lit for the ones it has
+    { const px0 = b.left ? b.x + 3 : b.x + b.w - 18; P('#0b0d1a', px0 - 1, b.y + 15, 17, 3); for (let k = 0; k < 8; k++) P(k < lvl ? '#4fd6e8' : '#3b4252', px0 + k * 2, b.y + 16, 1, 1); }
     hits.push({ box: [b.x - 2, b.y - 2, b.w + 4, b.h + 4], h: { h: h.id } });
   }
 

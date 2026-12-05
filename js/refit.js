@@ -11,7 +11,7 @@ const RefitView = (() => {
   const SMALL = [30, 80, 130]; // the deck stations' centres
   let hits = [];
   const box = (c, x, y, w, h, t) => { if (!blink(t, 1.5)) return; px(c, '#ffffff', x, y, w, 1); px(c, '#ffffff', x, y + h - 1, w, 1); px(c, '#ffffff', x, y, 1, h); px(c, '#ffffff', x + w - 1, y, 1, h); }; // the picked cradle
-  const sprOf = id => (SPR['bay_' + id] ? 'bay_' + id : id);
+  let curS = null; const sprOf = id => bayUp(id, curS ? upLevel(curS, id) : 0); // with the upgrades it already has on
   const crate = (P, x, y, w, h, col) => { P('#0b0d1a', x - 1, y - h - 1, w + 2, h + 1); P(col, x, y - h, w, h); P('#ffffff33', x, y - h, w, 1); P('#00000055', x, y - 1, w, 1); if (w > 5 && h > 4) P('#e8e0c8', x + 1, y - h + 2, Math.min(3, w - 2), 1); };
 
   // ---- the hall: drawn once per width ----
@@ -94,7 +94,7 @@ const RefitView = (() => {
   }
 
   function draw(c, S, t, pad, cw, sel) {
-    hits = [];
+    hits = []; curS = S;
     c.drawImage(background(pad, cw), -pad, 0);
     const list = cradles(S), big = list[0], small = list.slice(1);
     // the window: welding flashes out in the yard

@@ -112,6 +112,31 @@ function drawSprite(ctx, name, x, y, flip = false, pal = PAL, alpha = 1) {
   if (alpha !== 1) ctx.globalAlpha = 1;
 }
 const sprSize = name => { const r = SPR[name]; return [Math.max(...r.map(x => x.length)), r.length]; };
+// a bay drone with its upgrades on it (Yard, Drones and Upgrades): each of the 8 upgrade tiers adds a part you can see, on top of
+// the ones before. 1 Tuned: an orange racing stripe. 2 Reinforced: riveted bronze armour on top. 3 Overclocked: a booster at the back.
+// 4 Military: a gun barrel on top. 5 Alien-tech: green lights and an antenna. 6 Quantum: a cyan glow underneath.
+// 7 Void-forged: purple-black shading. 8 Starborn: gold trim. Made once per drone and tier, kept as its own sprite.
+const upLevel = (s, id) => { let n = 0; for (let t = 0; t < 8; t++) if (s.ups[id + t]) n++; return n; };
+function bayUp(id, lvl) {
+  const base = SPR['bay_' + id] ? 'bay_' + id : id; if (!lvl) return base;
+  const name = base + '@' + lvl; if (SPR[name]) return name;
+  const rows = SPR[base], w = Math.max(...rows.map(r => r.length)), h = rows.length, OX = 4, OY = 2;
+  const g = Array.from({ length: h + OY }, () => Array(w + OX + 4).fill('.'));
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) g[y + OY][x + OX] = r[x]; });
+  const at = (x, y) => (g[y] && g[y][x]) || '.', set = (x, y, c) => { if (g[y] && x >= 0 && x < g[y].length) g[y][x] = c; };
+  const filled = y => { let l = -1, r = -1; for (let x = 0; x < g[y].length; x++) if (g[y][x] !== '.') { if (l < 0) l = x; r = x; } return [l, r]; };
+  const top = OY, mid = OY + Math.floor(h / 2);
+  if (lvl >= 1) { const y = OY + Math.floor(h * 0.6); for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'G') set(x, y, 'o'); }
+  if (lvl >= 2) for (let y = OY + 1; y <= OY + Math.max(1, Math.floor(h * 0.3)); y++) for (let x = 0; x < g[y].length; x++) if ('Gw'.includes(at(x, y))) set(x, y, x % 3 === 1 ? 'n' : 'N');
+  if (lvl >= 3) { const [l] = filled(mid); if (l > 3) { for (let y = mid - 2; y <= mid + 2; y++) for (let x = l - 3; x <= l; x++) set(x, y, (y === mid - 2 || y === mid + 2 || x === l - 3) ? 'k' : 'G'); set(l - 2, mid - 1, 'w'); set(l - 3, mid, 'o'); set(l - 4, mid, 'y'); set(l - 3, mid - 1, 'o'); set(l - 3, mid + 1, 'o'); } }
+  if (lvl >= 4) { const [, r] = filled(top), e = Math.min(g[0].length - 1, r + 3); if (r > 6) { for (let x = r - 6; x <= e; x++) { set(x, top - 1, 'w'); set(x, top - 2, 'k'); } set(r - 6, top - 1, 'k'); set(e, top - 1, 'r'); set(r - 5, top, 'g'); set(r - 4, top, 'g'); } }
+  if (lvl >= 5) { for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'c') set(x, y, 'L'); const [l, r] = filled(top), cx = Math.round((l + r) / 2) - 2; set(cx, top - 1, 'l'); set(cx, top - 2, 'L'); }
+  if (lvl >= 6) for (let x = 0; x < g[0].length; x++) { for (let y = g.length - 1; y >= 0; y--) if (at(x, y) !== '.') { if (at(x, y) === 'k') set(x, y, 'c'); break; } }
+  if (lvl >= 7) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'g') set(x, y, 'P');
+  if (lvl >= 8) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'w') set(x, y, 'y');
+  SPR[name] = g.map(r => r.join('').replace(/\.+$/, ''));
+  return name;
+}
 
 // ---- 3x5 pixel font for numbers in the scene ----
 const FONT = {
