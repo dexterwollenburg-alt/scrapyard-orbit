@@ -524,18 +524,23 @@ function structure() {
   structKey = key; dirty = false;
   drawSub();
   $('view').innerHTML = sc[2]();
-  foldIntro(tab + '.' + sc[0]);
+  foldNotes(tab + '.' + sc[0]);
 }
-// the long explanation at the top of a screen folds into "How this works": open the first time you visit, then shut unless you open it
-const introSeen = (() => { try { return JSON.parse(localStorage.getItem('scrapyardOrbit.intro')) || {}; } catch (e) { return {}; } })();
-function foldIntro(k) {
-  const p = $('view').firstElementChild;
-  if (!p || p.tagName !== 'P' || !p.classList.contains('note') || p.textContent.length < 140) return;
-  const d = document.createElement('details'); d.className = 'intro';
-  d.innerHTML = '<summary>How this works</summary>'; p.replaceWith(d); d.append(p);
-  d.open = k === 'fleet.exps' ? introSeen[k] === 1 : introSeen[k] !== 0; // the expedition notes start folded: the map says most of it
-  if (introSeen[k] === undefined) { introSeen[k] = 0; try { localStorage.setItem('scrapyardOrbit.intro', JSON.stringify(introSeen)); } catch (e) {} }
-  d.firstChild.addEventListener('click', () => { introSeen[k] = d.open ? 0 : 1; try { localStorage.setItem('scrapyardOrbit.intro', JSON.stringify(introSeen)); } catch (e) {} });
+// explanations fold into a one-line "Info" that opens on a tap, so the menus stay short. Short status notes stay out;
+// notes next to each other share one Info. Each one remembers whether you left it open.
+const infoOpen = (() => { try { return JSON.parse(localStorage.getItem('scrapyardOrbit.info')) || {}; } catch (e) { return {}; } })();
+const INFO_MIN = 90; // characters: shorter notes are status lines and stay as they are
+function foldNotes(k, root = $('view')) {
+  const long = p => p.tagName === 'P' && p.classList.contains('note') && !p.closest('details.info, button, .row') && p.textContent.trim().length >= INFO_MIN;
+  let n = 0;
+  [...root.querySelectorAll('p.note')].filter(long).forEach(p => {
+    if (!p.isConnected || p.closest('details.info')) return;
+    const group = [p]; let x = p.nextElementSibling; while (x && long(x)) { group.push(x); x = x.nextElementSibling; }
+    const d = document.createElement('details'), id = k + ':' + n++; d.className = 'info';
+    d.innerHTML = '<summary>Info</summary>'; p.before(d); group.forEach(g => d.append(g));
+    d.open = infoOpen[id] === 1;
+    d.firstChild.addEventListener('click', () => { infoOpen[id] = d.open ? 0 : 1; try { localStorage.setItem('scrapyardOrbit.info', JSON.stringify(infoOpen)); } catch (e) {} });
+  });
 }
 
 // live numbers in the lists (cheap, a few times a second)

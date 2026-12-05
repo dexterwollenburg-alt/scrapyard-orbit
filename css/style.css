@@ -67,11 +67,15 @@ button.row:disabled { opacity: .55; cursor: default; }
 h3 { margin: 12px 0 6px; font-size: 13px; color: var(--orange); text-transform: uppercase; letter-spacing: 1px; }
 h3:first-child { margin-top: 0; }
 p.note { color: var(--mute); font-size: 12px; margin: 0 0 8px; font-weight: 500; }
-details.intro { margin: 0 0 8px; }
-details.intro > summary { cursor: pointer; color: var(--mute); font-size: 12px; font-weight: 700; list-style: none; padding: 4px 0; user-select: none; }
-details.intro > summary::-webkit-details-marker { display: none; }
-details.intro > summary::before { content: '? '; display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 50%; background: var(--panel2); color: var(--text); margin-right: 6px; font-size: 11px; }
-details.intro[open] > summary { margin-bottom: 4px; }
+/* explanations folded into a one-line Info (see foldNotes in main.js) */
+#view details.info { margin: 0 0 6px; background: none; border: 0; box-shadow: none; }
+#view details.info > summary { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; cursor: pointer; color: var(--mute); font-size: 12px; font-weight: 700; list-style: none; user-select: none; border-radius: 10px; background: var(--panel); }
+#view details.info > summary::-webkit-details-marker { display: none; }
+#view details.info > summary::before { content: 'i'; display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 11px; font-style: italic; font-family: serif; font-weight: 700; }
+#view details.info > summary::after { content: '+'; margin-left: 2px; color: var(--orange); font-size: 13px; }
+#view details.info[open] > summary::after { content: '-'; }
+#view details.info[open] > summary { margin-bottom: 4px; }
+#view details.info > p.note { margin-bottom: 6px; }
 
 .lvl { display: inline-flex; gap: 2px; margin-top: 3px; }
 .lvl i { width: 8px; height: 8px; background: var(--line); display: block; }
