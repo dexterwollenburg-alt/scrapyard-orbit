@@ -427,8 +427,15 @@ const Scene = (() => {
   // When sent it drops away towards the planet and fades; the last few seconds of the trip it climbs back in.
   function recruitShuttle(S) {
     if (!S.feat || !S.feat.crew) return;
-    const b = baseBox(S), ax = HX - 20, top = HY + b.b, dx = ax - 4, dy = top + 5, sh = S.shuttle, now = Date.now(), FLY = 4;
-    px(ctx, 'k', ax, top - 1, 2, 6); px(ctx, 'G', ax, top, 1, 5); px(ctx, blink(t, 1.5) ? 'y' : 'o', ax, top + 4, 2, 1); // the docking arm and its lamp
+    // dock beside the lowest part near the middle of the station (the hub, or whatever is built under it), held on a short arm
+    let low = { l: HX - 14, w: 28, b: HY + 18 }; // the hub
+    for (const id in SLOT) {
+      const art = MOD_ART[id]; if (!art || !art.box) continue;
+      const lv = GPART.has(id) ? E.gLv(S, id) : RPART.has(id) ? E.riftLv(S, id) : E.lv(S, id); if (!lv) continue;
+      for (const [sx, sy] of SLOT[id]) { if (Math.abs(sx) > 30) continue; const [bx, by, bw, bh] = art.box; if (HY + sy + by + bh > low.b) low = { l: HX + sx + bx, w: bw, b: HY + sy + by + bh }; }
+    }
+    const sh = S.shuttle, now = Date.now(), FLY = 4, dx = low.l - 16, dy = low.b - 6, armTo = low.l + Math.min(12, low.w / 2.5);
+    px(ctx, 'k', dx + 11, dy + 1, armTo - dx - 11, 3); px(ctx, 'G', dx + 11, dy + 2, armTo - dx - 11, 1); px(ctx, blink(t, 1.5) ? 'y' : 'o', dx + 13, dy, 2, 1); // the docking arm and its lamp
     let x = dx, y = dy, a = 1, burn = 0;
     if (sh) {
       const go = (now - sh.sent) / 1000, left = (sh.back - now) / 1000;
@@ -622,7 +629,7 @@ const Scene = (() => {
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
     ctx.save(); ctx.translate(PAD, 0);
     const b = stationBox(S), z = Math.max(1, Math.min(2.2, (CW - 10) / (b.r - b.l), H * 0.42 / (b.b - b.t))), bob = Math.round(Math.sin(t * 0.8) * 1.5);
-    staM = { ax: HX, ay: HY, bx: Math.round(W / 2 - (b.l + b.r) / 2 * z), by: Math.round(H * 0.68 - (b.t + b.b) / 2 * z) + bob, z };
+    staM = { ax: HX, ay: HY, bx: Math.round(W / 2 - (b.l + b.r) / 2 * z), by: Math.round(H * 0.6 - (b.t + b.b) / 2 * z) + bob, z };
     mapped(staM, () => drawStationArt(S));
     const zd = Z.drone, dm = { ax: 0, ay: 0, bx: 0, by: 0, z: zd }; // the drones at the size they fly at while scrapping ships
     mapped(dm, () => showDrones(S, zd, (staM.by + b.t * staM.z) / zd));
