@@ -678,6 +678,78 @@ const MOD_ART = {
       }
     },
   },
+  // ---- the Rift parts (end game, for the warp) ----
+  gate: {
+    box: [-13, -15, 26, 30],
+    // a ring built in five stages; each stage adds a fifth of the ring with scaffolding at the open ends. Finished, a portal swirls inside.
+    draw(ctx, x, y, L, t) {
+      const n = Math.min(5, Math.max(1, L)), rx = 11, ry = 13, done = n >= 5;
+      if (done) { // the portal
+        for (let i = 0; i < 70; i++) { const a = i * 2.39996 + t * 1.2, r = Math.sqrt(i / 70); const px_ = x + Math.cos(a) * r * (rx - 2), py = y + Math.sin(a) * r * (ry - 2); px(ctx, i % 3 ? 'p' : i % 2 ? 'c' : 'W', px_, py); }
+        px(ctx, blink(t, 3) ? 'W' : 'c', x, y);
+      }
+      const end = n / 5 * Math.PI * 2, a0 = Math.PI / 2; // the ring grows from the bottom round both ways
+      for (let i = 0; i < 120; i++) {
+        const f = i / 120, a = a0 + (f - 0.5) * end; if (Math.abs(f - 0.5) * 2 > 1) continue;
+        const ox = x + Math.cos(a) * rx, oy = y + Math.sin(a) * ry, ix = x + Math.cos(a) * (rx - 2), iy = y + Math.sin(a) * (ry - 2);
+        px(ctx, 'k', ox, oy, 2, 2); px(ctx, done ? (i % 10 < 2 ? 'c' : 'G') : 'G', ix, iy); px(ctx, 'g', ox, oy);
+      }
+      if (!done) for (const d of [-1, 1]) { // the open ends: scaffold and welding sparks
+        const a = a0 + d * end / 2, ex = x + Math.cos(a) * (rx - 1), ey = y + Math.sin(a) * (ry - 1);
+        px(ctx, 'y', ex - 1, ey - 1, 1, 3); px(ctx, 'y', ex + 1, ey - 1, 1, 3);
+        if (blink(t, 6, d)) { px(ctx, 'W', ex, ey); px(ctx, 'y', ex + d, ey - 1); }
+      }
+      px(ctx, 'k', x - 3, y + ry, 7, 3); px(ctx, 'G', x - 2, y + ry, 5, 2); // its foot
+    },
+  },
+  core: {
+    box: [-12, -10, 24, 20],
+    // 1 a small black hole in a cage; 2 a glowing accretion disc; 3 four containment pylons; 4 a lensing halo with dust falling in; 5 jets out of both poles and gold clamps
+    draw(ctx, x, y, L, t) {
+      for (let q = 0.1; q < 1; q += 0.14) px(ctx, 'p', x, y + 8 + q * 6); // the tether down to the station
+      const r = L >= 3 ? 4 : 3;
+      if (L >= 5) { const k = blink(t, 8) ? 'W' : 'c'; for (let i = 0; i < 9; i++) { px(ctx, i < 3 ? k : 'c', x, y - r - 1 - i); px(ctx, i < 3 ? k : 'b', x, y + r + 1 + i * 0.5); } }
+      if (L >= 4) { for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; if (blink(t * 2 + i * 0.4, 1)) px(ctx, 'P', x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 5)); }
+        for (let i = 0; i < 4; i++) { const a = t * 1.5 + i * 1.6, d = (r + 9) * (1 - ((t * 0.4 + i * 0.25) % 1)); px(ctx, 'o', x + Math.cos(a) * d, y + Math.sin(a) * d * 0.5); } }
+      const disc = (front) => { if (L < 2) return; for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2 + t * 2; if ((Math.sin(a) > 0) !== front) continue; px(ctx, i % 5 === 0 ? 'y' : i % 2 ? 'o' : 'r', x + Math.cos(a) * (r + 3), y + Math.sin(a) * 1.5); } };
+      disc(false);
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.hypot(dx, dy); if (d > r + 0.3) continue; px(ctx, d > r - 0.8 ? 'P' : 'k', x + dx, y + dy); }
+      px(ctx, blink(t, 1.3) ? 'p' : 'P', x - 1, y - r + 1);
+      disc(true);
+      const cl = L >= 5 ? 'y' : 'G';
+      for (const d of [-1, 1]) { px(ctx, 'k', x + d * (r + 5) - 1, y - 3, 3, 7); px(ctx, cl, x + d * (r + 5), y - 2, 1, 5); } // the cage clamps
+      if (L >= 3) for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const px0 = x + dx * (r + 3), py0 = y + dy * (r + 2); px(ctx, 'k', px0 - 1, py0 - 1, 3, 3); px(ctx, blink(t, 2, dx + dy) ? 'c' : 'b', px0, py0); }
+    },
+  },
+  anchor: {
+    box: [-9, 0, 18, 18],
+    // hangs below the station: 1 a heavy block; 2 a spike under it; 3 glowing runes; 4 chains out to the sides; 5 gravity rings pulsing down the spike
+    draw(ctx, x, y, L, t) {
+      px(ctx, 'k', x - 1, y - 4, 3, 5); px(ctx, 'g', x, y - 4, 1, 5); // a strut up to the station
+      hull(ctx, x - 5, y, 11, 6, RUST);
+      if (L >= 2) for (let i = 0; i < 9; i++) { const w = Math.max(1, 7 - Math.floor(i * 0.8)); px(ctx, 'k', x - Math.floor(w / 2) - 1 + (w % 2 ? 0 : 1), y + 6 + i, w + 1, 1); if (w > 2) px(ctx, 'G', x - Math.floor(w / 2) + (w % 2 ? 0 : 1), y + 6 + i, w - 1, 1); }
+      if (L >= 3) { const c = blink(t, 1.5) ? 'c' : 'b'; px(ctx, c, x - 3, y + 2, 1, 2); px(ctx, c, x - 1, y + 2, 3, 1); px(ctx, c, x + 3, y + 2, 1, 2); if (L >= 2) px(ctx, c, x, y + 8, 1, 4); }
+      if (L >= 4) for (const d of [-1, 1]) for (let i = 1; i < 5; i++) px(ctx, i % 2 ? 'G' : 'g', x + d * (5 + i), y + 1 + Math.round(Math.sin(i * 0.8) * 2) + i);
+      if (L >= 5) { const k = (t * 0.7) % 1; ctx.globalAlpha = 1 - k; for (let a = 0; a < 16; a++) { const r = a / 16 * Math.PI * 2; px(ctx, 'p', x + Math.cos(r) * (2 + k * 6), y + 8 + k * 8 + Math.sin(r) * 1.2); } ctx.globalAlpha = 1; px(ctx, 'y', x - 4, y + 1, 9, 1); }
+    },
+  },
+  vault: {
+    box: [-9, -4, 18, 20],
+    // hangs below the station: 1 a small safe; 2 data racks with blinking lights; 3 a round vault door that turns; 4 a memory crystal on top; 5 a gold door and a hologram
+    draw(ctx, x, y, L, t) {
+      px(ctx, 'k', x - 1, y - 4, 3, 5); px(ctx, 'g', x, y - 4, 1, 5); // a strut up to the station
+      const w = L >= 3 ? 16 : 12, h = L >= 3 ? 13 : 10, x0 = x - w / 2;
+      hull(ctx, x0, y, w, h);
+      if (L >= 2) for (const d of [0, 1]) { const rx = d ? x0 + w - 4 : x0 + 1; px(ctx, 'k', rx, y + 2, 3, h - 4); for (let i = 0; i < h - 5; i += 2) px(ctx, blink(t, 3, i * 0.3 + d) ? 'L' : 'l', rx + 1, y + 3 + i); }
+      const cx = x, cy = y + Math.floor(h / 2), dr = L >= 3 ? 4 : 2, gold = L >= 5;
+      for (let a = 0; a < 20; a++) { const r = a / 20 * Math.PI * 2; px(ctx, 'k', cx + Math.cos(r) * (dr + 1), cy + Math.sin(r) * (dr + 1)); }
+      for (let dy = -dr; dy <= dr; dy++) for (let dx = -dr; dx <= dr; dx++) if (Math.hypot(dx, dy) <= dr + 0.2) px(ctx, gold ? 'y' : 'G', cx + dx, cy + dy);
+      if (L >= 3) { const a = t * 0.8; for (let i = 0; i < 3; i++) { const r = a + i * 2.09; px(ctx, 'k', cx + Math.round(Math.cos(r) * 2.5), cy + Math.round(Math.sin(r) * 2.5)); } }
+      px(ctx, gold ? 'W' : 'w', cx, cy);
+      if (L >= 4) { px(ctx, 'k', x - 2, y - 4, 5, 4); px(ctx, 'p', x - 1, y - 4, 3, 3); px(ctx, blink(t, 1) ? 'W' : 'p', x, y - 5); px(ctx, 'P', x + 1, y - 2); }
+      if (L >= 5 && blink(t, 0.5)) { ctx.globalAlpha = 0.5; for (let i = 0; i < 5; i++) px(ctx, 'c', x - 4 + i * 2, y + h + 1 + (i % 2), 1, 2); ctx.globalAlpha = 1; }
+    },
+  },
 };
 // the hab ring: a torus around the hub with lit windows on the near side
 // 1 a thin ring; 2 a thicker tube with more windows; 3 hab pods at both ends; 4 green greenhouse domes on the pods; 5 a gold stripe and blinking nav lights

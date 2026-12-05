@@ -8,7 +8,8 @@ const Scene = (() => {
   let pod = null;
   // a slot on the station for each module: where it sits relative to the hub
   const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-35, -21]], dock: [[22, 17]], drive: [[-36, 19]],
-    hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 35]] }; // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
+    hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 35]],
+    gate: [[-36, -46]], core: [[0, -50]], vault: [[-38, 44]], anchor: [[32, 43]] }; // the Rift parts (end game): above and below the station // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
   const TRUSS = 55;
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
@@ -355,13 +356,18 @@ const Scene = (() => {
   // the station's outline (from its module boxes), so it can be kept inside the picture when grown
   let staBox = null;
   function stationBox(S) {
-    const b = baseBox(), w = solarReach(E.lv(S, 'solar'));
+    const b = baseBox(S), w = solarReach(E.lv(S, 'solar'));
     return w ? { ...b, l: Math.min(b.l, -46 - w), r: Math.max(b.r, 46 + w) } : b; // solar wings grow outwards
   }
-  function baseBox() {
-    if (staBox) return staBox;
+  // only the parts that can show count: the defense parts once raids begin, the Rift parts once they open
+  const GPART = new Set(['hangar', 'turret', 'shield', 'shuttle']), RPART = new Set(['gate', 'core', 'vault', 'anchor']);
+  let staBoxKey = '';
+  function baseBox(S) {
+    const g = !!(S && S.feat && S.feat.defense), rf = !!(S && E.riftOpen(S)), key = g + ':' + rf;
+    if (staBox && key === staBoxKey) return staBox;
+    staBoxKey = key;
     let l = -14, r = 14, tp = -18, b = 18;
-    for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of SLOT[id]) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
+    for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box || (GPART.has(id) && !g) || (RPART.has(id) && !rf)) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of SLOT[id]) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
     l = Math.min(l, -41); r = Math.max(r, 41);
     return (staBox = { l, r, t: tp, b });
   }
@@ -419,11 +425,13 @@ const Scene = (() => {
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
     const gOn = S.feat && S.feat.defense, GL = id => E.gLv(S, id);
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
+    const rOn = E.riftOpen(S);
+    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy, l = E.riftLv(S, g.id); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
     const gmod = () => E.D.defense.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, TRUSS);
     const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
-    mod(false); gmod();
+    mod(false); gmod(); rmod();
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
     mod(true);
     if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 9, L('hab'), t);
@@ -570,6 +578,7 @@ const Scene = (() => {
   // Station, Outside: the station alone, big and in the middle, floating above the planet; nothing else flies about.
   // Only here do the empty module slots blink, to show where the next part can go.
   function soloFrame(S) {
+    const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); } // the sky and planet for this picture size (a resize clears it)
     ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
     const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });

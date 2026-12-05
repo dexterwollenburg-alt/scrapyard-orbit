@@ -315,6 +315,22 @@
   const deep = { n: 'Salvage Theory', d: 'All drones x1.12 per level (it stacks). Can be researched again and again.', cost: 2000, grow: 1.5 };
 
   // Prestige: warp to a new galaxy from the last planet. Keep star charts, perks, crew, gear and relics.
+  // ---- the Rift parts: end-game station parts for the warp. Open from the 3rd-to-last planet, paid in credits (minutes of
+  // income), lost when you warp (you build them again for the next one). The Rift Gate must be finished before you can warp.
+  const rift = {
+    unlock: 8, // planets reached
+    gate:   { sec: 900,  grow: 1.5, max: 5 },
+    core:   { sec: 1200, grow: 1.8, max: 5, charts: 0.2 },   // +20% star charts per level when you warp
+    anchor: { sec: 1200, grow: 1.8, max: 5 },                 // the next galaxy's first station starts with these modules at its level
+    vault:  { sec: 1500, grow: 1.8, max: 5, keep: 0.15 },    // keeps 15% of each research project's levels per level
+    anchorMods: ['solar', 'dock', 'foundry'],
+    mods: [
+      { id: 'gate', n: 'Rift Gate', d: 'A ring that tears a way into a parallel universe.', fx: 'No bonus: you need all 5 stages built before you can warp.' },
+      { id: 'core', n: 'Singularity Core', d: 'A tiny black hole, held in a cage.', fx: 'More star charts when you warp: +20% per level.' },
+      { id: 'anchor', n: 'Rift Anchor', d: 'A spike driven into the next universe.', fx: "The next galaxy's first station starts with Solar Wings, Docking Clamp and Foundry at this level." },
+      { id: 'vault', n: 'Echo Vault', d: 'Keeps a copy of what you learned.', fx: 'Keeps 15% of your research levels per level through the warp.' },
+    ],
+  };
   const jump = { chartFrom: 64, chartPerDecade: 4, chartBonus: 0.05 }; // charts = 4 per power of ten of scrap past 1e64 this galaxy
   const perks = [
     { id: 'auto',   n: 'Autotap Drone', cost: 3,  d: 'Taps the ship 4 times a second for you.' },
@@ -720,7 +736,7 @@
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
+  const DATA = { rift, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;

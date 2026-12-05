@@ -398,7 +398,7 @@ function travel() {
 }
 function doWarp() {
   const g = E.chartsFor(S); if (g < 1) return;
-  modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station and its rooms, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks, star charts, <b>colonies, crew, gear and relics</b>, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>`,
+  modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station and its rooms, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks, star charts, <b>colonies, crew, gear and relics</b>, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>${E.riftLv(S, 'core') || E.riftLv(S, 'anchor') || E.riftLv(S, 'vault') ? `<p>Your Rift parts: ${[E.riftLv(S, 'core') ? `the Singularity Core adds <b>${E.riftBonusCharts(S)}</b> of those charts` : '', E.riftLv(S, 'anchor') ? `the Rift Anchor starts your next station with Solar Wings, Docking Clamp and Foundry at level ${E.riftLv(S, 'anchor')}` : '', E.riftLv(S, 'vault') ? `the Echo Vault keeps ${Math.round(E.riftLv(S, 'vault') * E.D.rift.vault.keep * 100)}% of your research levels` : ''].filter(Boolean).join('; ')}.</p>` : ''}`,
     'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); show('home'); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
 }
 function afterMove() { Scene.clearPod(); if (Scene.view() !== 'galaxy') Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
@@ -511,7 +511,7 @@ function drawSub() {
 let structKey = '';
 function structure() {
   const pl = E.P(S), sc = currentScreen();
-  const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.defense.mods.map(g => E.gLv(S, g.id)).join(), !!S.feat.defense, E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
+  const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.defense.mods.map(g => E.gLv(S, g.id)).join(), !!S.feat.defense, JSON.stringify(S.rift || {}), E.riftOpen(S), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? (S.sigs || []).map(g => g.id).join() + expPick + expFleet.join() + JSON.stringify(S.runRoles || 0) + E.freeShips(S).length + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
@@ -581,7 +581,7 @@ function readyNow() {
   const pl = E.P(S);
   return {
     'yard:ups': openUps().some(u => S.credits >= u.cost),
-    'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))) || (E.gOpen(S) && E.D.defense.mods.some(g => E.gLv(S, g.id) < E.D.defense[g.id].max && E.canPay(S, E.gCost(S, g.id)))),
+    'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))) || (E.gOpen(S) && E.D.defense.mods.some(g => E.gLv(S, g.id) < E.D.defense[g.id].max && E.canPay(S, E.gCost(S, g.id)))) || (E.riftOpen(S) && E.D.rift.mods.some(g => E.riftLv(S, g.id) < E.D.rift[g.id].max && E.canPay(S, E.riftCost(S, g.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
     'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
     'station:crew': !!S.story || S.feat.crew && S.recruits.length > 0 && S.crew.length < E.beds(S) && S.credits >= E.hireCost(S) || !!S.feat.mascot && (!S.pet || S.pet.box.length >= E.D.petCfg.box), // the pet lives on the Crew screen
@@ -643,6 +643,7 @@ $('view').addEventListener('click', e => {
   else if (d.goIn) goInside();
   else if (d.goDef) goDefense();
   else if (d.gm) buildGmod(d.gm);
+  else if (d.rm) { if (E.riftBuild(S, d.rm)) { const g = E.RIFT[d.rm], l = E.riftLv(S, d.rm); Sfx.play('build'); Save.store(S); toast(d.rm === 'gate' ? (l >= 5 ? '<b>The Rift Gate is finished.</b> The way into the next universe is open: warp from Planets, Travel.' : `<b>Rift Gate</b>: stage ${l} of 5 built.`) : `<b>${esc(g.n)}</b> is now level ${l}.`, 'mod:' + d.rm, 5000); structKey = ''; } dirty = true; }
   else if (d.dbuild) { const f = E.buildFighter(S, d.dbuild); if (f) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b>, a ${esc(E.FT[f.t].n)}, rolls into the hangar.`, 'spr:rocket'); } dirty = true; }
   else if (d.dup) { const f = E.fighter(S, +d.dup); if (E.upgradeFighter(S, +d.dup)) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b> is now level ${f.lv}.`, 'spr:wrench'); } dirty = true; }
   else if (d.dlead) { E.def(S).lead = +d.dlead; const f = E.fighter(S, +d.dlead); if (f) f.home = 0; Sfx.play('blip'); dirty = true; }
@@ -905,6 +906,7 @@ function loop(nowMs) {
   if (slow > 0.2) {
     slow = 0;
     for (const a of E.ACH) if (!S.ach[a.id] && a.t(S)) { S.ach[a.id] = 1; E.touch(S); Sfx.play('ach'); toast(`<b>${esc(a.n)}</b> · ${esc(a.d)} (+1%)`, a.icon || 'spr:medal'); }
+    if (E.riftOpen(S) && !seenUnlock.has('rift' + S.galaxy)) { seenUnlock.add('rift' + S.galaxy); if (!Object.keys(S.rift || {}).length) toast('<b>New: Rift parts.</b> The end of this galaxy is near. Build the Rift Gate (and more) on Station, Outside to warp into the next universe.', 'mod:gate', 8000); }
     for (const m of E.D.modules) if (!seenUnlock.has(S.at + m.id) && E.moduleUnlocked(S, m.id)) { seenUnlock.add(S.at + m.id); toast(`New station slot: <b>${esc(m.n)}</b>. See the Station tab.`, 'mod:' + m.id); }
     structure(); refresh();
   }

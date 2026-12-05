@@ -113,7 +113,7 @@ function drawMods() {
     const lv = `<span class="lvl">${Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
     if (l >= m.max) return card('mod:' + m.id, m.n, esc(m.fx), 'MAX', lv, 'done');
     return rowHtml(`data-m="${m.id}"`, 'mod:' + m.id, m.n + (l ? '' : ' (new!)'), esc(l ? m.fx : m.d + ' ' + m.fx), '', lv + '<small class="cost mcost"></small>');
-  }).join('') + drawGmods();
+  }).join('') + drawGmods() + drawRift();
 }
 // the defense and colony parts: open once raids begin, paid in credits, kept when you warp and shown on every station
 const GM_LEVELS = {
@@ -131,7 +131,24 @@ function drawGmods() {
     return rowHtml(`data-gm="${g.id}"`, 'mod:' + g.id, g.n + (l ? '' : ' (new!)'), esc((l ? '' : g.d + ' ') + g.fx + ' ' + GM_LEVELS[g.id](l)), '', lv + '<small class="cost mcost"></small>');
   }).join('');
 }
+// the Rift parts (end game): for the warp to a new galaxy
+const RIFT_NEXT = {
+  gate: l => `Stage ${l + 1} of 5.`,
+  core: l => `Next: +${Math.round((l + 1) * E.D.rift.core.charts * 100)}% star charts when you warp.`,
+  anchor: l => `Next: the next galaxy starts with those modules at level ${l + 1}.`,
+  vault: l => `Next: keeps ${Math.round((l + 1) * E.D.rift.vault.keep * 100)}% of research levels.`,
+};
+function drawRift() {
+  if (!E.riftOpen(S)) return '';
+  const K = E.D.rift;
+  return `<h3>Rift parts · for the warp</h3><p class="note">The end of this galaxy is in sight. These parts are for the warp into the next universe: the <b>Rift Gate</b> must be finished before you can warp, and the others make the next galaxy start stronger. They are paid in credits and are used up by the warp, so you build them again each time.</p>` + K.mods.map(g => {
+    const l = E.riftLv(S, g.id), max = K[g.id].max, lv = `<span class="lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
+    if (l >= max) return card('mod:' + g.id, g.n, esc(g.id === 'gate' ? 'Finished: the way is open. You can warp from Planets, Travel.' : g.fx), 'MAX', lv, 'done');
+    return rowHtml(`data-rm="${g.id}"`, 'mod:' + g.id, g.n + (l ? '' : ' (new!)'), esc((l ? '' : g.d + ' ') + g.fx + ' ' + RIFT_NEXT[g.id](l)), '', lv + '<small class="cost mcost"></small>');
+  }).join('');
+}
 function liveMods() {
+  document.querySelectorAll('#view [data-rm]').forEach(el => { const c = E.riftCost(S, el.dataset.rm); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); });
   document.querySelectorAll('#view [data-m]').forEach(el => { const id = el.dataset.m, c = E.moduleCost(S, id, E.lv(S, id)); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); });
   document.querySelectorAll('#view [data-gm]').forEach(el => { const c = E.gCost(S, el.dataset.gm); el.querySelector('.cost').innerHTML = costHtml(c); ok(el, E.canPay(S, c)); });
 }
@@ -339,7 +356,7 @@ function drawMap() {
     return '';
   }).join('');
   const g = E.chartsPotential(S), can = E.canWarp(S);
-  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
+  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : E.canWarpBase(S) ? `Finish the Rift Gate (Station, Outside): ${E.riftLv(S, 'gate')} of 5` : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
   return `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>
     <p class="note">Each planet keeps its own station, and every station keeps earning while you're elsewhere. Build a Jump Drive to open the route to the next planet.</p>${rows}
     <h3>Warp</h3>
@@ -900,6 +917,7 @@ function liveDefense() {
 function homeGoal() {
   const fr = Math.min(S.reached - 1, E.LAST), tgt = S.reached > E.LAST ? 'a warp to a new galaxy' : E.D.planets[S.reached].n;
   if (E.canTravel(S)) { const nx = E.D.planets[S.reached]; return { ico: 'planet:' + S.reached, t: `Fly to ${nx.n}`, d: `The Jump Drive is ready. ${esc(nx.d)}`, f: 1, b: [['data-hgo="colony:map"', 'Planets, Travel']] }; }
+  if (E.canWarpBase(S) && !E.gateReady(S)) return { ico: 'mod:gate', t: 'Finish the Rift Gate', d: `Every planet of ${esc(E.galaxyName(S.galaxy))} is reached. The Rift Gate opens the way into the next universe: ${E.riftLv(S, 'gate')} of 5 stages built.`, f: E.riftLv(S, 'gate') / 5, b: [['data-hgo="station:outside"', 'Station, Outside']] };
   if (E.canWarp(S)) return { ico: 'spr:chart', t: 'Warp to a new galaxy', d: `Every planet of ${esc(E.galaxyName(S.galaxy))} is reached. A warp now gives ${fmt(E.chartsPotential(S))} star charts; staying longer earns more.`, f: 1, b: [['data-hgo="colony:map"', 'Planets, Travel']] };
   if (S.at !== fr) return { ico: 'planet:' + fr, t: `Build the Jump Drive at ${E.D.planets[fr].n}`, d: `It opens the way to ${esc(tgt)}. You are at ${esc(planetName())} now.`, f: 0, b: [[`data-go="${fr}"`, 'Fly back there']] };
   if (!E.moduleUnlocked(S, 'drive')) {
