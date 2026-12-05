@@ -1,5 +1,5 @@
 {
-  "build": 104,
-  "date": "2026-12-05 08:23",
-  "note": "Station, Crew: every station now has its own crew, beds and bonuses (they help while you are at their station), so the Lives at menu is gone. Crew are grouped by role under small orange headings with compact rows, green tags for what each person gives, and a bigger let-go button. The pet moves to the top with its toy box, and Name and look folds away. The sell bar is hidden here"
+  "build": 105,
+  "date": "2026-12-05 08:50",
+  "note": "Crew stories: after you pick an answer, the outcome shows in the same box (what you said, what happened, what you got) with an OK button to close it, instead of a message on the ticker"
 }

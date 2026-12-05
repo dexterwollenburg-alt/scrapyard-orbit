@@ -257,7 +257,12 @@ function livePet() {
   el.textContent = (E.happy(S) ? 'happy · ' : '') + (full ? 'toy box full!' : `next find in ${dur(E.nextFind(S))}`);
 }
 // a crew member with something to tell you: their face, the story, two choices
+let storyDone = null; // the outcome of the story you just answered, shown until closed
 function storyCard() {
+  if (storyDone) { const o = storyDone, c = o.crew;
+    return `<div class="story done">${iconImg(faceKey(c))}<div><b>${esc(c.n)}</b> <small>${E.ROLE[c.role].n}${o.chance ? (o.hit ? ' · <i class="good">it worked</i>' : ' · <i class="bad">it went wrong</i>') : ''}</small>
+    ${o.said ? `<p class="said">You said “${esc(o.said)}”.</p>` : ''}${o.lines.map(x => `<p>${x}</p>`).join('')}
+    <div class="btns"><button data-story-ok="1">OK</button></div></div></div>`; }
   const st = E.storyOf(S), c = E.storyCrew(S); if (!st || !c) return '';
   return `<div class="story">${iconImg(faceKey(c))}<div><b>${esc(c.n)}</b> <small>${E.ROLE[c.role].n}</small><p>${esc(E.storyText(st.t, c))}</p>
     <div class="btns">${st.opts.map((o, k) => `<button data-story="${k}">${esc(o.n)}${E.optOdds(o) ? `<small>${E.optOdds(o)}</small>` : ''}</button>`).join('')}</div></div></div>`;

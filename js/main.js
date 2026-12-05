@@ -180,13 +180,19 @@ function petTap(from) {
 }
 // a crew story: answer it, then show what came of it
 function storyAnswer(k) {
+  const st = E.storyOf(S), said = st && st.opts[k] ? st.opts[k].n : '';
   const r = E.answerStory(S, k); if (!r) { dirty = true; return; }
   Sfx.play(r.hit ? 'chime' : 'no');
-  const pay = payText(r);
-  toast(`${esc(r.txt)}${pay ? ' +' + pay + '.' : ''}${r.xp ? ` <b>${esc(r.crew.n.split(' ')[0])}</b> +${r.xp === 1 ? 'a level' : Math.round(r.xp * 100) + '% of a level'}.` : ''}`, faceKey(r.crew), 7000);
-  if (r.trait) toast(`<b>${esc(r.crew.n)}</b> is now known as <b>${esc(r.trait.n)}</b>. Their crew bonus is x${E.D.storyCfg.traitMult}.`, 'spr:star', 6000);
-  if (r.relic) relicToast(r.relic, esc(r.crew.n.split(' ')[0]) + ' found it');
-  if (r.recruit) toast(`<b>${esc(r.recruit.n)}</b> wants to join (see Recruits).`, faceKey(r.recruit));
+  const pay = payText(r), first = esc(r.crew.n.split(' ')[0]);
+  // the outcome shows in the same box as the story, until you close it
+  storyDone = { crew: r.crew, said, hit: r.hit, chance: r.chance, lines: [
+    esc(r.txt),
+    pay ? `<b class="good">+${pay}</b>` : '',
+    r.xp ? `<b>${first}</b> gains ${r.xp === 1 ? 'a level' : Math.round(r.xp * 100) + '% of a level'}.` : '',
+    r.trait ? `<b>${esc(r.crew.n)}</b> is now known as <b>${esc(r.trait.n)}</b>. Their crew bonus is x${E.D.storyCfg.traitMult}.` : '',
+    r.recruit ? `<b>${esc(r.recruit.n)}</b> wants to join (see Recruits).` : '',
+  ].filter(Boolean) };
+  if (r.relic) relicToast(r.relic, first + ' found it');
   dirty = true; structKey = '';
 }
 function openCrate() {
@@ -535,7 +541,7 @@ function structure() {
     openUps().map(u => u.id).join(), JSON.stringify(S.research), S.deep, S.charts, Object.keys(S.perks).length, E.canTravel(S), E.canWarp(S), Object.keys(S.feat).length,
     tab === 'fleet' ? (S.sigs || []).map(g => g.id).join() + expPick + expFleet.join() + JSON.stringify(S.runRoles || 0) + E.freeShips(S).length + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
-    tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
+    tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
@@ -694,6 +700,7 @@ $('view').addEventListener('click', e => {
   else if (d.hire) { const m = E.hire(S, +d.hire); if (m) { toast(`<b>${esc(m.n)}</b> joins the crew (${E.ROLE[m.role].n}).`, faceKey(m)); dirty = true; } }
   else if (d.dismiss) { const c = S.crew.find(x => x.id === +d.dismiss); if (c) modal(`<h2>Let ${esc(c.n)} go?</h2><p>They leave the crew for good, with all their levels.</p>`, 'Let go', () => { E.dismiss(S, c.id); dirty = true; }, 'Keep them'); }
   else if (d.story !== undefined) storyAnswer(+d.story);
+  else if (d.storyOk) { storyDone = null; dirty = true; structKey = ''; }
   else if (d.wkagain) { wkRun = E.newRun(S); wkFx.sparks.length = 0; dirty = true; }
   else if (d.adopt) { const p = E.adopt(S, d.adopt); if (p) { Sfx.play('fanfare'); toast(`Welcome aboard, <b>${esc(p.n)}</b> the ${esc(E.PT[p.sp].n)}! Find it wandering inside the station.`, 'pet:' + p.sp, 6000); dirty = true; } }
   else if (d.pcollect) petTap();

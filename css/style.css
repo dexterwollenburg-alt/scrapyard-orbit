@@ -274,6 +274,10 @@ label.snd input { flex: 1; }
 .story > img { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
 .story p { margin: 6px 0 8px; font-weight: normal; }
 .story .btns { margin: 0; }
+.story.done p { margin: 4px 0; }
+.story.done p.said { color: var(--mute); font-style: italic; }
+.story .good { color: var(--green); font-style: normal; }
+.story .bad { color: var(--red); font-style: normal; }
 .story .btns button small { display: block; font-size: 10px; opacity: .7; }
 .trait { font-style: normal; font-size: 11px; color: var(--yellow); }
 .note.tale i { opacity: .8; }
