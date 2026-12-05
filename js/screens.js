@@ -912,7 +912,8 @@ function homeNow() {
   return h;
 }
 function drawHome() {
-  return `<div class="goal"><div id="hgoal"></div><div class="btns" id="hgoalB"></div></div>
+  return rowHtml('data-hgo="log"', 'spr:medal', 'Log', 'Relics, achievements, codex, guide, stats & save', '<span class="cost">Open</span>') +
+    `<div class="goal"><div id="hgoal"></div><div class="btns" id="hgoalB"></div></div>
     <h3>Ready now</h3><div id="hready"></div>
     <h3>Right now</h3><div class="now" id="hnow"></div>`;
 }

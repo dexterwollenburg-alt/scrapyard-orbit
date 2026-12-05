@@ -474,7 +474,7 @@
     workshop:    { n: 'Workshop', d: 'Craft gear from alloy and rare parts in Yard, Workshop.' },
     lab:         { n: 'Research', d: 'Spend rare parts on research in Yard, Research.' },
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
-    museum:      { n: 'Relics', d: 'Your relics are on show in the Log tab.' },
+    museum:      { n: 'Relics', d: 'Your relics are on show in the Log (a button on Home).' },
     stories:     { n: 'Crew stories', d: 'Your crew will come to you with things now and then: Station, Crew.' },
     mascot:      { n: 'Station mascot', d: 'A little pet wants to live on your station: Station, Pet.' },
     weekly:      { n: 'Weekly wreck', d: 'A rare wreck every week. Cut it apart as fast as you can: Fleet, Weekly.' },

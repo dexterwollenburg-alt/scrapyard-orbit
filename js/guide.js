@@ -177,7 +177,7 @@ function drawGuide() {
     'Kept scrap is sold from the station you are at.',
   ])) +
 
-  sec('relics', 'relic:navy0', 'Relics', 'museum', `<p>Relics are rare finds from cutting ships (bigger ships, better odds), boss wrecks, expeditions, contracts and daily crates. See them in Log, Relics.</p>` + li([
+  sec('relics', 'relic:navy0', 'Relics', 'museum', `<p>Relics are rare finds from cutting ships (bigger ships, better odds), boss wrecks, expeditions, contracts and daily crates. See them in Home, Log, Relics.</p>` + li([
     `There are ${D.relicSets.length} sets of 4. Each relic gives a bonus; finding one you already have adds a shard. Level 1 to 2 needs 2 shards, 2 to 3 needs 3, and so on up to level ${D.relicCfg.maxLevel}. After that, duplicates turn into rare parts.`,
     `A full set of 4 gives +${pc(D.relicCfg.setBonus)} on top.`,
     'Relic Gallery rooms make every relic stronger. Relics stay with you when you warp.',
@@ -198,7 +198,7 @@ function drawGuide() {
     'Research <b>Shielding</b> (Yard, Research): Deflector Plating softens hits, Point Defense shoots some down by itself, Scrap Nets make shot-down debris pay more.',
   ])) +
   sec('codex', 'spr:paper', 'The Codex', null, li([
-    `Every wreck is a ship type: ${E.D.ships.reduce((t, c) => t + c.models.length, 0)} kinds across the classes, each with its own paint. Log, Codex shows which you have scrapped and how often, and the ship you are cutting right now.`,
+    `Every wreck is a ship type: ${E.D.ships.reduce((t, c) => t + c.models.length, 0)} kinds across the classes, each with its own paint. Home, Log, Codex shows which you have scrapped and how often, and the ship you are cutting right now.`,
     `Unique wrecks (${E.D.uniques.length} of them) are rare one-off ships with their own names and stories. They show up about once in ${Math.round(1 / E.D.uniqueChance)} ships after your first 10, drop their own keepsake (paint, decoration, drone paint or trail) about 1 time in ${Math.round(1 / E.D.uniqueLoot)}, pay triple scrap, and ones you have not found come first.`,
     'Finding ship types and unique wrecks earns achievements. The Codex is kept when you warp.',
     '<b>Codex sets:</b> log every type in a group for a permanent bonus. Each group in the Codex shows its count and reward:',
@@ -247,7 +247,7 @@ function drawGuide() {
     'If it drifts off before you finish, you keep what the stages paid. A different hulk comes each day.',
   ]) + D.hulks.map(h => it('spr:skull', h.n, esc(h.d))).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
-    `There are ${E.ACH.length} achievements in Log, Achievements. Each one gives all drones +1%, for good.`,
+    `There are ${E.ACH.length} achievements in Home, Log, Achievements. Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
   ])) +
 
@@ -263,8 +263,8 @@ function drawGuide() {
   sec('offline', 'spr:star', 'Offline and saving', null, li([
     `While the game is closed, your drones keep salvaging at ${pc(D.start.offlineRate)} speed for up to ${D.start.offlineHours} hours (Night Shift perk: full speed, 12 hours; Cold Storage rooms add more hours).`,
     'Crew keep levelling and expeditions keep flying while you are away. Pod boosts and boss wrecks do not wait.',
-    'Turn on <b>Notifications</b> in Log, Stats & save to hear when an expedition is home, crafting is done, storage is full or new daily goals are up, while the game is in the background. Phones pause apps left in the background for a long time, so a notification can come late or not at all.',
-    'The game saves by itself every few seconds in this browser. Use Copy save code (Log, Stats & save) to move your game to another device.',
+    'Turn on <b>Notifications</b> in Home, Log, Stats & save to hear when an expedition is home, crafting is done, storage is full or new daily goals are up, while the game is in the background. Phones pause apps left in the background for a long time, so a notification can come late or not at all.',
+    'The game saves by itself every few seconds in this browser. Use Copy save code (Home, Log, Stats & save) to move your game to another device.',
   ])));
   const CH = [
     ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, crates, offline and saving', ['basics', 'ships', 'pods', 'crates', 'offline']],

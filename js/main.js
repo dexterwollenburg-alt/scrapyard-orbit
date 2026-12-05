@@ -198,7 +198,7 @@ function catchPod(kind) {
     S.buffs.push({ [d.mult ? 'mult' : 'tap']: d.mult || d.tap, until: now + sec * 1000, n: d.n });
     toast(`<b>${d.n}!</b> ${d.mult ? `All drones salvage <b>x${d.mult}</b>` : `Every tap salvages <b>x${d.tap}</b>`} for ${sec} seconds.`, 'spr:pod');
   }
-  if (S.pods === 1) toast('Pods drift past every couple of minutes. Tap them before they float away. Log, Guide explains every pod (and everything else).', 'spr:pod', 7000);
+  if (S.pods === 1) toast('Pods drift past every couple of minutes. Tap them before they float away. Home, Log, Guide explains every pod (and everything else).', 'spr:pod', 7000);
   dirty = true;
 }
 function pickPod() {
@@ -449,7 +449,7 @@ function show(t, s) {
   const wasHome = tab === 'home';
   tab = t; if (s) sub[t] = s; document.body.dataset.tab = t; // the sell slider shows only where you spend: Home, Yard and Station
   if (wasHome !== (t === 'home')) fitScene(); // Home has the taller picture
-  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === (t === 'log' ? 'home' : t))); // the Log opens from a button on Home
   $('panel').scrollTop = 0; dirty = true; structKey = '';
   follow();
 }
@@ -539,7 +539,7 @@ function refresh() {
   const can = readyNow();
   if (Dots.off()) for (const k in can) can[k] = false; // hidden for a while (Log, Stats & save)
   for (const t in SCREENS) {
-    const b = document.querySelector(`#tabs [data-t="${t}"]`); b.hidden = !tabOpen(t);
+    const b = document.querySelector(`#tabs [data-t="${t}"]`); if (!b) continue; b.hidden = !tabOpen(t);
     const any = SCREENS[t].some(sc => can[t + ':' + sc[0]] && subOpen(t, sc));
     b.querySelector('.dot').hidden = !any || tab === t;
   }
