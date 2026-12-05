@@ -170,6 +170,17 @@ button.x { color: var(--red); }
 .tags i.nopw { color: #9aa0b4; background: #1a1c26; border-color: #3a3e50; }
 .row.slim { padding: 4px 8px; }
 .row.slim img.ico { width: 24px; height: 24px; }
+.rolehd { margin: 10px 0 4px; font-size: 12px; font-weight: 700; color: #e8a35a; letter-spacing: 1px; text-transform: uppercase; opacity: .85; }
+.row.crew.mini { grid-template-columns: 22px 1fr auto; padding: 3px 6px; gap: 6px; margin-bottom: 3px; }
+.row.crew.mini img.ico { width: 22px; height: 22px; }
+.row.crew.mini .cl { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.row.crew.mini .cl b { display: inline; font-size: 12px; }
+.row.crew.mini .cl .lv { display: inline; color: var(--mute); font-weight: 400; font-size: 11px; }
+.row.crew.mini .tags { margin: 0; gap: 3px; }
+.row.crew.mini .tags i { font-size: 10px; padding: 0 3px; }
+.row.crew.mini > span > small { font-size: 10px; display: flex; align-items: center; gap: 6px; }
+.row.crew.mini > span > small .bar { flex: 1; height: 3px; margin: 0; }
+.row.crew.mini .x { width: 32px; height: 32px; padding: 0; font-size: 15px; }
 .row.crew select { font: inherit; font-size: 12px; background: var(--ink); color: var(--text); border: 1px solid var(--line); }
 .row.gear { box-shadow: inset 0 0 0 2px var(--panel2), 0 3px 0 var(--ink); }
 .row.gear.eq { box-shadow: inset 0 0 0 2px var(--q, var(--cyan)), 0 3px 0 var(--ink); }
@@ -287,7 +298,7 @@ details.grp > summary::-webkit-details-marker { display: none; }
 details.grp > summary h3 { display: flex; align-items: center; gap: 6px; }
 details.cxg > summary .cxc { margin: 6px 0; }
 p.note.done-list { margin: -2px 0 6px; color: var(--green); opacity: .8; }
-body[data-tab=yard][data-sub=research] #sell, body[data-tab=yard][data-sub=workshop] #sell, body[data-tab=station][data-sub=outside] #sell, body[data-tab=station][data-sub=inside] #sell { display: none; } /* the research tree's list explains it instead */
+body[data-tab=yard][data-sub=research] #sell, body[data-tab=yard][data-sub=workshop] #sell, body[data-tab=station][data-sub=outside] #sell, body[data-tab=station][data-sub=inside] #sell, body[data-tab=station][data-sub=crew] #sell { display: none; } /* the research tree's list explains it instead */
 body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #sell label, body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #share { display: none; }
 @keyframes flash { 0%, 60% { box-shadow: inset 0 0 0 2px var(--yellow), 0 3px 0 var(--ink); } }
 .row.flash { animation: flash 1.2s ease-out; }

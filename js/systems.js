@@ -56,9 +56,9 @@
     if (!force && now < s.recruitAt && s.recruits.length) return false;
     s.recruits = [0, 1, 2].map(() => makeRecruit(s, rnd)); s.recruitAt = now + D.crewCfg.recruitEvery * 1000; return true;
   }
-  const hireCost = s => nice(Math.max(200, E.incomes(s).credits * D.crewCfg.hireSec) * D.crewCfg.hireGrow ** s.crew.length);
+  const hireCost = s => nice(Math.max(200, E.incomes(s).credits * D.crewCfg.hireSec) * D.crewCfg.hireGrow ** E.crewHere(s).length);
   function hire(s, id) {
-    const i = s.recruits.findIndex(r => r.id === id); if (i < 0 || s.crew.length >= E.beds(s)) return false;
+    const i = s.recruits.findIndex(r => r.id === id); if (i < 0 || E.crewHere(s).length >= E.beds(s)) return false;
     const c = hireCost(s); if (s.credits < c) return false;
     s.credits -= c; const m = s.recruits.splice(i, 1)[0]; m.at = s.at; s.crew.push(m); E.touch(s); return m;
   }
@@ -128,7 +128,7 @@
   // ---- expeditions ----
   const expShips = s => 1 + Math.min(3, E.roomCount(s, 'hangar')) + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0);
   const destOpen = (s, d) => d.tier <= s.reached - 1 + Math.min(2, s.galaxy);
-  const pilotSpeed = s => Math.min(0.5, 0.005 * s.crew.reduce((t, c) => t + (c.role === 'pilot' ? c.lvl : 0), 0));
+  const pilotSpeed = s => Math.min(0.5, 0.005 * E.crewHere(s).reduce((t, c) => t + (c.role === 'pilot' ? c.lvl : 0), 0));
   const expTime = (s, d) => d.time * Math.max(0.4, (1 - 0.08 * E.rl(s, 'e1')) * 0.85 ** E.rl(s, 'e5') * (1 - pilotSpeed(s))); // at most 2.5x faster
   const expLoot = s => (1 + E.bonus(s, 'exp')) * (1 + 0.1 * E.roomFx(s, 'hangar')) * (1 + 0.4 * E.rl(s, 'e3')) * (E.rs(s, 'e6') ? 2 : 1);
   // credits and alloy grow with the square root of the loot bonus (like rare parts), so a pile of bonuses cannot outrun the drones

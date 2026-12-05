@@ -215,15 +215,24 @@ function liveInside() {
 }
 
 // Station, Crew: the crew and the pet together (the pet is part of the crew too)
-function drawCrew() { return (S.feat.crew ? drawCrewList() : '') + (S.feat.mascot ? `<h3>${S.pet ? 'Pet · ' + esc(S.pet.n) : 'Pet'}</h3>` + drawPet() : ''); }
+// the pet sits on top (small), the crew list below it
+function drawCrew() { return (S.feat.mascot ? `<h3>${S.pet ? 'Pet · ' + esc(S.pet.n) : 'Pet'}</h3>` + drawPet() : '') + (S.feat.crew ? drawCrewList() : ''); }
+// what one crew member gives right now, as short bright tags
+function crewTags(c) {
+  const v = Math.round(E.crewBonus(c) * E.crewMult(S) * 1000) / 10;
+  const t = { cutter: [`Taps +${v}%`], engineer: [`Drones +${v}%`], pilot: [`Expedition loot +${v}%`, `${Math.round(c.lvl * 5) / 10}% faster`],
+    trader: [`Credits +${v}%`], scientist: [`Rare parts +${v}%`], scav: [`Relic finds +${v}%`] }[c.role] || [];
+  return c.trait ? t.concat(`Title x${E.D.storyCfg.traitMult}`) : t;
+}
 function drawCrewList() {
   const beds = E.beds(S), cost = E.hireCost(S);
-  const opts = c => S.planets.map((_, p) => `<option value="${p}" ${c.at === p ? 'selected' : ''}>${esc(planetName(p))}</option>`).join('');
-  return `<p class="note">Crew level up over time and help every station. Engineers only help the station they live on. Beds: <b>${S.crew.length} / ${beds}</b> (build Crew Bunks inside, or level the Hab Ring, for more).</p>` +
-    storyCard() +
-    (S.crew.length ? S.crew.map(c => `<div class="row crew">${iconImg(faceKey(c))}<span><b>${esc(c.n)}${c.trait ? ` <i class="trait">${esc(E.traitName(c))}</i>` : ''}</b><small>${E.ROLE[c.role].n} · level <b>${c.lvl}</b>${c.lvl >= E.crewMax(S) ? ' (max)' : ''} · ${esc(E.ROLE[c.role].d)}${c.trait ? ` Title: x${E.D.storyCfg.traitMult}.` : ''}</small>
-      <small>${bar(c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl), 'xp')} <span data-xp="${c.id}"></span></small>
-      ${S.planets.length > 1 ? `<small>Lives at <select data-assign="${c.id}">${opts(c)}</select></small>` : ''}</span><span class="r"><button class="x" data-dismiss="${c.id}" title="Let go">✕</button></span></div>`).join('') : '<p class="note">No crew yet. Hire someone below.</p>') +
+  const here = E.crewHere(S);
+  const row = c => `<div class="row crew mini">${iconImg(faceKey(c))}<span><span class="cl"><b>${esc(c.n)}</b> <small class="lv">lv ${c.lvl}${c.lvl >= E.crewMax(S) ? ' max' : ''}</small>${c.trait ? ` <i class="trait">${esc(E.traitName(c))}</i>` : ''}<span class="tags">${crewTags(c).map(x => `<i>${esc(x)}</i>`).join('')}</span></span>
+      <small>${bar(c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl), 'xp')} <span data-xp="${c.id}"></span></small></span><span class="r"><button class="x" data-dismiss="${c.id}" title="Let go">✕</button></span></div>`;
+  const groups = E.D.roles.map(r => [r, here.filter(c => c.role === r.id)]).filter(([, l]) => l.length);
+  return `<p class="note">Every station has its own crew. They live and work at <b>${esc(planetName())}</b>, level up over time, and help while you are here. ${E.D.roles.map(r => `<b>${r.n}</b>: ${esc(r.d)}`).join(' ')} Build Crew Bunks inside, or level the Hab Ring, for more beds here.</p>` +
+    storyCard() + `<h3>Crew · ${here.length} of ${beds} beds</h3>` +
+    (here.length ? groups.map(([r, l]) => `<p class="rolehd">${r.n}${l.length > 1 ? 's' : ''} · ${l.length}</p>` + l.map(row).join('')).join('') : '<p class="note">No crew at this station yet. Hire someone below.</p>') +
     `<h3>Recruits <small data-recruit-time></small></h3>` + (S.recruits.length ? S.recruits.map(r => rowHtml(`data-hire="${r.id}"`, faceKey(r), r.n, `${E.ROLE[r.role].n} · level ${r.lvl} · ${esc(E.ROLE[r.role].d)}`, `<span class="cost">${fmt(cost)} cr</span>`)).join('') : '<p class="note">Nobody looking for work right now.</p>') +
     `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>`;
 }
@@ -237,10 +246,10 @@ function drawPet() {
   return `<div class="row petrow">${iconImg('pet:' + p.sp)}<span><b>${esc(p.n)}</b> <small>${esc(k.n)} · friendship <b>${p.lvl}</b>${p.lvl >= C.maxLvl ? ' (max)' : ''} · finds x${E.petMult(p).toFixed(2)}</small>
       <small>${bar(p.lvl >= C.maxLvl ? 1 : (p.finds - prev) / (need - prev), 'xp')} <span data-pfind></span></small></span></div>
     <p class="note">${esc(p.n)} wanders the station and finds things (best at <b>${FIND_N[k.find]}</b>). Finds wait in the toy box (up to ${C.box}). Tap ${esc(p.n)} inside the station, or here, to collect them. A pat makes it happy for ${C.happyMin} minutes: happy pets find things ${C.happyFast}x as fast.</p>
-    <h3>Toy box</h3><p class="toybox">${p.box.length ? p.box.map(f => `<span>${iconImg({ credits: 'spr:credits', alloy: 'spr:alloy', parts: 'spr:parts', relic: 'spr:star' }[f])} ${f === 'relic' ? 'a relic' : FIND_N[f]}</span>`).join('') : '<i>Empty.</i>'}</p>
+    <p class="toybox"><b>Toy box:</b> ${p.box.length ? p.box.map(f => `<span>${iconImg({ credits: 'spr:credits', alloy: 'spr:alloy', parts: 'spr:parts', relic: 'spr:star' }[f])} ${f === 'relic' ? 'a relic' : FIND_N[f]}</span>`).join('') : '<i>Empty.</i>'}</p>
     <div class="btns"><button data-pcollect="1" ${p.box.length ? '' : 'disabled'}>Collect</button><button data-ppat="1">Pat ${esc(p.n)}</button>${Scene.view() !== 'station' ? '<button data-go-in="1">Go inside</button>' : ''}</div>
-    <h3>Name and look</h3><div class="btns"><button data-pname="1">Rename (${esc(p.n)})</button></div>` +
-    E.D.pets.map(o => o.id === p.sp ? '' : rowHtml(`data-pswap="${o.id}"`, 'pet:' + o.id, 'Swap to a ' + o.n, `${esc(o.d)} Best at <b>${FIND_N[o.find]}</b>. Keeps the name and friendship.`, '<span class="cost">Free</span>')).join('');
+    ` + grp('petlook', 'Name and look', `<div class="btns"><button data-pname="1">Rename (${esc(p.n)})</button></div>` +
+    E.D.pets.map(o => o.id === p.sp ? '' : rowHtml(`data-pswap="${o.id}"`, 'pet:' + o.id, 'Swap to a ' + o.n, `${esc(o.d)} Best at <b>${FIND_N[o.find]}</b>. Keeps the name and friendship.`, '<span class="cost">Free</span>')).join(''));
 }
 function livePet() {
   const p = E.pet(S), el = document.querySelector('#view [data-pfind]'); if (!p || !el) return;
@@ -259,7 +268,7 @@ function storyLog() {
 }
 function liveCrew() {
   livePet();
-  const full = S.crew.length >= E.beds(S), cost = E.hireCost(S);
+  const full = E.crewHere(S).length >= E.beds(S), cost = E.hireCost(S);
   document.querySelectorAll('#view [data-hire]').forEach(el => { ok(el, !full && S.credits >= cost); el.querySelector('.cost').textContent = full ? 'no bed' : fmt(cost) + ' cr'; });
   document.querySelectorAll('#view [data-xp]').forEach(el => { const c = S.crew.find(x => x.id === +el.dataset.xp); if (!c) return; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round((c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl)) * 100) + '%'; el.textContent = c.lvl >= E.crewMax(S) ? '' : `next level in ${dur((E.xpNeed(c.lvl) - c.xp) / E.xpRate(S, c))}`; });
   const rt = document.querySelector('#view [data-recruit-time]'); if (rt) rt.textContent = `· new faces in ${dur((S.recruitAt - Date.now()) / 1000)}`;
@@ -983,7 +992,7 @@ function homeNow() {
   if (S.feat.workshop) { const n = E.benches(S), soon = S.crafting.slice().sort((a, b) => a.end - b.end)[0]; h += line('spr:forge', 'Workshop benches', `${S.crafting.length}/${n} busy${soon ? ' · next ' + dur((soon.end - now) / 1000) : ''}`); }
   if (S.feat.daily) { const g = S.daily.goals; h += line('spr:calendar', 'Daily goals', `${g.filter(x => x.done).length}/${g.length} done`); }
   if (S.feat.contracts) h += line('spr:paper', 'Contracts', `${S.contracts.length} open`);
-  if (S.feat.crew) h += line('spr:person', 'Crew', `${S.crew.length}/${E.beds(S)}`);
+  if (S.feat.crew) h += line('spr:person', 'Crew here', `${E.crewHere(S).length}/${E.beds(S)}`);
   return h;
 }
 function drawHome() {

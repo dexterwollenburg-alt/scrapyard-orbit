@@ -83,7 +83,9 @@
   // ---- crew ----
   const crewMult = s => (1 + 0.1 * rl(s, 'r3')) * (rs(s, 'r6') ? 1.5 : 1);
   const crewMax = s => (D.crewCfg.maxLevel + 5 * rl(s, 'r4'));
-  const beds = s => Math.min(D.crewCfg.maxBeds, D.crewCfg.baseBeds + Math.floor(roomAll(s, 'bunk')) + s.planets.reduce((t, _, p) => t + lv(s, 'hab', p), 0)) + rl(s, 'r1') + (rs(s, 'r6') ? 2 : 0);
+  // every station keeps its own crew: beds come from that station's Crew Bunks and Hab Ring
+  const crewHere = (s, p = s.at) => s.crew.filter(c => c.at === p);
+  const beds = (s, p = s.at) => Math.min(D.crewCfg.maxBeds, D.crewCfg.baseBeds + Math.floor(roomLv(s, 'bunk', p)) + lv(s, 'hab', p)) + rl(s, 'r1') + (rs(s, 'r6') ? 2 : 0);
   const xpNeed = L => D.crewCfg.xpBase * L ** D.crewCfg.xpPow;
   const ROLE = Object.fromEntries(D.roles.map(r => [r.id, r]));
   const ROLE_KEY = { cutter: 'tap', pilot: 'exp', trader: 'credits', scientist: 'parts', scav: 'relic' };
@@ -105,7 +107,7 @@
   function bonuses(s) {
     const b = { drones: 0, tap: 0, credits: 0, parts: 0, alloy: 0, relic: 0, exp: 0, section: 0, pods: 0 };
     const cm = crewMult(s);
-    s.crew.forEach(c => { const k = ROLE_KEY[c.role]; if (k) b[k] += crewBonus(c) * cm; });
+    crewHere(s).forEach(c => { const k = ROLE_KEY[c.role]; if (k) b[k] += crewBonus(c) * cm; }); // only the crew of the station you are at
     s.gear.forEach(g => { if (g.eq) b[RC[g.r].key] += g.v; });
     const rb = relicBonus(s); for (const k in rb) b[k] += rb[k];
     CODEX_SETS.forEach(c => { if (setDone(s, c)) b[c.key] += c.v; });
@@ -502,7 +504,7 @@
 
   const E = { cn: (s, k) => s.cnt[k] || 0, D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
     deckOf, colOf, powered, power, roomLv, roomAll, roomFx, roomCount, roomsHere, roomCost, deckCost,
-    crewMult, crewMax, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
+    crewMult, crewMax, crewHere, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, researchReady, deepCost, deepOpen,
