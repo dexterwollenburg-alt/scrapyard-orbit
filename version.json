@@ -1,5 +1,5 @@
 {
-  "build": 121,
-  "date": "2026-12-05 20:54",
-  "note": "Phone: the top bar is less squished. Each amount takes only the room it needs, with its icon snug against the number and slightly smaller, so labels like kept scrap and rare parts no longer run under the next icon or the message bell"
+  "build": 122,
+  "date": "2026-12-05 20:57",
+  "note": "Phone, Home: more room for the list. The picture is the same height as on the other tabs (it was taller), the sell bar is two lines (the sell slider sits on one line with its numbers), the Log is a slim one-line button, the goal box is tighter, and Ready now is a grid of small tiles, two to a row"
 }
