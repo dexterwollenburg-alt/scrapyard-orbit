@@ -467,92 +467,147 @@ const MOD_ART = {
       px(ctx, 'k', x - 3, y - 4, 7, 8); px(ctx, 'y', x - 2, y - 3, 5, 6); px(ctx, 'o', x - 2, y + 1, 5, 2); // gimbal
     },
   },
+  // Every module grows a new part at each level (1 to 5), so an upgrade shows on the station at a glance.
   scanner: {
-    box: [-8, -12, 16, 12],
+    box: [-12, -19, 24, 19],
+    // 1 a small dish; 2 a wider dish on struts; 3 whip antennas on a crossbar; 4 a taller feed mast and a second little dish; 5 a big gold-rimmed dish sending out scan waves
     draw(ctx, x, y, L, t) {
-      hull(ctx, x - 2, y - 4, 5, 4);
-      const tip = Math.round(Math.sin(t * .7) * 2);
-      for (let r = 0; r < 3; r++) { const w = [10, 14, 16][r], xx = x - w / 2 + tip * (2 - r) / 2; px(ctx, 'k', xx, y - 10 + r, w, 1); px(ctx, r === 2 ? 'g' : 'w', xx + 1, y - 10 + r, w - 2, 1); px(ctx, 'G', xx + w / 2, y - 10 + r, w / 2 - 1, 1); }
-      px(ctx, 'G', x + tip, y - 13, 1, 3); px(ctx, blink(t, 2) ? 'c' : 'b', x + tip, y - 14);
-      if (blink(t, 1)) for (let i = 1; i <= L; i++) { px(ctx, 'c', x + tip - 2 - i * 2, y - 14 - i); px(ctx, 'c', x + tip + 2 + i * 2, y - 14 - i); }
+      const tip = Math.round(Math.sin(t * .7) * 2), up = L >= 5 ? 2 : L >= 3 ? 1 : 0;
+      if (L >= 3) { px(ctx, 'k', x - 12, y - 3, 25, 2); px(ctx, 'G', x - 11, y - 3, 23, 1); for (const d of [-1, 1]) { px(ctx, 'k', x + d * 11 - 1, y - 11, 3, 9); px(ctx, 'G', x + d * 11, y - 11, 1, 8); px(ctx, blink(t, 2, d) ? 'L' : 'l', x + d * 11, y - 12); } }
+      if (L >= 4) { const mx = x + 11; px(ctx, 'k', mx - 3, y - 15, 7, 2); px(ctx, 'w', mx - 2, y - 15, 5, 1); px(ctx, 'k', mx, y - 17, 1, 2); px(ctx, blink(t, 3) ? 'c' : 'b', mx, y - 18); }
+      hull(ctx, x - 3, y - 5, 7, 5);
+      if (L >= 2) { px(ctx, 'k', x - 5, y - 8, 2, 4); px(ctx, 'k', x + 4, y - 8, 2, 4); px(ctx, 'G', x - 4, y - 7, 1, 3); px(ctx, 'G', x + 4, y - 7, 1, 3); }
+      const ws = [[8, 10, 12], [10, 14, 16], [12, 16, 18], [12, 16, 18], [14, 20, 22]][Math.min(5, Math.max(1, L)) - 1];
+      for (let r = 0; r < 3; r++) { const w = ws[r], xx = x - w / 2 + tip * (2 - r) / 2, yy = y - 10 - up + r; px(ctx, 'k', xx, yy, w, 1); px(ctx, r === 2 ? 'g' : r === 0 && L >= 5 ? 'y' : 'w', xx + 1, yy, w - 2, 1); if (r) px(ctx, 'G', xx + w / 2, yy, w / 2 - 1, 1); }
+      const mast = L >= 4 ? 5 : 3;
+      px(ctx, 'G', x + tip, y - 10 - up - mast, 1, mast); px(ctx, blink(t, 2) ? 'c' : 'b', x + tip, y - 11 - up - mast);
+      if (L >= 4) px(ctx, 'k', x + tip - 2, y - 9 - up - mast, 5, 1);
+      if (L >= 5 && blink(t, 1)) for (let i = 1; i <= 3; i++) { const yy = y - 12 - up - mast - i; px(ctx, 'c', x + tip - 2 - i * 2, yy, 2, 1); px(ctx, 'c', x + tip + 1 + i * 2, yy, 2, 1); }
     },
   },
   beacon: {
-    box: [-5, -31, 11, 31], // a lattice mast standing on the truss
+    box: [-7, -38, 15, 38], // a lattice mast standing on the truss
+    // 1 a short mast; 2 taller; 3 guy wires and amber side lamps; 4 a spinning arm; 5 the tallest mast with a big double light sending out rings
     draw(ctx, x, y, L, t) {
+      const H = [16, 20, 24, 27, 30][Math.min(5, Math.max(1, L)) - 1], top = y - H;
       px(ctx, 'k', x - 6, y - 1, 13, 3); px(ctx, 'G', x - 5, y - 1, 11, 1); px(ctx, 'g', x - 5, y, 11, 1); // its foot, bolted to the truss
-      for (let i = 0; i < 24; i++) { const w = 1 + Math.floor((24 - i) / 8); px(ctx, 'k', x - w, y - i, 1, 1); px(ctx, 'k', x + w, y - i, 1, 1); if (i % 3 === 0) px(ctx, 'g', x - w + 1, y - i, w * 2 - 1, 1); }
-      for (let i = 0; i < 24; i++) { const w = 1 + Math.floor((24 - i) / 8); px(ctx, 'G', x - w + 1, y - i); px(ctx, 'G', x + w - 1, y - i); }
-      for (let i = 0; i < L; i++) { px(ctx, 'k', x - 3, y - 8 - i * 3, 7, 1); px(ctx, 'w', x - 2, y - 8 - i * 3, 5, 1); }
+      if (L >= 3) for (let q = 0.1; q < 1; q += 0.12) for (const d of [-1, 1]) px(ctx, 'g', x + d * (6 - 5 * q), y - 1 - (H - 8) * q);
+      for (let i = 0; i < H; i++) { const w = 1 + Math.floor((H - i) / 8); px(ctx, 'k', x - w, y - i, 1, 1); px(ctx, 'k', x + w, y - i, 1, 1); if (i % 3 === 0) px(ctx, 'g', x - w + 1, y - i, w * 2 - 1, 1); }
+      for (let i = 0; i < H; i++) { const w = 1 + Math.floor((H - i) / 8); px(ctx, 'G', x - w + 1, y - i); px(ctx, 'G', x + w - 1, y - i); }
+      for (let i = 0; i < L; i++) { px(ctx, 'k', x - 3, y - 6 - i * 3, 7, 1); px(ctx, 'w', x - 2, y - 6 - i * 3, 5, 1); }
+      if (L >= 3) for (const d of [-1, 1]) { const ly = y - Math.round(H * 0.45); px(ctx, 'k', x + d * 4 - 1, ly - 1, 3, 3); px(ctx, blink(t, 1.5, d > 0 ? 0.5 : 0) ? 'y' : 'o', x + d * 4, ly); }
+      if (L >= 4) { const a = Math.cos(t * 2.2), len = Math.round(6 * a), ay = top + 7; px(ctx, 'k', x - Math.abs(len) - 1, ay - 1, Math.abs(len) * 2 + 3, 3); px(ctx, 'w', x - Math.abs(len), ay, Math.abs(len) * 2 + 1, 1); px(ctx, 'c', x + len, ay); }
       const on = blink(t, 1.2);
-      if (on) { ctx.globalAlpha = .3; px(ctx, 'r', x - 4, y - 31, 9, 9); ctx.globalAlpha = 1; }
-      px(ctx, 'k', x - 2, y - 29, 5, 5); px(ctx, on ? 'r' : 'R', x - 1, y - 28, 3, 3); px(ctx, on ? 'W' : 'r', x - 1, y - 28);
+      if (L >= 5) { const k = (t * 0.8) % 1, rr = 4 + k * 10; ctx.globalAlpha = 0.6 * (1 - k); for (let a = 0; a < 24; a++) { const r = a / 24 * Math.PI * 2; px(ctx, 'r', x + Math.cos(r) * rr, top - 5 + Math.sin(r) * rr * 0.6); } ctx.globalAlpha = 1; }
+      if (on) { ctx.globalAlpha = .3; px(ctx, 'r', x - 4, top - 7, 9, 9); ctx.globalAlpha = 1; }
+      px(ctx, 'k', x - 2, top - 5, 5, 5); px(ctx, on ? 'r' : 'R', x - 1, top - 4, 3, 3); px(ctx, on ? 'W' : 'r', x - 1, top - 4);
+      if (L >= 5) { px(ctx, 'k', x - 2, top - 9, 5, 4); px(ctx, !on ? 'y' : 'o', x - 1, top - 8, 3, 2); }
     },
   },
   hab: {
-    box: [-22, -5, 44, 10],
+    box: [-26, -7, 52, 14],
     back(ctx, x, y, L, t) { ring3(ctx, x, y, L, t, true); },
     draw(ctx, x, y, L, t) { ring3(ctx, x, y, L, t, false); },
   },
   foundry: {
-    box: [0, -6, 15, 17],
+    box: [0, -11, 16, 32],
+    // 1 a small furnace; 2 more chimneys and a wide glowing mouth; 3 a crucible tank underneath; 4 molten metal pours from it; 5 a stack of gold ingots and gold trim
     draw(ctx, x, y, L, t) {
-      for (let i = 0; i < Math.max(1, L); i++) {
-        const cx = x + 2 + i * 3; px(ctx, 'k', cx - 1, y - 5, 3, 6); px(ctx, 'g', cx, y - 4, 1, 5);
-        const e = Math.floor(t * 3 + i * 1.7) % 6; if (e < 4) px(ctx, e < 2 ? 'y' : 'o', cx, y - 7 - e);
+      const nch = [1, 2, 3, 4, 5][Math.min(5, Math.max(1, L)) - 1];
+      for (let i = 0; i < nch; i++) {
+        const cx = x + 2 + i * 3, h = 6 + (i % 2) * 2; px(ctx, 'k', cx - 1, y - h + 1, 3, h); px(ctx, 'g', cx, y - h + 2, 1, h - 1);
+        const e = Math.floor(t * 3 + i * 1.7) % 6; if (e < 4) px(ctx, e < 2 ? 'y' : 'o', cx, y - h - 1 - e);
       }
       hull(ctx, x, y, 15, 11, RUST);
+      if (L >= 5) px(ctx, 'y', x + 1, y + 1, 13, 1);
       const glow = ['o', 'y', 'o', 'r'][Math.floor(t * 6) % 4];
-      px(ctx, 'k', x + 3, y + 3, 9, 5); px(ctx, glow, x + 4, y + 4, 7, 3); px(ctx, 'y', x + 5, y + 5, 5, 1); px(ctx, 'W', x + 7, y + 5);
+      if (L >= 2) { px(ctx, 'k', x + 3, y + 3, 9, 5); px(ctx, glow, x + 4, y + 4, 7, 3); px(ctx, 'y', x + 5, y + 5, 5, 1); px(ctx, 'W', x + 7, y + 5); }
+      else { px(ctx, 'k', x + 5, y + 3, 5, 5); px(ctx, glow, x + 6, y + 4, 3, 3); }
       hazard(ctx, x + 1, y + 9, 13, 1);
+      if (L >= 3) { px(ctx, 'k', x + 6, y + 11, 3, 2); hull(ctx, x + 2, y + 12, 11, 6, RUST); px(ctx, 'k', x + 4, y + 14, 7, 2); px(ctx, glow, x + 5, y + 14, 5, 1); }
+      if (L >= 4) { const f = Math.floor(t * 10) % 3; px(ctx, 'k', x + 6, y + 18, 3, 1); for (let i = 0; i < 3; i++) px(ctx, (i + f) % 3 ? 'o' : 'y', x + 7, y + 19 + i); if (blink(t, 5)) px(ctx, 'y', x + 5 + (f * 3) % 5, y + 19 + f); }
+      if (L >= 5) for (let r = 0; r < 2; r++) for (let i = 0; i < 2 - r; i++) { px(ctx, 'k', x + 10 + i * 3 + r, y + 19 - r * 2, 4, 3); px(ctx, 'y', x + 11 + i * 3 + r, y + 20 - r * 2, 2, 1); }
     },
   },
   fab: {
-    box: [0, -3, 14, 13],
+    box: [-1, -9, 16, 25],
+    // 1 a workshop with one window; 2 a second window; 3 a robot arm welding on its roof; 4 a printer bay underneath; 5 a gold dish and trim
     draw(ctx, x, y, L, t) {
-      px(ctx, 'G', x + 10, y - 3, 1, 3); px(ctx, blink(t, 2.5) ? 'r' : 'R', x + 10, y - 4);
+      if (L >= 5) { px(ctx, 'k', x + 8, y - 7, 6, 2); px(ctx, 'y', x + 9, y - 7, 4, 1); px(ctx, 'G', x + 10, y - 5, 1, 5); px(ctx, blink(t, 2.5) ? 'W' : 'y', x + 11, y - 8); }
+      else { px(ctx, 'G', x + 10, y - 3, 1, 3); px(ctx, blink(t, 2.5) ? 'r' : 'R', x + 10, y - 4); }
+      if (L >= 3) { // the arm: shoulder, upper arm, forearm and a welding tip that sparks
+        const sw = Math.round(Math.sin(t * 1.6) * 1.5);
+        px(ctx, 'k', x + 1, y - 3, 4, 3); px(ctx, 'o', x + 2, y - 2, 2, 1);
+        px(ctx, 'k', x + 2, y - 7, 2, 5); px(ctx, 'y', x + 2, y - 6, 1, 4);
+        px(ctx, 'k', x + 2, y - 8, 5 + sw, 2); px(ctx, 'y', x + 3, y - 8, 3 + sw, 1);
+        const tx = x + 7 + sw; px(ctx, 'k', tx, y - 8, 1, 3); if (blink(t, 6)) { px(ctx, 'W', tx, y - 5); px(ctx, 'y', tx - 1, y - 4); px(ctx, 'y', tx + 1, y - 4); }
+      }
       hull(ctx, x, y, 14, 10);
-      for (let i = 0; i < 2; i++) { px(ctx, 'k', x + 2 + i * 5, y + 2, 5, 4); px(ctx, 'B', x + 3 + i * 5, y + 3, 3, 2); px(ctx, 'c', x + 3 + i * 5, y + 3 + (Math.floor(t * 3 + i) % 2), 3, 1); }
+      if (L >= 5) px(ctx, 'y', x + 1, y + 1, 12, 1);
+      const nw = L >= 2 ? 2 : 1;
+      for (let i = 0; i < nw; i++) { const wx = nw === 1 ? x + 5 : x + 2 + i * 5; px(ctx, 'k', wx, y + 2, 5, 4); px(ctx, 'B', wx + 1, y + 3, 3, 2); px(ctx, 'c', wx + 1, y + 3 + (Math.floor(t * 3 + i) % 2), 3, 1); }
       for (let i = 0; i < 5; i++) px(ctx, i < L ? (blink(t, 2, i) ? 'L' : 'l') : 's', x + 2 + i * 2, y + 7);
-    },
-  },
-  dock: {
-    box: [-7, 0, 14, 12],
-    draw(ctx, x, y, L, t) {
-      hull(ctx, x - 6, y, 12, 4);
-      const open = 3 + Math.round(Math.sin(t * 1.2) + 1);
-      for (const d of [-1, 1]) {
-        const ax = x + d * open;
-        px(ctx, 'k', ax - 1, y + 3, 3, 5 + L); px(ctx, 'w', ax, y + 3, 1, 4 + L);
-        const ty = y + 7 + L; px(ctx, 'k', ax - (d < 0 ? 0 : 2) - 1, ty, 4, 3); px(ctx, 'y', ax - (d < 0 ? 0 : 2), ty + 1, 2, 1); px(ctx, 'k', ax - (d < 0 ? 0 : 1) + (d < 0 ? 1 : 0), ty + 1);
+      if (L >= 4) { // printer bay: a head slides along and a part grows on the bed
+        px(ctx, 'k', x + 3, y + 10, 2, 1); px(ctx, 'k', x + 9, y + 10, 2, 1);
+        hull(ctx, x + 1, y + 11, 12, 5); px(ctx, 's', x + 2, y + 12, 10, 3);
+        const hx = x + 3 + Math.round((Math.sin(t * 2.4) + 1) * 3.5); px(ctx, 'w', hx, y + 12, 2, 1); px(ctx, 'o', hx, y + 13);
+        px(ctx, 'c', x + 4, y + 14, 6, 1);
       }
     },
   },
+  dock: {
+    box: [-8, 0, 16, 24],
+    // 1 short clamp arms; 2 longer arms; 3 guide lights; 4 a tractor beam under the claws; 5 gold claws holding a salvage crate
+    draw(ctx, x, y, L, t) {
+      hull(ctx, x - 6, y, 12, 4);
+      if (L >= 3) { px(ctx, blink(t, 2) ? 'L' : 'l', x - 7, y + 1); px(ctx, blink(t, 2, 1) ? 'L' : 'l', x + 6, y + 1); px(ctx, 'k', x - 1, y + 3, 2, 2); px(ctx, blink(t, 1.3) ? 'y' : 'o', x - 1, y + 3, 2, 1); }
+      const reach = [2, 4, 5, 6, 7][Math.min(5, Math.max(1, L)) - 1];
+      const open = L >= 5 ? 3 : 3 + Math.round(Math.sin(t * 1.2) + 1), ty = y + 6 + reach;
+      if (L >= 4) { const k = 0.25 + 0.15 * Math.sin(t * 5); ctx.globalAlpha = k; for (let i = 0; i < 8; i++) px(ctx, 'c', x - 2 - Math.floor(i / 2), ty + 3 + i, 4 + Math.floor(i / 2) * 2, 1); ctx.globalAlpha = 1; }
+      for (const d of [-1, 1]) {
+        const ax = x + d * open, gold = L >= 5;
+        px(ctx, 'k', ax - 1, y + 3, 3, 4 + reach); px(ctx, gold ? 'y' : 'w', ax, y + 3, 1, 3 + reach);
+        px(ctx, 'k', ax - (d < 0 ? 0 : 2) - 1, ty, 4, 3); px(ctx, gold ? 'W' : 'y', ax - (d < 0 ? 0 : 2), ty + 1, 2, 1);
+      }
+      if (L >= 5) { px(ctx, 'k', x - 2, ty - 1, 5, 5); px(ctx, 'n', x - 1, ty, 3, 3); px(ctx, 'N', x - 1, ty, 3, 1); px(ctx, 'y', x, ty + 1); }
+    },
+  },
   drive: {
-    box: [-6, -15, 12, 35],
+    box: [-9, -15, 18, 37],
+    // 1 the engine; 2 side fins; 3 glowing coils on the pylon; 4 twin side boosters; 5 a purple warp ring round the flame
     draw(ctx, x, y, L, t) {
       // a pylon down from the truss holds the drive (the hab ring passes in front of it)
       px(ctx, 'k', x - 3, y - 15, 7, 16); px(ctx, 'g', x - 2, y - 15, 5, 16); px(ctx, 'G', x - 2, y - 15, 1, 16);
       for (let j = y - 13; j < y; j += 4) { px(ctx, 'k', x - 1, j, 3, 1); px(ctx, 'w', x - 4, j + 1, 1, 2); px(ctx, 'w', x + 4, j + 1, 1, 2); }
+      if (L >= 3) for (let j = 0; j < 3; j++) { const yy = y - 12 + j * 4; px(ctx, 'k', x - 4, yy, 9, 2); px(ctx, blink(t, 3, j * 0.6) ? 'c' : 'b', x - 3, yy, 7, 1); }
+      if (L >= 2) for (const d of [-1, 1]) { for (let i = 0; i < 4; i++) { px(ctx, 'k', x + d * (6 + Math.floor(i / 2)) - (d < 0 ? 0 : 0), y + 3 + i, 1, 1); px(ctx, 'G', x + d * 5, y + 3 + i, 1, 1); } px(ctx, 'r', x + d * 6, y + 2); }
+      if (L >= 4) for (const d of [-1, 1]) { const bx = x + d * 8; px(ctx, 'k', bx - 2, y + 1, 4, 6); px(ctx, 'G', bx - 1, y + 2, 2, 4); const f = 2 + (Math.floor(t * 14 + d) % 2); for (let i = 0; i < f; i++) px(ctx, i ? 'c' : 'W', bx - 1 + (i > 1 ? 0 : 0), y + 7 + i, i > 1 ? 1 : 2, 1); }
       hull(ctx, x - 5, y, 10, 6); hazard(ctx, x - 4, y + 4, 8, 1);
       [[8], [10], [12]].forEach(([w], r) => { px(ctx, 'k', x - w / 2, y + 6 + r, w, 1); px(ctx, 'g', x - w / 2 + 1, y + 6 + r, w - 2, 1); px(ctx, 'G', x - w / 2 + 1, y + 6 + r, 2, 1); });
       const fl = 3 + L + (Math.floor(t * 12) % 3);
       for (let i = 0; i < fl; i++) { const w = Math.max(1, 9 - i * 1.3 | 0); px(ctx, i < 2 ? 'W' : i < 4 ? 'c' : 'b', x - Math.floor(w / 2), y + 9 + i, w, 1); }
+      if (L >= 5) { const k = 0.6 + 0.4 * Math.sin(t * 4); ctx.globalAlpha = k; for (let a = 0; a < 32; a++) { const r = a / 32 * Math.PI * 2; px(ctx, a % 4 ? 'p' : 'W', x - 0.5 + Math.cos(r) * 7, y + 13 + Math.sin(r) * 2.5); } ctx.globalAlpha = 1; }
     },
   },
 };
 // the hab ring: a torus around the hub with lit windows on the near side
+// 1 a thin ring; 2 a thicker tube with more windows; 3 hab pods at both ends; 4 green greenhouse domes on the pods; 5 a gold stripe and blinking nav lights
 function ring3(ctx, x, y, L, t, back) {
-  const rx = 21, ry = 4;
+  const rx = 21, ry = 4, thick = L >= 2 ? 1 : 0;
   for (let a = 0; a < 360; a += 2) {
     const r = a * Math.PI / 180, sx = Math.round(x + Math.cos(r) * rx), sy = Math.round(y + Math.sin(r) * ry);
     if ((Math.sin(r) < 0) !== back) continue;
-    if (back) { px(ctx, 'k', sx, sy - 1, 1, 4); px(ctx, 'g', sx, sy, 1, 2); continue; }
-    px(ctx, 'k', sx, sy - 1, 1, 5); px(ctx, 'w', sx, sy, 1, 1); px(ctx, 'G', sx, sy + 1, 1, 1); px(ctx, 'g', sx, sy + 2, 1, 1);
+    if (back) { px(ctx, 'k', sx, sy - 1 - thick, 1, 4 + thick); px(ctx, 'g', sx, sy - thick, 1, 2 + thick); continue; }
+    px(ctx, 'k', sx, sy - 1, 1, 5 + thick); px(ctx, 'w', sx, sy, 1, 1); px(ctx, 'G', sx, sy + 1, 1, 1 + thick); px(ctx, L >= 5 && thick ? 'y' : 'g', sx, sy + 2 + thick, 1, 1);
   }
-  if (!back) {
-    for (let i = 0; i < L * 4; i++) { const r = Math.PI * (i + .5) / (L * 4), sx = x + Math.cos(r) * rx, sy = y + Math.sin(r) * ry + 1; px(ctx, blink(t, .5, i * .7) ? 'y' : 'o', sx, sy); }
-    
+  if (back) return;
+  const nw = [3, 6, 8, 10, 12][Math.min(5, Math.max(1, L)) - 1];
+  for (let i = 0; i < nw; i++) { const r = Math.PI * (i + .5) / nw, sx = x + Math.cos(r) * rx, sy = y + Math.sin(r) * ry + 1; px(ctx, blink(t, .5, i * .7) ? 'y' : 'o', sx, sy); }
+  if (L >= 3) for (const d of [-1, 1]) {
+    const px0 = x + d * rx - 3;
+    if (L >= 4) { px(ctx, 'k', px0 + 1, y - 5, 5, 3); px(ctx, 'l', px0 + 2, y - 4, 3, 2); px(ctx, 'L', px0 + 2, y - 4, 1, 1); }
+    hull(ctx, px0, y - 3, 7, 7); px(ctx, 'k', px0 + 2, y - 1, 3, 2); px(ctx, blink(t, .4, d) ? 'y' : 'o', px0 + 3, y - 1);
+    if (L >= 5) px(ctx, blink(t, 1.5, d > 0 ? .5 : 0) ? (d < 0 ? 'r' : 'L') : 's', x + d * (rx + 4), y);
   }
 }
 
