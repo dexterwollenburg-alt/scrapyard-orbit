@@ -566,10 +566,9 @@ const shardBoxes = (id, l) => { const have = (S.relicBits || {})[id] || 0; retur
 function relicDetail(set, i) {
   const id = set.id + i, n = set.items[i], l = S.relics[id] || 0, max = E.D.relicCfg.maxLevel, lore = E.D.relicLore[id] || ['', ''];
   if (!l) return `<div class="sdetail">${iconImg('spr:lock')}<div><b>???</b><p>Not found yet. Relics turn up in wrecks, on expeditions, in boss wrecks, from contracts and in daily crates.</p></div></div>`;
-  const have = (S.relicBits || {})[id] || 0, left = E.D.relics.length;
-  const prog = l >= max ? 'Every shard found.' : `Level ${l} of ${max}. Shards to level ${l + 1}: <b>${have} / ${l + 1}</b> (each box is one shard; finding this relic again adds one).`;
-  const story = l >= max ? `<p><b>What it really is:</b> ${esc(lore[1])}</p>` : `<p><i>A scavenger's guess: "${esc(lore[0])}"</i></p><p>Collect every shard (level ${max}) to learn what it really is.</p>`;
-  return `<div class="sdetail">${iconImg('relic:' + id)}<div><b>${esc(n)}</b> <small>${esc(set.n)}</small><p>${prog} Gives <span class="up">+${pct(set.per * l)} ${BONUS_N[set.key] || set.key}</span>.</p>${story}</div></div>`;
+  const have = (S.relicBits || {})[id] || 0, bonus = `<span class="up">+${pct(set.per * l)} ${BONUS_N[set.key] || set.key}</span>`;
+  if (l >= max) return `<div class="sdetail">${iconImg('relic:' + id)}<div><b>${esc(n)}</b> ${bonus}<p>${esc(lore[1])}</p></div></div>`;
+  return `<div class="sdetail">${iconImg('relic:' + id)}<div><b>${esc(n)}</b> ${bonus} <small>· ${have}/${l + 1} shards</small><p><i>"${esc(lore[0])}"</i></p><p><small>Full story at level ${max}.</small></p></div></div>`;
 }
 function drawAch() {
   const n = Object.keys(S.ach).length, i = E.ACH.findIndex(a => a.id === achSel.id), after = i < 0 ? -1 : Math.min(E.ACH.length - 1, Math.floor(i / 5) * 5 + 4);
