@@ -583,7 +583,7 @@ function drawCodex() {
 function drawStats() {
   const cls = E.D.ships.filter(c => S.classDone[c.id]).map(c => `${c.n} ${S.classDone[c.id]}`).join(' · '), cn = k => fmt(S.cnt[k] || 0);
   return `<h3>Stats</h3><p class="note">Scrap salvaged in all: ${fmt(S.scrapEver)}<br>This galaxy: ${fmt(S.galaxyScrap)}<br>Taps: ${fmt(S.tapsEver)} · Ships scrapped: ${fmt(S.shipsEver)} · Sections cut: ${fmt(S.sectionsEver)}<br>${cls ? 'By class: ' + cls + '<br>' : ''}Boss wrecks: ${cn('bosses')} · Pods: ${S.pods} · Expeditions: ${cn('exps')} · Contracts: ${cn('contracts')}<br>Gear crafted: ${cn('crafts')} · Market trades: ${cn('trades')} · Rare parts found: ${fmt(S.partsEver)} · Warps: ${S.warps}</p>
-    <h3>Sound</h3><p class="note">Retro synth sounds made by the game itself. Ambience is the space hum, drone chatter and the crew working inside the station. Music is a two-minute song that loops.</p>
+    <h3>Sound</h3>
     <div class="bulk"><button data-snd-on="1" class="${Sfx.on ? 'on' : ''}">${Sfx.on ? 'Sound on' : 'Sound off'}</button></div>
     <label class="snd">Effects <input type="range" min="0" max="100" value="${Math.round(Sfx.vol * 100)}" data-snd="vol"></label>
     <label class="snd">Ambience <input type="range" min="0" max="100" value="${Math.round(Sfx.amb * 100)}" data-snd="amb"></label>
@@ -594,13 +594,11 @@ function drawStats() {
     <div class="bulk"><button data-full="1" class="${Full.on ? 'on' : ''}">${Full.on ? 'Full screen on' : 'Full screen off'}</button></div>` : ''}
     <h3>Menu dots</h3><p class="note">The orange dots on the menus mean there is something you can do there.${Dots.off() ? ` <b>Hidden until ${new Date(Dots.until()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b>` : ' Hide them all for a while if you just want to watch.'}</p>
     <div class="bulk">${[[15, '15 min'], [60, '1 hour'], [480, '8 hours']].map(([m, n]) => `<button data-dots="${m}">Hide ${n}</button>`).join('')}${Dots.off() ? '<button data-dots="0" class="on">Show now</button>' : ''}</div>
-    <h3>Speed meter</h3><p class="note">Shows frames per second in the top corner. If the game feels slow, turn it on and note the numbers.</p>
-    <div class="bulk"><button data-meter="1" class="${Meter.on ? 'on' : ''}">${Meter.on ? 'Meter on' : 'Meter off'}</button></div>
-    <h3>Sizes</h3><p class="note">Make things bigger so they are easier to tap. The sky, planet and sun always stay the same; inside the station always shows every deck.</p>
+    <h3>Sizes</h3>
     ${[['ship', 'Ships'], ['station', 'Station'], ['pod', 'Pods'], ['drone', 'Drones']].map(([k, n]) => `<div class="sizeRow"><span>${n}</span><div class="bulk">${[1, 1.25, 1.5, 1.75].map(z => `<button data-size="${k}:${z}" class="${((S.sizes || {})[k] || 1) === z ? 'on' : ''}">${z * 100}%</button>`).join('')}</div></div>`).join('')}
     <h3>Developer</h3><p class="note">Version: build <b id="buildTxt">${BUILD.build || '?'}</b>${BUILD.date ? ` (${esc(BUILD.date)})` : ''}. The button saves your game, asks GitHub for the newest version, and reloads into it if there is one.</p>
     <div class="btns"><button id="bUpdate">Check for update</button></div>
-    <h3>Save</h3><p class="note">The game saves itself every few seconds in this browser. Copy the save code to move it to another device.</p>
+    <h3>Save</h3>
     <div class="btns"><button id="bSave">Save now</button><button id="bExport">Copy save code</button><button id="bImport">Load save code</button><button id="bWipe" class="warn">Erase save</button></div>
     <textarea id="saveTxt" placeholder="Save code appears here, or paste one to load" hidden></textarea>`;
 }

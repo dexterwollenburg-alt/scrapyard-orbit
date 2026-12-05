@@ -763,7 +763,6 @@ $('view').addEventListener('click', e => {
   else if (d.notify !== undefined) {
     Notify.toggle().then(r => { toast({ on: 'Notifications on. You will hear about expeditions, crafting, full storage and new daily goals while the game is in the background.', off: 'Notifications off.', denied: 'Notifications are blocked for this app. Allow them in your phone settings (Apps, Chrome or Scrapyard Orbit, Notifications), then try again.', unsupported: 'This browser cannot show notifications.' }[r], 'spr:calendar', 6000); structKey = ''; dirty = true; redrawNow(); });
   }
-  else if (d.meter !== undefined) { Meter.toggle(); structKey = ''; }
   else if (d.dots !== undefined) { Dots.hideFor(+d.dots); structKey = ''; }
   else if (d.full !== undefined) { Full.toggle(); structKey = ''; }
   else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
@@ -897,27 +896,9 @@ const Full = (() => {
   };
 })();
 
-// speed meter (Log > Settings): frames a second, the slowest frame, and how long the game's own code takes per frame
-const Meter = (() => {
-  let on = localStorage.getItem('scrapyardOrbit.meter') === '1', el = null, n = 0, acc = 0, worst = 0, js = 0, jsWorst = 0, stalls = 0;
-  const show = () => { if (on && !el) { el = document.createElement('div'); el.id = 'meter'; document.body.appendChild(el); } if (!on && el) { el.remove(); el = null; } };
-  // a long task = the page was busy for more than 50 ms without drawing (the browser reports these itself)
-  try { new PerformanceObserver(l => { stalls += l.getEntries().length; }).observe({ type: 'longtask' }); } catch (e) { }
-  show();
-  return {
-    get on() { return on; },
-    toggle() { on = !on; localStorage.setItem('scrapyardOrbit.meter', on ? '1' : '0'); show(); },
-    frame(dt, jsMs) {
-      if (!on) return;
-      n++; acc += dt; worst = Math.max(worst, dt); js += jsMs; jsWorst = Math.max(jsWorst, jsMs);
-      if (acc >= 1) {
-        el.textContent = `${Math.round(n / acc)} fps  slowest ${Math.round(worst * 1000)} ms
-game code ${(js / n).toFixed(1)} ms (max ${jsWorst.toFixed(0)})  stalls ${stalls}`;
-        n = acc = worst = js = jsWorst = 0; stalls = 0;
-      }
-    },
-  };
-})();
+// the old speed meter is gone; anyone who had it on gets it switched off
+const Meter = { on: false, frame() {} };
+try { localStorage.removeItem('scrapyardOrbit.meter'); } catch (e) { }
 let last = performance.now(), slow = 0, saveT = 0, sysT = 0;
 const seenUnlock = new Set(E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).map(m => S.at + m.id));
 const told = new Set();
