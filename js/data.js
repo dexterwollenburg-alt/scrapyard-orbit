@@ -476,7 +476,7 @@
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
     museum:      { n: 'Relics', d: 'Your relics are on show in the Log (a button on Home).' },
     stories:     { n: 'Crew stories', d: 'Your crew will come to you with things now and then: Station, Crew.' },
-    mascot:      { n: 'Station mascot', d: 'A little pet wants to live on your station: Station, Pet.' },
+    mascot:      { n: 'Station mascot', d: 'A little pet wants to live on your station: Station, Crew.' },
     weekly:      { n: 'Weekly wreck', d: 'A rare wreck every week. Cut it apart as fast as you can: Fleet, Weekly.' },
     freight:     { n: 'Galactic trade', d: 'Wrecks carry lost cargo now. Store goods in town Warehouses and ship them to the planets that pay most: Planets, Galaxy and Planets, Goods.' },
     ops:         { n: 'Salvage operations', d: 'Once a day a giant derelict parks nearby for a day: Fleet, Operation.' },

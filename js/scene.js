@@ -367,7 +367,7 @@ const Scene = (() => {
   }
   const viewL = () => CX0 - PAD + 1, viewR = () => CX0 - PAD + VW - 1, viewB = () => CY0 + VH - 1;
 
-  // ---- the Attack Hangar under the hab ring: where a tap opens Station, Defense, and where the picture zooms to ----
+  // ---- the Attack Hangar under the hab ring: where a tap opens Station, Hangar, and where the picture zooms to ----
   let platM = null;
   function drawPlatform(S) {
     platM = null; if (!S.feat || !S.feat.defense || !E.gLv(S, 'hangar')) return;

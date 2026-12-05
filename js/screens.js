@@ -174,7 +174,9 @@ function liveInside() {
   });
 }
 
-function drawCrew() {
+// Station, Crew: the crew and the pet together (the pet is part of the crew too)
+function drawCrew() { return (S.feat.crew ? drawCrewList() : '') + (S.feat.mascot ? `<h3>${S.pet ? 'Pet · ' + esc(S.pet.n) : 'Pet'}</h3>` + drawPet() : ''); }
+function drawCrewList() {
   const beds = E.beds(S), cost = E.hireCost(S);
   const opts = c => S.planets.map((_, p) => `<option value="${p}" ${c.at === p ? 'selected' : ''}>${esc(planetName(p))}</option>`).join('');
   return `<p class="note">Crew level up over time and help every station. Engineers only help the station they live on. Beds: <b>${S.crew.length} / ${beds}</b> (build Crew Bunks inside, or level the Hab Ring, for more).</p>` +
@@ -183,7 +185,7 @@ function drawCrew() {
       <small>${bar(c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl), 'xp')} <span data-xp="${c.id}"></span></small>
       ${S.planets.length > 1 ? `<small>Lives at <select data-assign="${c.id}">${opts(c)}</select></small>` : ''}</span><span class="r"><button class="x" data-dismiss="${c.id}" title="Let go">✕</button></span></div>`).join('') : '<p class="note">No crew yet. Hire someone below.</p>') +
     `<h3>Recruits <small data-recruit-time></small></h3>` + (S.recruits.length ? S.recruits.map(r => rowHtml(`data-hire="${r.id}"`, faceKey(r), r.n, `${E.ROLE[r.role].n} · level ${r.lvl} · ${esc(E.ROLE[r.role].d)}`, `<span class="cost">${fmt(cost)} cr</span>`)).join('') : '<p class="note">Nobody looking for work right now.</p>') +
-    `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>` + storyLog();
+    `<div class="btns"><button data-reroll="1">New recruits (free, every 15 minutes)</button></div>`;
 }
 // ================= PET =================
 const FIND_N = { credits: 'credits', alloy: 'alloy', parts: 'rare parts', relic: 'relics' };
@@ -216,6 +218,7 @@ function storyLog() {
   return `<h3>Crew stories</h3>` + L.map(x => `<p class="note tale"><b>${esc(x.n)}</b>: ${esc(x.q)} <i>You said “${esc(x.a)}”.</i> ${esc(x.r)}</p>`).join('');
 }
 function liveCrew() {
+  livePet();
   const full = S.crew.length >= E.beds(S), cost = E.hireCost(S);
   document.querySelectorAll('#view [data-hire]').forEach(el => { ok(el, !full && S.credits >= cost); el.querySelector('.cost').textContent = full ? 'no bed' : fmt(cost) + ' cr'; });
   document.querySelectorAll('#view [data-xp]').forEach(el => { const c = S.crew.find(x => x.id === +el.dataset.xp); if (!c) return; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round((c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl)) * 100) + '%'; el.textContent = c.lvl >= E.crewMax(S) ? '' : `next level in ${dur((E.xpNeed(c.lvl) - c.xp) / E.xpRate(S, c))}`; });
@@ -916,8 +919,7 @@ const READY = {
   'yard:research': ['spr:flask', 'Research you can afford', 'Yard, Research'],
   'yard:workshop': ['spr:forge', 'A free bench to craft on', 'Yard, Workshop'],
   'station:inside': ['room:reactor', 'Room for a new room', 'Station, Inside'],
-  'station:crew': ['spr:person', 'Crew to hire, or a crew story', 'Station, Crew'],
-  'station:pet': ['spr:star', 'Your pet has something for you', 'Station, Pet'],
+  'station:crew': ['spr:person', 'Crew to hire, a crew story, or a full toy box', 'Station, Crew'],
   'colony:town': ['col:dome', 'Something to do in a town', 'Planets, Town'],
   'colony:trade': ['spr:crate', 'Goods to ship', 'Planets, Goods'],
   'fleet:op': ['spr:skull', 'A salvage operation is ready', 'Fleet, Operation'],
@@ -960,7 +962,7 @@ function liveHome() {
 const SCREENS = {
   home: [['main', 'Home', drawHome, liveHome]],
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps], ['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
-  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior], ['defense', 'Defense', drawDefense, liveDefense, s => s.feat.defense]],
+  station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', s2 => drawCrew() + storyLog(), liveCrew, s => s.feat.crew || s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior], ['defense', 'Hangar', drawDefense, liveDefense, s => s.feat.defense]],
   colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['map', 'Travel', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
   fleet: [['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],
