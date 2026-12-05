@@ -125,17 +125,81 @@ function bayUp(id, lvl) {
   rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) g[y + OY][x + OX] = r[x]; });
   const at = (x, y) => (g[y] && g[y][x]) || '.', set = (x, y, c) => { if (g[y] && x >= 0 && x < g[y].length) g[y][x] = c; };
   const filled = y => { let l = -1, r = -1; for (let x = 0; x < g[y].length; x++) if (g[y][x] !== '.') { if (l < 0) l = x; r = x; } return [l, r]; };
-  const top = OY, mid = OY + Math.floor(h / 2);
+  const top = OY, mid = OY + Math.floor(h / 2), meta = {};
   if (lvl >= 1) { const y = OY + Math.floor(h * 0.6); for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'G') set(x, y, 'o'); }
   if (lvl >= 2) for (let y = OY + 1; y <= OY + Math.max(1, Math.floor(h * 0.3)); y++) for (let x = 0; x < g[y].length; x++) if ('Gw'.includes(at(x, y))) set(x, y, x % 3 === 1 ? 'n' : 'N');
-  if (lvl >= 3) { const [l] = filled(mid); if (l > 3) { for (let y = mid - 2; y <= mid + 2; y++) for (let x = l - 3; x <= l; x++) set(x, y, (y === mid - 2 || y === mid + 2 || x === l - 3) ? 'k' : 'G'); set(l - 2, mid - 1, 'w'); set(l - 3, mid, 'o'); set(l - 4, mid, 'y'); set(l - 3, mid - 1, 'o'); set(l - 3, mid + 1, 'o'); } }
-  if (lvl >= 4) { const [, r] = filled(top), e = Math.min(g[0].length - 1, r + 3); if (r > 6) { for (let x = r - 6; x <= e; x++) { set(x, top - 1, 'w'); set(x, top - 2, 'k'); } set(r - 6, top - 1, 'k'); set(e, top - 1, 'r'); set(r - 5, top, 'g'); set(r - 4, top, 'g'); } }
-  if (lvl >= 5) { for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'c') set(x, y, 'L'); const [l, r] = filled(top), cx = Math.round((l + r) / 2) - 2; set(cx, top - 1, 'l'); set(cx, top - 2, 'L'); }
+  if (lvl >= 3) { const [l] = filled(mid); if (l > 3) { for (let y = mid - 2; y <= mid + 2; y++) for (let x = l - 3; x <= l; x++) set(x, y, (y === mid - 2 || y === mid + 2 || x === l - 3) ? 'k' : 'G'); set(l - 2, mid - 1, 'w'); set(l - 3, mid, 'o'); set(l - 4, mid, 'y'); set(l - 3, mid - 1, 'o'); set(l - 3, mid + 1, 'o'); meta.flame = [l - 4, mid]; } }
+  if (lvl >= 4) { const [, r] = filled(top), e = Math.min(g[0].length - 1, r + 3); if (r > 6) { for (let x = r - 6; x <= e; x++) { set(x, top - 1, 'w'); set(x, top - 2, 'k'); } set(r - 6, top - 1, 'k'); set(e, top - 1, 'r'); set(r - 5, top, 'g'); set(r - 4, top, 'g'); meta.muzzle = [e, top - 1]; } }
+  if (lvl >= 5) { for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'c') set(x, y, 'L'); const [l, r] = filled(top), cx = Math.round((l + r) / 2) - 2; set(cx, top - 1, 'l'); set(cx, top - 2, 'L'); meta.antenna = [cx, top - 2]; }
   if (lvl >= 6) for (let x = 0; x < g[0].length; x++) { for (let y = g.length - 1; y >= 0; y--) if (at(x, y) !== '.') { if (at(x, y) === 'k') set(x, y, 'c'); break; } }
   if (lvl >= 7) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'g') set(x, y, 'P');
   if (lvl >= 8) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'w') set(x, y, 'y');
   SPR[name] = g.map(r => r.join('')); // keep the empty margin: the same size at every level
+  SPR_META[name] = meta;
   return name;
+}
+const SPR_META = {};
+// a sprite drawn big, with real detail rather than bigger blocks (the refit bay's cradle): k pixels for every pixel of the sprite,
+// the black outlines kept 1 pixel thin (so slopes come out smooth), every surface lit from above with a highlight and a shadow edge,
+// panel seams and rivets on the hull, a glint on the glass, rivets on bronze armour and a shine on gold. Kept once made.
+const HD = {};
+function hdSprite(name, k) {
+  const key = name + '#' + k; if (HD[key]) return HD[key];
+  const rows = SPR[name], w = Math.max(...rows.map(r => r.length)), h = rows.length, W = w * k, H = h * k;
+  const at = (x, y) => (rows[y] && rows[y][x]) || '.', fill = ch => ch !== '.' && ch !== 'k';
+  const o = new Array(W * H).fill(null), src = new Array(W * H).fill('.'); // o: letter per big pixel ('k' line, null empty); src: which letter it came from
+  const mid = (k - 1) / 2, dir = i => (i < mid - 0.01 ? -1 : i > mid + 0.01 ? 1 : 0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = at(x, y); if (ch === '.') continue;
+    for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
+      const X = x * k + i, Y = y * k + j; let v = ch;
+      if (ch === 'k') {
+        const dx = dir(i), dy = dir(j);
+        if (!dx && !dy) v = 'k';
+        else if (!dx || !dy) { const n = at(x + dx, y + dy); v = n === '.' ? null : n; }
+        else { const a = at(x + dx, y), b = at(x, y + dy), d = at(x + dx, y + dy);
+          if (d === 'k' && !(a === 'k' && b === 'k') && a !== 'k' && b !== 'k') v = 'k';
+          else if (fill(a) || fill(b)) v = fill(a) ? a : b; else if (fill(d)) v = d; else if (a === '.' || b === '.' || d === '.') v = null; else v = 'k'; }
+      }
+      o[Y * W + X] = v; src[Y * W + X] = ch;
+    }
+  }
+  // the outer edge: a filled pixel touching empty becomes the outline, so every shape is closed with a thin line
+  const get = (X, Y) => (X < 0 || Y < 0 || X >= W || Y >= H) ? null : o[Y * W + X];
+  const edge = [];
+  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) { const v = get(X, Y); if (v && v !== 'k' && (!get(X - 1, Y) || !get(X + 1, Y) || !get(X, Y - 1) || !get(X, Y + 1))) edge.push(Y * W + X); }
+  for (const i of edge) o[i] = 'k';
+  // colours: each letter's base colour with a lighter and a darker tone
+  const hex = c => { c = PAL[c] || c; return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); };
+  const mix = (a, b, f) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',') + ')';
+  const tone = {}; const T = (ch, n) => { if (!tone[ch]) { const b = hex(ch); tone[ch] = [mix(b, [0, 0, 0], 0.42), mix(b, [0, 0, 0], 0.2), mix(b, b, 0), mix(b, [255, 255, 255], 0.3), mix(b, [255, 255, 255], 0.62)]; } return tone[ch][n + 2]; };
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const open = (X, Y) => { const v = get(X, Y); return !v || v === 'k'; };
+  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+    const v = get(X, Y); if (!v) continue;
+    if (v === 'k') { g.fillStyle = PAL.k; g.fillRect(X, Y, 1, 1); continue; }
+    let n = 0; // light from the top left
+    if (open(X, Y - 1)) n = 2; else if (open(X, Y - 2) && k > 2) n = 1;
+    else if (open(X, Y + 1)) n = -2; else if (open(X, Y + 2) && k > 2) n = -1;
+    else if (open(X - 1, Y)) n = 1; else if (open(X + 1, Y)) n = -1;
+    if (v === 'W') n = Math.max(0, n);
+    g.fillStyle = T(v, n); g.fillRect(X, Y, 1, 1);
+  }
+  // details on top: hull seams and rivets, glass glints, armour rivets, gold shine, a stripe with a light line
+  const P = (col, X, Y) => { if (get(X, Y) && get(X, Y) !== 'k') { g.fillStyle = col; g.fillRect(X, Y, 1, 1); } };
+  const inside = (x, y, ch) => at(x, y) === ch && at(x - 1, y) === ch && at(x + 1, y) === ch && at(x, y - 1) === ch && at(x, y + 1) === ch;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = at(x, y), X = x * k + Math.floor(k / 2), Y = y * k + Math.floor(k / 2);
+    if ((ch === 'G' || ch === 'g') && at(x - 1, y) === ch && at(x + 1, y) === ch && x % 4 === 0) { for (let j = 0; j < k; j++) P(T(ch, -2), x * k, y * k + j); }
+    if (ch === 'G' && inside(x, y, 'G') && (x * 7 + y * 3) % 5 === 0) { P(T('G', 2), X, Y); P(T('G', -2), X + 1, Y + 1); }
+    if ((ch === 'c' || ch === 'L') && !fill(at(x - 1, y - 1)) && !fill(at(x, y - 1))) { P('#ffffff', X - 1, Y - 1); P('#ffffff', X, Y - 1); P('#ffffff', X - 1, Y); }
+    if (ch === 'n') { P(T('y', 1), X, Y); P(T('n', -2), X + 1, Y + 1); }
+    if (ch === 'N' && at(x, y - 1) !== 'N' && at(x, y - 1) !== 'n') for (let i = 0; i < k; i++) P(T('N', 2), x * k + i, y * k);
+    if (ch === 'y' && (x + y) % 3 === 0) P('#ffffff', X, Y);
+    if (ch === 'o' && at(x - 1, y) === 'o') { P(T('y', 0), X, Y); if (x % 3 === 0) for (let j = 0; j < k; j++) P(T('o', -2), x * k, y * k + j); }
+    if (ch === 'P' && (x * 5 + y * 3) % 7 === 0) P('#c9a6ff', X, Y);
+  }
+  return (HD[key] = { c, w: W, h: H, k });
 }
 
 // ---- 3x5 pixel font for numbers in the scene ----

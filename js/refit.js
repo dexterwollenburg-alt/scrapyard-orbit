@@ -144,7 +144,16 @@ const RefitView = (() => {
       const dx = Math.round(80 - dw / 2), dy = JACK - dh + lift;
       // jacks
       for (const jx of [64, 92]) { px(c, 'k', jx - 1, dy + dh - 2, 6, JACK + 7 - (dy + dh - 2)); px(c, '#6b7387', jx, dy + dh - 1, 4, JACK + 6 - (dy + dh - 1)); px(c, '#f0c020', jx, JACK + 2, 4, 1); }
-      c.save(); c.translate(dx, dy); c.scale(k, k); drawSprite(c, s, 0, 0); c.restore();
+      // the drone drawn with real detail at this size (thin outlines, light and shade, seams, rivets), and its parts alive:
+      // the booster burns, the gun's muzzle glints, the antenna blinks, a quantum glow hums underneath, void wisps and gold sparkles
+      const lv = curS ? upLevel(curS, big.id) : 0, meta = SPR_META[s] || {}, at = (p, ox = 0, oy = 0) => [dx + p[0] * k + Math.floor(k / 2) + ox, dy + p[1] * k + Math.floor(k / 2) + oy];
+      if (lv >= 6) { const a = 0.22 + Math.sin(t * 3) * 0.08, cx = dx + dw / 2, gy = dy + dh - 4; c.save(); for (let i = 0; i < 4; i++) { const hw = Math.round(dw * (0.3 - i * 0.06)); c.globalAlpha = a * (0.45 + i * 0.25); px(c, i === 3 ? '#bff4fa' : '#4fd6e8', cx - hw, gy + i, hw * 2, 1); } c.restore(); }
+      if (k > 1) c.drawImage(hdSprite(s, k).c, dx, dy); else drawSprite(c, s, dx, dy);
+      if (lv >= 3 && meta.flame) { const [fx, fy] = at(meta.flame), L = 4 + Math.floor(Math.random() * 6); px(c, '#f08a24', fx - L, fy - 1, L, 3); px(c, '#ffd34d', fx - Math.ceil(L * 0.6), fy, Math.ceil(L * 0.6), 1); if (Math.random() < 0.3) px(c, '#ffffff', fx - 1, fy, 1, 1); }
+      if (lv >= 4 && meta.muzzle && Math.sin(t * 2.3) > 0.85) { const [mx, my] = at(meta.muzzle, Math.floor(k / 2) + 1); px(c, '#ffffff', mx, my, 1, 1); px(c, '#ffd34d', mx + 1, my - 1, 1, 3); }
+      if (lv >= 5 && meta.antenna) { const [ax, ay] = at(meta.antenna, 0, -k); if (blink(t, 1.5)) { px(c, '#a6f06a', ax - 1, ay - 1, 3, 3); px(c, '#ffffff', ax, ay, 1, 1); } else px(c, '#3fbf5a', ax, ay, 1, 1); }
+      if (lv >= 7) for (let i = 0; i < 3; i++) { const q = (t * 0.4 + i / 3) % 1, wx = dx + 8 + ((i * 37) % Math.max(1, dw - 16)); c.save(); c.globalAlpha = 1 - q; px(c, '#9b5cff', wx, dy + dh * 0.4 - q * 10, 1, 2); c.restore(); }
+      if (lv >= 8) for (let i = 0; i < 2; i++) { const ph = (t * 0.7 + i * 0.5) % 1; if (ph < 0.25) { const sx = dx + 6 + ((Math.floor(t * 0.7 + i * 0.5) * 29 + i * 41) % Math.max(1, dw - 12)), sy = dy + 4 + ((Math.floor(t * 0.7) * 13 + i * 7) % Math.max(1, dh - 8)), r = ph < 0.12 ? 1 : 2; px(c, '#ffffff', sx, sy, 1, 1); px(c, '#ffd34d', sx - r, sy, 1, 1); px(c, '#ffd34d', sx + r, sy, 1, 1); px(c, '#ffd34d', sx, sy - r, 1, 1); px(c, '#ffd34d', sx, sy + r, 1, 1); } }
       // a panel being cut off on the right: it glows along the cut line, then drops into the bin
       const cyc = (t * 0.35) % 1, cutX = dx + dw - 4 * k - 4, cutY = dy + Math.round(dh * 0.35);
       // left arm: the welder, on the near side of the drone
