@@ -103,8 +103,7 @@ function liveStyle() { document.querySelectorAll('#view [data-cost]').forEach(b 
 function drawMods() {
   let shownLocked = false;
   const pl = E.D.planets[S.at];
-  return (S.feat.interior ? `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>` : '') +
-    `<p class="note">The outside of the <b>${esc(pl.n)}</b> station. ${S.at ? esc(pl.bt) + '. ' : ''}Modules bolt onto fixed slots. Build them with this station's kept scrap: lower the sell slider on Home to keep more.</p>` + E.D.modules.map(m => {
+  return `<p class="note">The outside of the <b>${esc(pl.n)}</b> station. ${S.at ? esc(pl.bt) + '. ' : ''}Modules bolt onto fixed slots. Build them with this station's kept scrap: lower the sell slider on Home to keep more.</p>` + E.D.modules.map(m => {
     const l = E.lv(S, m.id);
     if (!E.moduleUnlocked(S, m.id)) {
       if (shownLocked) return ''; shownLocked = true;
