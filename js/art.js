@@ -118,8 +118,8 @@ const sprSize = name => { const r = SPR[name]; return [Math.max(...r.map(x => x.
 // 7 Void-forged: purple-black shading. 8 Starborn: gold trim. Made once per drone and tier, kept as its own sprite.
 const upLevel = (s, id) => { let n = 0; for (let t = 0; t < 8; t++) if (s.ups[id + t]) n++; return n; };
 function bayUp(id, lvl) {
-  const base = SPR['bay_' + id] ? 'bay_' + id : id; if (!lvl) return base;
-  const name = base + '@' + lvl; if (SPR[name]) return name;
+  const base = SPR['bay_' + id] ? 'bay_' + id : id;
+  const name = base + '@' + lvl; if (SPR[name]) return name; // no upgrades yet: the same room around it, so the drone keeps its size when the first part goes on
   const rows = SPR[base], w = Math.max(...rows.map(r => r.length)), h = rows.length, OX = 4, OY = 2;
   const g = Array.from({ length: h + OY }, () => Array(w + OX + 4).fill('.'));
   rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) g[y + OY][x + OX] = r[x]; });
@@ -134,7 +134,7 @@ function bayUp(id, lvl) {
   if (lvl >= 6) for (let x = 0; x < g[0].length; x++) { for (let y = g.length - 1; y >= 0; y--) if (at(x, y) !== '.') { if (at(x, y) === 'k') set(x, y, 'c'); break; } }
   if (lvl >= 7) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'g') set(x, y, 'P');
   if (lvl >= 8) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'w') set(x, y, 'y');
-  SPR[name] = g.map(r => r.join('').replace(/\.+$/, ''));
+  SPR[name] = g.map(r => r.join('')); // keep the empty margin: the same size at every level
   return name;
 }
 

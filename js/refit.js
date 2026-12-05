@@ -12,6 +12,21 @@ const RefitView = (() => {
   let hits = [];
   const box = (c, x, y, w, h, t) => { if (!blink(t, 1.5)) return; px(c, '#ffffff', x, y, w, 1); px(c, '#ffffff', x, y + h - 1, w, 1); px(c, '#ffffff', x, y, 1, h); px(c, '#ffffff', x + w - 1, y, 1, h); }; // the picked cradle
   let curS = null; const sprOf = id => bayUp(id, curS ? upLevel(curS, id) : 0); // with the upgrades it already has on
+  // loose parts on the shelves, standing on y: rows of pixels, '.' empty (k outline, G/g/w metal, others as in PARTC)
+  const PARTS = {
+    gear: ['.k.k.', 'kGwGk', '.GkG.', 'kGGGk', '.k.k.'],
+    pipe: ['kkkkkkk', 'wwwwwww', 'GGGGGGG', 'kgggggk'],
+    wrench: ['kk.....', 'kwk....', '.kGkkkk', '..kGGGk', '...kkkk'],
+    rotor: ['kwwwkwwwk', '....k....', '...kgk...'],
+    board: ['kkkkkk', 'klylyk', 'kllllk', 'kkkkkk'],
+    can: ['.kk.', 'krrk', 'krRk', 'krrk', 'kwwk', 'kkkk'],
+    eye: ['.kkk.', 'kgcgk', 'kcWck', 'kgcgk', '.kkk.'],
+    bolts: ['.w.....', 'kGk.w..', 'kgkkGkw'],
+    coil: ['.kkk.', 'koook', 'knnnk', 'koook', '.kkk.'],
+  };
+  const PARTC = { k: '#0b0d1a', G: '#8a93a8', g: '#4a5266', w: '#c9d1e0', W: '#ffffff', c: '#4fd6e8', l: '#2e8a3e', y: '#ffd34d', r: '#e2453c', R: '#8c2232', o: '#f08a24', n: '#b5733f' };
+  const PART_KEYS = Object.keys(PARTS);
+  const part = (P, kind, x, y) => { const rows = PARTS[kind]; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') P(PARTC[r[i]], x + i, y - rows.length + j, 1, 1); }); return Math.max(...rows.map(r => r.length)); };
   const crate = (P, x, y, w, h, col) => { P('#0b0d1a', x - 1, y - h - 1, w + 2, h + 1); P(col, x, y - h, w, h); P('#ffffff33', x, y - h, w, 1); P('#00000055', x, y - 1, w, 1); if (w > 5 && h > 4) P('#e8e0c8', x + 1, y - h + 2, Math.min(3, w - 2), 1); };
 
   // ---- the hall: drawn once per width ----
@@ -41,7 +56,13 @@ const RefitView = (() => {
     // the crane rail under the deck
     P('#0b0d1a', 30, DECK + 6, 100, 4); P('#6b7387', 30, DECK + 7, 100, 1); P('#3b4252', 30, DECK + 8, 100, 1);
     // the back wall below the deck: racks of new parts on the left, a parts screen and tool board on the right
-    for (const sy of [104, 122]) { P('#0b0d1a', 6, sy, 38, 2); P('#6b7387', 6, sy, 38, 1); for (let x = 8; x < 42; x += 8) { const col = ['#8a93a8', '#c9d1e0', '#4fd6e8', '#f08a24'][Math.floor(rnd() * 4)]; P('#0b0d1a', x - 1, sy - 6, 7, 6); P(col, x, sy - 5, 5, 5); P('#ffffff55', x, sy - 5, 5, 1); } }
+    // shelves on the back wall: parts bins mixed with loose parts (gears, pipes, wrenches, rotors, boards, canisters...)
+    const shelf = (x0, x1, sy) => { P('#0b0d1a', x0, sy, x1 - x0, 2); P('#6b7387', x0, sy, x1 - x0, 1); P('#4a5266', x0 + 1, sy + 2, 1, 3); P('#4a5266', x1 - 2, sy + 2, 1, 3);
+      for (let x = x0 + 2; x < x1 - 4;) {
+        if (rnd() < 0.4) { const col = ['#8a6a3a', '#5a6b7a', '#3e6b8a', '#7a4a3a'][Math.floor(rnd() * 4)], w = 5 + Math.floor(rnd() * 2); if (x + w > x1 - 2) break; P('#0b0d1a', x - 1, sy - 6, w + 2, 6); P(col, x, sy - 5, w, 5); P('#ffffff44', x, sy - 5, w, 1); P('#e8e0c8', x + 1, sy - 3, 2, 1); x += w + 2; }
+        else { const k = PART_KEYS[Math.floor(rnd() * PART_KEYS.length)], w = Math.max(...PARTS[k].map(r => r.length)); if (x + w > x1 - 2) { x += 2; continue; } part(P, k, x, sy); x += w + 1 + Math.floor(rnd() * 2); }
+      } };
+    for (const sy of [104, 122]) shelf(6, 44, sy);
     P('#0b0d1a', 112, 92, 40, 22); P('#2a2f3d', 113, 93, 38, 20); P('#050611', 114, 94, 36, 14);
     P('#0b0d1a', 116, 118, 32, 16); P('#3b4252', 117, 119, 30, 14);
     for (const [x, y, w, h] of [[119, 121, 2, 9], [123, 121, 6, 2], [123, 125, 2, 7], [131, 121, 2, 10], [135, 122, 5, 2], [142, 121, 3, 8]]) P('#c9d1e0', x, y, w, h);
@@ -60,7 +81,7 @@ const RefitView = (() => {
     // the wider screens' sides: more racks of parts and stacked crates on the floor
     if (pad >= 10) for (const side of [-1, 1]) {
       const x0 = side < 0 ? L + 1 : W + 1, w = pad - 2;
-      for (let sy = 96; sy <= 150; sy += 18) { P('#0b0d1a', x0, sy, w, 2); P('#6b7387', x0, sy, w, 1); for (let x = x0 + 2; x < x0 + w - 6; x += 8) { const col = ['#8a93a8', '#c9d1e0', '#4fd6e8', '#f08a24', '#a6f06a'][Math.floor(rnd() * 5)]; P('#0b0d1a', x - 1, sy - 7, 7, 7); P(col, x, sy - 6, 5, 6); P('#ffffff55', x, sy - 6, 5, 1); } }
+      for (let sy = 96; sy <= 150; sy += 18) shelf(x0, x0 + w, sy);
       for (let x = x0 + 1; x < x0 + w - 10; x += 14) { crate(P, x, FLOOR, 10, 9, ['#8a6a3a', '#5a6b7a', '#7a4a3a'][Math.floor(rnd() * 3)]); if (rnd() < 0.6) crate(P, x + 2, FLOOR - 10, 7, 6, '#3e6b8a'); }
       for (let x = x0 + 2; x < x0 + w - 4; x += 12) P('#e2453c', x, DECK - 12, 2, 2);
     }
@@ -118,24 +139,38 @@ const RefitView = (() => {
     });
     // the big cradle
     if (big) {
-      const s = sprOf(big.id), [sw, sh] = sprSize(s), k = sw * 3 <= 75 && sh * 3 <= 45 ? 3 : sw * 2 <= 70 ? 2 : 1, dw = sw * k, dh = sh * k, lift = Math.round(Math.sin(t * 0.5) * 1.5);
+      // the drone as big as fits (its sprite has room for every part, so it keeps one size as upgrades go on)
+      const s = sprOf(big.id), [sw, sh] = sprSize(s), k = Math.max(1, Math.min(4, Math.floor(104 / sw), Math.floor(64 / sh))), dw = sw * k, dh = sh * k, lift = Math.round(Math.sin(t * 0.5) * 1.5);
       const dx = Math.round(80 - dw / 2), dy = JACK - dh + lift;
       // jacks
       for (const jx of [64, 92]) { px(c, 'k', jx - 1, dy + dh - 2, 6, JACK + 7 - (dy + dh - 2)); px(c, '#6b7387', jx, dy + dh - 1, 4, JACK + 6 - (dy + dh - 1)); px(c, '#f0c020', jx, JACK + 2, 4, 1); }
       c.save(); c.translate(dx, dy); c.scale(k, k); drawSprite(c, s, 0, 0); c.restore();
       // a panel being cut off on the right: it glows along the cut line, then drops into the bin
-      const cyc = (t * 0.35) % 1, cutX = dx + dw - 4, cutY = dy + Math.round(dh * 0.35);
+      const cyc = (t * 0.35) % 1, cutX = dx + dw - 4 * k - 4, cutY = dy + Math.round(dh * 0.35);
       // left arm: the welder, on the near side of the drone
       { const tx = dx + 4 + Math.round(Math.sin(t * 1.1) * 3), ty = dy + Math.round(dh * 0.6) + Math.round(Math.sin(t * 1.7) * 2);
         arm(c, 30, FLOOR - 2, tx - 3, ty, '#f08a24'); px(c, '#c9d1e0', tx - 3, ty - 1, 3, 3);
         if (Math.sin(t * 7) > -0.2) { px(c, '#ffffff', tx, ty, 2, 2); if (blink(t, 9)) px(c, '#9fe8ff', tx - 1, ty - 1, 4, 4); if (Math.random() < 0.6) spark(tx + 1, ty + 1, 2); } }
-      // right arm: the laser cutter
-      { const tx = cutX + 10, ty = cutY + (cyc < 0.6 ? Math.round(cyc / 0.6 * 6) : 6);
-        arm(c, 130, FLOOR - 2, tx + 2, ty - 2, '#5a8acb'); px(c, '#e2453c', tx, ty - 3, 3, 3);
-        if (cyc < 0.6) { px(c, '#ff6a4a', cutX, ty - 2, tx - cutX, 1); px(c, '#ffffff', cutX - 1, ty - 2, 2, 1); if (Math.random() < 0.5) spark(cutX, ty - 2, 1, 0.8); }
-        const pw = 5, ph = 7;
-        if (cyc < 0.6) { px(c, 'k', cutX - 1, cutY - 1, pw + 2, ph + 2); px(c, '#8a93a8', cutX, cutY, pw, ph); px(c, '#ff8a4a', cutX, cutY + Math.round(cyc / 0.6 * ph), pw, 1); }
-        else { const q = (cyc - 0.6) / 0.4, fx = cutX + q * (148 - cutX), fy = cutY + q * q * (170 - cutY); px(c, 'k', fx - 1, fy - 1, pw + 2, ph + 2); px(c, '#8a93a8', fx, fy, pw, ph); } }
+      // right arm: the laser cutter. It cuts a panel off (a glowing line runs down it), grips it, swings it over the scrap bin,
+      // lets go (the panel drops in below the rim with a clang of sparks), then swings back for the next one
+      { const pw = 5, ph = 7, BX = 146, BY = 154, RIM = 171, ease = q => q * q * (3 - 2 * q), home = [cutX + 10, cutY];
+        let tip, panel = null, open = false;
+        if (cyc < 0.5) { const q = cyc / 0.5, ty = cutY + Math.round(q * 6); tip = [cutX + 10, ty]; panel = [cutX, cutY];
+          px(c, '#ff6a4a', cutX + pw, ty + 1, tip[0] - cutX - pw, 1); px(c, '#ffffff', cutX + pw - 1, ty + 1, 2, 1); if (Math.random() < 0.5) spark(cutX + pw, ty + 1, 1, 0.8); }
+        else if (cyc < 0.72) { const e = ease((cyc - 0.5) / 0.22); panel = [cutX + (BX - cutX) * e, cutY + (BY - cutY) * e - Math.sin(Math.PI * e) * 10]; tip = [panel[0] + pw + 2, panel[1] + 3]; }
+        else if (cyc < 0.86) { const q = (cyc - 0.72) / 0.14; panel = [BX, BY + q * q * 26]; tip = [BX + pw + 4, BY + 1]; open = true; if (q > 0.55 && q < 0.7 && Math.random() < 0.6) spark(BX + 2, RIM, 2, 1.2); }
+        else { const e = ease((cyc - 0.86) / 0.14); tip = [BX + pw + 4 + (home[0] - BX - pw - 4) * e, BY + 1 + (home[1] - BY - 1) * e]; open = true; }
+        // the panel: still on the drone with its cut line glowing, in the gripper, or dropping into the bin (hidden below the rim)
+        if (panel) {
+          const [fx, fy] = [Math.round(panel[0]), Math.round(panel[1])], vis = Math.max(0, Math.min(ph + 2, RIM - (fy - 1)));
+          if (vis > 0) { c.save(); c.beginPath(); c.rect(fx - 1, fy - 1, pw + 2, vis); c.clip(); px(c, 'k', fx - 1, fy - 1, pw + 2, ph + 2); px(c, '#8a93a8', fx, fy, pw, ph); px(c, '#c9d1e0', fx, fy, pw, 1); px(c, '#4a5266', fx + 1, fy + 2, 1, 1); px(c, '#4a5266', fx + 3, fy + 4, 1, 1);
+            if (cyc < 0.5) px(c, '#ff8a4a', fx, fy + Math.round(cyc / 0.5 * (ph - 1)), pw, 1); c.restore(); }
+          if (fy + ph > RIM - 2 && cyc >= 0.72) px(c, '#8a93a8', 140, RIM, 18, 1); // the bin's rim in front of it
+        }
+        arm(c, 130, FLOOR - 2, tip[0] + 2, tip[1] - 2, '#5a8acb');
+        // the head: a laser nozzle while cutting, a gripper (open or shut) while carrying
+        if (cyc < 0.5) px(c, '#e2453c', tip[0], tip[1] - 3, 3, 3);
+        else { px(c, '#c9d1e0', tip[0] - 1, tip[1] - (open ? 5 : 4), 3, 1); px(c, '#c9d1e0', tip[0] - 1, tip[1] + (open ? 2 : 1), 3, 1); px(c, '#6b7387', tip[0] + 1, tip[1] - 4, 1, 6); } }
       // the crane: lowers a new plate onto the top of the drone and goes back up for another
       { const q = (t * 0.25) % 1, tx = 80, top = DECK + 10, low = dy - 6, dn = q < 0.4 ? q / 0.4 : q < 0.6 ? 1 : 1 - (q - 0.6) / 0.4, hy = Math.round(top + (low - top) * dn);
         px(c, 'k', tx - 5, DECK + 9, 11, 5); px(c, '#ffd34d', tx - 4, DECK + 10, 9, 3);
