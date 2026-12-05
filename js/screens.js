@@ -588,11 +588,11 @@ function drawStats() {
     <label class="snd">Effects <input type="range" min="0" max="100" value="${Math.round(Sfx.vol * 100)}" data-snd="vol"></label>
     <label class="snd">Ambience <input type="range" min="0" max="100" value="${Math.round(Sfx.amb * 100)}" data-snd="amb"></label>
     <label class="snd">Music <input type="range" min="0" max="100" value="${Math.round(Sfx.mus * 100)}" data-snd="mus"></label>
-    <h3>Notifications</h3><p class="note">Get a notification when an expedition comes home, crafting finishes, your drones' storage fills up, or new daily goals are up, while the game is in the background.${Notify.blocked ? ' <b>Blocked in your phone settings.</b>' : ''}</p>
+    <h3>Notifications</h3>${Notify.blocked ? '<p class="note"><b>Blocked in your phone settings.</b></p>' : ''}
     <div class="bulk"><button data-notify="1" class="${Notify.on ? 'on' : ''}">${Notify.on ? 'Notifications on' : 'Notifications off'}</button></div>
-    ${Full.can ? `<h3>Full screen</h3><p class="note">Hides your phone's status bar and Android buttons while you play. Swipe up from the very bottom to show them for a moment.</p>
+    ${Full.can ? `<h3>Full screen</h3>
     <div class="bulk"><button data-full="1" class="${Full.on ? 'on' : ''}">${Full.on ? 'Full screen on' : 'Full screen off'}</button></div>` : ''}
-    <h3>Menu dots</h3><p class="note">The orange dots on the menus mean there is something you can do there.${Dots.off() ? ` <b>Hidden until ${new Date(Dots.until()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b>` : ' Hide them all for a while if you just want to watch.'}</p>
+    <h3>Menu dots</h3>${Dots.off() ? `<p class="note"><b>Hidden until ${new Date(Dots.until()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b></p>` : ''}
     <div class="bulk">${[[15, '15 min'], [60, '1 hour'], [480, '8 hours']].map(([m, n]) => `<button data-dots="${m}">Hide ${n}</button>`).join('')}${Dots.off() ? '<button data-dots="0" class="on">Show now</button>' : ''}</div>
     <h3>Sizes</h3>
     ${[['ship', 'Ships'], ['station', 'Station'], ['pod', 'Pods'], ['drone', 'Drones']].map(([k, n]) => `<div class="sizeRow"><span>${n}</span><div class="bulk">${[1, 1.25, 1.5, 1.75].map(z => `<button data-size="${k}:${z}" class="${((S.sizes || {})[k] || 1) === z ? 'on' : ''}">${z * 100}%</button>`).join('')}</div></div>`).join('')}
