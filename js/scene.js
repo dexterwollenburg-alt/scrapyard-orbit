@@ -7,9 +7,9 @@ const Scene = (() => {
   const parts = [], floats = [];
   let pod = null;
   // a slot on the station for each module: where it sits relative to the hub
-  const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-35, -21]], dock: [[22, 17]], drive: [[-36, 19]],
+  const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-43, 5]], dock: [[22, 17]], drive: [[-36, 19]],
     hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 35]],
-    gate: [[-54, -60]], core: [[0, -50]], vault: [[-68, -6]], anchor: [[68, -3]] }; // the Rift parts (end game): the gate high on the left solar mast, the core above the hub, vault and anchor on the ends of the main beam (moved out as the solar wings grow) // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
+    gate: [[-35, -46]], core: [[0, -50]], vault: [[-68, -6]], anchor: [[68, -3]] }; // the Rift parts (end game): the gate on a mast on the truss where the Fab Lab used to be, the core above the hub, vault and anchor on the ends of the main beam (moved out as the solar wings grow) // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Beacon and the Rift Gate mast on top of the truss; the Fab Lab hangs below it sitting on the Drive, and the Foundry hangs below on the right
   const TRUSS = 55;
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
@@ -456,12 +456,11 @@ const Scene = (() => {
     if (burn) { px(ctx, blink(t, 8) ? 'y' : 'o', x + 11, y + 1, 2, 2); px(ctx, 'r', x + 13, y + 2); }
     ctx.globalAlpha = 1;
   }
-  // the Rift Gate stands high on a lattice mast on top of the left solar wing's mast, clear of the AA gun and the Fab Lab
-  // (a decoration up there stands at its foot), with a power line glowing up it into the ring
+  // the Rift Gate stands on a lattice mast bolted to the top of the main truss, a power line glowing up it into the ring
   function riftMast(x, y0, y1) {
     const n = y1 - y0; if (n <= 0) return;
     px(ctx, 'k', x - 3, y0, 7, n); px(ctx, 'g', x - 2, y0, 1, n); px(ctx, 'g', x + 2, y0, 1, n);
-    for (let i = 0; i < n; i++) { const k = i % 6; px(ctx, 'G', x - 2 + (k < 3 ? k : 5 - k) + (k < 3 ? 0 : 0), y0 + i); }
+    for (let i = 0; i < n; i++) { const k = i % 6; px(ctx, 'G', x - 2 + (k < 3 ? k : 5 - k), y0 + i); }
     for (let i = 0; i < n; i += 6) px(ctx, 'G', x - 2, y0 + i, 5, 1);
     const q = (t * 14) % n; px(ctx, 'p', x, y0 + n - 1 - q, 1, 2); px(ctx, 'P', x, y0, 1, n - 1 - q);
     px(ctx, 'k', x - 5, y1 - 2, 11, 3); px(ctx, 'G', x - 4, y1 - 2, 9, 2); px(ctx, 'w', x - 4, y1 - 2, 9, 1); // the clamp on the truss
@@ -474,12 +473,12 @@ const Scene = (() => {
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     const rOn = E.riftOpen(S);
     const rEnd = solarReach(E.lv(S, 'solar'));
-    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = E.riftLv(S, g.id); if (l && g.id === 'gate') riftMast(x, y + 16, HY - solarTop(S)); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
+    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = E.riftLv(S, g.id); if (l && g.id === 'gate') riftMast(x, y + 16, HY - 4); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
     const gmod = () => E.D.defense.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, TRUSS);
-    const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
-    mod(false); gmod(); rmod();
+    const mod = (front, only) => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front || (m.id === 'fab') !== !!only) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
+    mod(false); mod(false, true); gmod(); rmod(); // the Fab Lab after the Drive, so the Drive's mast runs behind it
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
     mod(true);
     if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 9, L('hab'), t);

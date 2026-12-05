@@ -541,30 +541,22 @@ const MOD_ART = {
     },
   },
   fab: {
-    box: [-1, -9, 16, 26],
-    // 1 a workshop with one window; 2 a second window; 3 a robot arm welding on its roof; 4 a printer bay underneath; 5 a gold dish and trim
+    box: [-1, -2, 16, 17],
+    // hangs under the main truss above the Drive, and every upgrade stays inside its own outline:
+    // 1 a workshop with one window; 2 a second window; 3 a welding arm working in a lit bay; 4 a parts belt and status lamps; 5 gold trim
     draw(ctx, x, y, L, t) {
-      if (L >= 5) { px(ctx, 'k', x + 8, y - 7, 6, 2); px(ctx, 'y', x + 9, y - 7, 4, 1); px(ctx, 'G', x + 10, y - 5, 1, 5); px(ctx, blink(t, 2.5) ? 'W' : 'y', x + 11, y - 8); }
-      else { px(ctx, 'G', x + 10, y - 3, 1, 3); px(ctx, blink(t, 2.5) ? 'r' : 'R', x + 10, y - 4); }
-      if (L >= 3) { // the arm: shoulder, upper arm, forearm and a welding tip that sparks
-        const sw = Math.round(Math.sin(t * 1.6) * 1.5);
-        px(ctx, 'k', x + 1, y - 3, 4, 3); px(ctx, 'o', x + 2, y - 2, 2, 1);
-        px(ctx, 'k', x + 2, y - 7, 2, 5); px(ctx, 'y', x + 2, y - 6, 1, 4);
-        px(ctx, 'k', x + 2, y - 8, 5 + sw, 2); px(ctx, 'y', x + 3, y - 8, 3 + sw, 1);
-        const tx = x + 7 + sw; px(ctx, 'k', tx, y - 8, 1, 3); if (blink(t, 6)) { px(ctx, 'W', tx, y - 5); px(ctx, 'y', tx - 1, y - 4); px(ctx, 'y', tx + 1, y - 4); }
-      }
-      if (L < 4) for (const lx of [x + 2, x + 10]) { px(ctx, 'k', lx, y + 10, 2, 7); px(ctx, 'G', lx, y + 10, 1, 7); } // legs down to the truss (the printer bay takes their place)
-      hull(ctx, x, y, 14, 10);
-      if (L >= 5) px(ctx, 'y', x + 1, y + 1, 12, 1);
+      px(ctx, 'k', x + 2, y - 1, 2, 1); px(ctx, 'k', x + 10, y - 1, 2, 1); // hung from the truss
+      hull(ctx, x, y, 14, 12);
+      px(ctx, 'k', x + 2, y + 12, 2, 2); px(ctx, 'g', x + 2, y + 12, 1, 2); px(ctx, 'k', x + 10, y + 12, 2, 2); px(ctx, 'g', x + 10, y + 12, 1, 2); // feet on the Drive
+      if (L >= 5) { px(ctx, 'y', x + 1, y + 1, 12, 1); px(ctx, 'y', x + 1, y + 10, 12, 1); }
       const nw = L >= 2 ? 2 : 1;
       for (let i = 0; i < nw; i++) { const wx = nw === 1 ? x + 5 : x + 2 + i * 5; px(ctx, 'k', wx, y + 2, 5, 4); px(ctx, 'B', wx + 1, y + 3, 3, 2); px(ctx, 'c', wx + 1, y + 3 + (Math.floor(t * 3 + i) % 2), 3, 1); }
-      for (let i = 0; i < 5; i++) px(ctx, i < L ? (blink(t, 2, i) ? 'L' : 'l') : 's', x + 2 + i * 2, y + 7);
-      if (L >= 4) { // printer bay: a head slides along and a part grows on the bed
-        px(ctx, 'k', x + 3, y + 10, 2, 1); px(ctx, 'k', x + 9, y + 10, 2, 1);
-        hull(ctx, x + 1, y + 11, 12, 5); px(ctx, 's', x + 2, y + 12, 10, 3);
-        const hx = x + 3 + Math.round((Math.sin(t * 2.4) + 1) * 3.5); px(ctx, 'w', hx, y + 12, 2, 1); px(ctx, 'o', hx, y + 13);
-        px(ctx, 'c', x + 4, y + 14, 6, 1);
-      }
+      if (L >= 4) for (const ly of [3, 5]) px(ctx, blink(t, 1.6, ly) ? 'L' : 'l', x + 12, y + ly);
+      // the bay along the bottom: level pips, then the welding arm and the parts belt
+      px(ctx, 'k', x + 2, y + 7, 10, 3); px(ctx, 's', x + 3, y + 8, 8, 1);
+      if (L < 3) for (let i = 0; i < 4; i++) px(ctx, i < L ? 'L' : 'm', x + 3 + i * 2, y + 8);
+      if (L >= 4) { const bx = x + 3 + Math.floor(t * 3) % 7; px(ctx, 'c', bx, y + 8, 1, 1); px(ctx, 'g', x + 3, y + 9, 8, 1); }
+      if (L >= 3) { const sw = Math.round(Math.sin(t * 1.6)), tx = x + 7 + sw; px(ctx, 'y', x + 4, y + 7, 1, 2); px(ctx, 'y', x + 5, y + 7, 2 + sw, 1); px(ctx, 'o', tx, y + 8); if (blink(t, 6)) px(ctx, 'W', tx, y + 9); }
     },
   },
   dock: {
