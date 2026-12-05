@@ -9,7 +9,7 @@ const Scene = (() => {
   // a slot on the station for each module: where it sits relative to the hub
   const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-35, -21]], dock: [[22, 17]], drive: [[-36, 19]],
     hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 35]],
-    gate: [[-36, -46]], core: [[0, -50]], vault: [[-54, 32]], anchor: [[54, 32]] }; // the Rift parts (end game): gate and core above the station, vault and anchor hanging under the solar wings // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
+    gate: [[-36, -46]], core: [[0, -50]], vault: [[-68, -6]], anchor: [[68, -3]] }; // the Rift parts (end game): gate and core above the station, vault and anchor on the ends of the main beam (moved out as the solar wings grow) // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
   const TRUSS = 55;
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
@@ -357,9 +357,11 @@ const Scene = (() => {
   let staBox = null;
   function stationBox(S) {
     const b = baseBox(S), w = solarReach(E.lv(S, 'solar'));
-    return w ? { ...b, l: Math.min(b.l, -46 - w), r: Math.max(b.r, 46 + w) } : b; // solar wings grow outwards
+    const e = S && E.riftOpen(S) ? w : 0; // the beam-end Rift parts move out with them
+    return w ? { ...b, l: Math.min(b.l - e, -46 - w), r: Math.max(b.r + e, 46 + w) } : b; // solar wings grow outwards
   }
   // only the parts that can show count: the defense parts once raids begin, the Rift parts once they open
+  const BEAM_END = new Set(['vault', 'anchor']); // these sit on the ends of the main beam, which reach further out as the solar wings grow
   const GPART = new Set(['hangar', 'turret', 'shield', 'shuttle']), RPART = new Set(['gate', 'core', 'vault', 'anchor']);
   let staBoxKey = '';
   function baseBox(S) {
@@ -426,7 +428,8 @@ const Scene = (() => {
     const gOn = S.feat && S.feat.defense, GL = id => E.gLv(S, id);
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     const rOn = E.riftOpen(S);
-    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy, l = E.riftLv(S, g.id); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
+    const rEnd = solarReach(E.lv(S, 'solar'));
+    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = E.riftLv(S, g.id); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
     const gmod = () => E.D.defense.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, TRUSS);

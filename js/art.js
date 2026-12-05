@@ -449,6 +449,8 @@ function drawTruss(ctx, cx, cy, half) {
 // ---- station modules: draw(ctx, x, y, level, t) at their slot; box = footprint for the empty-slot outline and icons ----
 const SOLAR_STEP = 12; // the gap between solar wing columns
 const SOLAR_ROWS = 3; // at most this many panels above and below the beam; more go in a second column further out
+// a short beam from the end of the main beam out to a part fixed there (the beam is at height by; the part's near edge is half wide from x)
+const beamArm = (ctx, x, by, side, half) => { const a = x - side * 11, b = x - side * half, l = Math.min(a, b), w = Math.abs(a - b) + 1; px(ctx, 'k', l, by - 2, w, 4); px(ctx, 'G', l, by - 1, w, 1); px(ctx, 'g', l, by, w, 1); px(ctx, 'k', a - side, by - 3, 2, 6); px(ctx, 'y', a - (side < 0 ? 1 : 0), by - 2, 1, 4); };
 const solarReach = L => (L ? (Math.ceil((1 + Math.max(1, L)) / SOLAR_ROWS) - 1) * SOLAR_STEP : 0); // how far out the extra columns go
 const MOD_ART = {
   solar: {
@@ -722,23 +724,23 @@ const MOD_ART = {
     },
   },
   anchor: {
-    box: [-9, -16, 18, 34],
-    // hangs under a solar wing: 1 a heavy block; 2 a spike under it; 3 glowing runes; 4 chains out to the sides; 5 gravity rings pulsing down the spike
-    draw(ctx, x, y, L, t) {
-      px(ctx, 'k', x - 1, y - 16, 3, 17); px(ctx, 'G', x, y - 16, 1, 17); // a strut up the solar mast it hangs from
+    box: [-11, -3, 21, 21],
+    // on the end of the main beam (side: which end): 1 a heavy block; 2 a spike under it; 3 glowing runes; 4 a chain out the far side; 5 gravity rings pulsing down the spike
+    draw(ctx, x, y, L, t, side = 1) {
+      beamArm(ctx, x, y + 3, side, 5); // the arm out from the beam end
       hull(ctx, x - 5, y, 11, 6, RUST);
       if (L >= 2) for (let i = 0; i < 9; i++) { const w = Math.max(1, 7 - Math.floor(i * 0.8)); px(ctx, 'k', x - Math.floor(w / 2) - 1 + (w % 2 ? 0 : 1), y + 6 + i, w + 1, 1); if (w > 2) px(ctx, 'G', x - Math.floor(w / 2) + (w % 2 ? 0 : 1), y + 6 + i, w - 1, 1); }
       if (L >= 3) { const c = blink(t, 1.5) ? 'c' : 'b'; px(ctx, c, x - 3, y + 2, 1, 2); px(ctx, c, x - 1, y + 2, 3, 1); px(ctx, c, x + 3, y + 2, 1, 2); if (L >= 2) px(ctx, c, x, y + 8, 1, 4); }
-      if (L >= 4) for (const d of [-1, 1]) for (let i = 1; i < 5; i++) px(ctx, i % 2 ? 'G' : 'g', x + d * (5 + i), y + 1 + Math.round(Math.sin(i * 0.8) * 2) + i);
+      if (L >= 4) for (let i = 1; i < 5; i++) px(ctx, i % 2 ? 'G' : 'g', x + side * (5 + i), y + 1 + Math.round(Math.sin(i * 0.8) * 2) + i);
       if (L >= 5) { const k = (t * 0.7) % 1; ctx.globalAlpha = 1 - k; for (let a = 0; a < 16; a++) { const r = a / 16 * Math.PI * 2; px(ctx, 'p', x + Math.cos(r) * (2 + k * 6), y + 8 + k * 8 + Math.sin(r) * 1.2); } ctx.globalAlpha = 1; px(ctx, 'y', x - 4, y + 1, 9, 1); }
     },
   },
   vault: {
-    box: [-9, -16, 18, 32],
-    // hangs under a solar wing: 1 a small safe; 2 data racks with blinking lights; 3 a round vault door that turns; 4 a memory crystal on top; 5 a gold door and a hologram
-    draw(ctx, x, y, L, t) {
-      px(ctx, 'k', x - 1, y - 16, 3, 17); px(ctx, 'G', x, y - 16, 1, 17); // a strut up the solar mast it hangs from
+    box: [-8, -5, 20, 21],
+    // on the end of the main beam (side: which end): 1 a small safe; 2 data racks with blinking lights; 3 a round vault door that turns; 4 a memory crystal on top; 5 a gold door and a hologram
+    draw(ctx, x, y, L, t, side = -1) {
       const w = L >= 3 ? 16 : 12, h = L >= 3 ? 13 : 10, x0 = x - w / 2;
+      beamArm(ctx, x, y + Math.floor(h / 2), side, w / 2); // the arm out from the beam end
       hull(ctx, x0, y, w, h);
       if (L >= 2) for (const d of [0, 1]) { const rx = d ? x0 + w - 4 : x0 + 1; px(ctx, 'k', rx, y + 2, 3, h - 4); for (let i = 0; i < h - 5; i += 2) px(ctx, blink(t, 3, i * 0.3 + d) ? 'L' : 'l', rx + 1, y + 3 + i); }
       const cx = x, cy = y + Math.floor(h / 2), dr = L >= 3 ? 4 : 2, gold = L >= 5;
