@@ -1,5 +1,5 @@
 {
-  "build": 140,
-  "date": "2026-12-05 23:19",
-  "note": "Relics: the detail shows the level next to the shards"
+  "build": 141,
+  "date": "2026-12-05 23:27",
+  "note": "Relics: level shown only on the tile, not twice"
 }
