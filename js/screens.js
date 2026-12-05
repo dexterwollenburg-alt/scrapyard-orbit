@@ -570,8 +570,7 @@ function drawCodex() {
   const card = (id, ico, name, sub, known) => `<div class="cx ${known ? '' : 'no'}">${iconImg(ico)}<div><b>${known ? esc(name) : '???'}</b><small>${known ? sub : 'not found yet'}</small></div></div>`;
   const times = id => `scrapped ${fmt(cx[id])} time${cx[id] > 1 ? 's' : ''}`;
   const reg = E.D.ships.flatMap(c => c.models), nReg = reg.filter(m => cx[m.id]).length, nUq = E.D.uniques.filter(u => cx[u.id]).length;
-  let h = `<h3>Now scrapping</h3><div class="cx now">${sh ? iconImg(sh.boss !== undefined ? 'spr:skull' : 'ship:' + (sh.model || E.D.ships[sh.cls].id)) : ''}<div><b>${esc(cur || 'Nothing yet')}</b><small>${sh ? (sh.boss !== undefined ? 'Boss wreck' : E.D.ships[sh.cls].n + (E.MODEL[sh.model] && E.MODEL[sh.model].d ? ' · unique' : '') + (sh.gold ? ' · golden' : '')) : ''}</small></div></div>`;
-  h += `<p class="note">Every wreck is a ship type. Scrap one to log it here. Unique wrecks are rare, pay triple and have a story. Log every type in a group for a permanent bonus.</p>`;
+  let h = `<h3>Now scrapping</h3><p class="note">Every wreck is a ship type. Scrap one to log it here. Unique wrecks are rare, pay triple and have a story. Log every type in a group for a permanent bonus.</p><div class="cx now">${sh ? iconImg(sh.boss !== undefined ? 'spr:skull' : 'ship:' + (sh.model || E.D.ships[sh.cls].id)) : ''}<div><b>${esc(cur || 'Nothing yet')}</b><small>${sh ? (sh.boss !== undefined ? 'Boss wreck' : E.D.ships[sh.cls].n + (E.MODEL[sh.model] && E.MODEL[sh.model].d ? ' · unique' : '') + (sh.gold ? ' · golden' : '')) : ''}</small></div></div>`;
   const setHead = id => { const set = E.CODEX_SETS.find(c => c.id === id), have = E.setHave(S, set), done = have === set.ids.length; return `<p class="cxc ${done ? 'done' : ''}">${esc(set.n)} ${have}/${set.ids.length} <span>${done ? '✓ ' : 'Set bonus: '}${esc(set.d)}</span></p>`; };
   h += drawAch();
   h += `<h3>Ship types ${nReg} / ${reg.length}</h3>`;
