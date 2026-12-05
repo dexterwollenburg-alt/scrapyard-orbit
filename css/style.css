@@ -18,7 +18,17 @@ img.ico { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
 .res img { grid-row: span 2; }
 .res b { font-size: 16px; color: var(--yellow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #rScrap b { color: var(--text); } #rAlloy b { color: var(--cyan); }
-.res small { color: var(--mute); font-size: 11px; white-space: nowrap; }
+.res small { color: var(--mute); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* phones: each amount takes only the room it needs, its icon snug against the number, and the bell keeps its own space */
+@media (max-width: 520px) {
+  #top { gap: 4px; padding-left: 6px; padding-right: 6px; justify-content: space-between; }
+  .res { flex: 0 1 auto; grid-template-columns: 18px auto; column-gap: 3px; }
+  .res img.ico { width: 18px; height: 18px; }
+  .res b { font-size: 14px; }
+  .res small { font-size: 10px; }
+  #bell { width: 32px; height: 32px; margin-left: 2px; }
+  #bell img.ico { width: 22px; height: 22px; }
+}
 
 /* the scene */
 #stage { position: relative; background: var(--void); display: flex; justify-content: center; flex: none; overflow: hidden; }
