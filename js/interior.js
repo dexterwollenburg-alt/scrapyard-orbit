@@ -211,14 +211,23 @@ const Interior = (() => {
 
   // ---- crew life: each one walks to a room, works at its station for a while, then goes somewhere else.
   // Rooms on another deck mean a ride in the lift. Kept per crew member between frames (not saved).
-  const SPOT = { bunk: 31, reactor: 13, refinery: 15, storage: 10, mess: 21, workbay: 14, hangar: 26, science: 9, trade: 21, gallery: 9 }; // where to stand in each room
+  // three places to stand and work in each room, each at a piece of its furniture (bunks and lockers, consoles and the core, vats, shelves, ...)
+  const SPOTS = { bunk: [5, 17, 34], reactor: [6, 20, 35], refinery: [6, 20, 34], storage: [6, 17, 32], mess: [10, 22, 38], workbay: [8, 18, 33], hangar: [6, 22, 32], science: [6, 19, 34], trade: [6, 19, 32], gallery: [6, 20, 34] };
   const walkers = new Map(); let walkAt = -1, walkT = 0, carY = null;
   const rnd = () => Math.random();
+  // one worker per spot: a spot someone else is heading to or working at is taken. With none free, they stroll instead.
   function pickGoal(w, pl, built) {
-    if (!built.length) { w.goal = { d: 0, x: roomX(0) + 4 + rnd() * (ROOM_W * 3), work: 0 }; return; }
-    let i = built[Math.floor(rnd() * built.length)];
-    if (built.length > 1 && i === w.room) i = built[(built.indexOf(i) + 1) % built.length];
-    w.room = i; w.goal = { d: E.deckOf(i), x: roomX(E.colOf(i)) + (SPOT[pl.rooms[i].t] ?? 18), work: 1 };
+    const taken = new Set([...walkers.values()].filter(o => o !== w && o.goal && o.goal.work).map(o => o.room + ':' + o.spot));
+    const free = []; built.forEach(i => (SPOTS[pl.rooms[i].t] || [18]).forEach((_, k) => { if (!taken.has(i + ':' + k) && !(i === w.room && k === w.spot)) free.push([i, k]); }));
+    w.room = -1; w.spot = -1;
+    if (!free.length) { // every spot is taken: stroll to a place on some deck, clear of where everyone else is standing or heading
+      const d = built.length ? E.deckOf(built[Math.floor(rnd() * built.length)]) : 0;
+      const busy = [...walkers.values()].filter(o => o !== w && o.goal).flatMap(o => [o.goal.d === d ? o.goal.x : null, o.d === d ? o.x : null]).filter(v => v !== null);
+      let x = 0; for (let k = 0; k < 12; k++) { x = roomX(0) + 4 + rnd() * (ROOM_W * 3); if (busy.every(b => Math.abs(b - x) >= 6)) break; }
+      w.goal = { d, x, work: 0 }; return;
+    }
+    const [i, k] = free[Math.floor(rnd() * free.length)];
+    w.room = i; w.spot = k; w.goal = { d: E.deckOf(i), x: roomX(E.colOf(i)) + (SPOTS[pl.rooms[i].t] || [18])[k], work: 1 };
   }
   function crewWalk(c, S, t, pl) {
     const dt = Math.max(0, Math.min(0.1, t - walkT)); walkT = t;
@@ -228,7 +237,7 @@ const Interior = (() => {
     const riders = [];
     here.forEach(cm => {
       let w = walkers.get(cm.id);
-      if (!w) { w = { room: -1, wait: 1 + rnd() * 4 }; pickGoal(w, pl, built); w.d = w.goal.d; w.x = w.goal.x; w.ride = null; walkers.set(cm.id, w); }
+      if (!w) { w = { room: -1, wait: 1 + rnd() * 4 }; walkers.set(cm.id, w); pickGoal(w, pl, built); w.d = w.goal.d; w.x = w.goal.x; w.ride = null; }
       if (w.goal.work && !pl.rooms[w.room]) pickGoal(w, pl, built); // the room was cleared
       const sp = 9 + (cm.id % 4) * 1.5;
       let moving = false, working = false;
