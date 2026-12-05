@@ -721,7 +721,7 @@ const Scene = (() => {
     if (inKind === 'defense') { ctx.save(); ctx.translate(PAD, 0); Dogfight.drawHangar(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
     if (inKind === 'fight') { ctx.save(); ctx.translate(PAD, 0); Dogfight.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (PAD) { ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); stars.forEach(s => px(ctx, s.z === 3 ? 'w' : 'g', s.x, s.y)); }
-    if (inKind === 'rec') { ctx.save(); ctx.translate(PAD, 0); Interior.drawRec(ctx, S, t); ctx.restore(); return; }
+    if (inKind === 'rec') { ctx.save(); ctx.translate(PAD, 0); Interior.drawRec(ctx, S, t, PAD, CW, H); ctx.restore(); return; }
     ctx.save(); ctx.translate(PAD, 0); Interior.draw(ctx, S, t, sel); ctx.restore();
   }
   function black(a) { ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, H); ctx.globalAlpha = 1; }

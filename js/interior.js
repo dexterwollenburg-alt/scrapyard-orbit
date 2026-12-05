@@ -358,100 +358,327 @@ const Interior = (() => {
     g.fillStyle = '#0b0d1a'; g.fillRect(0, 0, 24, 24); g.save(); g.scale(2, 2); critter(g, sp, 1.5, 4, 1, 0, false); g.restore();
     return o;
   }
-  // ---- Station, Crew: the rec room. Some of this station's crew hang out here (never all of them): on the couch in
-  // front of the TV, at the bar with a drink, round the pool table, chatting, or at the arcade cabinet. Every so often
-  // a new bunch drifts in. The pet wanders the floor (tap it to collect its finds, as inside).
-  const REC_SPOTS = [ // feet at (x, y); f: faces right 1 / left -1 / away 0; in the order they fill
-    { k: 'tv', x: 14, y: 146, f: 0 }, { k: 'bar', x: 114, y: 163, f: 1 }, { k: 'pool', x: 45, y: 176, f: 1 }, { k: 'pool', x: 106, y: 176, f: -1 },
-    { k: 'chat', x: 62, y: 196, f: 1 }, { k: 'chat', x: 74, y: 196, f: -1 }, { k: 'tv', x: 25, y: 146, f: 0 }, { k: 'bar', x: 146, y: 163, f: -1 },
-    { k: 'arcade', x: 132, y: 196, f: 1 }, { k: 'tv', x: 36, y: 146, f: 0 },
-  ];
+  // ---- Station, Crew: the rec room. It fills the whole picture, however wide. Some of this station's crew hang out
+  // here (never all of them): on the couch and the beanbag in front of the TV, at the bar, round the pool table, at the
+  // card table, on the window seat looking down at the planet, chatting, or at the arcade. Every so often a new bunch
+  // drifts in. The pet wanders the floor (tap it to collect its finds, as inside). The still parts are drawn once into
+  // two layers (the room behind everyone, and the furniture in front of the ones sitting down) and reused each frame.
   const REC_SEG = 45; // seconds before a new bunch drifts in
-  let recPet = null;
-  // a crew member at 2x the size they are in the rooms: 5 wide, 12 tall, feet at y
+  let recPet = null, recCache = null;
+  const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  // where everything goes: the room is laid out across DW (the picture's width, 160 to 300); past 300 the walls and
+  // floor run on with an aquarium, a vending machine and plants
+  function recGeo(pad, cw, h) {
+    const L = -pad, R = cw - pad, DW = clampN(cw, 160, 300), a = Math.round(80 - DW / 2), b = Math.round(80 + DW / 2);
+    const hw = Math.round(clampN(DW * 0.25, 36, 64)), wl = 80 - hw, wr = 80 + hw;
+    const tvL = a + 4, tvR = wl - 6, tvW = tvR - tvL, barL = wr + 6, barR = b - 2;
+    const stools = []; for (let x = barL + 3; x <= barR - 7 && stools.length < 3; x += 11) stools.push(x);
+    const cabs = DW >= 200 ? [b - 15, b - 30] : [b - 15], juke = DW >= 230 ? b - 52 : null, cardX = a + 19;
+    const aq = a - L >= 28 ? a - 24 : null, vend = R - b >= 22 ? b + 3 : null;
+    const tv = [tvL + 4, tvL + Math.round(tvW / 2) - 2, tvR - 8].map(x => ({ k: 'tv', x, y: 136, f: 0 }));
+    const bar = stools.map((x, i) => ({ k: 'bar', x, y: 150, f: i % 2 ? -1 : 1 }));
+    const pool = [{ k: 'pool', x: 39, y: 171, f: 1 }, { k: 'pool', x: 116, y: 171, f: -1 }];
+    const chat = [{ k: 'chat', x: 72, y: 197, f: 1 }, { k: 'chat', x: 83, y: 197, f: -1 }];
+    const cards = [{ k: 'cards', x: cardX - 18, y: 197, f: 1 }, { k: 'cards', x: cardX + 13, y: 197, f: -1 }];
+    const view = [{ k: 'view', x: 66, y: 116, f: 0 }, { k: 'view', x: 89, y: 116, f: 0 }];
+    const bag = { k: 'tv', x: a + 9, y: 163, f: 0 }, arcade = { k: 'arcade', x: cabs[cabs.length - 1] - 7, y: 197, f: 1 };
+    const spots = [tv[0], bar[0], pool[0], pool[1], chat[0], chat[1], cards[0], cards[1], view[0], bar[1], arcade, tv[1], bag, bar[2], view[1], tv[2]].filter(Boolean);
+    return { L, R, h, DW, a, b, hw, wl, wr, tvL, tvR, tvW, barL, barR, stools, cabs, juke, cardX, aq, vend, spots };
+  }
+  // a potted plant standing on the floor at y; x is the pot's left edge
+  function recPlant(g, x, y, big) {
+    px(g, 'k', x - 1, y - 9, 10, 9); px(g, '#5a3a5a', x, y - 8, 8, 8); px(g, '#7a4a7a', x, y - 8, 8, 1); px(g, '#3a2a44', x, y - 2, 8, 2);
+    const cx = x + 3, by = y - 9, n = big ? 7 : 5, len = big ? 20 : 11;
+    for (let k = 0; k < n; k++) {
+      const ang = -Math.PI / 2 + (k - (n - 1) / 2) * (big ? 0.38 : 0.5);
+      for (let s = 0; s < len; s++) {
+        const q = s / len, xx = cx + Math.cos(ang) * s * 0.9, yy = by + Math.sin(ang) * s + q * q * len * 0.55;
+        px(g, k % 2 ? '#2a8a44' : 'l', xx, yy, 2, 1); if (s > 3 && s % 3 === 0) px(g, 'L', xx + (k < n / 2 ? -1 : 2), yy - 1);
+      }
+    }
+  }
+  function recBack(g, G) {
+    const { L, R, h, a, b, hw, wl, tvL, tvR, tvW, barL, barR, aq, vend } = G, w = R - L;
+    // the back wall: bevelled panels with rivets
+    px(g, '#181d30', L, 12, w, 106);
+    for (let x = Math.floor(L / 24) * 24; x < R; x += 24) for (const [y0, y1] of [[14, 56], [58, 106]]) {
+      px(g, '#1e2541', x + 1, y0, 22, y1 - y0); px(g, '#28304f', x + 1, y0, 22, 1); px(g, '#28304f', x + 1, y0, 1, y1 - y0);
+      px(g, '#12172a', x + 1, y1 - 1, 22, 1); px(g, '#12172a', x + 22, y0, 1, y1 - y0);
+      for (const [rx, ry] of [[3, 2], [19, 2], [3, y1 - y0 - 3], [19, y1 - y0 - 3]]) px(g, '#11152a', x + rx, y0 + ry);
+    }
+    px(g, '#0f1322', L, 106, w, 12); px(g, '#2a3150', L, 106, w, 1); g.globalAlpha = .5; px(g, '#4fd6e8', L, 108, w, 1); g.globalAlpha = 1; // the skirting and its light strip
+    // the ceiling: beams, a pipe run, strip lights
+    px(g, '#0d101b', L, 0, w, 12);
+    for (let x = Math.floor(L / 32) * 32; x < R; x += 32) { px(g, '#161b2c', x, 0, 5, 12); px(g, '#202740', x, 0, 1, 12); }
+    px(g, '#2a3048', L, 3, w, 2); px(g, '#3b4466', L, 3, w, 1); px(g, '#232a40', L, 7, w, 1); px(g, '#1a1f33', L, 11, w, 1);
+    for (let x = Math.floor(L / 40) * 40 + 20; x < R; x += 40) { px(g, '#d8f4ff', x - 7, 10, 14, 1); g.globalAlpha = .035; for (let i = 1; i < 6; i++) px(g, '#bfe8ff', x - 7 - i * 3, 11, 14 + i * 6, 10 * i); g.globalAlpha = 1; }
+    // the floor: deck plates, a shadow along the wall
+    px(g, '#262135', L, 118, w, h - 118);
+    for (let y = 118, r = 0; y < h; y += 10, r++) { px(g, '#1e1a2b', L, y, w, 1); px(g, '#2d2840', L, y + 1, w, 1); for (let x = Math.floor(L / 20) * 20 + (r % 2) * 10; x < R; x += 20) px(g, '#1e1a2b', x, y, 1, 10); }
+    g.globalAlpha = .35; px(g, 'k', L, 118, w, 3); g.globalAlpha = 1;
+    // a rug under the pool table
+    px(g, '#341f48', 32, 141, 96, 42); px(g, '#5a3a78', 34, 143, 92, 1); px(g, '#5a3a78', 34, 180, 92, 1); px(g, '#5a3a78', 34, 143, 1, 38); px(g, '#5a3a78', 125, 143, 1, 38);
+    for (let x = 38; x < 124; x += 8) for (const y of [146, 177]) { px(g, '#4a2c62', x, y, 3, 1); px(g, '#4a2c62', x + 1, y - 1, 1, 3); }
+    // the bay window: a thick frame with bolts and cut top corners, the hole left clear for the view drawn under it
+    const ww = 2 * hw, y0 = 18, y1 = 98;
+    px(g, 'k', wl - 6, y0 - 6, ww + 12, y1 - y0 + 8); px(g, '#2a3150', wl - 5, y0 - 5, ww + 10, y1 - y0 + 6); px(g, '#3a4466', wl - 5, y0 - 5, ww + 10, 1); px(g, '#1a2036', wl - 2, y0 - 2, ww + 4, y1 - y0 + 3);
+    for (let x = wl; x < wl + ww; x += 8) px(g, '#56608a', x, y0 - 4);
+    for (let y = y0 + 6; y < y1; y += 8) { px(g, '#56608a', wl - 4, y); px(g, '#56608a', wl + ww + 3, y); }
+    const sL = 80 - Math.round(hw / 3), sR = 80 + Math.round(hw / 3);
+    for (let y = y0; y < y1; y++) {
+      const i = Math.max(0, 10 - (y - y0)); g.clearRect(wl + i, y, ww - 2 * i, 1);
+      if (i) { px(g, '#56608a', wl + i - 1, y); px(g, '#56608a', wl + ww - i, y); }
+      g.globalAlpha = .2; px(g, '#000814', wl + i, y, sL - wl - i, 1); px(g, '#000814', sR, y, wl + ww - i - sR, 1); g.globalAlpha = 1; // the side panes, angled away
+    }
+    for (const sx of [sL - 1, sR - 1]) { px(g, 'k', sx - 1, y0, 4, y1 - y0); px(g, '#3a4466', sx, y0, 2, y1 - y0); px(g, '#56608a', sx, y0, 1, y1 - y0); }
+    px(g, 'k', wl - 7, y1, ww + 14, 4); px(g, '#3a4466', wl - 6, y1, ww + 12, 3); px(g, '#6b7387', wl - 6, y1, ww + 12, 1); // the sill
+    for (let x = wl; x < wl + ww; x += 10) px(g, '#4fd6e8', x + 4, y1 + 2);
+    // the window seat: cushions on a padded bench
+    const bL = wl + 2, bW = ww - 4;
+    px(g, 'k', bL - 1, 110, bW + 2, 8); px(g, '#232a46', bL, 114, bW, 4); for (let x = bL + 3; x < bL + bW - 3; x += 6) px(g, '#1a2036', x, 115, 3, 2);
+    for (let x = bL; x < bL + bW; x += 12) { const cw2 = Math.min(11, bL + bW - x); px(g, '#3a5a8a', x, 111, cw2, 3); px(g, '#5a7aaa', x, 111, cw2, 1); }
+    // plants either side of the window
+    recPlant(g, wl - 7, 118, true); recPlant(g, wl + ww - 2, 118, true);
+    // the TV: a big wall screen above a media console with speakers and a games console
+    px(g, 'k', tvL - 1, 63, tvW + 2, 36); px(g, '#2a3150', tvL, 64, tvW, 34); px(g, '#3a4466', tvL, 64, tvW, 1);
+    g.globalAlpha = .35; px(g, '#4fd6e8', tvL - 2, 62, tvW + 4, 1); px(g, '#4fd6e8', tvL - 2, 99, tvW + 4, 1); g.globalAlpha = 1;
+    px(g, 'k', tvL, 104, tvW, 14); px(g, '#221e33', tvL + 1, 105, tvW - 2, 12); px(g, '#2e2a44', tvL + 1, 105, tvW - 2, 1);
+    for (let x = tvL + 6; x < tvR - 12; x += 9) { px(g, '#16131f', x, 108, 7, 7); px(g, '#3a3450', x + 3, 111); }
+    for (const sx of [tvL + 1, tvR - 5]) { px(g, 'k', sx, 99, 4, 6); px(g, '#141826', sx, 100, 4, 5); px(g, '#2a3048', sx + 1, 101, 2, 2); }
+    const cx = tvL + Math.round(tvW / 2); px(g, '#0b0d1a', cx - 4, 101, 8, 3); px(g, '#3b4466', cx - 4, 101, 8, 1);
+    const sx0 = cx - 19; px(g, 'k', sx0, 42, 38, 12); px(g, '#2a3150', sx0, 42, 38, 1); // the sign's backing
+    // the back bar: a lit glass panel with shelves of bottles
+    const bw = barR - barL;
+    px(g, 'k', barL - 2, 24, bw + 4, 88); px(g, '#3a4466', barL - 1, 25, bw + 2, 86);
+    for (let y = 26; y < 110; y++) px(g, `rgb(${14 + (y - 26) * 0.25 | 0},${36 + (y - 26) * 0.55 | 0},${50 + (y - 26) * 0.6 | 0})`, barL, y, bw, 1);
+    const BOT = ['#3fbf5a', '#e2453c', '#ffd34d', '#4fd6e8', '#9b5cff', '#f08a24', '#c9d1e0', '#b5733f'];
+    for (const sy of [48, 68, 88]) {
+      for (let x = barL + 2, i = 0; ; i++) {
+        const hh = hash(sy * 131 + i * 17), bwid = hh % 3 ? 2 : 3, tall = 5 + (hh >> 4) % 6, col = BOT[(hh >> 9) % BOT.length];
+        if (x + bwid > barR - 2) break;
+        px(g, col, x, sy - tall, bwid, tall); px(g, col, x + (bwid > 2 ? 1 : 0), sy - tall - 2, 1, 2); px(g, 'k', x + (bwid > 2 ? 1 : 0), sy - tall - 3);
+        if (tall > 7) px(g, '#e8e0c8', x, sy - Math.round(tall / 2) - 1, bwid, 2);
+        g.globalAlpha = .4; px(g, '#ffffff', x, sy - tall + 1, 1, tall - 2); g.globalAlpha = 1;
+        x += bwid + 1 + (hh >> 12) % 2;
+      }
+      px(g, '#bfe8ff', barL, sy, bw, 1); px(g, '#2a4a5a', barL, sy + 1, bw, 1); g.globalAlpha = .2; px(g, '#bfe8ff', barL, sy + 2, bw, 4); g.globalAlpha = 1;
+    }
+    const bx0 = Math.round((barL + barR) / 2) - 13; px(g, 'k', bx0, 12, 26, 11); px(g, '#2a3150', bx0, 12, 26, 1);
+    // past the room's own width: an aquarium on the left, a vending machine on the right, plants along the walls
+    if (aq !== null) {
+      px(g, '#221e33', aq, 102, 20, 16); px(g, '#2e2a44', aq, 102, 20, 1); px(g, 'k', aq - 1, 77, 22, 26); px(g, '#3a4466', aq - 1, 76, 22, 2);
+      px(g, '#0e2a50', aq, 78, 20, 24); px(g, '#d8b070', aq, 98, 20, 4); px(g, '#b5733f', aq + 3, 97, 5, 2);
+      for (const [wx, wh] of [[2, 9], [5, 6], [14, 11], [17, 7]]) for (let j = 0; j < wh; j++) px(g, j % 2 ? 'l' : '#2a8a44', aq + wx + (j % 3 === 0 ? 1 : 0), 98 - j);
+      g.globalAlpha = .25; px(g, '#4fd6e8', aq, 78, 20, 2); g.globalAlpha = 1;
+    }
+    for (let x = (aq !== null ? aq - 22 : a - 14); x > L - 6; x -= 36) recPlant(g, x, 118, true);
+    if (vend !== null) {
+      px(g, 'k', vend - 1, 95, 18, 23); px(g, '#2a3a6a', vend, 96, 16, 22); px(g, '#e2453c', vend + 1, 97, 14, 2);
+      px(g, '#bfe8ff', vend + 2, 100, 9, 12); for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) px(g, ['r', 'y', 'l', 'p', 'o', 'c'][(r * 3 + k) % 6], vend + 3 + k * 3, 101 + r * 4, 2, 2);
+      px(g, '#141826', vend + 12, 100, 3, 8); px(g, 'L', vend + 13, 101); px(g, 'k', vend + 2, 113, 9, 3);
+    }
+    for (let x = (vend !== null ? vend + 24 : b + 6); x < R - 4; x += 36) recPlant(g, x, 118, true);
+  }
+  function recMid(g, G) {
+    const { a, b, tvL, tvR, barL, stools, cabs, juke, cardX } = G;
+    // the couch, its back towards us, with a blanket over it
+    const x0 = tvL - 2, x1 = tvR + 2, w = x1 - x0;
+    px(g, 'k', x0 + 1, 130, w - 2, 13); px(g, '#6a2e3a', x0 + 2, 131, w - 4, 10); px(g, '#8c3a4a', x0 + 2, 131, w - 4, 2); px(g, '#7a3446', x0 + 2, 133, w - 4, 1);
+    for (let x = x0 + 6; x < x1 - 5; x += 7) px(g, '#4e2230', x, 136);
+    px(g, '#4a1e28', x0 + 2, 139, w - 4, 2);
+    for (const ax of [x0 - 1, x1 - 4]) { px(g, 'k', ax, 128, 5, 15); px(g, '#7a3446', ax + 1, 129, 3, 13); px(g, '#9a4a5a', ax + 1, 129, 3, 1); }
+    px(g, 'k', x0 + 1, 143, 2, 2); px(g, 'k', x1 - 3, 143, 2, 2);
+    px(g, '#3a5a8a', x0 + 5, 130, 7, 5); px(g, '#5a7aaa', x0 + 5, 130, 7, 1); px(g, '#3a5a8a', x0 + 7, 135, 3, 3);
+    // a side table with a lava lamp on it
+    const st = x1 + 3; px(g, 'k', st, 134, 8, 2); px(g, '#4a2c1c', st, 134, 8, 1); px(g, '#3a2214', st + 3, 136, 2, 7); px(g, '#3a2214', st + 1, 142, 6, 1);
+    px(g, 'G', st + 2, 132, 4, 2); px(g, 'G', st + 3, 123, 2, 1);
+    // a beanbag by the couch
+    const bb = a + 6; px(g, 'k', bb - 1, 156, 14, 9); px(g, '#c0503c', bb, 157, 12, 7); px(g, '#e2704a', bb + 1, 157, 9, 2); px(g, '#8c3a2a', bb, 163, 12, 1);
+    // the pool table: wooden rails, pockets, green felt
+    px(g, 'k', 47, 146, 66, 24); px(g, '#5a3420', 48, 147, 64, 22); px(g, '#7a4a32', 48, 147, 64, 1); px(g, '#1f6a3a', 51, 150, 58, 15); px(g, '#257a44', 55, 152, 50, 11);
+    for (const [qx, qy] of [[51, 150], [107, 150], [79, 150], [51, 163], [107, 163], [79, 163]]) px(g, 'k', qx, qy, 2, 2);
+    px(g, '#4a2c1c', 48, 169, 64, 3); px(g, '#3a2214', 50, 172, 4, 5); px(g, '#3a2214', 106, 172, 4, 5); px(g, 'k', 50, 177, 4, 1); px(g, 'k', 106, 177, 4, 1);
+    // the card table and its two chairs
+    px(g, '#3a2214', cardX - 21, 185, 1, 12); px(g, '#4a2c1c', cardX - 20, 191, 7, 2); px(g, 'k', cardX - 20, 193, 1, 4); px(g, 'k', cardX - 14, 193, 1, 4);
+    px(g, '#3a2214', cardX + 20, 185, 1, 12); px(g, '#4a2c1c', cardX + 13, 191, 7, 2); px(g, 'k', cardX + 13, 193, 1, 4); px(g, 'k', cardX + 19, 193, 1, 4);
+    px(g, 'k', cardX - 12, 187, 25, 5); px(g, '#1f4a6a', cardX - 11, 188, 23, 2); px(g, '#4a2c1c', cardX - 11, 190, 23, 1); px(g, 'G', cardX - 1, 192, 3, 4); px(g, 'G', cardX - 5, 196, 11, 1);
+    px(g, 'r', cardX + 6, 186, 2, 2); px(g, 'y', cardX + 6, 185, 2, 1); px(g, 'c', cardX - 8, 186, 2, 2); // chips
+    // the arcade cabinets, and a jukebox when there is room
+    cabs.forEach((x, i) => {
+      const col = ['#3a2a6a', '#6a2a3a'][i % 2];
+      px(g, 'k', x - 1, 175, 14, 23); px(g, col, x, 176, 12, 21); px(g, 'k', x + 2, 180, 8, 7); px(g, '#2a3048', x, 188, 12, 2); px(g, '#3b4466', x, 188, 12, 1);
+      px(g, 'k', x + 2, 186, 1, 2); px(g, 'r', x + 2, 185); px(g, 'y', x + 7, 188); px(g, 'c', x + 9, 188); px(g, 'k', x + 4, 191, 4, 4); px(g, 'o', x + 5, 192, 2, 1);
+      px(g, '#ffffff22', x, 176, 1, 21);
+    });
+    if (juke !== null) {
+      const x = juke; px(g, 'k', x, 178, 12, 20); px(g, 'k', x + 1, 177, 10, 1); px(g, '#6a2e3a', x + 1, 179, 10, 18); px(g, '#e8c070', x + 3, 181, 6, 5); px(g, '#2a1d14', x + 3, 188, 6, 6);
+      for (let i = 0; i < 3; i++) px(g, '#b5733f', x + 4, 189 + i * 2, 4, 1);
+    }
+    // the bar counter: polished top, panelled front with a light strip, a foot rail, and stools
+    const c0 = barL - 4, cwid = b - c0;
+    px(g, 'k', c0 - 1, 132, cwid + 1, 18); px(g, '#4a5068', c0, 133, cwid, 4); px(g, '#5a6280', c0, 133, cwid, 1); px(g, '#c9d1e0', c0, 137, cwid, 1); px(g, '#6b7387', c0, 138, cwid, 1); px(g, '#2a1d30', c0, 139, cwid, 9);
+    for (let x = c0 + 3; x < b - 2; x += 6) { px(g, '#3a2a48', x, 141, 4, 5); px(g, '#22182a', x + 4, 141, 1, 5); }
+    px(g, 'G', c0, 146, cwid, 1);
+    g.globalAlpha = .75; px(g, '#ff5fd2', c0, 139, cwid, 1); g.globalAlpha = .3; px(g, '#4fd6e8', c0 - 2, 149, cwid + 2, 2); g.globalAlpha = 1;
+    for (const x of stools) { px(g, 'k', x - 1, 144, 7, 3); px(g, '#c04070', x, 144, 5, 2); px(g, 'G', x + 2, 147, 1, 6); px(g, 'g', x, 153, 5, 1); }
+    for (let i = 0; i < 4; i++) { const gx = c0 + 4 + ((hash(i * 7 + 3) % Math.max(1, cwid - 8))); px(g, '#bfe8ff99', gx, 130, 2, 4); px(g, ['r', 'y', 'L', 'p'][i], gx, 132, 2, 2); }
+    // a little plant at the front corner
+    recPlant(g, 103, 199, false);
+    // a holo-table in the middle of the room
+    px(g, 'k', 71, 127, 18, 4); px(g, '#3a4466', 72, 127, 16, 2); px(g, '#56608a', 72, 127, 16, 1); px(g, '#4fd6e8', 78, 127, 4, 1); px(g, 'G', 78, 131, 4, 7); px(g, 'g', 74, 138, 12, 1);
+  }
+  function recLayers(pad, cw, h) {
+    const key = pad + ',' + cw + ',' + h;
+    if (recCache && recCache.key === key) return recCache;
+    const G = recGeo(pad, cw, h), mk = fn => { const o = document.createElement('canvas'); o.width = cw; o.height = h; const g = o.getContext('2d'); g.translate(pad, 0); fn(g, G); return o; };
+    return (recCache = { key, G, back: mk(recBack), mid: mk(recMid) });
+  }
+  // the view out of the bay window: stars, a nebula, a moon, the odd ship going by, and the planet turning below
+  function recWindow(c, G, t) {
+    const x0 = G.wl, ww = 2 * G.hw, y0 = 18, y1 = 98;
+    px(c, '#04050f', x0, y0, ww, y1 - y0);
+    c.globalAlpha = .22; px(c, '#4d2a8a', x0 + ww * .1, 24, ww * .3, 12); px(c, '#4d2a8a', x0 + ww * .17, 20, ww * .16, 22); px(c, '#173a7a', x0 + ww * .55, 30, ww * .32, 9); px(c, '#173a7a', x0 + ww * .62, 26, ww * .14, 17); c.globalAlpha = 1;
+    for (let i = 0; i < 50; i++) { const hh = hash(i * 977 + 13), big = i % 9 === 0; px(c, big ? (blink(t, .6, i) ? 'W' : 'w') : i % 3 ? 'g' : 'w', x0 + hh % ww, y0 + (hh >>> 10) % 58); }
+    const mx = x0 + ww - 20, my = 32;
+    for (let dy = -4; dy <= 4; dy++) { const r = Math.round(Math.sqrt(20.25 - dy * dy)); px(c, '#8a93a8', mx - r, my + dy, r * 2 + 1, 1); px(c, '#c9d1e0', mx - r, my + dy, Math.max(1, r), 1); }
+    px(c, '#6b7387', mx - 2, my - 1, 2, 2); px(c, '#6b7387', mx + 2, my + 2);
+    const k = Math.floor(t / 19), p = (t % 19) / 7;
+    if (p < 1) {
+      const dir = k % 2 ? -1 : 1, sx = Math.round(dir > 0 ? x0 - 8 + p * (ww + 16) : x0 + ww + 8 - p * (ww + 16)), sy = 30 + (k % 3) * 9;
+      c.globalAlpha = .5; px(c, 'o', dir > 0 ? sx - 8 : sx + 5, sy + 1, 8, 1); c.globalAlpha = 1;
+      px(c, 'G', sx, sy, 5, 3); px(c, 'w', sx + 1, sy, 3, 1); px(c, 'y', dir > 0 ? sx - 1 : sx + 5, sy + 1); px(c, 'c', dir > 0 ? sx + 4 : sx, sy + 1);
+    }
+    const Rp = Math.round(G.hw * 1.9), cy = y1 - 26 + Rp, cx = 80;
+    for (let y = y1 - 31; y < y1; y++) { const d = y - cy, g2 = (Rp + 4) ** 2 - d * d; if (g2 <= 0) continue; const gx = Math.sqrt(g2), xa = Math.max(x0, Math.round(cx - gx)), xb = Math.min(x0 + ww, Math.round(cx + gx)); c.globalAlpha = .16; px(c, '#4fd6e8', xa, y, xb - xa, 1); c.globalAlpha = 1; }
+    const land = (x, y) => { const u = x + t * 1.2; return Math.sin(u * .09 + y * .21) + Math.sin(u * .037 - y * .13 + 1.7) * .9; };
+    for (let y = y1 - 26; y < y1; y++) {
+      const d = y - cy, hc = Math.sqrt(Math.max(0, Rp * Rp - d * d)), xa = Math.max(x0, Math.round(cx - hc)), xb = Math.min(x0 + ww, Math.round(cx + hc)), xn = Math.round(cx + hc * .3);
+      if (xb <= xa) continue;
+      px(c, '#1d4f8a', xa, y, xb - xa, 1);
+      for (let x = xa; x < xb; x += 2) {
+        const n = land(x, y), v = x + t * 2.4, m = Math.sin(v * .12 + y * .5) + Math.sin(v * .045 - y * .31 + .6), wd = Math.min(2, xb - x);
+        if (n > .55) px(c, n > 1.3 ? '#8a7a4a' : '#3f8f4a', x, y, wd, 1);
+        if (m > 1.15) { c.globalAlpha = .85; px(c, '#e8f0ff', x, y, wd, 1); c.globalAlpha = 1; }
+      }
+      const nx = Math.max(xa, xn); c.globalAlpha = .55; px(c, '#04050f', nx, y, xb - nx, 1); c.globalAlpha = 1;
+      for (let x = nx; x < xb; x += 2) if (land(x, y) > .7 && hash(x * 31 + y * 977) % 5 === 0) px(c, 'y', x, y);
+      if (cx - hc >= x0) px(c, '#8fe8ff', xa, y);
+      if (y === y1 - 26) px(c, '#8fe8ff', xa, y, xb - xa, 1);
+    }
+  }
+  // what is on the TV: four channels in turn, with a flicker of static between them
+  function recTV(c, x0, y0, w, h, t) {
+    const ch = Math.floor(t / 7) % 4, f = Math.floor(t * 8);
+    if (ch === 0) { // a space race
+      px(c, '#0a1030', x0, y0, w, h);
+      for (let i = 0; i < 10; i++) px(c, i % 3 ? 'g' : 'W', x0 + (((i * 17 - f * 2) % w) + w) % w, y0 + (i * 11) % h);
+      [['r', 0], ['c', 1]].forEach(([col, k]) => { const sx = x0 + Math.round(w * (.35 + .22 * Math.sin(t * (1.3 + k) + k * 2))), sy = y0 + 8 + k * 11 + Math.round(Math.sin(t * 2 + k) * 2); px(c, 'o', sx - 5, sy + 1, 5, 1); px(c, col, sx, sy, 5, 3); px(c, 'W', sx + 3, sy + 1); });
+    } else if (ch === 1) { // a ball game
+      px(c, '#1f6a3a', x0, y0, w, h); for (let x = x0; x < x0 + w; x += 8) px(c, '#257a44', x, y0, 4, h);
+      px(c, '#ffffff66', x0 + (w >> 1), y0, 1, h);
+      const q = (t * .9) % 2, bx = x0 + 3 + Math.round((q < 1 ? q : 2 - q) * (w - 8)), by = y0 + 3 + Math.round(Math.abs(Math.sin(t * 3)) * (h - 9));
+      px(c, 'y', x0 + 1, clampN(by - 3, y0, y0 + h - 7), 2, 7); px(c, 'r', x0 + w - 3, clampN(by - 2, y0, y0 + h - 7), 2, 7); px(c, 'W', bx, by, 2, 2);
+    } else if (ch === 2) { // a cartoon
+      px(c, '#f0b04a', x0, y0, w, h); px(c, '#7ac05a', x0, y0 + h - 6, w, 6); px(c, 'y', x0 + w - 8, y0 + 3, 5, 5);
+      const bx = x0 + (w >> 1) - 4 + Math.round(Math.sin(t * 1.5) * (w / 2 - 8)), by = y0 + h - 14 - Math.round(Math.abs(Math.sin(t * 4)) * 6);
+      px(c, 'p', bx, by, 8, 8); px(c, 'P', bx, by + 7, 8, 1); px(c, 'W', bx + 1, by + 2, 3, 3); px(c, 'W', bx + 4, by + 2, 3, 3); px(c, 'k', bx + 2, by + 3); px(c, 'k', bx + 5, by + 3); px(c, 'r', bx + 2, by + 6, 4, 1);
+    } else { // the news
+      px(c, '#16407a', x0, y0, w, h); px(c, '#2a6fdb', x0, y0, w, 3);
+      px(c, 'h', x0 + 6, y0 + 7, 5, 2); px(c, 'f', x0 + 6, y0 + 9, 5, 4); px(c, 'k', x0 + 4, y0 + 13, 9, 6); px(c, 'W', x0 + 8, y0 + 13, 1, 3);
+      px(c, '#0b0d1a', x0, y0 + h - 11, Math.round(w * .55), 5); px(c, '#4fd6e8', x0 + w - 15, y0 + 6, 12, 9); px(c, 'n', x0 + w - 12, y0 + 9, 6, 6);
+      px(c, 'y', x0, y0 + h - 5, w, 4); for (let i = 0; i < 6; i++) px(c, 'k', x0 + (((i * 9 - f) % w) + w) % w, y0 + h - 4, 4, 2);
+    }
+    c.globalAlpha = .12; for (let y = y0; y < y0 + h; y += 2) px(c, 'k', x0, y, w, 1); c.globalAlpha = 1;
+    if (t % 7 < .2) { c.globalAlpha = .7; for (let y = y0; y < y0 + h; y++) px(c, (y + f) % 3 ? 'g' : 'w', x0, y, w, 1); c.globalAlpha = 1; }
+  }
+  function neon(c, s, x, y, col, on) {
+    if (on) { c.globalAlpha = .22; px(c, col, x - 2, y - 2, textWidth(s) + 4, 9); c.globalAlpha = 1; }
+    drawText(c, s, x, y, on ? col : '#3a2a40', null);
+  }
+  // a crew member, 5 wide and 12 tall, feet at y
   function hangout(c, x, y, cm, f, kind, t, k) {
     const suit = PAL[ROLE_COL[cm.role]] || PAL.b, skin = cm.skin || PAL.f, hair = cm.hair || PAL.h, top = y - 12;
-    if (f === 0) { px(c, hair, x, top + 2, 5, 4); px(c, hair, x + 1, top + 1, 3, 1); px(c, suit, x - 1, top + 6, 7, 5); return; } // seen from behind, on the couch
+    if (f === 0) { px(c, hair, x, top + 2, 5, 4); px(c, hair, x + 1, top + 1, 3, 1); px(c, skin, x - 1, top + 4, 1, 1); px(c, suit, x - 1, top + 6, 7, 5); px(c, '#00000033', x - 1, top + 10, 7, 1); return; } // seen from behind, sitting down
     const bob = kind === 'chat' && Math.floor(t * 3 + k) % 4 === 0 ? 1 : 0;
     px(c, hair, x, top + bob, 5, 2); px(c, skin, x, top + 2 + bob, 5, 3); px(c, hair, f > 0 ? x : x + 4, top + 2 + bob, 1, 2);
     px(c, 'k', f > 0 ? x + 3 : x + 1, top + 3 + bob); // eye
-    px(c, suit, x, top + 5, 5, 4); px(c, '#00000033', x, top + 8, 5, 1);
+    px(c, suit, x, top + 5, 5, 4); px(c, '#00000033', x, top + 8, 5, 1); px(c, '#ffffff33', x, top + 5, 5, 1);
     px(c, 'm', x + 1, top + 9, 1, 2); px(c, 'm', x + 3, top + 9, 1, 2); px(c, 'k', x, y - 1, 2, 1); px(c, 'k', x + 3, y - 1, 2, 1); // legs and boots
     const hx = f > 0 ? x + 5 : x - 1; // the hand in front
     if (kind === 'bar') { const up = Math.sin(t * 0.7 + k * 2) > 0.55; px(c, skin, hx, top + (up ? 3 : 6)); px(c, 'y', f > 0 ? hx + 1 : hx - 1, top + (up ? 1 : 4), 1, 3); px(c, 'W', f > 0 ? hx + 1 : hx - 1, top + (up ? 1 : 4)); }
     else if (kind === 'pool') { const pull = Math.max(0, Math.sin(t * 1.6 + k)) * 3; px(c, skin, hx, top + 6); for (let i = 0; i < 14; i++) px(c, i < 3 ? 'n' : 'N', f > 0 ? hx - 2 + i - pull : hx + 2 - i + pull, top + 6 + Math.round(i * 0.15)); }
     else if (kind === 'chat') { const wave = Math.floor(t * 2 + k) % 3; px(c, skin, hx, top + 4 + wave); }
     else if (kind === 'arcade') { px(c, skin, hx, top + 6 + (Math.floor(t * 8 + k) % 2)); }
+    else if (kind === 'cards') { px(c, skin, hx, top + 6); px(c, 'W', f > 0 ? hx : hx - 1, top + 4, 2, 2); px(c, 'r', f > 0 ? hx : hx - 1, top + 4); }
   }
-  function drawRec(c, S, t) {
-    const pl = E.P(S);
-    // back wall, ceiling and lamps
-    px(c, '#1c2236', 0, 0, W, 122); px(c, '#151a2a', 0, 0, W, 10); px(c, '#2a3150', 0, 10, W, 1);
-    for (let x = 0; x < W; x += 16) px(c, '#202740', x, 11, 1, 108);
-    px(c, '#161b2c', 0, 100, W, 22); px(c, '#3a4466', 0, 100, W, 1); // the lower wall panels
-    // a big window onto space, with the planet below
-    const wx = 54, wy = 26, ww = 52, wh = 56;
-    px(c, 'k', wx - 2, wy - 2, ww + 4, wh + 4); px(c, '#3a4466', wx - 1, wy - 1, ww + 2, wh + 2); px(c, '#070816', wx, wy, ww, wh);
-    for (let i = 0; i < 26; i++) { const sx = (i * 37 + Math.floor(t * (1 + i % 3))) % ww, sy = (i * 23) % (wh - 14); px(c, i % 5 ? 'g' : 'W', wx + sx, wy + sy); }
-    for (let i = 0; i < ww; i++) { const h = Math.round(10 - Math.pow((i - ww / 2) / (ww / 2), 2) * 7); px(c, i % 7 < 4 ? 'N' : 'n', wx + i, wy + wh - h, 1, h); }
-    px(c, '#3a4466', wx + ww / 2 - 1, wy, 2, wh); px(c, '#3a4466', wx, wy + wh / 2 - 1, ww, 2); // the frame bars
-    // the neon sign
-    const sign = 'REC ROOM', sw = textWidth(sign) + 8, sx = Math.round(80 - sw / 2), on = !(Math.floor(t * 3) % 23 === 0);
-    px(c, 'k', sx, 13, sw, 10); drawText(c, sign, sx + 4, 15, on ? '#ff5fd2' : '#5a2a50', null);
-    for (const lx of [24, 80, 136]) { px(c, 'k', lx, 0, 1, 4); px(c, 'G', lx - 3, 4, 7, 2); px(c, 'y', lx - 2, 6, 5, 1); c.globalAlpha = .06; px(c, 'y', lx - 14, 7, 29, 112); c.globalAlpha = 1; }
-    // the TV on the left wall, showing something lively
-    px(c, 'k', 6, 50, 42, 28); px(c, '#2a3150', 7, 51, 40, 26); const tv = Math.floor(t * 2);
-    px(c, ['#16407a', '#1f5c3a', '#5a1f4a', '#4a3a14'][Math.floor(t / 6) % 4], 8, 52, 38, 24);
-    for (let i = 0; i < 5; i++) px(c, ['y', 'r', 'c', 'L', 'W'][(i + tv) % 5], 10 + ((i * 9 + tv * 3) % 32), 56 + ((i * 7 + tv) % 16), 3, 3);
-    c.globalAlpha = .08 + .04 * Math.sin(t * 9); px(c, 'c', 4, 78, 46, 70); c.globalAlpha = 1; // its glow on the floor
-    px(c, 'k', 24, 78, 6, 4);
-    // the bar: shelves of bottles, a robot bartender polishing a glass, the counter
-    px(c, '#2a1d14', 112, 40, 46, 4); px(c, '#2a1d14', 112, 60, 46, 4);
-    for (let i = 0; i < 9; i++) for (const sy of [32, 52]) px(c, ['l', 'r', 'y', 'c', 'p', 'o'][(i + sy) % 6], 115 + i * 5, sy + (i % 2), 2, 8 - (i % 2));
-    const bt = Math.sin(t * 1.2); px(c, 'G', 128, 106, 10, 9); px(c, 'k', 129, 108, 8, 3); px(c, blink(t, 0.3) ? 'c' : 'k', 130, 109, 6, 1); px(c, 'g', 127, 115, 12, 12); px(c, 'G', 132 + Math.round(bt * 3), 118, 3, 2); px(c, 'W', 133 + Math.round(bt * 3), 116, 1, 2);
-    // the floor
-    px(c, '#2b2438', 0, 122, W, 78); for (let y = 126; y < 200; y += 8) px(c, '#241e30', 0, y, W, 1); for (let x = 0; x < W; x += 20) px(c, '#241e30', x + ((x / 20) % 2) * 10, 122, 1, 78);
-    px(c, '#3a2450', 40, 152, 76, 30); px(c, '#4a2c60', 42, 154, 72, 26); // a rug under the pool table
-    // the bar counter
-    px(c, 'k', 110, 126, 50, 3); px(c, 'N', 110, 126, 50, 2); px(c, '#4a2c1c', 111, 129, 48, 22); for (let x = 114; x < 158; x += 8) px(c, '#3a2214', x, 131, 1, 18); px(c, 'k', 110, 151, 50, 1);
+  function drawRec(c, S, t, pad = 0, cw = W, h = H) {
+    const { G, back, mid } = recLayers(pad, cw, h), { L, a, b, tvL, tvR, tvW, barL, barR, stools, cabs, juke, cardX, aq, spots } = G;
+    recWindow(c, G, t);
+    c.drawImage(back, L, 0);
+    // glare on the glass
+    c.globalAlpha = .05; for (let i = 0; i < 30; i++) { px(c, 'W', G.wl + 14 + i, 62 - i, 4, 1); px(c, 'W', G.wr - 40 + i, 78 - i, 2, 1); } c.globalAlpha = 1;
+    // the signs, the TV and its glow, the games console light
+    const scx = tvL + Math.round(tvW / 2); neon(c, 'REC ROOM', scx - 16, 45, '#ff5fd2', Math.floor(t * 3) % 23 !== 0);
+    const bx0 = Math.round((barL + barR) / 2) - 13; neon(c, 'BAR', bx0 + 3, 15, '#4fd6e8', Math.floor(t * 2.3) % 31 !== 5);
+    px(c, 'y', bx0 + 18, 15, 5, 1); px(c, 'y', bx0 + 19, 16, 3, 1); px(c, 'y', bx0 + 20, 17, 1, 2); px(c, 'y', bx0 + 19, 19, 3, 1); px(c, 'r', bx0 + 22, 14);
+    recTV(c, tvL + 2, 66, tvW - 4, 30, t);
+    px(c, blink(t, 1.2) ? 'L' : 'l', scx + 2, 102);
+    c.globalAlpha = .06 + .03 * Math.sin(t * 7); px(c, '#4fd6e8', tvL - 2, 118, tvW + 4, 14); c.globalAlpha = 1;
+    // fish in the aquarium
+    if (aq !== null) for (let i = 0; i < 3; i++) { const q = (t * (3 + i) + i * 11) % 32, dir = q < 16 ? 1 : -1, fx = aq + 2 + Math.round(q < 16 ? q : 32 - q), fy = 82 + i * 5 + Math.round(Math.sin(t + i) * 1.5); px(c, ['o', 'p', 'y'][i], fx, fy, 3, 2); px(c, ['o', 'p', 'y'][i], dir > 0 ? fx - 1 : fx + 3, fy); px(c, 'k', dir > 0 ? fx + 2 : fx, fy); }
+    if (aq !== null) { const bq = (t * 6) % 22; px(c, '#bfe8ff', aq + 15, 98 - bq); px(c, '#bfe8ff', aq + 16, 101 - ((bq + 9) % 22)); }
     // who is here: a few of this station's crew, a new bunch every REC_SEG seconds
     const here = S.crew.filter(cm => cm.at === S.at), seg = Math.floor(t / REC_SEG);
-    const n = here.length <= 3 ? here.length : Math.min(REC_SPOTS.length, Math.ceil(here.length * 0.6));
-    const who = here.map(cm => [hash(cm.id * 31 + seg * 7 + S.at), cm]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
-    const fade = Math.min(1, (t % REC_SEG) / 1.2);
-    const at = who.map((cm, i) => [REC_SPOTS[i], cm]);
-    c.globalAlpha = fade; at.filter(([sp]) => sp.k === 'tv').forEach(([sp, cm]) => hangout(c, sp.x, sp.y, cm, 0, 'tv', t, cm.id)); c.globalAlpha = 1;
-    // the couch, its back towards us
-    px(c, 'k', 6, 141, 42, 12); px(c, '#6a2e3a', 7, 142, 40, 8); px(c, '#8c3a4a', 7, 142, 40, 2); px(c, '#4a1e28', 7, 150, 40, 2); px(c, 'k', 8, 153, 2, 2); px(c, 'k', 44, 153, 2, 2);
-    // the pool table, its balls rolling after each shot
-    px(c, 'k', 52, 150, 54, 18); px(c, 'n', 53, 151, 52, 16); px(c, '#1f6a3a', 55, 153, 48, 11); px(c, '#4a2c1c', 53, 164, 52, 3);
-    for (const [lx] of [[55], [100]]) px(c, '#2a1d14', lx, 167, 3, 8);
+    const n = here.length <= 3 ? here.length : Math.min(spots.length, Math.ceil(here.length * 0.6));
+    const who = here.map(cm => [hash(cm.id * 31 + seg * 7 + S.at), cm]).sort((p, q) => p[0] - q[0]).slice(0, n).map(x => x[1]);
+    const fade = Math.min(1, (t % REC_SEG) / 1.2), at = who.map((cm, i) => [spots[i], cm]);
+    c.globalAlpha = fade; at.filter(([sp]) => sp.f === 0).forEach(([sp, cm]) => hangout(c, sp.x, sp.y, cm, 0, sp.k, t, cm.id)); c.globalAlpha = 1;
+    // the robot bartender, behind the counter, shaking a drink now and then
+    const rx = Math.round((barL + barR) / 2) - 4 + Math.round(Math.sin(t * .4) * Math.max(0, (barR - barL) / 2 - 8)), ry = 118 + Math.round(Math.sin(t * 2.2));
+    px(c, 'k', rx + 1, ry - 1, 8, 6); px(c, 'G', rx + 2, ry, 6, 5); px(c, 'k', rx + 3, ry + 1, 4, 2); px(c, blink(t, .3) ? 'c' : 'k', rx + 3 + (Math.floor(t) % 3), ry + 2); px(c, 'k', rx + 4, ry - 3, 1, 2); px(c, 'r', rx + 4, ry - 4);
+    px(c, 'k', rx, ry + 5, 10, 14); px(c, 'g', rx + 1, ry + 6, 8, 12); px(c, 'G', rx + 1, ry + 6, 8, 1); px(c, blink(t, 1.5, 1) ? 'y' : 'o', rx + 4, ry + 9, 2, 2);
+    const shake = t % 9 < 3; if (shake) { const sy = ry + 3 + (Math.floor(t * 12) % 2) * 2; px(c, 'g', rx + 9, ry + 8, 2, 1); px(c, 'G', rx + 10, sy, 2, 5); px(c, 'W', rx + 10, sy, 1, 1); } else { const pol = Math.round(Math.sin(t * 3) * 2); px(c, 'g', rx + 9, ry + 9, 2, 1); px(c, '#bfe8ff', rx + 10 + pol, ry + 7, 2, 3); }
+    c.drawImage(mid, L, 0);
+    // moving bits on the furniture: the lava lamp, the arcade screens, the jukebox lights, the cards and the pool balls
+    const st = tvR + 5, lq = (t * 1.5) % 8; px(c, '#5a1f4a', st + 2, 124, 4, 8); px(c, 'o', st + 3, 124 + Math.round(lq < 4 ? lq : 8 - lq), 2, 2); px(c, 'r', st + 2, 130, 4, 1);
+    c.globalAlpha = .1; px(c, 'o', st - 3, 119, 14, 16); c.globalAlpha = 1;
+    cabs.forEach((x, i) => {
+      px(c, ['#ff5fd2', '#4fd6e8'][i % 2], x + 1, 177, 10, 2); const q = Math.floor(t * 4 + i * 3) % 6;
+      px(c, '#070816', x + 3, 181, 6, 5); px(c, 'L', x + 3 + q % 5, 181, 1, 1); px(c, 'L', x + 4 + (q + 2) % 4, 182, 1, 1); px(c, 'y', x + 5, 185); px(c, 'r', x + 3 + (5 - q % 6), 183);
+    });
+    if (juke !== null) for (let i = 0; i < 5; i++) px(c, ['r', 'y', 'L', 'c', 'p'][(i + Math.floor(t * 4)) % 5], juke + 1 + i * 2, 179, 2, 1);
+    if (juke !== null) { const nq = (t * 1.3) % 3; c.globalAlpha = 1 - nq / 3; px(c, 'y', juke + 9 + nq * 2, 174 - nq * 4); px(c, 'y', juke + 10 + nq * 2, 172 - nq * 4, 1, 3); c.globalAlpha = 1; }
+    if (at.some(([sp]) => sp.k === 'cards')) { const q = (t % 2.4) / 2.4, from = Math.floor(t / 2.4) % 2 ? cardX + 10 : cardX - 10; px(c, 'W', Math.round(from + (cardX - 1 - from) * Math.min(1, q * 2)), 188, 2, 1); px(c, 'W', cardX + 2, 188, 2, 1); px(c, 'r', cardX - 4, 188, 2, 1); }
     const shot = Math.floor(t / 4), roll = Math.min(1, (t % 4) / 1.5);
-    for (let i = 0; i < 6; i++) { const h0 = hash(shot * 13 + i), h1 = hash((shot + 1) * 13 + i), bx = 57 + (h0 % 42), by = 154 + (h0 >> 8) % 8, ex = 57 + (h1 % 42), ey = 154 + (h1 >> 8) % 8;
-      px(c, ['W', 'r', 'y', 'b', 'p', 'k'][i], Math.round(bx + (ex - bx) * roll), Math.round(by + (ey - by) * roll), 2, 2); }
-    // the arcade cabinet
-    px(c, 'k', 139, 168, 16, 29); px(c, '#3a2a6a', 140, 169, 14, 27); px(c, '#070816', 142, 172, 10, 8); const ab = Math.floor(t * 6) % 10; px(c, 'L', 143 + ab, 176, 1, 1); px(c, 'r', 151 - ab, 174, 1, 1); px(c, 'y', 142, 182, 10, 2); px(c, 'r', 145, 183); px(c, 'c', 148, 183);
+    for (let i = 0; i < 7; i++) { const h0 = hash(shot * 13 + i), h1 = hash((shot + 1) * 13 + i), bx = 54 + (h0 % 50), by = 152 + (h0 >> 8) % 10, ex = 54 + (h1 % 50), ey = 152 + (h1 >> 8) % 10;
+      px(c, ['W', 'r', 'y', 'b', 'p', 'k', 'o'][i], Math.round(bx + (ex - bx) * roll), Math.round(by + (ey - by) * roll), 2, 2); }
+    c.globalAlpha = .08; px(c, '#ffe8b0', 52, 150, 56, 14); c.globalAlpha = 1; // light on the felt
+    // the hologram over the holo-table: a little planet turning
+    c.globalAlpha = .1 + .05 * Math.sin(t * 9); px(c, '#4fd6e8', 76, 113, 8, 14); px(c, '#4fd6e8', 74, 113, 12, 10); c.globalAlpha = .75;
+    for (let dy = -5; dy <= 5; dy++) { const r = Math.round(Math.sqrt(30.25 - dy * dy)); px(c, '#4fd6e8', 80 - r, 118 + dy); px(c, '#4fd6e8', 80 + r, 118 + dy); }
+    for (let i = 0; i < 3; i++) { const o = Math.round(Math.sin(t * 1.4 + i * 2.1) * 5); px(c, '#8fe8ff', 80 + o, 114 + i * 4, 1, 1); px(c, '#8fe8ff', 80 + Math.round(o * .6), 113 + i * 4 + 1); }
+    px(c, '#4fd6e8', 75, 118, 11, 1); c.globalAlpha = 1;
+    // a cleaning robot doing its rounds
+    const cx = 80 + Math.round(Math.sin(t * .23) * 36), cyb = 181; px(c, 'k', cx - 4, cyb - 1, 9, 4); px(c, 'G', cx - 3, cyb - 1, 7, 2); px(c, 'g', cx - 3, cyb + 1, 7, 1); px(c, blink(t, 2) ? 'L' : 'l', cx, cyb - 2);
     // everyone else, back to front
     c.globalAlpha = fade;
-    at.filter(([sp]) => sp.k !== 'tv').sort((a, b) => a[0].y - b[0].y).forEach(([sp, cm]) => hangout(c, sp.x, sp.y, cm, sp.f, sp.k, t, cm.id));
-    // the chatters take turns talking
-    const chat = at.filter(([sp]) => sp.k === 'chat');
+    at.filter(([sp]) => sp.f !== 0).sort((p, q) => p[0].y - q[0].y).forEach(([sp, cm]) => hangout(c, sp.x, sp.y, cm, sp.f, sp.k, t, cm.id));
+    const chat = at.filter(([sp]) => sp.k === 'chat'); // the chatters take turns talking
     if (chat.length === 2) { const [sp] = chat[Math.floor(t / 2.5) % 2], bx = sp.x - 2, by = sp.y - 21; px(c, 'W', bx, by, 9, 6); px(c, 'W', bx + (sp.f > 0 ? 6 : 2), by + 6); for (let i = 0; i < 3; i++) if (Math.floor(t * 3) % 4 > i) px(c, 'k', bx + 2 + i * 2, by + 3); }
     c.globalAlpha = 1;
-    // a plant in the corner, and the pet
-    px(c, '#4a2c1c', 2, 188, 8, 10); px(c, 'l', 1, 178, 10, 10); px(c, 'L', 3, 176, 4, 4); px(c, 'l', 6, 172, 3, 6);
+    // the pet wanders the front of the room
     recPet = null;
     const p = S.pet;
     if (p) {
-      const love = t - loveT < 2.5, span = 100, q = (t * 5 + 30) % (span * 2), back = q > span, nap = !love && !p.box.length && Math.floor(t / 30) % 4 === 3 && !E.happy(S);
-      const x = Math.round(14 + (nap ? 40 : back ? span * 2 - q : q)), y = 187, f = back ? -1 : 1;
+      const love = t - loveT < 2.5, x0 = a + 38, span = Math.max(20, (b - 46) - x0), q = (t * 5 + 30) % (span * 2), back2 = q > span, nap = !love && !p.box.length && Math.floor(t / 30) % 4 === 3 && !E.happy(S);
+      const x = Math.round(x0 + (nap ? span / 2 : back2 ? span * 2 - q : q)), y = 189, f = back2 ? -1 : 1;
       critter(c, p.sp, x, y, f, nap ? 0 : Math.floor(t * 6) % 2, nap);
       if (nap) { const z = (t * 1.5) % 3; px(c, 'w', x + 7 + z, y - 1 - z * 2, 2, 1); }
       if (p.box.length) { const by = y - 7 + Math.round(Math.sin(t * 4)); px(c, 'k', x + 3, by - 1, 3, 7); px(c, 'y', x + 4, by, 1, 3); px(c, 'y', x + 4, by + 4); }
       if (love || E.happy(S) && (t % 4) < 0.6) { const k = love ? (t - loveT) : (t % 4); heart(c, x + 3 + Math.sin(k * 5) * 2, y - 4 - k * 4); }
       recPet = { x, y };
     }
-    if (!here.length) { px(c, 'k', 30, 92, 100, 12); drawText(c, 'NO CREW HERE YET', 35, 95, '#c9d1e0', null); }
+    if (!here.length) { px(c, 'k', 30, 120, 100, 12); drawText(c, 'NO CREW HERE YET', 35, 123, '#c9d1e0', null); }
   }
   function hitRec(S, x, y) { return recPet && Math.abs(x - (recPet.x + 4)) <= 8 && y >= recPet.y - 9 && y <= recPet.y + 7 ? 'pet' : null; }
 
