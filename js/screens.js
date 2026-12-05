@@ -224,10 +224,12 @@ function crewTags(c) {
     trader: [`Credits +${v}%`], scientist: [`Rare parts +${v}%`], scav: [`Relic finds +${v}%`] }[c.role] || [];
   return c.trait ? t.concat(`Title x${E.D.storyCfg.traitMult}`) : t;
 }
+const titleOpen = new Set(); // crew whose title explanation is dropped down
 function drawCrewList() {
   const beds = E.beds(S), cost = E.hireCost(S);
   const here = E.crewHere(S);
-  const row = c => `<div class="row crew mini">${iconImg(faceKey(c))}<span><span class="cl"><b>${esc(c.n)}</b> <small class="lv">lv ${c.lvl}${c.lvl >= E.crewMax(S) ? ' max' : ''}</small>${c.trait ? ` <i class="trait">${esc(E.traitName(c))}</i>` : ''}<span class="tags">${crewTags(c).map(x => `<i>${esc(x)}</i>`).join('')}</span></span>
+  const row = c => `<div class="row crew mini${c.trait ? ' titled' : ''}" ${c.trait ? `data-ctitle="${c.id}"` : ''}>${iconImg(faceKey(c))}<span><span class="cl"><b>${esc(c.n)}</b> <small class="lv">lv ${c.lvl}${c.lvl >= E.crewMax(S) ? ' max' : ''}</small>${c.trait ? ` <i class="trait">${esc(E.traitName(c))} ${titleOpen.has(c.id) ? '▴' : '▾'}</i>` : ''}<span class="tags">${crewTags(c).map(x => `<i>${esc(x)}</i>`).join('')}</span></span>
+      ${c.trait && titleOpen.has(c.id) ? `<small class="tdesc"><b>${esc(E.traitName(c))}</b>: ${esc(E.TR[c.trait].d || '')} A title from a crew story: their ${E.ROLE[c.role].n} bonus is x${E.D.storyCfg.traitMult}.</small>` : ''}
       <small>${bar(c.lvl >= E.crewMax(S) ? 1 : c.xp / E.xpNeed(c.lvl), 'xp')} <span data-xp="${c.id}"></span></small></span><span class="r"><button class="x" data-dismiss="${c.id}" title="Let go">✕</button></span></div>`;
   const groups = E.D.roles.map(r => [r, here.filter(c => c.role === r.id)]).filter(([, l]) => l.length);
   return `<p class="note">Every station has its own crew. They live and work at <b>${esc(planetName())}</b>, level up over time, and help while you are here. ${E.D.roles.map(r => `<b>${r.n}</b>: ${esc(r.d)}`).join(' ')} Build Crew Bunks inside, or level the Hab Ring, for more beds here.</p>` +

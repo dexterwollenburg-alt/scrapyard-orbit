@@ -1,5 +1,5 @@
 {
-  "build": 105,
-  "date": "2026-12-05 08:50",
-  "note": "Crew stories: after you pick an answer, the outcome shows in the same box (what you said, what happened, what you got) with an OK button to close it, instead of a message on the ticker"
+  "build": 106,
+  "date": "2026-12-05 08:53",
+  "note": "Crew titles: tap a crew member with a yellow title (Mentor, Lucky, Ace, Sharp and the rest) and a line drops down saying how they earned it and what it does (their role bonus x1.25). Tap again to close it"
 }

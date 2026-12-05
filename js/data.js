@@ -625,8 +625,14 @@
   // ---- crew stories: now and then a crew member brings you something. Two choices; credits/alloy are seconds of income,
   // parts scale with how far you have come, xp is levels' worth. A trait is a title that makes their role bonus x1.25. ----
   const traits = [
-    { id: 'bold',   n: 'the Bold' }, { id: 'ace', n: 'Ace' }, { id: 'tough', n: 'the Tough' }, { id: 'mentor', n: 'Mentor' },
-    { id: 'lucky',  n: 'Lucky' }, { id: 'sharp', n: 'Sharp' }, { id: 'ghost', n: 'Ghost-touched' }, { id: 'cat', n: 'Cat Whisperer' },
+    { id: 'bold',   n: 'the Bold',      d: 'Tried a risky new cut on a hull and it worked. Not afraid of anything.' },
+    { id: 'ace',    n: 'Ace',           d: 'Flew where nobody else would and came back ahead. The best hands on the stick.' },
+    { id: 'tough',  n: 'the Tough',     d: 'Crawled through a hot reactor vent and came out grinning.' },
+    { id: 'mentor', n: 'Mentor',        d: 'Teaches the newer crew in the evenings. The whole station looks up to them.' },
+    { id: 'lucky',  n: 'Lucky',         d: 'Things just go their way. Nobody knows why, and nobody asks.' },
+    { id: 'sharp',  n: 'Sharp',         d: 'Out-talked a merchant and sold for three times the price. Nothing gets past them.' },
+    { id: 'ghost',  n: 'Ghost-touched', d: 'Went into a dark, empty wreck alone and found something very old.' },
+    { id: 'cat',    n: 'Cat Whisperer', d: 'The station cat sleeps in their bunk. Nobody dares argue.' },
   ];
   const storyCfg = { first: [120, 300], every: [600, 1500], noRepeat: 8, traitMult: 1.25, log: 5 };
   const stories = [

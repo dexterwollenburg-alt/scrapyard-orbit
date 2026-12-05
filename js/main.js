@@ -650,7 +650,7 @@ $('view').addEventListener('change', e => {
   const c = S.crew.find(x => x.id === +a); if (c) { c.at = +e.target.value; E.touch(S); dirty = true; toast(`${esc(c.n)} moves to ${esc(planetName(c.at))}.`, faceKey(c)); }
 });
 $('view').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const b = e.target.closest('button') || e.target.closest('[data-ctitle]'); if (!b || b.disabled) return;
   const d = b.dataset, now = Date.now();
   if (d.gch !== undefined) { guideChap = d.gch || null; if (guideChap) { const first = { start: 'basics', grow: 'drones', people: 'crew', lab: 'lab', space: 'planets', trade: 'contracts', long: 'ach' }[guideChap]; guideOpen.add(first); } dirty = true; structKey = ''; $('panel').scrollTop = 0; }
   else if (d.sndOn !== undefined) { Sfx.set('on', !Sfx.on); Sfx.unlock(); dirty = true; structKey = ''; }
@@ -700,6 +700,7 @@ $('view').addEventListener('click', e => {
   else if (d.hire) { const m = E.hire(S, +d.hire); if (m) { toast(`<b>${esc(m.n)}</b> joins the crew (${E.ROLE[m.role].n}).`, faceKey(m)); dirty = true; } }
   else if (d.dismiss) { const c = S.crew.find(x => x.id === +d.dismiss); if (c) modal(`<h2>Let ${esc(c.n)} go?</h2><p>They leave the crew for good, with all their levels.</p>`, 'Let go', () => { E.dismiss(S, c.id); dirty = true; }, 'Keep them'); }
   else if (d.story !== undefined) storyAnswer(+d.story);
+  else if (d.ctitle) { const id = +d.ctitle; titleOpen.has(id) ? titleOpen.delete(id) : titleOpen.add(id); dirty = true; structKey = ''; }
   else if (d.storyOk) { storyDone = null; dirty = true; structKey = ''; }
   else if (d.wkagain) { wkRun = E.newRun(S); wkFx.sparks.length = 0; dirty = true; }
   else if (d.adopt) { const p = E.adopt(S, d.adopt); if (p) { Sfx.play('fanfare'); toast(`Welcome aboard, <b>${esc(p.n)}</b> the ${esc(E.PT[p.sp].n)}! Find it wandering inside the station.`, 'pet:' + p.sp, 6000); dirty = true; } }

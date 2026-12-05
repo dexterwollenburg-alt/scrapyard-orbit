@@ -181,6 +181,9 @@ button.x { color: var(--red); }
 .row.crew.mini > span > small { font-size: 10px; display: flex; align-items: center; gap: 6px; }
 .row.crew.mini > span > small .bar { flex: 1; height: 3px; margin: 0; }
 .row.crew.mini .x { width: 32px; height: 32px; padding: 0; font-size: 15px; }
+.row.crew.titled { cursor: pointer; }
+.row.crew.mini small.tdesc { display: block; margin: 3px 0 2px; color: var(--text); font-size: 11px; line-height: 1.35; }
+.row.crew.mini small.tdesc b { color: var(--yellow); }
 .row.crew select { font: inherit; font-size: 12px; background: var(--ink); color: var(--text); border: 1px solid var(--line); }
 .row.gear { box-shadow: inset 0 0 0 2px var(--panel2), 0 3px 0 var(--ink); }
 .row.gear.eq { box-shadow: inset 0 0 0 2px var(--q, var(--cyan)), 0 3px 0 var(--ink); }
