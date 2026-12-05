@@ -849,7 +849,7 @@ const Scene = (() => {
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
         if (pod && Math.abs(qx - (pod.x + 7)) < 15 && Math.abs(qy - (pod.cy + 5)) < 13) { burst(pod.x + 7, pod.cy + 5, 30, ['y', 'o', 'W'], 1.6, podM); const k = pod.kind; pod = null; cb.onPod(k, x, y); return; }
-        const [sx, sy] = unmap(shipM, x, y), [hx, hy] = unmap(staM, x, y);
+        const [sx, sy] = unmap(shipM, x, y);
         const i = sectionAt(sx, sy);
         if (i >= 0) {
           cb.onTap(sx, sy, i);
@@ -865,7 +865,7 @@ const Scene = (() => {
             hold.timer = setTimeout(again, 1000 / rate);
           }
         }
-        else if (Math.abs(hx - HX) < 14 && Math.abs(hy - HY) < 18) cb.onStation();
+        else burst(x, y, 7, ['W', 'c', 'b'], 0.7, ID); // anywhere else (the station too) only shows a little sparkle where you tapped: on Home only the ships break
       });
     },
     frame: render,
