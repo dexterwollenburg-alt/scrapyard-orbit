@@ -1,6 +1,7 @@
 // Scrapyard Orbit - the scene: starfield, planet, the ship you cut up, the station that grows, drones at work.
 const Scene = (() => {
-  const W = 160, H = 200, HX = 104, HY = 104, WX = 54, WY = 36;
+  const W = 160, H0 = 200, HX = 104, HY = 104, WX = 54, WY = 36;
+  let H = H0; // the world's height: 200, taller on the Home screen of a phone (more sky between the ship, the station and the planet)
   let cv, ctx, cb, t = 0;
   let art = null, enter = 1, shake = 0, picked = -1, look = '';
   const parts = [], floats = [];
@@ -155,7 +156,7 @@ const Scene = (() => {
     bg.getContext('2d').putImageData(img, 0, 0);
   }
   const stars = [];
-  function makeStars() { stars.length = 0; const r = rng(3); for (let i = 0; i < Math.round(90 * CW / W); i++) stars.push({ x: r() * CW, y: r() * 160, z: 1 + Math.floor(r() * 3), ph: r() * 6 }); }
+  function makeStars() { stars.length = 0; const r = rng(3); for (let i = 0; i < Math.round(90 * CW / W); i++) stars.push({ x: r() * CW, y: r() * (H - 40), z: 1 + Math.floor(r() * 3), ph: r() * 6 }); }
 
   // ---- ships: each section is its own little pixel picture, laid out back (left) to front (right) ----
   const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 13], bridge: [14, 12], armor: [14, 14], tank: [12, 12], sensor: [12, 15], solar: [14, 16], habitat: [14, 13], hangar: [16, 13] };
@@ -379,7 +380,7 @@ const Scene = (() => {
   // ---- the station ----
   function drawStation(S) {
     // grown station stays inside the picture and below the ship
-    const bx_ = stationBox(S); let sx = HX + Math.round(26 * WIDE), sy = HY + Math.round(4 * WIDE);
+    const bx_ = stationBox(S); let sx = HX + Math.round(26 * WIDE), sy = HY + Math.round(4 * WIDE) + Math.round((H - H0) * 0.6); // a taller picture: the station sits lower, with room above it for the drones
     const zt = Z.station * (1 + 0.35 * WIDE);
     if (sx + bx_.r * zt > viewR()) sx = viewR() - bx_.r * zt; if (sx + bx_.l * zt < viewL()) sx = (viewL() - bx_.l * zt + sx) / 2;
     if (sy + bx_.b * zt > viewB() - 2) sy = viewB() - 2 - bx_.b * zt;
@@ -764,18 +765,18 @@ const Scene = (() => {
     frame: render,
     // fit the screen: h = picture height and sw = stage width in device pixels; zoom 1 = whole scene, 1.5 = everything 50% bigger.
     // Every art pixel gets a whole number of screen pixels when that costs little, so pixels stay even.
-    setView(h, sw, dpr, sizes = {}) {
+    setView(h, sw, dpr, sizes = {}, hTall = 0) {
       Object.assign(Z, { ship: 1, station: 1, pod: 1, drone: 1 }, sizes);
       const snap = k => { const w = Math.floor(k); return w >= 1 && (k - w) / k <= 0.12 ? w : k; };
       dprNow = dpr;
-      kIn = snap(h / H); kOut = kIn; // the camera never zooms; sizes only grow the objects
+      kIn = snap(h / H0); kOut = kIn; const Hwas = H; H = hTall ? Math.max(H0, Math.floor(hTall / kIn / 2) * 2) : H0; // the camera never zooms; sizes only grow the objects
       const cw = Math.max(W, Math.round(Math.min(Math.ceil(sw / kIn), 300) / 2) * 2);
       VH = Math.min(H, Math.round(H * kIn / kOut)); VW = Math.min(cw, Math.ceil(sw / kOut)); // same picture height at every zoom
-      CY0 = Math.max(0, Math.min(6, H - VH)); PY = 282 - Math.round((H - CY0 - VH) * 0.6);
+      CY0 = Math.max(0, Math.min(6, H - VH)); PY = 282 - Math.round((H - CY0 - VH) * 0.6) + (H - H0); // the planet stays at the bottom
       const cwWas = CW; CW = cw; PAD = (CW - W) / 2; CX0 = Math.round((CW - VW) / 2);
       WIDE = Math.max(0, Math.min(1, (VW - 200) / 90)); // 0 on a phone, 1 on a wide computer screen: more room, so bigger sun, station and ships
       wcv.width = CW; wcv.height = H; ctx = wcv.getContext('2d');
-      look = null; buf = null; if (CW !== cwWas) makeStars(); viewIn = null; // the ship stays where it is (switching tabs resizes the picture)
+      look = null; buf = null; if (CW !== cwWas || H !== Hwas) makeStars(); viewIn = null; // the ship stays where it is (switching tabs resizes the picture)
     },
     enter(kind = 'station') {
       if (mode === 'out') { mode = 'zoomIn'; mt = 0; sel = null; inKind = kind; }

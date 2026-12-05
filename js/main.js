@@ -1,6 +1,6 @@
 // Scrapyard Orbit - the game: loop, cutting ships, pods, buying, menus, and everything the buttons do.
 let S = Save.load() || E.fresh();
-let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'galaxy' };
+let bulk = '1', tab = 'home', sub = { home: 'main', yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'galaxy' };
 let labSel = null; // the research project picked on the tree (Yard, Research)
 let shopSel = null; // the bench picked in the workshop (a number), or 'more' for the dim one (Yard, Workshop)
 let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
@@ -334,7 +334,7 @@ function colAction(kind, id) {
 }
 function goOutside() {
   if (placeOf(tab, sub[tab]) === 'out' || !placeOf(tab, sub[tab])) { Sfx.play('whooshOut'); Galaxy.unfocus(); Scene.leave(); Scene.select(null); dirty = true; return; }
-  if (tab === 'station') show('station', 'outside'); else show('yard', placeOf('yard', sub.yard) !== 'out' ? 'drones' : sub.yard);
+  if (tab === 'station') show('station', 'outside'); else show('home');
 }
 
 // ---------- buying ----------
@@ -370,12 +370,12 @@ function travel() {
   if (!E.canTravel(S)) return;
   const next = E.D.planets[S.reached];
   modal(`<h2>Fly to ${esc(next.n)}?</h2><p>${esc(next.d)}</p><p>You build a new station there from nothing. <b>${esc(planetName())}</b> keeps its station: its drones keep earning while you're away, and you can fly back any time.</p><p class="note">${esc(next.bt)}. Bigger ships drift in out there.</p>`,
-    'Fly!', () => { Sfx.play('warp'); E.travelNew(S); afterMove(); show('yard'); Save.store(S); toast(`Welcome to <b>${esc(planetName())}</b>. Time to build a new station.`, 'planet:' + S.at); }, 'Not yet');
+    'Fly!', () => { Sfx.play('warp'); E.travelNew(S); afterMove(); show('home'); Save.store(S); toast(`Welcome to <b>${esc(planetName())}</b>. Time to build a new station.`, 'planet:' + S.at); }, 'Not yet');
 }
 function doWarp() {
   const g = E.chartsFor(S); if (g < 1) return;
   modal(`<h2>Warp to a new galaxy?</h2><p>You leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind: every station and its rooms, drone, upgrade, research, credit, alloy and part.</p><p>You keep achievements, perks, star charts, <b>colonies, crew, gear and relics</b>, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>`,
-    'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); show('yard'); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
+    'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); show('home'); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
 }
 function afterMove() { Scene.clearPod(); if (Scene.view() !== 'galaxy') Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
 
@@ -446,13 +446,16 @@ function roomAction(kind, id) {
 
 // ---------- menus ----------
 function show(t, s) {
-  tab = t; if (s) sub[t] = s; document.body.dataset.tab = t; // the sell slider shows only where you spend: Yard and Station
+  const wasHome = tab === 'home';
+  tab = t; if (s) sub[t] = s; document.body.dataset.tab = t; // the sell slider shows only where you spend: Home, Yard and Station
+  if (wasHome !== (t === 'home')) fitScene(); // Home has the taller picture
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
   $('panel').scrollTop = 0; dirty = true; structKey = '';
   follow();
 }
 // the picture follows the menu: each screen has a place it shows (none: the picture stays where it is)
 const PLACE = {
+  home: 'out',
   yard: { drones: 'out', ups: 'out', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
   station: { outside: 'out', style: 'out', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
@@ -533,7 +536,20 @@ function refresh() {
   $('buffs').hidden = !bh;
   const live = currentScreen()[3]; if (live) live();
   // dots: something to do in a menu
-  const can = {
+  const can = readyNow();
+  if (Dots.off()) for (const k in can) can[k] = false; // hidden for a while (Log, Stats & save)
+  for (const t in SCREENS) {
+    const b = document.querySelector(`#tabs [data-t="${t}"]`); b.hidden = !tabOpen(t);
+    const any = SCREENS[t].some(sc => can[t + ':' + sc[0]] && subOpen(t, sc));
+    b.querySelector('.dot').hidden = !any || tab === t;
+  }
+  document.querySelectorAll('#sub button').forEach(b => { b.querySelector('.dot').hidden = !can[tab + ':' + b.dataset.s] || sub[tab] === b.dataset.s; });
+}
+
+// what can be done right now, menu by menu (the orange dots, and the Ready now list on Home)
+function readyNow() {
+  const pl = E.P(S);
+  return {
     'yard:ups': openUps().some(u => S.credits >= u.cost),
     'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
@@ -550,13 +566,6 @@ function refresh() {
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
     'trade:daily': S.daily.goals.some(g => !g.done && E.dailyProgress(S, g) >= g.a),
   };
-  if (Dots.off()) for (const k in can) can[k] = false; // hidden for a while (Log, Stats & save)
-  for (const t in SCREENS) {
-    const b = document.querySelector(`#tabs [data-t="${t}"]`); b.hidden = !tabOpen(t);
-    const any = SCREENS[t].some(sc => can[t + ':' + sc[0]] && subOpen(t, sc));
-    b.querySelector('.dot').hidden = !any || tab === t;
-  }
-  document.querySelectorAll('#sub button').forEach(b => { b.querySelector('.dot').hidden = !can[tab + ':' + b.dataset.s] || sub[tab] === b.dataset.s; });
 }
 
 // ---------- events ----------
@@ -600,6 +609,7 @@ $('view').addEventListener('click', e => {
   else if (d.deep) buyDeep();
   else if (d.p) buyPerk(d.p);
   else if (d.go) goTo(+d.go);
+  else if (d.hgo) { const [t2, s2] = d.hgo.split(':'); Sfx.play('click'); show(t2, s2); }
   else if (d.travel) travel();
   else if (d.goIn) goInside();
   else if (d.goDef) goDefense();
@@ -931,8 +941,11 @@ $('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset &&
 function fitScene() {
   const c = $('scene'), st = $('stage'); c.style.width = c.style.height = '';
   const dpr = window.devicePixelRatio || 1;
+  // Home on a phone: a taller picture with the same size pixels (the world grows downwards); measure the usual height too
+  let tall = 0;
+  if (document.body.dataset.tab === 'home' && innerWidth < 900) { tall = c.getBoundingClientRect().height * dpr; c.style.height = 'min(125vw, 46dvh)'; }
   if (!S.sizes) { const z = S.zoom || 1; S.sizes = { ship: z, station: z, pod: z, drone: z }; } // older saves had one size for all
-  Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.sizes);
+  Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.sizes, tall);
 }
 window.addEventListener('resize', fitScene); fitScene();
 // on a computer the picture fills the left side, so it must fit again whenever that area changes size

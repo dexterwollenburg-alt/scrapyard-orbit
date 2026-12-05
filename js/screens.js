@@ -859,7 +859,73 @@ function liveDefense() {
 }
 
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.
+// ================= HOME =================
+// the main screen: the station in space (a taller picture on a phone) and, under it, the goal you're working towards,
+// what's ready to do in the other menus, and what's going on right now
+function homeGoal() {
+  const fr = Math.min(S.reached - 1, E.LAST), tgt = S.reached > E.LAST ? 'a warp to a new galaxy' : E.D.planets[S.reached].n;
+  if (E.canTravel(S)) { const nx = E.D.planets[S.reached]; return { ico: 'planet:' + S.reached, t: `Fly to ${nx.n}`, d: `The Jump Drive is ready. ${esc(nx.d)}`, f: 1, b: [['data-hgo="colony:map"', 'Planets, Travel']] }; }
+  if (E.canWarp(S)) return { ico: 'spr:chart', t: 'Warp to a new galaxy', d: `Every planet of ${esc(E.galaxyName(S.galaxy))} is reached. A warp now gives ${fmt(E.chartsPotential(S))} star charts; staying longer earns more.`, f: 1, b: [['data-hgo="colony:map"', 'Planets, Travel']] };
+  if (S.at !== fr) return { ico: 'planet:' + fr, t: `Build the Jump Drive at ${E.D.planets[fr].n}`, d: `It opens the way to ${esc(tgt)}. You are at ${esc(planetName())} now.`, f: 0, b: [[`data-go="${fr}"`, 'Fly back there']] };
+  if (!E.moduleUnlocked(S, 'drive')) {
+    const need = E.M.drive.unlock * E.pRate(S.at) * E.galCost(S), have = E.P(S).scrapAll;
+    return { ico: 'mod:drive', t: 'Find the Jump Drive', d: `It opens the way to ${esc(tgt)}. Its slot on the station opens after <b>${fmt(need)}</b> scrap earned here: <b>${fmt(Math.max(0, need - have))}</b> to go.`, f: have / need, b: [] };
+  }
+  const cost = E.moduleCost(S, 'drive', 0), f = Math.min(...Object.entries(cost).map(([r, v]) => E.wallet(S, r) / v));
+  return { ico: 'mod:drive', t: 'Build the Jump Drive', d: `It opens the way to ${esc(tgt)}. It costs ${costHtml(cost)}.`, f, b: f >= 1 ? [['data-hgo="station:outside"', 'Station, Outside']] : [] };
+}
+const READY = {
+  'colony:map': ['spr:chart', 'You can travel on', 'Planets, Travel'],
+  'fleet:exps': ['spr:rocket', 'Ships to send out, or ships home', 'Fleet, Expeditions'],
+  'trade:contracts': ['spr:paper', 'A contract is ready to hand in', 'Trade, Contracts'],
+  'trade:daily': ['spr:calendar', 'A daily goal is done', 'Trade, Daily'],
+  'station:outside': ['mod:solar', 'A station part you can build', 'Station, Outside'],
+  'yard:ups': ['spr:wrench', 'An upgrade you can afford', 'Yard, Upgrades'],
+  'yard:research': ['spr:flask', 'Research you can afford', 'Yard, Research'],
+  'yard:workshop': ['spr:forge', 'A free bench to craft on', 'Yard, Workshop'],
+  'station:inside': ['room:reactor', 'Room for a new room', 'Station, Inside'],
+  'station:crew': ['spr:person', 'Crew to hire, or a crew story', 'Station, Crew'],
+  'station:pet': ['spr:star', 'Your pet has something for you', 'Station, Pet'],
+  'colony:town': ['col:dome', 'Something to do in a town', 'Planets, Town'],
+  'colony:trade': ['spr:crate', 'Goods to ship', 'Planets, Goods'],
+  'fleet:op': ['spr:skull', 'A salvage operation is ready', 'Fleet, Operation'],
+  'fleet:weekly': ['spr:medal', "This week's wreck is waiting", 'Fleet, Weekly'],
+};
+function homeReady() {
+  const can = readyNow(), keys = Object.keys(READY).filter(k => can[k]);
+  return keys.length ? keys.map(k => rowHtml(`data-hgo="${k}"`, READY[k][0], READY[k][1], READY[k][2], '<span class="cost">Go</span>')).join('')
+    : '<p class="note">Nothing waiting. Keep cutting: buy drones (Yard) and build the station (Station).</p>';
+}
+function homeNow() {
+  const now = Date.now(), pl = E.P(S), sh = pl.ship, line = (ico, a, b) => `${iconImg(ico)}<span>${a}</span><span>${b}</span>`;
+  let h = '';
+  if (sh) { const left = sh.secs.filter(x => x.hp > 0).length; h += line('spr:scrap', `Cutting: <b>${esc(E.shipName(sh))}</b>`, `${left}/${sh.secs.length} left`); }
+  const dr = E.D.helpers.reduce((t, x) => t + E.own(S, x.id), 0); h += line('spr:drone', `Drones at ${esc(planetName())}`, `<b>${dr}</b>`);
+  if (S.feat.expeditions) {
+    const home = S.exps.filter(e => now >= e.end).length, out = S.exps.length - home, soon = S.exps.filter(e => now < e.end).sort((a, b) => a.end - b.end)[0];
+    h += line('spr:rocket', 'Expeditions', home ? `<b>${home} home!</b>` : out ? `${out} out · next ${dur((soon.end - now) / 1000)}` : 'none out');
+  }
+  if (S.feat.workshop) { const n = E.benches(S), soon = S.crafting.slice().sort((a, b) => a.end - b.end)[0]; h += line('spr:forge', 'Workshop benches', `${S.crafting.length}/${n} busy${soon ? ' · next ' + dur((soon.end - now) / 1000) : ''}`); }
+  if (S.feat.daily) { const g = S.daily.goals; h += line('spr:calendar', 'Daily goals', `${g.filter(x => x.done).length}/${g.length} done`); }
+  if (S.feat.contracts) h += line('spr:paper', 'Contracts', `${S.contracts.length} open`);
+  if (S.feat.crew) h += line('spr:person', 'Crew', `${S.crew.length}/${E.beds(S)}`);
+  return h;
+}
+function drawHome() {
+  return `<div class="goal"><div id="hgoal"></div><div class="btns" id="hgoalB"></div></div>
+    <h3>Ready now</h3><div id="hready"></div>
+    <h3>Right now</h3><div class="now" id="hnow"></div>`;
+}
+function liveHome() {
+  const g = homeGoal(), set = (id, html) => { const el = $(id); if (el && el._h !== html) { el._h = html; el.innerHTML = html; } }; // only when it changed, so a button isn't swapped under a finger
+  set('hgoal', `<div class="gt">${iconImg(g.ico)}<span><small style="margin:0">Goal</small><b>${esc(g.t)}</b></span></div><small>${g.d}</small>${g.f < 1 ? bar(g.f, 'gold') : ''}`);
+  set('hgoalB', g.b.map(([a, t]) => `<button ${a}>${t}</button>`).join(''));
+  set('hready', homeReady());
+  set('hnow', homeNow());
+}
+
 const SCREENS = {
+  home: [['main', 'Home', drawHome, liveHome]],
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps], ['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', drawCrew, liveCrew, s => s.feat.crew], ['pet', 'Pet', drawPet, livePet, s => s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior], ['defense', 'Defense', drawDefense, liveDefense, s => s.feat.defense]],
   colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['map', 'Travel', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
