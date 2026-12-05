@@ -439,9 +439,12 @@
   const galaxyName = g => D.galaxies[g % D.galaxies.length] + (g >= D.galaxies.length ? ' ' + (Math.floor(g / D.galaxies.length) + 1) : '');
 
   // ---- achievements: each gives +1% to all drones ----
+  // a round goal in the game's number style: 100, 10K, 1Qi
+  const ACH_SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid', 'Sxd', 'Spd', 'Ocd', 'Nod', 'Vg', 'Uvg', 'Dvg', 'Tvg', 'Qavg', 'Qivg', 'Sxvg', 'Spvg', 'Ocvg', 'Novg', 'Tg'];
+  const round = v => { const e = Math.min(ACH_SUF.length - 1, Math.floor(Math.log10(v) / 3 + 1e-9)); return Math.round(v / 1000 ** e) + ACH_SUF[e]; };
   const ACH = [];
   [1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e15, 1e18, 1e21, 1e25, 1e30, 1e40, 1e50, 1e60, 1e70].forEach((v, i) =>
-    ACH.push({ id: 'sc' + i, n: 'Scrap pile ' + (i + 1), d: 'Salvage ' + v.toExponential(0).replace('e+', 'e') + ' scrap in all', t: s => s.scrapEver >= v }));
+    ACH.push({ id: 'sc' + i, n: 'Scrap pile ' + (i + 1), d: 'Salvage ' + round(v) + ' scrap in all', t: s => s.scrapEver >= v }));
   D.helpers.forEach(h => [1, 50, 100, 200].forEach(c =>
     ACH.push({ id: h.id + 'x' + c, n: (c === 1 ? 'First ' : c + ' ') + h.n + (c === 1 ? '' : 's'), d: 'Own ' + c + ' ' + h.n + ' at one station', t: s => ownMax(s, h.id) >= c, icon: 'spr:' + h.id })));
   [[100, 'Busy thumbs'], [1000, 'Sore thumbs'], [10000, 'Thumbs of steel'], [50000, 'Thumbs of legend']].forEach(([c, n], i) =>
