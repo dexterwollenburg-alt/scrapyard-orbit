@@ -649,29 +649,17 @@ const MOD_ART = {
     },
   },
   shuttle: {
-    box: [-16, 0, 32, 12],
-    // a terminal for shuttles to the colonies below. 1 a small terminal with one pad; 2 a departures board and a second pad; 3 an arched roof, a third pad and a shuttle flying down and back; 4 a fourth pad and guide beacons; 5 five pads, a gold sign and busy traffic
+    box: [-4, -2, 9, 4],
+    // a band across the middle of the hub's face, under its window lights and above the sign, drawn after the hub so it is
+    // part of it. 1 two lit windows; 2 guide lights running along it; 3 a third window; 4 a fourth, and red and green beacons at the ends; 5 a gold trim
     draw(ctx, x, y, L, t) {
-      const n = Math.min(5, Math.max(1, L)), w = [16, 20, 24, 28, 30][n - 1], x0 = x - w / 2;
-      px(ctx, 'k', x - 3, y - 1, 2, 2); px(ctx, 'k', x + 1, y - 1, 2, 2);
-      if (L >= 3) { for (let i = 0; i < w; i++) { const h = Math.round(Math.sin(Math.PI * (i + 0.5) / w) * 3); px(ctx, 'k', x0 + i, y - h, 1, h + 1); if (h) px(ctx, 'c', x0 + i, y - h + 1, 1, 1); } }
-      hull(ctx, x0, y, w, 6);
-      px(ctx, 'k', x0 + 2, y + 2, w - 4, 2); for (let i = 0; i < w - 4; i += 2) px(ctx, blink(t, 0.6, i * 0.3) ? 'y' : 'o', x0 + 2 + i, y + 2); // lit windows
-      if (L >= 2) { const bx = x - 3; px(ctx, 'k', bx, y + 2, 7, 3); for (let i = 0; i < 3; i++) px(ctx, (Math.floor(t * 2) + i) % 3 ? 'l' : 'L', bx + 1 + i * 2, y + 3, 1, 1); }
-      if (L >= 5) { px(ctx, 'k', x - 4, y - 5, 9, 3); px(ctx, 'y', x - 3, y - 4, 7, 1); }
-      // the pads underneath, each with a shuttle docked unless it is out on a run
-      px(ctx, 'k', x0, y + 6, w, 2); px(ctx, 'g', x0 + 1, y + 6, w - 2, 1);
-      const gap = w / n;
-      for (let i = 0; i < n; i++) {
-        const sx = Math.round(x0 + gap * (i + 0.5)), ph = (t * 0.12 + i * 0.37) % 1, out = L >= 3 && (i % 2 === 0 || L >= 5) && ph < 0.5;
-        if (L >= 4 && i === 0) px(ctx, blink(t, 2) ? 'r' : 'R', x0, y + 8);
-        if (L >= 4 && i === n - 1) px(ctx, blink(t, 2, 1) ? 'L' : 'l', x0 + w - 1, y + 8);
-        if (!out) { px(ctx, 'k', sx - 2, y + 8, 4, 3); px(ctx, 'w', sx - 1, y + 8, 2, 2); px(ctx, 'c', sx - 1, y + 9); continue; }
-        const q = ph / 0.5, dy = Math.round(Math.sin(q * Math.PI) * 26) + 2; // down to the planet and back up
-        ctx.globalAlpha = 1 - Math.sin(q * Math.PI) * 0.6;
-        px(ctx, 'k', sx - 2, y + 8 + dy, 4, 3); px(ctx, 'w', sx - 1, y + 8 + dy, 2, 2); px(ctx, q < 0.5 ? 'o' : 'c', sx - 1, y + 7 + dy + (q < 0.5 ? -1 : 4));
-        ctx.globalAlpha = 1;
-      }
+      const n = Math.min(5, Math.max(1, L)), x0 = x - 4, y0 = y - 2;
+      px(ctx, 'k', x0, y0, 9, 4); px(ctx, 'g', x0 + 1, y0 + 1, 7, 2); px(ctx, 'G', x0 + 1, y0 + 1, 7, 1);
+      const win = [2, 2, 3, 4, 4][n - 1], wx = x - win + 1;
+      for (let i = 0; i < win; i++) px(ctx, blink(t, 0.6, i * 0.4) ? 'c' : 'b', wx + i * 2, y0 + 1, 1, 1); // the lit windows
+      if (n >= 2) { const k = Math.floor(t * 6) % 9; for (let i = 0; i < 7; i += 2) px(ctx, i === k || i === k - 1 ? 'W' : 's', x0 + 1 + i, y0 + 2); } // guide lights running along
+      if (n >= 4) { px(ctx, blink(t, 2) ? 'r' : 'R', x0, y0 + 1); px(ctx, blink(t, 2, 1) ? 'L' : 'l', x0 + 8, y0 + 1); }
+      if (n >= 5) px(ctx, 'y', x0 + 1, y0, 7, 1);
     },
   },
   // ---- the Rift parts (end game, for the warp) ----

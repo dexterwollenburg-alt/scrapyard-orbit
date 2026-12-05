@@ -8,7 +8,7 @@ const Scene = (() => {
   let pod = null;
   // a slot on the station for each module: where it sits relative to the hub
   const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-43, 5]], dock: [[22, 17]], drive: [[-36, 19]],
-    hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 35]],
+    hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 0]],
     gate: [[-35, -46]], core: [[0, -50]], vault: [[-68, -6]], anchor: [[68, -3]] }; // the Rift parts (end game): the gate on a mast on the truss where the Fab Lab used to be, the core above the hub, vault and anchor on the ends of the main beam (moved out as the solar wings grow) // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Beacon and the Rift Gate mast on top of the truss; the Fab Lab hangs below it sitting on the Drive, and the Foundry hangs below on the right
   const TRUSS = 55;
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
@@ -385,8 +385,8 @@ const Scene = (() => {
   function drawStation(S) {
     // grown station stays inside the picture and below the ship
     const bx_ = stationBox(S); let sx = HX + Math.round(26 * WIDE), sy = HY + Math.round(4 * WIDE) + Math.round((H - H0) * 0.6); // a taller picture: the station sits lower, with room above it for the drones
-    const zt = Z.station * (1 + 0.35 * WIDE);
-    if (sx + bx_.r * zt > viewR()) sx = viewR() - bx_.r * zt; if (sx + bx_.l * zt < viewL()) sx = (viewL() - bx_.l * zt + sx) / 2;
+    const zt = Math.min(Z.station * (1 + 0.35 * WIDE), (viewR() - viewL() - 2) / (bx_.r - bx_.l)); // a bigger size grows it only as far as the screen is wide, so the solar wings never go off the edge
+    if (sx + bx_.r * zt > viewR() - 1) sx = viewR() - 1 - bx_.r * zt; if (sx + bx_.l * zt < viewL() + 1) sx = viewL() + 1 - bx_.l * zt;
     if (sy + bx_.b * zt > viewB() - 2) sy = viewB() - 2 - bx_.b * zt;
     // never under the ship: if they would overlap, slide down (and if there is no room below, shrink a little); eased so it glides
     let drop = 0, shrink = 1;
@@ -408,7 +408,7 @@ const Scene = (() => {
     // paint job: the station's metal (G, g, w) in other colours while it is drawn
     const st = S.style || {}, paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
     if (paint) [PAL.G, PAL.g, PAL.w] = paint;
-    try { stationBody(S); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
+    try { stationBody(S); recruitShuttle(S); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     // decorations, in front
     // each one that is up takes the next free spot of its kind
     // with the beacon up on the right of the truss, the top decorations keep clear of it
@@ -421,41 +421,26 @@ const Scene = (() => {
       else if (at === 'cap') drawDecor(ctx, d.id, HX, HY - 17, t);
       else if (TOP[k]) drawDecor(ctx, d.id, HX + TOP[k][0], HY + TOP[k][1], t);
     }
-    recruitShuttle(S);
   }
-  // the recruit shuttle: docked under the station on a short arm (windows lit while recruits are on board).
+  // the recruit shuttle: docked at the hub's docking port (windows lit while recruits are on board).
   // When sent it drops away towards the planet and fades; the last few seconds of the trip it climbs back in.
   function recruitShuttle(S) {
     if (!S.feat || !S.feat.crew) return;
-    // it hangs under the lowest part of the station's middle column (the hub, or whatever is built under it) on a short
-    // arm, so it is always attached; with the Shuttle Port it docks beside the port's building, above the pads instead
-    const PORT_W = [16, 20, 24, 28, 30];
-    let low = { id: 'hub', r: HX + 14, top: HY - 18, b: HY + 18 };
-    for (const id in SLOT) {
-      const art = MOD_ART[id]; if (!art || !art.box) continue;
-      const lv = GPART.has(id) ? E.gLv(S, id) : RPART.has(id) ? E.riftLv(S, id) : E.lv(S, id); if (!lv) continue;
-      for (const [sx, sy] of SLOT[id]) {
-        if (Math.abs(sx) > 2) continue; const [bx, by, bw, bh] = art.box; // only the middle column (not the Foundry or the Docking Clamp beside it)
-        if (HY + sy + by + bh > low.b) low = { id, r: HX + sx + (id === 'shuttle' ? PORT_W[Math.min(5, lv) - 1] / 2 : bx + bw), top: HY + sy + by, b: HY + sy + by + bh };
-      }
-    }
-    const sh = S.shuttle, now = Date.now(), FLY = 4, port = low.id === 'shuttle';
-    const dx = port ? low.r + 7 : HX - 4, dy = port ? low.top + 1 : low.b + 6;
-    if (port) { px(ctx, 'k', low.r - 3, dy + 1, dx - low.r + 2, 3); px(ctx, 'G', low.r - 3, dy + 2, dx - low.r + 2, 1); px(ctx, blink(t, 1.5) ? 'y' : 'o', low.r + 1, dy, 2, 1); } // the docking arm and its lamp
-    else { px(ctx, 'k', HX, low.b - 2, 3, dy - low.b); px(ctx, 'G', HX + 1, low.b - 2, 1, dy - low.b); px(ctx, blink(t, 1.5) ? 'y' : 'o', HX + 3, low.b + 1, 2, 1); } // the arm down to its top fin, and its lamp
+    // docked nose-in at the hub's docking port on the right, lying along the truss
+    const sh = S.shuttle, now = Date.now(), FLY = 4, f = -1, dx = HX + 15, dy = HY + 1;
     let x = dx, y = dy, a = 1, burn = 0;
     if (sh) {
       const go = (now - sh.sent) / 1000, left = (sh.back - now) / 1000;
       const q = go < FLY ? go / FLY : left < FLY ? left / FLY : -1; if (q < 0) return;
-      x = dx + q * q * 46; y = dy + q * q * 34; a = 1 - q * 0.9; burn = go < FLY ? 1 : -1;
+      x = dx - f * q * q * 46; y = dy + q * q * 34; a = 1 - q * 0.9; burn = go < FLY ? 1 : -1;
     }
-    // the shuttle faces the station: nose on the left, engine on the right
+    const P = (c, lx, ly, w = 1, h = 1) => px(ctx, c, f < 0 ? x + lx : x + 10 - lx - w, y + ly, w, h); // drawn facing left, or mirrored
     ctx.globalAlpha = a;
-    px(ctx, 'k', x - 1, y - 1, 12, 6); px(ctx, 'w', x, y, 10, 4); px(ctx, 'G', x, y + 3, 10, 1); // hull
-    px(ctx, 'k', x - 2, y + 1, 2, 2); px(ctx, 'c', x - 1, y + 1, 1, 1); // the nose and cockpit
-    const lit = !sh && S.recruits.length; for (let i = 0; i < 3; i++) px(ctx, lit && blink(t, 0.8, i * 0.3) ? 'y' : '#1a2440', x + 2 + i * 3, y + 1, 2, 1); // windows
-    px(ctx, 'o', x + 4, y - 2, 3, 1); px(ctx, 'k', x + 5, y - 1, 1, 1); // the top fin
-    if (burn) { px(ctx, blink(t, 8) ? 'y' : 'o', x + 11, y + 1, 2, 2); px(ctx, 'r', x + 13, y + 2); }
+    P('k', -1, -1, 12, 6); P('w', 0, 0, 10, 4); P('G', 0, 3, 10, 1); // hull
+    P('k', -2, 1, 2, 2); P('c', -1, 1); // the nose and cockpit
+    const lit = !sh && S.recruits.length; for (let i = 0; i < 3; i++) P(lit && blink(t, 0.8, i * 0.3) ? 'y' : '#1a2440', 2 + i * 3, 1, 2, 1); // windows
+    P('o', 4, -2, 3, 1); P(sh ? 'k' : blink(t, 1.5) ? 'y' : 'o', 5, -1); // the top fin and its lamp
+    if (burn) { P(blink(t, 8) ? 'y' : 'o', 11, 1, 2, 2); P('r', 13, 2); }
     ctx.globalAlpha = 1;
   }
   // the Rift Gate stands on a lattice mast bolted to the top of the main truss, a power line glowing up it into the ring
@@ -476,12 +461,13 @@ const Scene = (() => {
     const rOn = E.riftOpen(S);
     const rEnd = solarReach(E.lv(S, 'solar'));
     const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = E.riftLv(S, g.id); if (l && g.id === 'gate') riftMast(x, y + 16, HY - 4); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
-    const gmod = () => E.D.defense.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
+    const gmod = () => E.D.defense.mods.forEach(g => g.id !== 'shuttle' && SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, TRUSS);
     const mod = (front, only) => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front || (m.id === 'fab') !== !!only) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
     mod(false); mod(false, true); gmod(); rmod(); // the Fab Lab after the Drive, so the Drive's mast runs behind it
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
+    if (GL('shuttle')) MOD_ART.shuttle.draw(ctx, HX, HY, GL('shuttle'), t); else if (solo && gOn) ghost('shuttle', HX, HY); // the Shuttle Port is a band on the hub's face
     mod(true);
     if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 9, L('hab'), t);
     else if (solo && unlocked(E.M.hab)) ghost('hab', HX, HY + 9);
