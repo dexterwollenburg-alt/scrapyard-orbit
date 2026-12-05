@@ -555,10 +555,11 @@ function drawRelics() {
         set.items.map((n, i) => { const l = S.relics[set.id + i] || 0; return `<div class="relic ${l ? '' : 'no'}" title="${esc(n)}">${iconImg(l ? 'relic:' + set.id + i : 'spr:lock')}<small>${l ? esc(n) : '???'}</small>${l ? `<span class="lvl">${Array.from({ length: 5 }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('')}</span>${l < 5 && (S.relicBits || {})[set.id + i] ? `<small class="shard">${S.relicBits[set.id + i]} / ${l + 1} shards</small>` : ''}` : ''}</div>`; }).join('') + '</div>';
     }).join('');
 }
+// achievements: a drop-down in the Codex, closed until you open it
 function drawAch() {
   const n = Object.keys(S.ach).length;
-  return `<h3>Achievements ${n} / ${E.ACH.length} (+${n}% drones)</h3><div class="ach">` +
-    E.ACH.map(a => `<div class="${S.ach[a.id] ? '' : 'no'}" title="${esc(a.n + ': ' + a.d)}">${iconImg(a.icon || 'spr:medal')}</div>`).join('') + '</div><p class="note">Hold or hover an icon to see what it is for.</p>';
+  return grp('ach', `Achievements ${n} / ${E.ACH.length} <small>+${n}% drones</small>`, `<div class="ach">` +
+    E.ACH.map(a => `<div class="${S.ach[a.id] ? '' : 'no'}" title="${esc(a.n + ': ' + a.d)}">${iconImg(a.icon || 'spr:medal')}</div>`).join('') + '</div><p class="note">Hold or hover an icon to see what it is for.</p>');
 }
 // the Codex: every ship type, unique wreck and boss; ones not found yet are dark shapes
 function drawCodex() {
@@ -569,6 +570,7 @@ function drawCodex() {
   let h = `<h3>Now scrapping</h3><div class="cx now">${sh ? iconImg(sh.boss !== undefined ? 'spr:skull' : 'ship:' + (sh.model || E.D.ships[sh.cls].id)) : ''}<div><b>${esc(cur || 'Nothing yet')}</b><small>${sh ? (sh.boss !== undefined ? 'Boss wreck' : E.D.ships[sh.cls].n + (E.MODEL[sh.model] && E.MODEL[sh.model].d ? ' · unique' : '') + (sh.gold ? ' · golden' : '')) : ''}</small></div></div>`;
   h += `<p class="note">Every wreck is a ship type. Scrap one to log it here. Unique wrecks are rare, pay triple and have a story. Log every type in a group for a permanent bonus.</p>`;
   const setHead = id => { const set = E.CODEX_SETS.find(c => c.id === id), have = E.setHave(S, set), done = have === set.ids.length; return `<p class="cxc ${done ? 'done' : ''}">${esc(set.n)} ${have}/${set.ids.length} <span>${done ? '✓ ' : 'Set bonus: '}${esc(set.d)}</span></p>`; };
+  h += drawAch();
   h += `<h3>Ship types ${nReg} / ${reg.length}</h3>`;
   for (const c of E.D.ships) { const set = E.CODEX_SETS.find(x => x.id === c.id), have = E.setHave(S, set); h += `<details class="grp cxg" ${(grpOpen['cx' + c.id] ?? false) ? 'open' : ''} ontoggle="grpOpen['cx${c.id}']=this.open"><summary>${setHead(c.id)}</summary><div class="cxs">` + c.models.map(m => card(m.id, 'ship:' + m.id, m.n, times(m.id), cx[m.id])).join('') + '</div></details>'; }
   h += `<h3>Unique wrecks ${nUq} / ${E.D.uniques.length}</h3>` + setHead('uniques') + `<div class="cxs">` + E.D.uniques.map(u => { const lk = E.lootOf(u.id), got = lk && E.styleOwned(S, lk.kind, lk.id); return card(u.id, 'ship:' + u.id, u.n, `<i>${esc(u.d)}</i><br>${E.D.ships.find(c => c.id === u.cls).n} · ${times(u.id)}<br>Keepsake: ${got ? `<b>${esc(lk.n)}</b> ✓` : '???'}<br>Owner: ${facTag(E.OWNER[u.id])}`, cx[u.id]); }).join('') + '</div>';
@@ -1059,7 +1061,7 @@ function homeNow() {
   return h;
 }
 function drawHome() {
-  return rowHtml('data-hgo="log"', 'spr:medal', 'Log', 'Relics, achievements, codex, guide, stats & save', '<span class="cost">Open</span>') +
+  return rowHtml('data-hgo="log"', 'spr:medal', 'Log', 'Relics, codex and achievements, guide, settings and save', '<span class="cost">Open</span>') +
     `<div class="goal"><div id="hgoal"></div><div class="btns" id="hgoalB"></div></div>
     <h3>Ready now</h3><div id="hready"></div>
     <h3>Right now</h3><div class="now" id="hnow"></div>`;
@@ -1079,5 +1081,5 @@ const SCREENS = {
   colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['map', 'Travel', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
   fleet: [['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],
-  log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['ach', 'Achievements', drawAch, null], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Stats & save', drawStats, null]],
+  log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Settings', drawStats, null]],
 };

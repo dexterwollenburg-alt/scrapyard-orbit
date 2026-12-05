@@ -160,6 +160,8 @@ p img.ico, .note img.ico { width: 18px; height: 18px; vertical-align: -4px; }
 #sub { position: sticky; top: -8px; z-index: 2; display: flex; gap: 4px; margin: -8px -8px 8px; padding: 6px 8px; background: var(--ink); border-bottom: 2px solid var(--line); overflow-x: auto; }
 #sub button { position: relative; flex: 1; padding: 6px 8px; background: var(--panel); border: 2px solid var(--line); color: var(--mute); white-space: nowrap; font-size: 12px; }
 #sub button.on { background: var(--orange); color: var(--ink); border-color: var(--ink); }
+body[data-tab=log] #sub { overflow-x: hidden; } /* the Log's few menus always fit: no sideways scrolling */
+body[data-tab=log] #sub button { flex: 1 1 0; min-width: 0; padding: 6px 4px; overflow: hidden; text-overflow: ellipsis; }
 #sub .dot { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; background: var(--orange); border: 2px solid var(--ink); }
 
 /* progress bars */

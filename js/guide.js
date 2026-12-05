@@ -250,7 +250,7 @@ function drawGuide() {
     'If it drifts off before you finish, you keep what the stages paid. A different hulk comes each day.',
   ]) + D.hulks.map(h => it('spr:skull', h.n, esc(h.d))).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
-    `There are ${E.ACH.length} achievements in Home, Log, Achievements. Each one gives all drones +1%, for good.`,
+    `There are ${E.ACH.length} achievements in Home, Log, Codex (the Achievements drop-down). Each one gives all drones +1%, for good.`,
     'Achievements are kept when you warp.',
   ])) +
 
@@ -266,8 +266,8 @@ function drawGuide() {
   sec('offline', 'spr:star', 'Offline and saving', null, li([
     `While the game is closed, your drones keep salvaging at ${pc(D.start.offlineRate)} speed for up to ${D.start.offlineHours} hours (Night Shift perk: full speed, 12 hours; Cold Storage rooms add more hours).`,
     'Crew keep levelling and expeditions keep flying while you are away. Pod boosts and boss wrecks do not wait.',
-    'Turn on <b>Notifications</b> in Home, Log, Stats & save to hear when an expedition is home, crafting is done, storage is full or new daily goals are up, while the game is in the background. Phones pause apps left in the background for a long time, so a notification can come late or not at all.',
-    'The game saves by itself every few seconds in this browser. Use Copy save code (Home, Log, Stats & save) to move your game to another device.',
+    'Turn on <b>Notifications</b> in Home, Log, Settings to hear when an expedition is home, crafting is done, storage is full or new daily goals are up, while the game is in the background. Phones pause apps left in the background for a long time, so a notification can come late or not at all.',
+    'The game saves by itself every few seconds in this browser. Use Copy save code (Home, Log, Settings) to move your game to another device.',
   ])));
   const CH = [
     ['start', 'spr:scrap', 'Getting started', 'Tapping, ships, pods, crates, offline and saving', ['basics', 'ships', 'pods', 'crates', 'offline']],

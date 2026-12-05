@@ -1,5 +1,5 @@
 {
-  "build": 131,
-  "date": "2026-12-05 22:41",
-  "note": "Upgrade parts are now part of the ships: bigger engines, armor plates down the wings, wingtip laser barrels, a nose cannon, missiles under the wings"
+  "build": 132,
+  "date": "2026-12-05 22:46",
+  "note": "Log: Achievements is now a drop-down in the Codex, above Ship types; the Log menus fit without scrolling sideways; Stats & save is now Settings"
 }

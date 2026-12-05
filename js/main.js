@@ -1,12 +1,12 @@
 // Scrapyard Orbit - the game: loop, cutting ships, pods, buying, menus, and everything the buttons do.
 let S = Save.load() || E.fresh();
-let bulk = '1', tab = 'home', sub = { home: 'main', yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'galaxy' };
+let bulk = '1', tab = 'home', sub = { home: 'main', yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'codex', colony: 'galaxy' };
 let labSel = null; // the research project picked on the tree (Yard, Research)
 let refitSel = null; // the upgrade whose cradle was tapped (Yard, Upgrades)
 let baySel = null; // the drone bay tapped (Yard, Drones): its row in the list is shown
 let shopSel = null; // the bench picked in the workshop (a number), or 'more' for the dim one (Yard, Workshop)
 let dirty = true, meteorAcc = 0, turAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
-// the orange "something to do" dots on the menus can be hidden for a while (Log, Stats & save)
+// the orange "something to do" dots on the menus can be hidden for a while (Log, Settings)
 const Dots = (() => {
   const K = 'scrapyardOrbit.dotsOff';
   let until = +localStorage.getItem(K) || 0;
@@ -599,7 +599,7 @@ function refresh() {
   const live = currentScreen()[3]; if (live) live();
   // dots: something to do in a menu
   const can = readyNow();
-  if (Dots.off()) for (const k in can) can[k] = false; // hidden for a while (Log, Stats & save)
+  if (Dots.off()) for (const k in can) can[k] = false; // hidden for a while (Log, Settings)
   for (const t in SCREENS) {
     const b = document.querySelector(`#tabs [data-t="${t}"]`); if (!b) continue; b.hidden = !tabOpen(t);
     const any = SCREENS[t].some(sc => can[t + ':' + sc[0]] && subOpen(t, sc));
@@ -881,7 +881,7 @@ const Notify = (() => {
   };
 })();
 
-// full screen (Log > Stats & save): hides the phone's status bar and Android buttons; a swipe from the edge shows them over the game for a moment
+// full screen (Log > Settings): hides the phone's status bar and Android buttons; a swipe from the edge shows them over the game for a moment
 const Full = (() => {
   const de = document.documentElement, can = !!(de.requestFullscreen || de.webkitRequestFullscreen);
   let on = localStorage.getItem('scrapyardOrbit.full') !== '0';
@@ -896,7 +896,7 @@ const Full = (() => {
   };
 })();
 
-// speed meter (Log > Stats & save): frames a second, the slowest frame, and how long the game's own code takes per frame
+// speed meter (Log > Settings): frames a second, the slowest frame, and how long the game's own code takes per frame
 const Meter = (() => {
   let on = localStorage.getItem('scrapyardOrbit.meter') === '1', el = null, n = 0, acc = 0, worst = 0, js = 0, jsWorst = 0, stalls = 0;
   const show = () => { if (on && !el) { el = document.createElement('div'); el.id = 'meter'; document.body.appendChild(el); } if (!on && el) { el.remove(); el = null; } };
