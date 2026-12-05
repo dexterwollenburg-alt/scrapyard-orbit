@@ -1,12 +1,12 @@
 // Scrapyard Orbit - the drone bays (Yard, Drones): fills the big picture. A launch shaft runs up the middle to a big door open
-// onto space; on each side of it, a flight bay for every kind of drone (two per deck, five decks). A bay you own drones in is lit,
+// onto space; on each side of it, a flight bay for every kind of drone (two per deck, six decks). A bay you own drones in is lit,
 // its drones waiting on the pad with a fuel line plugged in and the count on its plate. Now and then one slides out into the
 // shaft, rises and flies out through the door, and others come home and drop back into their bays. The next kind you can buy
 // is a shut bay with a ? on it; the rest are shut. Tap a bay to find that drone in the list below.
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const BaysView = (() => {
-  const W = 160, H = 200, TOP = 16, DOOR = 46, Y0 = 52, BH = 27, GAP = 2, SX0 = 66, SX1 = 94, MID = 80;
-  const SHORT = { claw: 'CLAW', drone: 'DRONE', tug: 'TUG', net: 'NET', crew: 'CREW', barge: 'BARGE', swarm: 'SWARM', tether: 'TETHER', crawl: 'CRAWL', rake: 'RAKE' };
+  const W = 160, H = 200, TOP = 16, DOOR = 46, Y0 = 52, BH = 22, GAP = 2, SX0 = 70, SX1 = 90, MID = 80;
+  const SHORT = { claw: 'CLAW', drone: 'DRONE', tug: 'TUG', net: 'NET', crew: 'CREW', barge: 'BARGE', swarm: 'SWARM', tether: 'TETHER', crawl: 'CRAWL', rake: 'RAKE', hive: 'HIVE', forge: 'FORGE' };
   let hits = [];
   // where bay i sits: alternating left and right of the shaft, one deck per pair
   const bay = i => { const left = i % 2 === 0, y = Y0 + Math.floor(i / 2) * (BH + GAP); return { x: left ? 2 : SX1 + 2, y, w: SX0 - 4, h: BH, left }; };
@@ -42,7 +42,7 @@ const BaysView = (() => {
     P('#0b0d1a', SX0, DOOR + 4, SX1 - SX0, H - DOOR - 4); P('#0e1220', SX0 + 1, DOOR + 4, SX1 - SX0 - 2, H - DOOR - 4);
     for (const x of [SX0 + 2, SX1 - 4]) { P('#3b4252', x, DOOR + 4, 2, H - DOOR - 4); P('#6b7387', x, DOOR + 4, 1, H - DOOR - 4); }
     // the bays' outer frames: a deck girder between each pair
-    for (let d = 0; d <= 5; d++) { const y = Y0 + d * (BH + GAP) - 2; P('#0b0d1a', L, y, SX0 - L, 2); P('#0b0d1a', SX1, y, R - SX1, 2); P('#3b4252', L, y, SX0 - L, 1); P('#3b4252', SX1, y, R - SX1, 1); }
+    for (let d = 0; d <= 6; d++) { const y = Y0 + d * (BH + GAP) - 2; P('#0b0d1a', L, y, SX0 - L, 2); P('#0b0d1a', SX1, y, R - SX1, 2); P('#3b4252', L, y, SX0 - L, 1); P('#3b4252', SX1, y, R - SX1, 1); }
     // the wider screens' sides: pipes and tanks beside the outer bays
     if (pad >= 6) for (const side of [-1, 1]) {
       const x0 = side < 0 ? L + 1 : W + 1, w = pad - 2;
@@ -60,9 +60,9 @@ const BaysView = (() => {
     P('#0b0d1a', b.x - 1, b.y - 1, b.w + 2, b.h + 2);
     if (!open) { // a shut door: hazard-striped shutter
       P('#262d42', b.x, b.y, b.w, b.h);
-      for (let y = b.y + 2; y < b.y + b.h - 2; y += 4) P('#1d2232', b.x, y, b.w, 1);
-      for (let x = b.x; x < b.x + b.w - 2; x += 6) { P('#f0c020', x, b.y + b.h - 4, 3, 3); P('#0b0d1a', x + 3, b.y + b.h - 4, 3, 3); }
-      if (state === 'next') { const s = '?', cx = b.x + b.w / 2; P('#0b0d1a', cx - 6, b.y + 5, 12, 11); P(blink(t, 1.2) ? '#ffd34d' : '#8a6a20', cx - 5, b.y + 6, 10, 9); drawText(c, s, Math.round(cx - 1), b.y + 8, '#0b0d1a', null); drawText(c, 'SIGNAL', b.x + (b.left ? 3 : b.w - 26), b.y + 2, '#8a6a20', null); }
+      for (let y = b.y + 2; y < b.y + b.h - 2; y += 3) P('#1d2232', b.x, y, b.w, 1);
+      for (let x = b.x; x < b.x + b.w - 2; x += 6) { P('#f0c020', x, b.y + b.h - 3, 3, 3); P('#0b0d1a', x + 3, b.y + b.h - 3, 3, 3); }
+      if (state === 'next') { const s = '?', cx = b.x + b.w / 2; P('#0b0d1a', cx - 6, b.y + 4, 12, 11); P(blink(t, 1.2) ? '#ffd34d' : '#8a6a20', cx - 5, b.y + 5, 10, 9); drawText(c, s, Math.round(cx - 1), b.y + 7, '#0b0d1a', null); drawText(c, 'SIGNAL', b.x + (b.left ? 3 : b.w - 26), b.y + 2, '#8a6a20', null); }
       else { P('#3b4252', b.x + b.w / 2 - 3, b.y + 8, 6, 5); P('#3b4252', b.x + b.w / 2 - 2, b.y + 5, 4, 3); P('#262d42', b.x + b.w / 2 - 1, b.y + 6, 2, 2); }
       return;
     }
@@ -70,7 +70,7 @@ const BaysView = (() => {
     P('#1b2133', b.x, b.y, b.w, b.h); P('#232a40', b.x, b.y, b.w, 1);
     for (let x = b.x + 4; x < b.x + b.w; x += 10) P('#202740', x, b.y + 2, 1, b.h - 6);
     P('#c9d1e0', b.x + 6, b.y + 1, b.w - 12, 1); c.save(); c.globalAlpha = 0.12; P('#c9d1e0', b.x + 4, b.y + 2, b.w - 8, 8); c.restore();
-    P('#3b4252', b.x, b.y + b.h - 4, b.w, 4); P('#6b7387', b.x, b.y + b.h - 4, b.w, 1);
+    P('#3b4252', b.x, b.y + b.h - 3, b.w, 3); P('#6b7387', b.x, b.y + b.h - 3, b.w, 1);
     const edge = b.left ? b.x + b.w - 3 : b.x; // the open side, onto the shaft
     for (let y = b.y; y < b.y + b.h; y += 4) { P('#f0c020', edge, y, 3, 2); P('#0b0d1a', edge, y + 2, 3, 2); }
     P(blink(t + i * 0.3, 1) ? '#a6f06a' : '#2e8a3e', b.left ? edge - 2 : edge + 3, b.y + 3, 1, 2);
@@ -78,16 +78,15 @@ const BaysView = (() => {
     const name = SHORT[h.id] || h.id.toUpperCase(), n = 'x' + fmt(own), tx = s => (b.left ? b.x + 3 : b.x + b.w - 3 - textWidth(s)); // on the back wall
     drawText(c, name, tx(name), b.y + 3, '#8a93a8', null); drawText(c, n, tx(n), b.y + 9, '#ffd34d', null);
     // the drones on the pad: a couple more behind when you have them, the front one bigger, bobbing on its thrusters
-    const [sw, sh] = sprSize(h.id), k = sw <= 8 && sh <= 6 ? 3 : 2, padY = b.y + b.h - 4, fx = b.left ? b.x + b.w - 8 - sw * k : b.x + 8;
-    if (own > 1) { c.save(); c.globalAlpha = 0.45; drawSprite(c, h.id, Math.round(fx + sw * k / 2 - sw / 2 + (b.left ? -4 : 4)), b.y + 3, !b.left); c.restore(); } // another one parked up in the back
+    const spr = SPR['bay_' + h.id] ? 'bay_' + h.id : h.id, [sw, sh] = sprSize(spr), k = 1, padY = b.y + b.h - 3, fx = b.left ? b.x + b.w - 4 - sw * k : b.x + 4;
     const bob = Math.round(Math.sin(t * 3 + i) * 1);
-    c.save(); c.translate(Math.round(fx), padY - sh * k - 2 + bob); c.scale(k, k); drawSprite(c, h.id, 0, 0, !b.left); c.restore();
-    if (blink(t * 2 + i, 2)) P('#4fd6e8', Math.round(fx + sw * k / 2 - 1), padY - 2 + bob, 2, 1); // thruster glow
+    c.save(); c.translate(Math.round(fx), Math.max(b.y + 1, padY - sh * k - 1 + bob)); c.scale(k, k); drawSprite(c, spr, 0, 0, !b.left); c.restore();
+    if (blink(t * 2 + i, 2)) P('#4fd6e8', Math.round(fx + sw * k / 2 - 1), padY - 1 + bob, 2, 1); // thruster glow
     // a fuel line along the floor from a tank on the back wall up to the drone
-    const tx0 = b.left ? b.x + 2 : b.x + b.w - 6; P('#0b0d1a', tx0 - 1, padY - 9, 6, 9); P('#7a4a3a', tx0, padY - 8, 4, 8); P('#ffffff33', tx0, padY - 8, 1, 8); P('#f0c020', tx0, padY - 5, 4, 1);
+    const tx0 = b.left ? b.x + 2 : b.x + b.w - 6; P('#0b0d1a', tx0 - 1, padY - 5, 6, 5); P('#7a4a3a', tx0, padY - 4, 4, 4); P('#ffffff33', tx0, padY - 4, 1, 4); P('#f0c020', tx0, padY - 3, 4, 1);
     const hx0 = b.left ? tx0 + 4 : tx0 - 1, hx1 = Math.round(b.left ? fx + 2 : fx + sw * k - 3);
-    for (let x = Math.min(hx0, hx1); x <= Math.max(hx0, hx1); x++) P('#5a2a2a', x, padY - 1, 1, 1);
-    P('#5a2a2a', hx1, padY - 3 + bob, 1, 2);
+    for (let x = Math.min(hx0, hx1); x <= Math.max(hx0, hx1); x++) P('#5a2a2a', x, padY, 1, 1);
+    
     hits.push({ box: [b.x - 2, b.y - 2, b.w + 4, b.h + 4], h: { h: h.id } });
   }
 
@@ -132,7 +131,6 @@ const BaysView = (() => {
     // a warning beacon over the door, turning while drones fly
     { const on = (t * 2) % 1 < 0.5; px(c, 'k', 78, TOP - 0, 5, 3); px(c, on ? '#ffd34d' : '#8a6a20', 79, TOP, 3, 2); }
     list.forEach((h, i) => {
-      if (i >= 10) return;
       const own = E.own(S, h.id), state = own ? 'open' : i === firstLocked ? 'next' : i === 0 ? 'next' : 'shut';
       if (own) open.push(i);
       drawBay(c, i, h, own, state, t, sel === h.id);
