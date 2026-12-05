@@ -2,6 +2,7 @@
 let S = Save.load() || E.fresh();
 let bulk = '1', tab = 'yard', sub = { yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'galaxy' };
 let labSel = null; // the research project picked on the tree (Yard, Research)
+let shopSel = null; // the bench picked in the workshop (a number), or 'more' for the dim one (Yard, Workshop)
 let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 // the orange "something to do" dots on the menus can be hidden for a while (Log, Stats & save)
 const Dots = (() => {
@@ -229,6 +230,12 @@ Scene.init($('scene'), {
   },
   onPlatform: goDefense,
   labSel: () => labSel,
+  shopSel: () => shopSel,
+  onShop: h => {
+    if (h === 'back') { goOutside(); return; }
+    const v = h === 'none' ? null : h === 'more' ? 'more' : h.bench;
+    shopSel = v === shopSel ? null : v; Sfx.play('blip'); dirty = true; redrawNow(); $('panel').scrollTop = 0;
+  },
   onLab: h => {
     if (h === 'back') { goOutside(); return; }
     labSel = h === 'none' || h === labSel ? null : h; if (labSel) LabTree.focus(labSel);
@@ -327,7 +334,7 @@ function colAction(kind, id) {
 }
 function goOutside() {
   if (placeOf(tab, sub[tab]) === 'out' || !placeOf(tab, sub[tab])) { Sfx.play('whooshOut'); Galaxy.unfocus(); Scene.leave(); Scene.select(null); dirty = true; return; }
-  if (tab === 'station') show('station', 'outside'); else show('yard', sub.yard === 'research' ? 'drones' : sub.yard);
+  if (tab === 'station') show('station', 'outside'); else show('yard', placeOf('yard', sub.yard) !== 'out' ? 'drones' : sub.yard);
 }
 
 // ---------- buying ----------
@@ -446,7 +453,7 @@ function show(t, s) {
 }
 // the picture follows the menu: each screen has a place it shows (none: the picture stays where it is)
 const PLACE = {
-  yard: { drones: 'out', ups: 'out', research: 'lab', workshop: 'out' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
+  yard: { drones: 'out', ups: 'out', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
   station: { outside: 'out', style: 'out', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
@@ -482,7 +489,7 @@ function structure() {
     tab === 'fleet' ? (S.sigs || []).map(g => g.id).join() + expPick + expFleet.join() + JSON.stringify(S.runRoles || 0) + E.freeShips(S).length + ':' + S.exps.length + JSON.stringify(S.yard || []) + yardSel + ':' + yardSlot + (sub.fleet === 'yard' ? JSON.stringify(S.spares || {}) : '') + E.opReady(S) + (S.op ? S.op.h + S.op.stage + E.opLive(S.op) : '') + (S.week ? S.week.wk + ':' + S.week.best + S.week.medal : '') : 0, tab === 'log' ? Object.keys(S.ach).length + ':' + JSON.stringify(S.relics) : 0,
     Scene.view(), tab === 'colony' ? JSON.stringify(E.colony(S, Colony.view(S)), (k, v) => (k === 'next' || k === 'mineAt' || k === 'goods' ? undefined : v)) + Colony.view(S) + Scene.selected() + E.colonySites(S).length : 0,
     tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (S.pet ? S.pet.sp + S.pet.n + S.pet.lvl + S.pet.box.join() + E.happy(S) : '') : 0,
-    tab === 'yard' ? labSel + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
+    tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
@@ -588,6 +595,7 @@ $('view').addEventListener('click', e => {
   else if (d.u) buyUpgrade(d.u);
   else if (d.m) buildModule(d.m);
   else if (d.r) buyResearch(d.r);
+  else if (d.ssel !== undefined) { shopSel = null; }
   else if (d.lsel !== undefined) { labSel = d.lsel === 'none' ? null : d.lsel; if (labSel) LabTree.focus(labSel); $('panel').scrollTop = 0; }
   else if (d.deep) buyDeep();
   else if (d.p) buyPerk(d.p);
@@ -634,7 +642,7 @@ $('view').addEventListener('click', e => {
   else if (d.pname) { E.renamePet(S); dirty = true; }
   else if (d.pswap) { if (E.swapPet(S, d.pswap)) { toast(`${esc(S.pet.n)} is now a ${esc(E.PT[d.pswap].n)}. Same old friend.`, 'pet:' + d.pswap); dirty = true; } }
   else if (d.reroll) { if (E.refreshRecruits(S, now, Math.random, now >= S.recruitAt)) dirty = true; }
-  else if (d.craft) { if (E.startCraft(S, d.craft, now)) { toast(`Crafting a ${esc(E.RC[d.craft].n)}…`, 'gear:' + d.craft); dirty = true; } }
+  else if (d.craft) { if (E.startCraft(S, d.craft, now, typeof shopSel === 'number' ? shopSel : -1)) { shopSel = null; toast(`Crafting a ${esc(E.RC[d.craft].n)}…`, 'gear:' + d.craft); dirty = true; } }
   else if (d.eq) { E.equip(S, +d.eq); dirty = true; }
   else if (d.gscrap) { const g = S.gear.find(x => x.id === +d.gscrap); if (g) modal(`<h2>Scrap this ${esc(E.D.quality[g.q].n)} ${esc(E.RC[g.r].n)}?</h2><p>You get back ${fmt(Math.floor((g.cost || 0) * E.D.craft.salvage))} alloy.</p>`, 'Scrap it', () => { E.scrapGear(S, g.id); dirty = true; }, 'Keep it'); }
   else if (d.epick !== undefined) { pickExp(d.epick || null); $('panel').scrollTop = 0; dirty = true; structKey = ''; }

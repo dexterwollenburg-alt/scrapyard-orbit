@@ -79,17 +79,26 @@
   const GEAR_MAX = 30; // how much gear the storeroom holds
   const craftTier = s => s.reached - 1;
   const recipeOpen = (s, r) => r.at <= craftTier(s);
-  const benches = s => 1 + Math.min(3, E.roomCount(s, 'workbay'));
+  const BENCH_MAX = 16; // one bench, plus one for every Work Bay room on any of your stations
+  const benches = s => Math.min(BENCH_MAX, 1 + E.roomCount(s, 'workbay'));
+  // which bench each craft is on (crafts from before benches were picked go on the first free ones)
+  function benchMap(s) {
+    const n = benches(s), at = Array(Math.max(n, s.crafting.length)).fill(-1), loose = [];
+    s.crafting.forEach((c, i) => { if (c.b >= 0 && c.b < at.length && at[c.b] < 0) at[c.b] = i; else loose.push(i); });
+    loose.forEach(i => { const f = at.indexOf(-1); if (f >= 0) at[f] = i; });
+    return at; // bench -> index in s.crafting, or -1 when free
+  }
   function craftCost(s) {
     const t = craftTier(s), inc = E.incomes(s);
     return { alloy: nice(Math.max(D.craft.alloyMin * (1 + t), D.craft.alloySec * inc.alloy)), parts: D.craft.parts + D.craft.partsPerTier * t };
   }
   const craftTime = s => D.craft.time * (1 + 0.5 * craftTier(s)) / (1 + 0.1 * E.roomFx(s, 'workbay'));
-  function startCraft(s, rid, now = Date.now()) {
+  function startCraft(s, rid, now = Date.now(), bench = -1) {
     const r = E.RC[rid]; if (!r || !recipeOpen(s, r) || s.crafting.length >= benches(s) || s.gear.length + s.crafting.length >= GEAR_MAX) return false;
     const c = craftCost(s); if (s.alloy < c.alloy || s.parts < c.parts) return false;
     s.alloy -= c.alloy; s.parts -= c.parts;
-    s.crafting.push({ r: rid, start: now, end: now + craftTime(s) * 1000, tier: craftTier(s), cost: c.alloy });
+    const at = benchMap(s), b = at[bench] === -1 ? bench : at.indexOf(-1);
+    s.crafting.push({ r: rid, start: now, end: now + craftTime(s) * 1000, tier: craftTier(s), cost: c.alloy, b });
     return true;
   }
   function rollQuality(rnd) { const tot = D.quality.reduce((t, q) => t + q.w, 0); let x = rnd() * tot; for (let i = 0; i < D.quality.length; i++) if ((x -= D.quality[i].w) < 0) return i; return 0; }
@@ -262,7 +271,7 @@
 
   const SYS = { OPEN, checkFeatures, roomOpen, buildRoom, upgradeRoom, clearRoom, openDeck,
     makeRecruit, refreshRecruits, hireCost, hire, dismiss, xpRate, crewTick,
-    GEAR_MAX, craftTier, recipeOpen, benches, craftCost, craftTime, startCraft, finishCrafts, equip, scrapGear,
+    GEAR_MAX, BENCH_MAX, craftTier, recipeOpen, benches, benchMap, craftCost, craftTime, startCraft, finishCrafts, equip, scrapGear,
     expShips, destOpen, expTime, expLoot, expPreview, launch, collect,
     contractSlots, makeContract, contractText, contractProgress, contractReady, contractTick, claimContract,
     dayKey, dailyTick, dailyText, dailyProgress, dailyPay, claimDaily,

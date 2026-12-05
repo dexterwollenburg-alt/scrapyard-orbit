@@ -123,7 +123,7 @@ function drawGuide() {
     'Gear made after you reach more planets is stronger (its tier is shown). Some recipes only open on later planets.',
     `Equip it into slots: ${Object.values(D.gearSlots).map(g => `${g.count} ${g.n}`).join(', ')}. If a slot is full, equipping swaps out the weakest piece there.`,
     `You can store up to 30 pieces. Scrap a piece (the ✕) to get back ${pc(D.craft.salvage)} of the alloy it cost.`,
-    'More benches (up to 3 extra) and faster crafting come from Work Bay rooms. Gear stays with you when you warp.',
+    'Every Work Bay room, on any of your stations, adds a bench (up to 16 in all) and makes crafting faster. Tap a bench in the Workshop picture to pick what it makes. Gear stays with you when you warp.',
   ]) + D.recipes.map(r => it('gear:' + r.id, r.n, `${esc(D.gearSlots[r.slot].n)} · ${esc(r.d)} +${pc(r.base)} at Common${r.at ? ` · opens at ${esc(D.planets[r.at].n)}` : ''}`)).join('')) +
 
   sec('planets', 'planet:1', 'Planets and travel', null, `<p>There are ${D.planets.length} planets in each galaxy. Build a Jump Drive at your newest planet to open the route to the next one (Planets, Travel).</p>` + li([

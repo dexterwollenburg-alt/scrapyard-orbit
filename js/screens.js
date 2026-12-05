@@ -235,16 +235,26 @@ function liveLab() {
 }
 
 function drawWorkshop() {
-  const c = E.craftCost(S), b = E.benches(S), slots = E.D.gearSlots, now = Date.now();
+  const c = E.craftCost(S), n = E.benches(S), at = E.benchMap(S), slots = E.D.gearSlots, now = Date.now();
   const on = slot => S.gear.filter(g => g.eq && E.RC[g.r].slot === slot).length;
-  const bon = E.bonuses(S), gearOnly = {}; S.gear.forEach(g => { if (g.eq) gearOnly[E.RC[g.r].key] = (gearOnly[E.RC[g.r].key] || 0) + g.v; });
-  return `<p class="note">Craft gear from alloy and rare parts. Each piece comes out Common, Rare, Epic or Legendary. Equip the best ones: ${Object.entries(slots).map(([k, v]) => `${v.n} <b>${on(k)}/${v.count}</b>`).join(', ')}. Gear is kept when you warp. Better gear can be crafted from planets further out.</p>` +
-    `<h3>Benches ${S.crafting.length} / ${b}</h3>` + (S.crafting.length ? S.crafting.map((k, i) => card('gear:' + k.r, E.RC[k.r].n, 'Crafting…', '', `<small>${bar((now - k.start) / (k.end - k.start))} <span data-craft-t="${i}"></span></small>`)).join('') : '<p class="note">Every bench is free.</p>') +
-    `<h3>Recipes <small>${fmt(c.alloy)} alloy + ${c.parts} parts · ${dur(E.craftTime(S))} each</small></h3>` +
+  const gearOnly = {}; S.gear.forEach(g => { if (g.eq) gearOnly[E.RC[g.r].key] = (gearOnly[E.RC[g.r].key] || 0) + g.v; });
+  let h = `<p class="note">Craft gear from alloy and rare parts on the benches in the picture: tap a bench to pick it, then pick what it makes (or just tap Craft and it goes on the next free bench). Each piece comes out Common, Rare, Epic or Legendary. Equip the best ones: ${Object.entries(slots).map(([k, v]) => `${v.n} <b>${on(k)}/${v.count}</b>`).join(', ')}. Gear is kept when you warp. Every Work Bay room adds a bench, up to ${E.BENCH_MAX}.</p>` +
+    `<p>${fmt(c.alloy)} alloy + ${c.parts} parts · ${dur(E.craftTime(S))} each · <b>${S.crafting.length}/${n}</b> benches busy</p>`;
+  const back = `<div class="btns"><button data-ssel="none">◀ All benches</button></div>`;
+  if (shopSel === 'more') h += back + `<h3>More benches</h3><p class="note">You have ${n} bench${n > 1 ? 'es' : ''}. Every Work Bay room, on any of your stations, adds one (up to ${E.BENCH_MAX}) and makes crafting 10% faster per level. Build Work Bays inside your stations.</p>` +
+    (S.feat.interior ? `<button class="big" data-go-in="1">${iconImg('room:workbay')} Go inside the station</button>` : '');
+  else if (typeof shopSel === 'number' && shopSel < n) {
+    const i = at[shopSel], k = i >= 0 ? S.crafting[i] : null;
+    h += back + `<h3>Bench ${shopSel + 1}</h3>` + (k ? card('gear:' + k.r, E.RC[k.r].n, 'Crafting… It comes out Common, Rare, Epic or Legendary.', '', `<small>${bar((now - k.start) / (k.end - k.start))} <span data-craft-t="${i}"></span></small>`)
+      : '<p class="note">This bench is free. Pick what it makes below.</p>');
+  }
+  h += `<h3>What you can craft</h3>` +
     E.D.recipes.map(r => E.recipeOpen(S, r) ? rowHtml(`data-craft="${r.id}"`, 'gear:' + r.id, r.n, `${E.D.gearSlots[r.slot].n} · ${esc(r.d)} +${pct(r.base * (1 + E.D.craft.tierBonus * E.craftTier(S)))} (common) to +${pct(r.base * (1 + E.D.craft.tierBonus * E.craftTier(S)) * 4)} (legendary)`, `<span class="cost">Craft</span>`)
-      : '').join('') + (() => { const shut = E.D.recipes.filter(r => !E.recipeOpen(S, r)); return shut.length ? `<p class="note">${iconImg('spr:lock')} ${shut.length} more recipe${shut.length > 1 ? 's' : ''} open on later planets (next at ${esc(planetName(Math.min(...shut.map(r => r.at))))}).</p>` : ''; })() +
-    `<h3>Storeroom ${S.gear.length} / ${E.GEAR_MAX}</h3>` + (S.gear.length ? gearRows(S.gear.filter(g => g.eq)) + (S.gear.some(g => !g.eq) ? grp('spare', `Spare pieces <small>${S.gear.filter(g => !g.eq).length}</small>`, gearRows(S.gear.filter(g => !g.eq))) : '') : '<p class="note">Nothing crafted yet.</p>') +
+      : '').join('') + (() => { const shut = E.D.recipes.filter(r => !E.recipeOpen(S, r)); return shut.length ? `<p class="note">${iconImg('spr:lock')} ${shut.length} more recipe${shut.length > 1 ? 's' : ''} open on later planets (next at ${esc(planetName(Math.min(...shut.map(r => r.at))))}).</p>` : ''; })();
+  const eq = S.gear.filter(g => g.eq), spare = S.gear.filter(g => !g.eq);
+  h += `<h3>Storeroom ${S.gear.length} / ${E.GEAR_MAX} <small>${eq.length} equipped · ${spare.length} spare</small></h3>` + (S.gear.length ? gearRows(eq) + (spare.length ? grp('spare', `Spare pieces <small>${spare.length}</small>`, gearRows(spare)) : '') : '<p class="note">Nothing crafted yet.</p>') +
     (Object.keys(gearOnly).length ? `<p class="note">Equipped gear: ${Object.entries(gearOnly).map(([k, v]) => `${k} +${pct(v)}`).join(', ')}.</p>` : '');
+  return h;
 }
 function gearRows(list) {
   return list.slice().sort((a, b) => (b.eq - a.eq) || b.v - a.v).map(g => {
