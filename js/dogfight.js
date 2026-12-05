@@ -256,7 +256,6 @@ const Dogfight = (() => {
 
   // ---- the hangar: the inside of the defense platform ----
   const BAY = i => ({ x: 5 + (i % 3) * 51, y: 22 + Math.floor(i / 3) * 64, w: 48, h: 58 }); // up to 5 bays, one per Attack Hangar level
-  const LAUNCH = { x: 30, y: 158, w: 100, h: 22 };
   function drawHangar(c, S, t, sel, pad, cw) {
     const d = E.def(S) || {}, L = -pad, now = Date.now();
     c.fillStyle = '#0e1120'; c.fillRect(L, 0, cw, H);
@@ -272,7 +271,14 @@ const Dogfight = (() => {
       if (!open) { const s = 'LOCKED'; drawText(c, s, b.x + Math.round((b.w - textWidth(s)) / 2), b.y + 25, '#3b4252'); continue; }
       hazard(c, b.x + 1, b.y + b.h - 4, b.w - 2, 2);
       for (let k = 0; k < 4; k++) px(c, blink(t, 2, k * 0.25 + i * 0.1) ? 'y' : 'n', b.x + 6 + k * 18, b.y + 3, 3, 1);
-      if (!f) { const bl = blink(t, 1.2, i * 0.3), m = b.x + b.w / 2; px(c, bl ? 'w' : 'G', m - 1, b.y + 20, 2, 10); px(c, bl ? 'w' : 'G', m - 5, b.y + 24, 10, 2); drawText(c, 'EMPTY', Math.round(m - textWidth('EMPTY') / 2), b.y + 36, '#6b7387'); }
+      if (!f) { // an empty landing pad: a ring with lights running round it, guide lights down both sides and its number
+        const m = b.x + b.w / 2, cy = b.y + 27, R = 12, on = Math.floor(t * 8 + i * 3) % 16;
+        px(c, 's', b.x + 5, b.y + 8, b.w - 10, b.h - 16);
+        for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.round(m + Math.cos(a) * R), y = Math.round(cy + Math.sin(a) * R); px(c, k === on || k === (on + 8) % 16 ? 'y' : k % 2 ? 'G' : 'g', x, y); }
+        px(c, 'g', m - 4, cy, 9, 1); px(c, 'g', m, cy - 4, 1, 9); px(c, blink(t, 1.2, i * 0.3) ? 'c' : 'b', m - 1, cy - 1, 3, 3);
+        for (let k = 0; k < 7; k++) { const lit = (Math.floor(t * 6) + i) % 7 === k; px(c, lit ? 'l' : 'm', b.x + 2, b.y + 9 + k * 6, 2, 2); px(c, lit ? 'l' : 'm', b.x + b.w - 4, b.y + 9 + k * 6, 2, 2); }
+        const s = 'BAY ' + (i + 1); drawText(c, s, Math.round(m - textWidth(s) / 2), b.y + 43, '#6b7387');
+      }
       else {
         const down = !E.fighterReady(f, now), spr = SP[f.t];
         // the fighter, twice the size, nose up
@@ -285,22 +291,24 @@ const Dogfight = (() => {
       }
       if (sel && sel.bay === i && blink(t, 3)) { for (let a = 0; a < b.w; a++) { px(c, 'y', b.x + a, b.y); px(c, 'y', b.x + a, b.y + b.h - 1); } for (let a = 0; a < b.h; a++) { px(c, 'y', b.x, b.y + a); px(c, 'y', b.x + b.w - 1, b.y + a); } }
     }
-    // the launch button, red and flashing when a raid waits
+    // the launch door along the floor: guide lights run towards it, red and flashing when a raid waits
     if (d.on) {
-      const raid = d.raid, hot = raid && blink(t, 2), B = LAUNCH, s = raid ? 'DEFEND!' : 'PRACTICE';
-      px(c, 'k', B.x, B.y, B.w, B.h); px(c, raid ? (hot ? 'r' : 'R') : 'b', B.x + 1, B.y + 1, B.w - 2, B.h - 2);
-      drawText(c, s, B.x + Math.round((B.w - textWidth(s)) / 2), B.y + 5, '#ffffff', null);
-      const s2 = raid ? E.RAID[raid.kind].n.toUpperCase() : 'SORTIE'; drawText(c, s2, B.x + Math.round((B.w - textWidth(s2)) / 2), B.y + 13, raid ? '#ffd34d' : '#c9d1e0', null);
-      if (raid) for (const x of [B.x - 8, B.x + B.w + 4]) px(c, hot ? 'r' : 'R', x, B.y + 7, 4, 8);
+      const raid = d.raid, y = 156, hot = raid && blink(t, 2);
+      px(c, 'k', L, y - 2, cw, 1); px(c, 'm', L, y - 1, cw, 46);
+      px(c, 'k', 24, y + 6, 112, 30); px(c, raid && hot ? 'R' : 's', 25, y + 7, 110, 28);
+      for (let k = 0; k < 6; k++) px(c, 'g', 26 + k * 18, y + 9, 16, 24);
+      px(c, 'k', 79, y + 7, 2, 28); hazard(c, 25, y + 3, 110, 2); hazard(c, 25, y + 37, 110, 2);
+      const lab = raid ? 'RAID!' : 'LAUNCH'; drawText(c, lab, Math.round(80 - textWidth(lab) / 2), y + 18, raid ? '#ffd34d' : '#c9d1e0', null);
+      const run = Math.floor(t * 8) % 8;
+      for (let k = 0; k < 8; k++) { const col = raid ? (k === run || hot ? 'r' : 'R') : k === run ? 'c' : 'b'; px(c, col, 2 + k * 2.5, y + 20, 2, 2); px(c, col, 156 - k * 2.5, y + 20, 2, 2); }
     }
     // the header, like the other inside views
     px(c, 'k', L, 0, cw, 14);
     const nm = 'ATTACK HANGAR'; drawText(c, nm, Math.round(93 - textWidth(nm) / 2), 4, '#ffd34d');
   }
-  // a tap in the hangar: 'launch', { bay } or null
+  // a tap in the hangar: { bay } or null
   function hitHangar(S, x, y) {
     const d = E.def(S); if (!d || !d.on) return null;
-    const B = LAUNCH; if (x >= B.x - 10 && x < B.x + B.w + 10 && y >= B.y - 3 && y < B.y + B.h + 3) return 'launch';
     for (let i = 0; i < d.bays; i++) { const b = BAY(i); if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return { bay: i }; }
     return null;
   }

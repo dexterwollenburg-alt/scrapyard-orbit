@@ -315,7 +315,7 @@ details.grp > summary::-webkit-details-marker { display: none; }
 details.grp > summary h3 { display: flex; align-items: center; gap: 6px; }
 details.cxg > summary .cxc { margin: 6px 0; }
 p.note.done-list { margin: -2px 0 6px; color: var(--green); opacity: .8; }
-body[data-tab=yard][data-sub=research] #sell, body[data-tab=yard][data-sub=workshop] #sell, body[data-tab=station][data-sub=outside] #sell, body[data-tab=station][data-sub=inside] #sell, body[data-tab=station][data-sub=crew] #sell, body[data-tab=station][data-sub=style] #sell { display: none; } /* the research tree's list explains it instead */
+body[data-tab=yard][data-sub=research] #sell, body[data-tab=yard][data-sub=workshop] #sell, body[data-tab=station][data-sub=outside] #sell, body[data-tab=station][data-sub=inside] #sell, body[data-tab=station][data-sub=crew] #sell, body[data-tab=station][data-sub=style] #sell, body[data-tab=station][data-sub=defense] #sell { display: none; } /* the research tree's list explains it instead */
 body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #sell label, body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #share { display: none; }
 @keyframes flash { 0%, 60% { box-shadow: inset 0 0 0 2px var(--yellow), 0 3px 0 var(--ink); } }
 .row.flash { animation: flash 1.2s ease-out; }
@@ -373,6 +373,17 @@ body[data-tab=home] #scene { height: min(140vw, 56dvh); }
 .now span:nth-child(3n+2) { color: var(--mute); }
 .now b { color: var(--text); }
 
+/* Station, Hangar: the raid / practice box and a fighter's drop-down */
+.dstat { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px; margin-bottom: 6px; background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.dstat.raid { box-shadow: inset 0 0 0 2px var(--red, #e04848), 0 3px 0 var(--ink); }
+.dstat .gt { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.dstat .gt img.ico { width: 28px; height: 28px; flex: none; }
+.dstat b { color: var(--yellow); }
+.dstat.raid b { color: var(--red, #e04848); }
+.dstat small { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
+.dstat button { flex: none; }
+.ddrop { margin: -2px 0 6px; }
+.ddrop .btns { display: flex; flex-wrap: wrap; gap: 4px; }
 /* Station, Style: small tiles in a grid */
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0 6px; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 4px; min-width: 0; background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--panel2); color: var(--text); font: inherit; cursor: pointer; }

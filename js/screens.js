@@ -939,32 +939,46 @@ function liveOp() {
 }
 
 // ================= ATTACK HANGAR =================
+const fSel = {}; // the fighter tile picked in the build grid
 function drawDefense() {
   const d = E.def(S), K = E.D.defense, view = Scene.view();
   if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go into the Attack Hangar</button>
     <p class="note">Tap this button to go into the hangar.</p>`;
   if (view === 'fight') return `<p class="note"><b>In the fight!</b> Hold a finger (or the mouse button) in the picture and drag: your lead fighter flies there and shoots at whatever is near. Your wingmen pick their own targets. Keep the raiders off the station. Tap LEAVE (or press Escape) to pull back.</p>`;
-  let html = `<div class="btns"><button data-leave="1">◀ Back outside</button></div>`;
-  if (!E.defBuilt(S)) return html + `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on Station, Outside: it holds fighters you fly yourself. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The hangar and its fighters stay when you warp.</p>` +
+  if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on Station, Outside: it holds fighters you fly yourself. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The hangar and its fighters stay when you warp.</p>` +
     `<button class="big" data-hgo="station:outside">${iconImg('mod:hangar')} Station, Outside</button>`;
-  const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, f = bay !== null ? d.fighters[bay] : null;
-  if (bay !== null && !f) {
-    html += `<h3>Hangar bay ${bay + 1} · build a fighter</h3>` + K.fighters.map(T => E.fighterOpen(S, T.id) ? rowHtml(`data-dbuild="${T.id}"`, 'ftr:' + T.id, T.n, `${esc(T.d)} Hit points ${T.hp}, speed ${T.spd}.`, '', '<small class="cost mcost" data-dcost="ftr"></small>')
-      : card('ftr:' + T.id, T.n, `${esc(T.d)} Needs the Attack Hangar at level ${T.hl} (Station, Outside).`, '', '', 'myst')).join('');
-  } else if (f) {
-    const T = E.FT[f.t], st = E.fighterStats(f), down = !E.fighterReady(f);
-    html += `<h3>${esc(f.n)} · ${esc(T.n)}</h3>` + card('ftr:' + f.t, `Level ${f.lv} · ${f.kills} kill${f.kills === 1 ? '' : 's'}`, `Hit points ${fmt(st.hp)}, damage ${st.dmg.toFixed(1)}${st.miss ? `, missiles ${st.miss[0].toFixed(1)}` : ''}. ${down ? `<b class="no" data-repair="${f.id}">Under repair</b>` : f.home ? 'Staying home.' : d.lead === f.id ? '<b>Squad lead</b>: you fly this one.' : 'In the squad.'}`) +
-      (f.lv < E.fighterCap(S) ? rowHtml(`data-dup="${f.id}"`, 'spr:wrench', 'Upgrade to level ' + (f.lv + 1), `+${Math.round(K.perLv * 100)}% hit points and damage.`, '', '<small class="cost mcost" data-dcost="up"></small>') : (E.fighterCap(S) < K.hangar.cap[K.hangar.max - 1] ? `<p class="note">Level ${E.fighterCap(S)} is the most this hangar can train. A higher Attack Hangar level (Station, Outside) trains fighters further.</p>` : '<p class="note">Top level.</p>')) +
-      `<div class="btns">${d.lead !== f.id ? `<button data-dlead="${f.id}">Fly this one (lead)</button>` : ''}<button data-dhome="${f.id}">${f.home ? 'Back in the squad' : 'Stay home'}</button><button data-dscrap="${f.id}" class="warn">Scrap</button></div>`;
-  } else {
-    const sq = squadOf();
-    html += d.raid ? `<button class="big warn" data-dfight="raid">${iconImg('ftr:' + (d.raid.kind === 'aliens' ? 'alien' : 'pirate'))} Defend: ${esc(E.RAID[d.raid.kind].n)}</button><p class="note">${esc(E.RAID[d.raid.kind].d)} <span id="raidLeft"></span></p>`
-      : `<p class="note">No raid right now. The next one comes while you play, in a while. A won raid pays about ${Math.round(K.pay.sec / 60)} minutes of income, alloy, rare parts and maybe a relic.</p>`;
-    html += `<button class="big" data-dfight="practice">${iconImg('ftr:dart')} Practice sortie</button><p class="note" id="pracNote"></p>`;
-    html += `<h3>Squad · ${sq.length} ready</h3>` + (d.fighters.length ? d.fighters.map((x, i) => rowHtml(`data-dsel="${i}"`, 'ftr:' + x.t, x.n + ' · level ' + x.lv, `${esc(E.FT[x.t].n)}. ${!E.fighterReady(x) ? `<span class="no" data-repair="${x.id}">Under repair</span>` : x.home ? 'Staying home.' : d.lead === x.id || (sq[0] && sq[0].id === x.id) ? '<b>Lead</b> (you fly it).' : 'Wingman.'}`, '')).join('') : '<p class="note">No fighters yet. Tap an empty hangar bay in the picture to build one.</p>');
-    html += `<p class="note">Attack Hangar level ${E.gLv(S, 'hangar')}: ${d.bays} bay${d.bays > 1 ? 's' : ''}, fighters up to level ${E.fighterCap(S)}. Point Defense level ${E.gLv(S, 'turret')}, Shield Generator level ${E.gLv(S, 'shield')}. Build them up on Station, Outside.</p>`;
-    html += `<p class="note">Raids won: ${d.wins}. Each two wins, raids get a little tougher (and pay the same share of a bigger income).</p>`;
+  const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, sq = squadOf();
+  // the status box: a raid to fight, or practice
+  let html = d.raid
+    ? `<div class="dstat raid"><div class="gt">${iconImg('ftr:' + (d.raid.kind === 'aliens' ? 'alien' : 'pirate'))}<span><b>Raid: ${esc(E.RAID[d.raid.kind].n)}</b><small id="raidLeft"></small></span></div><button class="warn" data-dfight="raid">Defend!</button></div>`
+    : `<div class="dstat"><div class="gt">${iconImg('ftr:dart')}<span><b>No raid right now</b><small id="pracNote"></small></span></div><button data-dfight="practice">Practice</button></div>`;
+  // an empty bay picked: the fighters to build, as tiles (tap one to see it, tap it again to build it)
+  if (bay !== null && !d.fighters[bay]) {
+    const list = K.fighters, i = list.findIndex(T => T.id === fSel.t), after = i < 0 ? -1 : Math.min(list.length - 1, Math.floor(i / 4) * 4 + 3);
+    const detail = T => {
+      const open = E.fighterOpen(S, T.id), c = E.fighterCost(S, T.id);
+      return `<div class="sdetail">${iconImg('ftr:' + T.id)}<div><b>${esc(T.n)}</b><p>${esc(T.d)} Hit points ${T.hp}, speed ${T.spd}.${open ? ' Tap the tile again, or the button, to build it.' : ` Needs the Attack Hangar at level ${T.hl} (Station, Outside).`}</p>${open ? `<div class="btns"><button data-dbuild="${T.id}">Build · <span data-dcost="ftr"></span></button></div>` : ''}</div></div>`;
+    };
+    html += `<h3>Bay ${bay + 1} · build a fighter</h3><div class="tiles">` + list.map((T, j) => {
+      const open = E.fighterOpen(S, T.id);
+      return `<button class="tile ${open ? '' : 'lock'} ${fSel.t === T.id ? 'sel' : ''}" data-ftile="${T.id}">${iconImg(open ? 'ftr:' + T.id : 'spr:lock')}<b>${esc(T.n.split(' ')[0])}</b><small>${open ? costHtml(E.fighterCost(S, T.id)) : 'Hangar ' + T.hl}</small></button>` + (j === after ? detail(list[i]) : '');
+    }).join('') + '</div>';
   }
+  // the squad: short rows; the picked one opens its options right under it
+  html += `<h3>Squad · ${sq.length} ready</h3>`;
+  html += d.fighters.length ? d.fighters.map((x, i) => {
+    const lead = d.lead === x.id || (sq[0] && sq[0].id === x.id), down = !E.fighterReady(x), open = bay === i;
+    const tag = down ? `<i class="no" data-repair="${x.id}">Repair</i>` : x.home ? '<i class="mute">Home</i>' : lead ? '<i class="gold">Lead</i>' : '<i>Wingman</i>';
+    let h = `<button class="row crew mini ${open ? 'titled' : ''}" data-dsel="${i}">${iconImg('ftr:' + x.t)}<span><b>${esc(x.n)}</b> <small>${esc(E.FT[x.t].n)} · level ${x.lv} · ${x.kills} kill${x.kills === 1 ? '' : 's'}</small></span><span class="tags">${tag}</span></button>`;
+    if (open) {
+      const st = E.fighterStats(x), cap = E.fighterCap(S);
+      h += `<div class="sdetail ddrop"><div><p>Hit points ${fmt(st.hp)}, damage ${st.dmg.toFixed(1)}${st.miss ? `, missiles ${st.miss[0].toFixed(1)}` : ''}. ${down ? 'Being repaired.' : x.home ? 'Staying home: it sits out fights.' : lead ? 'You fly this one.' : 'Flies as your wingman.'}</p>` +
+        `<div class="btns">${x.lv < cap ? `<button data-dup="${x.id}">Upgrade to ${x.lv + 1} · <span data-dcost="up"></span></button>` : `<span class="note">${cap < K.hangar.cap[K.hangar.max - 1] ? `Level ${cap} is the most this hangar trains.` : 'Top level.'}</span>`}` +
+        `${!lead ? `<button data-dlead="${x.id}">Fly this one</button>` : ''}<button data-dhome="${x.id}">${x.home ? 'Back in the squad' : 'Stay home'}</button><button data-dscrap="${x.id}" class="warn">Scrap</button></div></div></div>`;
+    }
+    return h;
+  }).join('') : '<p class="note">No fighters yet. Tap an empty bay in the picture to build one.</p>';
+  html += `<p class="note">Attack Hangar level ${E.gLv(S, 'hangar')}: ${d.bays} bay${d.bays > 1 ? 's' : ''}, fighters up to level ${E.fighterCap(S)}. Point Defense level ${E.gLv(S, 'turret')}, Shield Generator level ${E.gLv(S, 'shield')}: build them up on Station, Outside. Raids won: ${d.wins}. Each two wins, raids get a little tougher (and pay the same share of a bigger income). A won raid pays about ${Math.round(K.pay.sec / 60)} minutes of income, alloy, rare parts and maybe a relic.</p>`;
   return html;
 }
 function liveDefense() {
@@ -972,12 +986,12 @@ function liveDefense() {
   const sel = Scene.selected(), f = sel && sel.bay !== undefined ? d.fighters[sel.bay] : null;
   document.querySelectorAll('#view [data-dcost]').forEach(el => {
     const k = el.dataset.dcost, btn = el.closest('button');
-    const c = k === 'ftr' ? E.fighterCost(S, btn.dataset.dbuild) : E.upCost(S, f);
+    if (!btn) return; const c = k === 'ftr' ? E.fighterCost(S, btn.dataset.dbuild) : E.upCost(S, f); if (!c) return;
     el.innerHTML = costHtml(c); ok(btn, E.canPay(S, c) && (k !== 'ftr' || d.fighters.length < d.bays));
   });
-  document.querySelectorAll('#view [data-repair]').forEach(el => { const x = E.fighter(S, +el.dataset.repair); if (x) el.textContent = E.fighterReady(x) ? 'Ready' : `Under repair: ${dur((x.down - Date.now()) / 1000)}`; });
+  document.querySelectorAll('#view [data-repair]').forEach(el => { const x = E.fighter(S, +el.dataset.repair); if (x) el.textContent = E.fighterReady(x) ? 'Ready' : `Repair ${dur((x.down - Date.now()) / 1000)}`; });
   const rl = document.getElementById('raidLeft'); if (rl && d.raid) rl.textContent = `They leave in ${dur((d.raid.until - Date.now()) / 1000)}.`;
-  const pn = document.getElementById('pracNote'); if (pn) pn.textContent = Date.now() >= d.practiceAt ? `A practice fight against a random raider. It pays a quarter of a raid (then nothing for ${E.D.defense.practiceGap} minutes, though you can still fly).` : `Practice pays again in ${dur((d.practiceAt - Date.now()) / 1000)}. You can still fly for fun.`;
+  const pn = document.getElementById('pracNote'); if (pn) pn.textContent = Date.now() >= d.practiceAt ? 'A practice fight pays a quarter of a raid.' : `Practice pays again in ${dur((d.practiceAt - Date.now()) / 1000)} (you can still fly).`;
 }
 
 // the menu: main tabs and their sub screens. `open` says whether a sub screen is shown yet.

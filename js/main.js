@@ -303,7 +303,6 @@ Scene.init($('scene'), {
   },
   onDefense: h => {
     if (h === 'back') { goOutside(); return; }
-    if (h === 'launch') { launchFight(); return; }
     if (h && h.bay !== undefined) { const cur = Scene.selected(); Scene.select(cur && cur.bay === h.bay ? null : h); Sfx.play('blip'); dirty = true; if (tab !== 'station' || sub.station !== 'defense') show('station', 'defense'); }
   },
   onInside: h => {
@@ -677,13 +676,18 @@ $('view').addEventListener('click', e => {
   else if (d.goDef) goDefense();
   else if (d.gm) buildGmod(d.gm);
   else if (d.rm) { if (E.riftBuild(S, d.rm)) { const g = E.RIFT[d.rm], l = E.riftLv(S, d.rm); Sfx.play('build'); Save.store(S); toast(d.rm === 'gate' ? (l >= 5 ? '<b>The Rift Gate is finished.</b> The way into the next universe is open: warp from Planets, Travel.' : `<b>Rift Gate</b>: stage ${l} of 5 built.`) : `<b>${esc(g.n)}</b> is now level ${l}.`, 'mod:' + d.rm, 5000); structKey = ''; } dirty = true; }
-  else if (d.dbuild) { const f = E.buildFighter(S, d.dbuild); if (f) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b>, a ${esc(E.FT[f.t].n)}, rolls into the hangar.`, 'spr:rocket'); } dirty = true; }
+  else if (d.dbuild) { const f = E.buildFighter(S, d.dbuild); if (f) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b>, a ${esc(E.FT[f.t].n)}, rolls into the hangar.`, 'spr:rocket'); fSel.t = null; } dirty = true; structKey = ''; }
+  else if (d.ftile) { // tap to see a fighter type; tap it again to build it
+    const id = d.ftile, again = fSel.t === id; fSel.t = id;
+    if (again && E.fighterOpen(S, id)) { if (E.canPay(S, E.fighterCost(S, id))) { const f = E.buildFighter(S, id); if (f) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b>, a ${esc(E.FT[f.t].n)}, rolls into the hangar.`, 'spr:rocket'); fSel.t = null; } } else toast(`Not enough for the <b>${esc(E.FT[id].n)}</b>.`, 'spr:credits'); }
+    else Sfx.play('blip');
+    dirty = true; structKey = ''; }
   else if (d.dup) { const f = E.fighter(S, +d.dup); if (E.upgradeFighter(S, +d.dup)) { Sfx.play('build'); toast(`<b>${esc(f.n)}</b> is now level ${f.lv}.`, 'spr:wrench'); } dirty = true; }
   else if (d.dlead) { E.def(S).lead = +d.dlead; const f = E.fighter(S, +d.dlead); if (f) f.home = 0; Sfx.play('blip'); dirty = true; }
   else if (d.dhome) { const f = E.fighter(S, +d.dhome); if (f) { f.home = f.home ? 0 : 1; Sfx.play('blip'); } dirty = true; }
   else if (d.dscrap) { const f = E.fighter(S, +d.dscrap); if (f) modal(`<h2>Scrap ${esc(f.n)}?</h2><p>The bay is freed. You do not get anything back.</p>`, 'Scrap it', () => { E.scrapFighter(S, f.id); Scene.select(null); dirty = true; }, 'Keep it'); }
   else if (d.dfight !== undefined) launchFight(d.dfight === 'practice');
-  else if (d.dsel !== undefined) { Scene.select({ bay: +d.dsel }); dirty = true; $('panel').scrollTop = 0; }
+  else if (d.dsel !== undefined) { const cur = Scene.selected(); Scene.select(cur && cur.bay === +d.dsel ? null : { bay: +d.dsel }); Sfx.play('blip'); dirty = true; structKey = ''; }
   else if (d.leave) goOutside();
   else if (d.opgo) { const op = E.startOp(S, now); if (op) { Sfx.play('fanfare'); toast(`The <b>${esc(E.hulkOf(op).n)}</b> is parked nearby. Tap it to start cutting!`, 'spr:skull'); } dirty = true; }
   else if (d.ysel !== undefined) { yardSel = d.ysel === '' ? null : +d.ysel; yardSlot = null; $('panel').scrollTop = 0; dirty = true; }
