@@ -33,15 +33,36 @@ const Dogfight = (() => {
     }
   }
 
-  // the squad upgrades, drawn on a ship pointing up and centred on (x, y) at z screen pixels a sprite pixel
-  function gear(c, t, g, x, y, z, tm) {
-    if (!g) return;
-    const spr = SP[t], hw = spr.length * z / 2, hl = spr[0].length * z / 2, X = Math.round(x), Y = Math.round(y), u = Math.max(1, Math.round(z / 2));
-    if (g.engines) px(c, blink(tm, 10) ? 'o' : 'y', X - u, Y + hl, 2 * u, Math.round(u * (1 + g.engines * 0.8)));
-    if (g.armor) { const col = g.armor >= 5 ? 'W' : 'w', ph = z * (g.armor >= 3 ? 2 : 1); for (const sd of [-1, 1]) { px(c, 'k', X + sd * hw * 0.5 - u - 1, Y - u - 1, 2 * u + 2, ph + 2); px(c, col, X + sd * hw * 0.5 - u, Y - u, 2 * u, ph); } }
-    if (g.spread) for (const sd of [-1, 1]) { px(c, 'k', X + sd * (hw - u) - u, Y - z * 2, 2 * u, z * 2 + 1); px(c, 'c', X + sd * (hw - u) - Math.round(u / 2), Y - z * 2 - u, u, z * 2); }
-    if (g.seekers && !FTM[t]) for (const sd of [-1, 1]) { px(c, 'k', X + sd * hw * 0.75 - u, Y + u, 2 * u, z * 2); px(c, 'o', X + sd * hw * 0.75 - u, Y + u, 2 * u, Math.max(1, z * 2 - u)); px(c, 'r', X + sd * hw * 0.75 - u, Y + u, 2 * u, u); }
-    if (g.guns) px(c, g.guns >= 5 ? 'W' : 'c', X - Math.round(u / 2), Y - hl - u, u, u * (g.guns >= 3 ? 2 : 1));
+  // a fighter's sprite with the squad upgrades built into its pixels (so they line up and turn with the ship).
+  // Sprites face right: column 0 is the tail, the middle row is the spine.
+  const KIT = {};
+  function kit(t, g) {
+    if (!g) return SP[t];
+    const lv = k => g[k] || 0, key = t + ':' + ['guns', 'armor', 'engines', 'spread', 'seekers'].map(lv).join('');
+    if (KIT[key]) return KIT[key];
+    let rows = SP[t].map(r => ('...' + r + '....').split('')); // room for a bigger engine behind and guns in front
+    const h = rows.length, c = (h - 1) / 2, last = r => { for (let j = r.length - 1; j >= 0; j--) if (r[j] !== '.') return j; return -1; };
+    const set = (i, j, ch, only) => { if (i < 0 || i >= h || j < 0 || j >= rows[i].length) return; if (only && rows[i][j] !== '.') return; rows[i][j] = ch; };
+    // Armor Plating: steel plates down the wings
+    if (lv('armor')) rows.forEach((r, i) => { const off = Math.abs(i - c); if (off !== c - 1 && !(lv('armor') >= 3 && off === c - 2 && off >= 1)) return; r.forEach((ch, j) => { if ((ch === 'G' || ch === 'g') && j % 2 === 0) r[j] = lv('armor') >= 5 ? 'W' : 'w'; }); });
+    // Seeker Pods: a little missile slung under each wing (for fighters without missiles of their own)
+    if (lv('seekers') && !FTM[t]) for (const i of [Math.round(c - c / 2 - 0.5), Math.round(c + c / 2 + 0.5)]) { const j0 = rows[i].findIndex(ch => ch !== '.' && ch !== 'k'); if (j0 < 0) continue; set(i, j0, 'r'); set(i, j0 + 1, 'W'); set(i, j0 + 2, 'W'); set(i, j0 + 3, 'o'); }
+    // Afterburners: a bigger engine: the nozzle housing grows and glows
+    if (lv('engines')) {
+      const eng = rows.map((r, i) => [i, r.indexOf('y')]).filter(([, j]) => j >= 0 && j <= 4), isE = i => eng.some(e => e[0] === i), n = lv('engines') >= 3 ? 2 : 1;
+      for (const [i, j] of eng) {
+        rows[i][j] = 'G'; for (const d of [-1, 1]) if (!isE(i + d)) set(i + d, j, 'g');
+        for (let k = 1; k <= n; k++) { set(i, j - k, 'y'); for (const d of [-1, 1]) if (!isE(i + d)) set(i + d, j - k, 'k', true); }
+        set(i, j - n - 1, 'k', true);
+      }
+    }
+    // Spread Lasers: a barrel forward off each wing, just inside the wingtip
+    if (lv('spread')) for (const i of [0, h - 1]) { const j = last(rows[i]); rows[i][j] = 'g'; for (let k = 1; k <= 3; k++) { set(i, j + k, k === 3 ? 'c' : 'g'); set(i + (i < c ? 1 : -1), j + k, 'k', true); } }
+    // Laser Coils: a longer cannon down the middle of the nose
+    if (lv('guns')) { const j = last(rows[c]), n = lv('guns') >= 3 ? 3 : 2; rows[c][j] = 'G'; for (let k = 1; k <= n; k++) { set(c, j + k, k === n ? (lv('guns') >= 5 ? 'W' : 'c') : 'G'); set(c - 1, j + k, 'k', true); set(c + 1, j + k, 'k', true); } }
+    // trim empty columns at both ends
+    let a = 0, b = rows[0].length - 1; while (a < b && rows.every(r => r[a] === '.')) a++; while (b > a && rows.every(r => r[b] === '.')) b--;
+    return (KIT[key] = rows.map(r => r.slice(a, b + 1).join('')));
   }
   const FTM = { wasp: 1, phantom: 1, valk: 1 }; // fighters with missiles of their own
 
@@ -260,8 +281,7 @@ const Dogfight = (() => {
     for (const o of F.allies) {
       if (o.dead) continue;
       const fl = Math.hypot(o.vx, o.vy) > 15 && blink(t, 12) ? 'o' : 'y';
-      drawRot(c, SP[o.t], o.x, o.y, o.a, o.hit ? { G: 'r', g: 'r', w: 'W' } : { y: fl }, Z);
-      if (!o.hit) gear(c, o.t, F.tech, o.x, o.y, Z, t);
+      drawRot(c, kit(o.t, F.tech), o.x, o.y, o.a, o.hit ? { G: 'r', g: 'r', w: 'W' } : { y: fl }, Z);
       if (o.lead) { px(c, blink(t, 2) ? 'c' : 'b', o.x - 5, o.y + 11, 11, 1); }
       if (o.hp < o.maxHp) { px(c, 'k', o.x - 6, o.y + 13, 13, 3); px(c, o.hp / o.maxHp > 0.4 ? 'l' : 'r', o.x - 5, o.y + 14, Math.max(1, Math.round(11 * o.hp / o.maxHp)), 1); }
     }
@@ -354,11 +374,10 @@ const Dogfight = (() => {
         const s = 'BAY ' + (i + 1); drawText(c, s, Math.round(m - textWidth(s) / 2), b.y + 43, '#6b7387');
       }
       else {
-        const down = !E.fighterReady(f, now), spr = SP[f.t];
+        const down = !E.fighterReady(f, now), spr = kit(f.t, tech);
         // the fighter, twice the size, nose up
-        const h = spr.length, w = spr[0].length, X0 = b.x + Math.round(b.w / 2) - Math.round(h * 1.5), Y0 = b.y + 24 - Math.round(w * 1.5);
-        for (let sy = 0; sy < h; sy++) for (let sx = 0; sx < w; sx++) { const ch = spr[sy][sx]; if (ch === '.') continue; px(c, down ? (ch === 'k' ? 'k' : 'g') : ch === 'y' ? (blink(t, 6) ? 'o' : 'y') : ch, X0 + sy * 3, Y0 + (w - 1 - sx) * 3, 3, 3); }
-        if (!down) gear(c, f.t, tech, b.x + Math.round(b.w / 2), b.y + 24, 3, t);
+        const h = spr.length, w = spr[0].length, q = w * 3 <= 36 && h * 3 <= 40 ? 3 : 2, X0 = b.x + Math.round(b.w / 2) - Math.round(h * q / 2), Y0 = b.y + 25 - Math.round(w * q / 2);
+        for (let sy = 0; sy < h; sy++) for (let sx = 0; sx < w; sx++) { const ch = spr[sy][sx]; if (ch === '.') continue; px(c, down ? (ch === 'k' ? 'k' : 'g') : ch === 'y' ? (blink(t, 6) ? 'o' : 'y') : ch, X0 + sy * q, Y0 + (w - 1 - sx) * q, q, q); }
         drawText(c, f.n.toUpperCase(), b.x + 3, b.y + 44, d.lead === f.id ? '#ffd34d' : '#c9d1e0');
         for (let k = 0; k < f.lv; k++) px(c, 'y', b.x + 3 + k * 3, b.y + 51, 2, 1);
         if (f.home) drawText(c, 'HOME', b.x + b.w - 3 - textWidth('HOME'), b.y + 4, '#6b7387');
