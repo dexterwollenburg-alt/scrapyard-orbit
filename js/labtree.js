@@ -95,10 +95,9 @@ const LabTree = (() => {
       if (k === 'r') { px(c, '#8a93a8', cw - pad - 3, 106, 1, 5); px(c, '#8a93a8', cw - pad - 2, 107, 1, 3); px(c, '#8a93a8', cw - pad - 1, 108, 1, 1); }
       if (k === 'u') { px(c, '#8a93a8', 78, TOP + 3, 5, 1); px(c, '#8a93a8', 79, TOP + 2, 3, 1); px(c, '#8a93a8', 80, TOP + 1, 1, 1); }
       if (k === 'd') { px(c, '#8a93a8', 78, H - 4, 5, 1); px(c, '#8a93a8', 79, H - 3, 3, 1); px(c, '#8a93a8', 80, H - 2, 1, 1); } });
-    // the header: back out, the title, your rare parts
+    // the header: the title, your rare parts
     px(c, '#070816', -pad, 0, cw, TOP - 1); px(c, '#2a3150', -pad, TOP - 1, cw, 1);
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<OUT', 5, 4, '#0b0d1a', null); hits.push({ box: [0, 0, 28, 13], h: 'back' });
-    drawText(c, 'RESEARCH', 32, 4, '#ffd34d');
+    drawText(c, 'RESEARCH', 4, 4, '#ffd34d');
     const pt = fmt(S.parts) + ' PARTS'; drawText(c, pt, cw - pad - 3 - textWidth(pt), 4, '#4fd6e8');
   }
   function hit(x, y) {

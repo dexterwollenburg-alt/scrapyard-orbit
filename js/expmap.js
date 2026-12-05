@@ -88,9 +88,9 @@ const ExpMap = (() => {
     // the picked place's name on the map
     if (pick) { const [x, y] = at(pick.x, pick.y), nm = short(pick.n.toUpperCase(), 26), w = textWidth(nm), lx = Math.max(L, Math.min(R - w, x - w / 2)), ly = y > TOP + 14 ? y - 16 : y + 10; px(c, '#070816', lx - 1, ly - 1, w + 2, 7); drawText(c, nm, lx, ly, '#ffd34d'); }
     // header
-    px(c, '#070816', -pad, 0, cw, 15); px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<OUT', 5, 4, '#0b0d1a', null); hits.push({ box: [0, 0, 28, 13], h: 'back' });
+    px(c, '#070816', -pad, 0, cw, 15);
     const title = 'EXPEDITIONS', sub = pick ? 'PICK THE FLEET BELOW' : 'TAP A PLACE OR A SIGNAL';
-    drawText(c, title, Math.round(W / 2 - textWidth(title) / 2 + 8), 2, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2 + 8), 9, '#8a93a8');
+    drawText(c, title, Math.round(W / 2 - textWidth(title) / 2), 2, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 9, '#8a93a8');
     // the bottom panel
     px(c, '#0b0d1a', -pad, PANEL - 2, cw, H - PANEL + 2); px(c, '#3b4252', -pad, PANEL - 2, cw, 1);
     if (pick) fleetPanel(c, S, pick); else outPanel(c, S, now, t);

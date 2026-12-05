@@ -126,7 +126,6 @@ const BaysView = (() => {
     const tx0 = b.left ? b.x + 2 : b.x + b.w - 6; P('#0b0d1a', tx0 - 1, padY - 5, 6, 5); P('#7a4a3a', tx0, padY - 4, 4, 4); P('#ffffff33', tx0, padY - 4, 1, 4); P('#f0c020', tx0, padY - 3, 4, 1);
     const hx0 = b.left ? tx0 + 4 : tx0 - 1, hx1 = Math.round(b.left ? fx + 2 : fx + sw * k - 3);
     for (let x = Math.min(hx0, hx1); x <= Math.max(hx0, hx1); x++) P('#5a2a2a', x, padY, 1, 1);
-    
     // its upgrades: a pip each (8), lit for the ones it has
     { const px0 = b.left ? b.x + 3 : b.x + b.w - 18; P('#0b0d1a', px0 - 1, b.y + 15, 17, 3); for (let k = 0; k < 8; k++) P(k < lvl ? '#4fd6e8' : '#3b4252', px0 + k * 2, b.y + 16, 1, 1); }
     hits.push({ box: [b.x - 2, b.y - 2, b.w + 4, b.h + 4], h: { h: h.id } });
@@ -203,10 +202,9 @@ const BaysView = (() => {
     });
     // a walker on the walkway under the door
     { const k = (t * 0.08) % 2, f = k < 1 ? k : 2 - k, x = -pad + 6 + f * (W + pad * 2 - 20), bob = Math.abs(Math.sin(t * 8)) < 0.5 ? 0 : 1; drawSprite(c, 'person', Math.round(x), DOOR - 7 - bob, k >= 1); }
-    // the header: back out, the title, how many drones
+    // the header: the title, how many drones
     px(c, '#070816', -pad, 0, cw, TOP - 1); px(c, '#2a3150', -pad, TOP - 1, cw, 1);
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<OUT', 5, 4, '#0b0d1a', null); hits.push({ box: [0, 0, 28, 13], h: 'back' });
-    drawText(c, 'DRONE BAYS', 32, 4, '#ffd34d');
+    drawText(c, 'DRONE BAYS', 4, 4, '#ffd34d');
     const tot = list.reduce((a, h) => a + E.own(S, h.id), 0), st = fmt(tot) + ' DRONES'; drawText(c, st, cw - pad - 3 - textWidth(st), 4, '#4fd6e8');
   }
   function hit(x, y) {

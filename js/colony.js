@@ -255,7 +255,6 @@ const Colony = (() => {
     header(c, T.town.toUpperCase(), `POP ${col.pop}/${E.homes(col)}`);
   }
   function header(c, name, sub) {
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<UP', 7, 4, '#0b0d1a', null);
     drawText(c, name, Math.round(93 - textWidth(name) / 2), 4, '#ffd34d');
     if (sub) drawText(c, sub, Math.round(93 - textWidth(sub) / 2), 12, '#c9d1e0');
   }
@@ -273,7 +272,6 @@ const Colony = (() => {
 
   // what a tap at (x, y) means: 'back', 'found', a plot number, or null
   function hit(S, x, y) {
-    if (x < 28 && y < 13) return 'back';
     const col = E.colony(S, view(S));
     if (!col) return y > 38 && y < 72 ? 'found' : null;
     if (has3d()) return Colony3D.pick(x, y, padNow, cwNow);

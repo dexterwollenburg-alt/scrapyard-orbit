@@ -231,10 +231,9 @@ const ShopView = (() => {
     px(c, '#2a3150', -pad, L.top - 11, cw, 1);
     drawText(c, `BENCHES ${S.crafting.length}/${n} BUSY`, 3, L.top - 8, '#8a93a8', null);
     L.slots.forEach((b, i) => slot(c, b, i, !b.ghost && at[i] >= 0 ? S.crafting[at[i]] : null, t, sel === i || (b.ghost && sel === 'more'), now));
-    // the header: back out, the title, the storeroom
+    // the header: the title, the storeroom
     px(c, '#070816', -pad, 0, cw, TOP - 1); px(c, '#2a3150', -pad, TOP - 1, cw, 1);
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<OUT', 5, 4, '#0b0d1a', null); hits.push({ box: [0, 0, 28, 13], h: 'back' });
-    drawText(c, 'WORKSHOP', 32, 4, '#ffd34d');
+    drawText(c, 'WORKSHOP', 4, 4, '#ffd34d');
     const st = `${S.gear.length}/${E.GEAR_MAX} STORED`; drawText(c, st, cw - pad - 3 - textWidth(st), 4, S.gear.length + S.crafting.length >= E.GEAR_MAX ? '#e2453c' : '#4fd6e8');
   }
   function hit(x, y) {

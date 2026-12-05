@@ -294,12 +294,11 @@ const Dogfight = (() => {
       if (raid) for (const x of [B.x - 8, B.x + B.w + 4]) px(c, hot ? 'r' : 'R', x, B.y + 7, 4, 8);
     }
     // the header, like the other inside views
-    px(c, 'k', L, 0, cw, 14); px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<UP', 7, 4, '#0b0d1a', null);
+    px(c, 'k', L, 0, cw, 14);
     const nm = 'ATTACK HANGAR'; drawText(c, nm, Math.round(93 - textWidth(nm) / 2), 4, '#ffd34d');
   }
-  // a tap in the hangar: 'back', 'launch', { bay } or null
+  // a tap in the hangar: 'launch', { bay } or null
   function hitHangar(S, x, y) {
-    if (x < 28 && y < 13) return 'back';
     const d = E.def(S); if (!d || !d.on) return null;
     const B = LAUNCH; if (x >= B.x - 10 && x < B.x + B.w + 10 && y >= B.y - 3 && y < B.y + B.h + 3) return 'launch';
     for (let i = 0; i < d.bays; i++) { const b = BAY(i); if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return { bay: i }; }

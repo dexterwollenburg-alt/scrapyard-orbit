@@ -204,10 +204,9 @@ const RefitView = (() => {
       px(c, s.life > 16 ? '#fff3c4' : s.life > 8 ? '#ffd34d' : '#f08a24', s.x, s.y, 1, 1);
     }
     if (sparks.length > 140) sparks.splice(0, sparks.length - 140);
-    // the header: back out, the title, how many upgrades owned
+    // the header: the title, how many upgrades owned
     px(c, '#070816', -pad, 0, cw, TOP - 1); px(c, '#2a3150', -pad, TOP - 1, cw, 1);
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<OUT', 5, 4, '#0b0d1a', null); hits.push({ box: [0, 0, 28, 13], h: 'back' });
-    drawText(c, 'REFIT BAY', 32, 4, '#ffd34d');
+    drawText(c, 'REFIT BAY', 4, 4, '#ffd34d');
     const got = E.D.upgrades.filter(u => S.ups[u.id]).length, st = got + '/' + E.D.upgrades.length; drawText(c, st, cw - pad - 3 - textWidth(st), 4, '#4fd6e8');
   }
   function hit(x, y) {

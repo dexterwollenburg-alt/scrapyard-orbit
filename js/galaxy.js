@@ -217,14 +217,12 @@ const Galaxy = (() => {
       if (i === sel && !pick) { const o = R + 4 + (blink(t, 2) ? 1 : 0), col = '#ffd34d'; for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { px(c, col, x + sx * o - (sx > 0 ? 3 : 0), y + sy * o, 4, 1); px(c, col, x + sx * o, y + sy * o - (sy > 0 ? 3 : 0), 1, 4); } }
     }
     if (!pick) { const nm = E.D.planets[sel].n.toUpperCase(), [sx, sy] = pos[sel], R = SHAPE[sel % SHAPE.length].r, lx = Math.max(-pad + 2, Math.min(W + pad - textWidth(nm) - 2, sx - textWidth(nm) / 2)); const ly = sy < sun[1] ? (sy - R - 13 < 22 ? sy + R + 6 : sy - R - 13) : (sy + R + 6 > H - 8 ? sy - R - 13 : sy + R + 6); px(c, '#070816', lx - 1, ly - 1, textWidth(nm) + 2, 8); drawText(c, nm, lx, ly, '#ffd34d'); } // on the side away from the sun
-    // header: back button and the galaxy's name
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<UP', 7, 4, '#0b0d1a', null);
+    // header: the galaxy's name
     const name = E.galaxyName(S.galaxy).toUpperCase(), sub = pick ? 'TAP WHERE TO SELL' : 'TAP A PLANET';
     drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
   }
   // what a tap means: 'back', a planet number, or null
   function hit(x, y) {
-    if (x < 28 && y < 13) return 'back';
     let best = null, bd = 1e9; pos.forEach(([px_, py], i) => { const d = Math.hypot(x - px_, y - py), reach = Math.max(14, room(i) + 4); if (d < reach && d - room(i) * 0.3 < bd) { bd = d - room(i) * 0.3; best = i; } });
     return best;
   }
@@ -358,7 +356,6 @@ const Galaxy = (() => {
     if (G.pick) { ring(G.pick, '#ffd34d'); const s2 = pr(toV(G.pick.lon, G.pick.lat)); if (s2) { // a little flag on a pole
       const [x, y] = s2, f = blink(t, 2) ? 0 : 1; px(c, '#0b0d1a', x - 1, y - 10, 3, 11); px(c, '#0b0d1a', x + 1, y - 11, 7, 6); px(c, '#e3e8f2', x, y - 9, 1, 10); px(c, '#ffd34d', x + 1, y - 10 + f, 5, 4); px(c, '#0b0d1a', x - 2, y, 5, 2); px(c, '#ffd34d', x - 1, y, 3, 1); } }
     // header, Scout button and the key
-    px(c, 'k', 1, 1, 26, 11); px(c, 'o', 2, 2, 24, 9); drawText(c, '<UP', 7, 4, '#0b0d1a', null);
     const name = E.D.planets[i].n.toUpperCase(), sub = col && col.site ? E.town(i).town.toUpperCase() : 'DRAG TO TURN';
     drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
     // Scout: top right (the bottom of the picture is where messages pop up); its key runs under the header
@@ -389,10 +386,9 @@ const Galaxy = (() => {
     const d = G.drag; G.drag = null; if (!d) return null;
     G.idle = Scene.time();
     if (d.moved >= 3) { if (performance.now() - d.t > 120) G.vel = 0; return null; }
-    if (x < 28 && y < 13) return 'back';
     const sb = scoutBox(padNow); if (x >= sb.x - 3 && x < sb.x + sb.w + 3 && y < sb.y + sb.h + 4) { G.scout = !G.scout; return 'scout'; }
     const g = lastGeo; if (!g) return null;
-    const nx = (x - g.x) / g.R, ny = (y - g.y) / g.R, r2 = nx * nx + ny * ny; if (r2 > 1) return null;
+    const nx = (x - g.x) / g.R, ny = (y - g.y) / g.R, r2 = nx * nx + ny * ny; if (r2 > 1.15) return 'back'; if (r2 > 1) return null; // a tap in space beside the globe goes back to the galaxy map
     const v = unproject(nx, ny, Math.sqrt(1 - r2)); G.vel = 0;
     G.pick = { lon: Math.atan2(v[0], v[2]), lat: Math.asin(Math.max(-1, Math.min(1, v[1]))) };
     return { spot: G.pick };
