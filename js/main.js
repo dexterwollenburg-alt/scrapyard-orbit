@@ -473,7 +473,7 @@ function show(t, s) {
 const PLACE = {
   home: 'out',
   yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
-  station: { outside: 'out', style: 'out', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
+  station: { outside: 'exterior', style: 'out', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
 const placeOf = (t, s) => { const p = PLACE[t]; return p && typeof p === 'object' ? p[s] || null : p || null; };

@@ -253,7 +253,7 @@ const Scene = (() => {
     return { seed: ship.seed, secs, total, hmax, cls: ship.cls };
   }
 
-  let shipFoot = null, staDrop = 0, staShrink = 1;
+  let shipFoot = null, staDrop = 0, staShrink = 1, solo = false; // solo: the Station, Outside picture (the station alone, with its empty slots blinking)
   function drawShip(S) {
     const ship = E.P(S).ship;
     shipFoot = null;
@@ -423,12 +423,12 @@ const Scene = (() => {
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, 41);
-    const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (unlocked(m)) ghost(m.id, x, y); });
+    const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
     mod(false);
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
     mod(true);
     if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 9, L('hab'), t);
-    else if (unlocked(E.M.hab)) ghost('hab', HX, HY + 9);
+    else if (solo && unlocked(E.M.hab)) ghost('hab', HX, HY + 9);
   }
 
   // ---- drones flying salvage runs ----
@@ -568,6 +568,18 @@ const Scene = (() => {
     ctx.restore();
     if (S.buffs.some(b => b.ev === 'flare')) { ctx.globalAlpha = 0.1 + 0.06 * Math.sin(t * 3); ctx.fillStyle = '#ff9a40'; ctx.fillRect(0, 0, CW, H); ctx.globalAlpha = 1; } // solar flare: the sky glows orange
   }
+  // Station, Outside: the station alone, big and in the middle, floating above the planet; nothing else flies about.
+  // Only here do the empty module slots blink, to show where the next part can go.
+  function soloFrame(S) {
+    ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
+    const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
+    stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
+    ctx.save(); ctx.translate(PAD, 0);
+    const b = stationBox(S), z = Math.max(1, Math.min(2.5, (CW - 10) / (b.r - b.l), H * 0.55 / (b.b - b.t))), bob = Math.round(Math.sin(t * 0.8) * 1.5);
+    staM = { ax: HX, ay: HY, bx: Math.round(W / 2 - (b.l + b.r) / 2 * z), by: Math.round(H * 0.42 - (b.t + b.b) / 2 * z) + bob, z };
+    solo = true; try { mapped(staM, () => drawStationArt(S)); } finally { solo = false; }
+    ctx.restore();
+  }
   // inside view and the zoom + fade between the two
   let mode = 'out', mt = 0, sel = null, buf, bctx, lastS, inKind = 'station'; // inKind: inside the station, or down at a colony
   const ZOOM_IN = 0.55, BLACK = 0.25, FADE = 0.45;
@@ -605,6 +617,7 @@ const Scene = (() => {
     }
   }
   function inner(S) {
+    if (inKind === 'exterior') { fk = 1; soloFrame(S); return; }
     if (inKind === 'colony') { ctx.save(); ctx.translate(PAD, 0); Colony.draw(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
     if (inKind === 'galaxy') { ctx.save(); ctx.translate(PAD, 0); Galaxy.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (inKind === 'exps') { ctx.save(); ctx.translate(PAD, 0); ExpMap.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
@@ -739,7 +752,7 @@ const Scene = (() => {
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) stopHold(); }));
       cv.addEventListener('pointerdown', e => {
         const [x, y] = toWorld(e);
-        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'lab') { const h = LabTree.hit(x, y); if (h === 'back') { cb.onLab(h); return; } labP = { id: e.pointerId, x0: x, y0: y, x, y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } } else if (inKind === 'exps') { const h = ExpMap.hit(x, y); if (h !== null) cb.onExp(h); } else if (inKind === 'shop') { const h = ShopView.hit(x, y); if (h !== null) cb.onShop(h); } else if (inKind === 'bays') { const h = BaysView.hit(x, y); if (h !== null) cb.onBays(h); } else if (inKind === 'refit') { const h = RefitView.hit(x, y); if (h !== null) cb.onRefit(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else if (inKind === 'fight') { fightId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } Dogfight.point(x, y, 'down', e.pointerType !== 'mouse'); } else if (inKind === 'defense') { const h = Dogfight.hitHangar(lastS, x, y); if (h !== null) cb.onDefense(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
+        if (mode !== 'out') { if (mode === 'in' && lastS) { if (inKind === 'colony') { const h = Colony.hit(lastS, x, y); if (h !== null) cb.onColony(h); } else if (inKind === 'lab') { const h = LabTree.hit(x, y); if (h === 'back') { cb.onLab(h); return; } labP = { id: e.pointerId, x0: x, y0: y, x, y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } } else if (inKind === 'exps') { const h = ExpMap.hit(x, y); if (h !== null) cb.onExp(h); } else if (inKind === 'shop') { const h = ShopView.hit(x, y); if (h !== null) cb.onShop(h); } else if (inKind === 'bays') { const h = BaysView.hit(x, y); if (h !== null) cb.onBays(h); } else if (inKind === 'refit') { const h = RefitView.hit(x, y); if (h !== null) cb.onRefit(h); } else if (inKind === 'galaxy') { if (Galaxy.down(x, y)) { globeId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; } const h = Galaxy.hit(x, y); if (h !== null) cb.onGalaxy(h); } else if (inKind === 'fight') { fightId = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { } Dogfight.point(x, y, 'down', e.pointerType !== 'mouse'); } else if (inKind === 'exterior') { const [hx, hy] = unmap(staM, x, y); if (Math.abs(hx - HX) < 14 && Math.abs(hy - HY) < 18) cb.onStation(); } else if (inKind === 'defense') { const h = Dogfight.hitHangar(lastS, x, y); if (h !== null) cb.onDefense(h); } else { const h = Interior.hit(lastS, x, y); if (h !== null) cb.onInside(h); } } return; }
         const ti = thingAt(x, y);
         if (ti >= 0) { const o = things.splice(ti, 1)[0]; burst(o.x, o.y, o.kind === 'crate' ? 28 : 16, o.kind === 'crate' ? ['y', 'o', 'W', 'G'] : ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing(o.kind, o.x, o.y); return; }
         const [qx, qy] = unmap(podM, x, y);
