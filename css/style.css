@@ -267,6 +267,8 @@ details.cxg > summary .cxc { margin: 6px 0; }
 p.note.done-list { margin: -2px 0 6px; color: var(--green); opacity: .8; }
 body[data-tab=yard][data-sub=research] #sell, body[data-tab=yard][data-sub=workshop] #sell { display: none; } /* the research tree's list explains it instead */
 body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #sell label, body[data-tab]:not([data-tab=yard]):not([data-tab=station]):not([data-tab=home]) #share { display: none; }
+@keyframes flash { 0%, 60% { box-shadow: inset 0 0 0 2px var(--yellow), 0 3px 0 var(--ink); } }
+.row.flash { animation: flash 1.2s ease-out; }
 /* Home: a taller picture on a phone (fitScene keeps the pixels the same size and the world grows downwards) */
 body[data-tab=home] #scene { height: min(140vw, 56dvh); }
 .goal { padding: 10px; margin-bottom: 8px; background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--orange), 0 3px 0 var(--ink); }

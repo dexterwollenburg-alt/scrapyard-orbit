@@ -2,6 +2,7 @@
 let S = Save.load() || E.fresh();
 let bulk = '1', tab = 'home', sub = { home: 'main', yard: 'drones', station: 'outside', fleet: 'map', trade: 'contracts', log: 'ach', colony: 'galaxy' };
 let labSel = null; // the research project picked on the tree (Yard, Research)
+let baySel = null; // the drone bay tapped (Yard, Drones): its row in the list is shown
 let shopSel = null; // the bench picked in the workshop (a number), or 'more' for the dim one (Yard, Workshop)
 let dirty = true, meteorAcc = 0, podTimer = 0, autoAcc = 0, cutAcc = 0, fxAcc = 0;
 // the orange "something to do" dots on the menus can be hidden for a while (Log, Stats & save)
@@ -231,6 +232,13 @@ Scene.init($('scene'), {
   onPlatform: goDefense,
   labSel: () => labSel,
   shopSel: () => shopSel,
+  onBays: h => {
+    if (h === 'back') { goOutside(); return; }
+    baySel = h === 'none' || h.h === baySel ? null : h.h; Sfx.play('blip');
+    const row = baySel && document.querySelector(`#view [data-h="${baySel}"]`);
+    if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  },
+  baySel: () => baySel,
   onShop: h => {
     if (h === 'back') { goOutside(); return; }
     const v = h === 'none' ? null : h === 'more' ? 'more' : h.bench;
@@ -456,7 +464,7 @@ function show(t, s) {
 // the picture follows the menu: each screen has a place it shows (none: the picture stays where it is)
 const PLACE = {
   home: 'out',
-  yard: { drones: 'out', ups: 'out', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
+  yard: { drones: 'bays', ups: 'out', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
   station: { outside: 'out', style: 'out', inside: 'station', crew: 'station', pet: 'station', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
