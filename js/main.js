@@ -342,7 +342,7 @@ function launchFight(practice) {
   if (!sq.length) { Sfx.play('no'); toast(d.fighters.length ? 'No fighter is ready to fly: wait for repairs, or send one that is staying home.' : 'Build a fighter in a hangar bay first (tap a bay).', 'spr:wrench'); return; }
   const raid = !practice && d.raid;
   Dogfight.start({ kind: raid ? raid.kind : E.D.defense.raids[Math.floor(Math.random() * 3)].id, tier: raid ? E.raidTier(S) : Math.max(1, E.raidTier(S) - 1), raid: !!raid, hp: E.stationHp(S), turret: d.turret,
-    squad: sq.map(f => ({ id: f.id, t: f.t, n: f.n, st: E.fighterStats(f, S) })), pad: Scene.pad() }, fightOver);
+    squad: sq.map(f => ({ id: f.id, t: f.t, n: f.n, st: E.fighterStats(f, S) })), tech: { ...(d.tech || {}) }, pad: Scene.pad() }, fightOver);
   Scene.select(null); Scene.enter('fight'); Sfx.play(raid ? 'alarm' : 'whoosh'); dirty = true;
 }
 function fightOver(r) {

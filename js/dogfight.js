@@ -1,7 +1,8 @@
 // Scrapyard Orbit - the defense platform: its hangar (an inside view, like the station's rooms) and the dogfight mini game.
-// In a fight you fly the lead fighter: hold a finger (or the mouse button) in the picture and it flies there, turning and
-// firing at whatever is near on its own. Your wingmen pick their own targets. Pirates, an alien swarm or a meteor storm
-// come in three waves, the last with something big. Same 160 x 200 world as the other views (wider screens see more sky).
+// In a fight your squad flies in a V near the bottom: hold anywhere and drag to move the whole V, and every fighter fires
+// straight up on its own. Raiders strafe across the top, keep out of your firing lane, dive at you and shoot back; the big
+// one in the last wave stays away from your lane, so you have to go after it. Pirates, an alien swarm or a meteor storm
+// come in three waves. Same 160 x 200 world as the other views (wider screens see more sky). Balance: node tools/fight.js
 const Dogfight = (() => {
   const W = 160, H = 200, ST_Y = 186; // the station's deck runs across the bottom of the fight
   // ---- sprites, facing right ('.' empty) ----
@@ -32,6 +33,18 @@ const Dogfight = (() => {
     }
   }
 
+  // the squad upgrades, drawn on a ship pointing up and centred on (x, y) at z screen pixels a sprite pixel
+  function gear(c, t, g, x, y, z, tm) {
+    if (!g) return;
+    const spr = SP[t], hw = spr.length * z / 2, hl = spr[0].length * z / 2, X = Math.round(x), Y = Math.round(y), u = Math.max(1, Math.round(z / 2));
+    if (g.engines) px(c, blink(tm, 10) ? 'o' : 'y', X - u, Y + hl, 2 * u, Math.round(u * (1 + g.engines * 0.8)));
+    if (g.armor) { const col = g.armor >= 5 ? 'W' : 'w', ph = z * (g.armor >= 3 ? 2 : 1); for (const sd of [-1, 1]) { px(c, 'k', X + sd * hw * 0.5 - u - 1, Y - u - 1, 2 * u + 2, ph + 2); px(c, col, X + sd * hw * 0.5 - u, Y - u, 2 * u, ph); } }
+    if (g.spread) for (const sd of [-1, 1]) { px(c, 'k', X + sd * (hw - u) - u, Y - z * 2, 2 * u, z * 2 + 1); px(c, 'c', X + sd * (hw - u) - Math.round(u / 2), Y - z * 2 - u, u, z * 2); }
+    if (g.seekers && !FTM[t]) for (const sd of [-1, 1]) { px(c, 'k', X + sd * hw * 0.75 - u, Y + u, 2 * u, z * 2); px(c, 'o', X + sd * hw * 0.75 - u, Y + u, 2 * u, Math.max(1, z * 2 - u)); px(c, 'r', X + sd * hw * 0.75 - u, Y + u, 2 * u, u); }
+    if (g.guns) px(c, g.guns >= 5 ? 'W' : 'c', X - Math.round(u / 2), Y - hl - u, u, u * (g.guns >= 3 ? 2 : 1));
+  }
+  const FTM = { wasp: 1, phantom: 1, valk: 1 }; // fighters with missiles of their own
+
   // ---- the fight ----
   let F = null, onEnd = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -45,29 +58,39 @@ const Dogfight = (() => {
     F = { ...opts, t: 0, L, R, wave: 0, waveT: 1.2, queue: [], allies: [], foes: [], shots: [], parts: [], floats: [], hpMax: opts.hp, stHp: opts.hp, tcd: 1,
       kills: {}, lost: [], total: 0, done: 0, drag: null, fx: 80, fy: ST_Y - 16 - Math.ceil((opts.squad.length - 1) / 2) * 10, end: null, endT: 0, hint: 1, shake: 0, stars: Array.from({ length: 70 }, () => [rnd(L - 4, R + 4), rnd(0, H), Math.random() < 0.3 ? 'w' : 'g', rnd(4, 14)]) };
     opts.squad.forEach((f, i) => F.allies.push({ id: f.id, t: f.t, n: f.n, ...f.st, maxHp: f.st.hp, x: 80 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 13, y: ST_Y + 10, vx: 0, vy: -60, a: -Math.PI / 2, cd: rnd(0, 0.3), mcd: 1, lead: i === 0, orbit: rnd(0, 6.28) }));
+    F.sz = squadPower(opts.squad.map(f => f.st));
     F.total = plan(opts.kind, opts.tier).reduce((t, w) => t + w.filter(e => e.type !== 'note').length, 0);
+  }
+  // how strong a squad is, as a number of starting Darts' worth, then eased: raids grow with it but slower,
+  // so every upgrade still makes fights a bit easier
+  function squadPower(list) {
+    const p = st => { const dps = st.dmg * st.rate * (st.twin ? 2 : 1) * (1 + (st.spread >= 3 ? 1 : st.spread >= 2 ? 0.5 : st.spread ? 0.1 : 0)) + (st.miss ? st.miss[0] * st.miss[1] : 0); return Math.sqrt(dps * st.hp); };
+    const base = p({ dmg: 1, rate: 7, hp: 4 });
+    return Math.max(1, Math.pow(list.reduce((t, st) => t + p(st), 0) / base, 0.75));
   }
   // the three waves for a raid kind at a difficulty tier (1 up)
   function plan(kind, tier) {
-    const m = n => Math.round(n + tier * 0.6), list = (n, type, gap, size) => Array.from({ length: n }, (_, i) => ({ type, at: i * gap, size }));
+    const sz = F ? F.sz || 1 : 1, m = n => Math.round(n * (0.45 + 0.3 * sz) + tier * 0.6), list = (n, type, gap, size) => Array.from({ length: n }, (_, i) => ({ type, at: i * gap, size }));
     if (kind === 'pirates') return [list(m(3), 'pirate', 0.9), list(m(5), 'pirate', 0.7), [{ type: 'gunboat', at: 0 }, ...list(m(2), 'pirate', 1.4).map(e => ({ ...e, at: e.at + 1.5 }))]];
     if (kind === 'aliens') return [list(m(5), 'alien', 0.55), list(m(8), 'alien', 0.4), [{ type: 'hive', at: 0 }, ...list(m(3), 'alien', 0.8)]];
     return [list(m(4), 'rock', 1.1, 2), [...list(m(3), 'rock', 1.3, 2), ...list(2, 'rock', 2.5, 3).map(e => ({ ...e, at: e.at + 0.6 }))], [...list(2, 'rock', 4, 4), ...list(m(3), 'rock', 1.6, 2).map(e => ({ ...e, at: e.at + 1 }))]];
   }
-  const foeHp = type => ({ pirate: 2.2, gunboat: 34, alien: 1.4, hive: 40, rock: 0 }[type]) * (1 + 0.3 * (F.tier - 1));
-  const rockHp = size => [0, 1.5, 3, 6, 14][size] * (1 + 0.25 * (F.tier - 1));
+  const foeHp = type => ({ pirate: 5, gunboat: 110, alien: 3, hive: 120, rock: 0 }[type]) * (1 + 0.3 * (F.tier - 1)) * (1 + 0.12 * ((F.sz || 1) - 1));
+  const rockHp = size => [0, 2, 4, 8, 18][size] * (1 + 0.25 * (F.tier - 1));
   const rockR = size => [0, 4, 7, 11, 17][size];
   function spawn(e) {
     const x = rnd(F.L + 16, F.R - 16);
     if (e.type === 'rock') return addRock(x, -12, e.size, rnd(F.L + 20, F.R - 20));
-    const o = { type: e.type, x, y: -10, vx: 0, vy: 30, a: Math.PI / 2, hp: foeHp(e.type), cd: rnd(0.8, 2), ph: rnd(0, 6.28), r: SIZE[e.type] };
+    const side = e.type === 'pirate' && Math.random() < 0.4 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+    const o = { type: e.type, x: side ? (side < 0 ? F.L - 8 : F.R + 8) : x, y: side ? rnd(20, 60) : -10, vx: side * -40, vy: side ? 0 : 30, a: Math.PI / 2, hp: foeHp(e.type), cd: rnd(0.8, 2), ph: rnd(0, 6.28), r: SIZE[e.type] };
     o.maxHp = o.hp;
     if (e.type === 'gunboat' || e.type === 'hive') { o.x = 80; o.y = -14; }
     F.foes.push(o);
   }
   function addRock(x, y, size, tx) {
     const sp = rnd(16, 24) + F.tier * 1.2 - size * 2, a = Math.atan2(ST_Y - y, tx - x);
-    F.foes.push({ type: 'rock', size, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hp: rockHp(size), maxHp: rockHp(size), r: rockR(size), spin: rnd(0, 6), seed: Math.random() * 1e4 });
+    const rh = rockHp(size) * (1 + 0.15 * ((F.sz || 1) - 1));
+    F.foes.push({ type: 'rock', size, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hp: rh, maxHp: rh, r: rockR(size), spin: rnd(0, 6), seed: Math.random() * 1e4 });
   }
   function shoot(o, a, sp, side, dmg, life, col) { F.shots.push({ x: o.x + Math.cos(a) * 4, y: o.y + Math.sin(a) * 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, side, dmg, life, col }); }
   function boom(x, y, n, cols, sp = 40) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(5, sp); F.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.9), c: cols[i % cols.length] }); } }
@@ -124,37 +147,53 @@ const Dogfight = (() => {
       o.a = -Math.PI / 2 + Math.max(-0.35, Math.min(0.35, o.vx * 0.005));
       o.cd -= dt; o.mcd -= dt; if (o.hit) o.hit = Math.max(0, o.hit - dt);
       if (o.cd <= 0) {
-        o.cd = 1 / o.rate; const dmg = o.dmg * (o.lead ? 1 : 0.8), up = -Math.PI / 2, n0 = F.shots.length;
+        o.cd = 1 / (o.rate * 0.6); const dmg = o.dmg / 0.6 * (o.lead ? 1 : 0.6), up = -Math.PI / 2, n0 = F.shots.length;
         if (o.twin) for (const sx of [-2, 2]) shoot({ x: o.x + sx, y: o.y }, up, 210, 0, dmg, 1.1, 'y');
         else shoot(o, up, 210, 0, dmg, 1.1, o.t === 'dart' || o.t === 'moth' ? 'c' : o.t === 'phantom' ? 'p' : 'y');
         if (o.spread && (o.lead || o.spread >= 2)) for (const sa of [-0.22, 0.22]) shoot(o, up + sa, 200, 0, dmg * (o.spread >= 3 ? 1 : 0.5), 1, 'c');
         for (let k = n0; k < F.shots.length; k++) F.shots[k].by = o.id;
         if (o.lead) Sfx.play('pew');
       }
-      if (o.miss && o.mcd <= 0 && foes.length) { const mt = nearest(o, foes); o.mcd = 1 / o.miss[1]; F.shots.push({ x: o.x, y: o.y - 4, vx: 0, vy: -60, side: 0, dmg: o.miss[0], life: 2.6, miss: mt, by: o.id, col: 'o' }); Sfx.play('missile'); }
+      const ahead = o.miss && o.mcd <= 0 ? foes.filter(e => e.y < o.y - 4 && Math.abs(e.x - o.x) < (o.y - e.y) * 0.45 + 6) : [];
+      if (ahead.length) { const mt = nearest(o, ahead); o.mcd = 1 / o.miss[1]; F.shots.push({ x: o.x, y: o.y - 4, vx: 0, vy: -60, side: 0, dmg: o.miss[0] * 0.8, life: 1.6, miss: mt, by: o.id, col: 'o' }); Sfx.play('missile'); }
     }
     // the station's turret, if the platform has one
     if (F.turret) { F.tcd -= dt; const tg = nearest({ x: 80, y: ST_Y - 4 }, foes, 100); if (tg && F.tcd <= 0) { F.tcd = 2.2 - 0.3 * F.turret; const a = angTo({ x: 80, y: ST_Y - 6 }, tg); shoot({ x: 80, y: ST_Y - 6 }, a, 150, 0, 0.8 + 0.5 * F.turret, 0.9, 'c'); } }
     // the raiders
-    const fm = 1 + 0.12 * (F.tier - 1);
+    const lane = allies.length ? Math.ceil((allies.length - 1) / 2) * 13 + 10 : 0;
+    const dodge = (e, x) => { if (!lane || !e.dodger) return x; const d = x - F.fx; return Math.abs(d) >= lane ? x : F.fx + (d < 0 ? -1 : 1) * lane; };
+    const fm = (1 + 0.12 * (F.tier - 1)) * (1 + 0.2 * (F.sz - 1));
     for (const e of foes) {
       if (e.hit) e.hit = Math.max(0, e.hit - dt);
       e.cd -= dt;
       if (e.type === 'pirate') {
-        const tg = e.goSt ? null : nearest(e, allies, 90), aim = tg || { x: Math.max(20, Math.min(140, e.x)), y: ST_Y };
-        if (e.goSt === undefined) e.goSt = Math.random() < 0.4;
-        steer(e, aim.x + Math.cos(e.ph + F.t) * 25, aim.y - 30 + Math.sin(e.ph + F.t * 1.3) * 15, 50 + F.tier * 2, 1.6, dt);
-        const off = turn(e, angTo(e, aim), 4, dt);
-        if (off < 0.35 && e.cd <= 0 && dist(e, aim) < 85) { e.cd = rnd(1.1, 1.8); shoot(e, e.a, 105, 1, 1 * fm, 1.1, 'r'); Sfx.play('epew'); }
+        const tg = nearest(e, allies) || { x: 80, y: ST_Y };
+        if (e.dive === undefined) { e.dive = 0; e.diveAt = rnd(4, 9); e.band = rnd(26, 84); e.dodger = Math.random() < 0.85; }
+        e.diveAt -= dt;
+        if (!e.dive && e.diveAt <= 0 && allies.length) { e.dive = 1; e.dx = tg.x; e.dy = tg.y; Sfx.play('epew'); }
+        if (e.dive) { // a dive: straight at where the squad was, then pull up and away
+          steer(e, e.dx, e.dy + 30, 95 + F.tier * 4, 3, dt); turn(e, Math.atan2(e.vy, e.vx), 6, dt);
+          if (e.y > e.dy + 10 || e.y > ST_Y - 30) { e.dive = 0; e.diveAt = rnd(5, 10); e.band = rnd(26, 70); }
+        } else {
+          const mid = (F.L + F.R) / 2, half = (F.R - F.L) * 0.42;
+          steer(e, Math.max(F.L + 8, Math.min(F.R - 8, dodge(e, mid + Math.sin(F.t * (0.7 + (e.ph % 1) * 0.6) + e.ph) * half))), e.band + Math.sin(e.ph + F.t * 1.3) * 10, 60 + F.tier * 3, 2.2, dt);
+          const off = turn(e, angTo(e, tg), 5, dt);
+          if (off < 0.4 && e.cd <= 0 && dist(e, tg) < 170) { e.cd = rnd(1.3, 2) / (1 + 0.05 * F.tier); shoot(e, e.a, 115, 1, 1 * fm, 1.8, 'r'); Sfx.play('epew'); }
+        }
       } else if (e.type === 'gunboat' || e.type === 'hive') {
-        steer(e, 80 + Math.sin(F.t * 0.5) * (F.R - F.L) * 0.3, 42, 22, 1, dt); e.a = Math.PI / 2;
+        { // the big one drifts to whichever side of your firing lane is further from you: you have to go after it
+          let x = 80 + Math.sin(F.t * 0.5) * (F.R - F.L) * 0.3;
+          if (lane && Math.abs(x - F.fx) < lane + 34) x = F.fx + (F.fx < 80 ? 1 : -1) * (lane + 34);
+          steer(e, Math.max(F.L + 16, Math.min(F.R - 16, x)), 42, 34, 1.2, dt); e.a = Math.PI / 2;
+        }
         if (e.cd <= 0) {
-          if (e.type === 'gunboat') { e.cd = 1.7; const tg = nearest(e, allies, 200) || { x: 80, y: ST_Y }, a = angTo(e, tg); for (const s of [-0.25, 0, 0.25]) shoot(e, a + s, 90, 1, 1.2 * fm, 2, 'r'); Sfx.play('epew'); }
+          if (e.type === 'gunboat') { e.cd = 1.2; const tg = nearest(e, allies, 200) || { x: 80, y: ST_Y }, a = angTo(e, tg); for (const s of [-0.36, -0.18, 0, 0.18, 0.36]) shoot(e, a + s, 95, 1, 1.2 * fm, 2.4, 'r'); Sfx.play('epew'); }
           else { e.cd = Math.max(1.6, 3.2 - F.tier * 0.15); if (foes.length < 14) { F.total++; F.foes.push({ type: 'alien', x: e.x + rnd(-6, 6), y: e.y + 6, vx: 0, vy: 30, a: Math.PI / 2, hp: foeHp('alien'), maxHp: foeHp('alien'), cd: rnd(1, 2), ph: rnd(0, 6.28), r: 4 }); } }
         }
       } else if (e.type === 'alien') {
-        e.vy = 18 + F.tier * 1.2; e.vx = Math.cos(F.t * 2.2 + e.ph) * 34; e.a = Math.atan2(e.vy, e.vx);
-        if (e.cd <= 0) { e.cd = rnd(2, 3.2); const tg = nearest(e, allies, 70); if (tg) { shoot(e, angTo(e, tg), 70, 1, 0.8 * fm, 2, 'L'); } }
+        if (e.dodger === undefined) e.dodger = Math.random() < 0.75;
+        e.vy = 20 + F.tier * 1.3; e.vx = Math.cos(F.t * 2.6 + e.ph) * 58; if (e.dodger && e.y < 130 && Math.abs(e.x - F.fx) < lane) e.vx += (e.x < F.fx ? -1 : 1) * 70; e.a = Math.atan2(e.vy, e.vx);
+        if (e.cd <= 0) { e.cd = rnd(1.4, 2.4); const tg = nearest(e, allies, 130); if (tg) { shoot(e, angTo(e, tg), 85, 1, 0.8 * fm, 2.4, 'L'); } }
       } else if (e.type === 'rock') e.spin += dt * (3 / e.size);
       e.x += e.vx * dt; e.y += e.vy * dt;
       if (e.type !== 'gunboat' && e.type !== 'hive' && e.y > ST_Y - 2 - (e.r || 3) * 0.5) { // reached the station
@@ -162,17 +201,17 @@ const Dogfight = (() => {
       }
       if (e.x < F.L - 30 || e.x > F.R + 30) { e.x = Math.max(F.L, Math.min(F.R, e.x)); e.vx *= -1; }
       // ramming: a fighter flying into a rock or a drone hurts both
-      for (const o of allies) if (!o.dead && !e.dead && dist(o, e) < (e.r || 3) + 5 && (e.type === 'rock' || e.type === 'alien')) { hurtAlly(o, 1.5); hurtFoe(e, 2, o.id); }
+      for (const o of allies) if (!o.dead && !e.dead && dist(o, e) < (e.r || 3) + 5 && (e.type === 'rock' || e.type === 'alien' || (e.type === 'pirate' && e.dive))) { hurtAlly(o, 1.5); if (e.type === 'pirate') e.dive = 0; hurtFoe(e, 2, o.id); }
     }
     // shots
     for (const s of F.shots) {
       s.life -= dt;
-      if (s.miss) { const tg = s.miss.dead ? nearest(s, foes.filter(e => !e.dead), 120) : s.miss; if (tg) { s.miss = tg; const a = Math.atan2(s.vy, s.vx), w = angTo(s, tg), d = wrapA(w - a), na = a + Math.max(-4.5 * dt, Math.min(4.5 * dt, d)), sp = Math.min(130, Math.hypot(s.vx, s.vy) + 120 * dt); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; } if (Math.random() < 0.6) F.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.25, c: Math.random() < 0.5 ? 'G' : 'o' }); }
+      if (s.miss) { const tg = s.miss.dead ? nearest(s, foes.filter(e => !e.dead), 120) : s.miss; if (tg) { s.miss = tg; const a = Math.atan2(s.vy, s.vx), w = angTo(s, tg), d = wrapA(w - a), na = a + Math.max(-2.2 * dt, Math.min(2.2 * dt, d)), sp = Math.min(130, Math.hypot(s.vx, s.vy) + 120 * dt); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; } if (Math.random() < 0.6) F.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.25, c: Math.random() < 0.5 ? 'G' : 'o' }); }
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.side === 0) { for (const e of F.foes) if (!e.dead && dist(s, e) < (e.r || 3) + 2) { hurtFoe(e, s.dmg, s.by); s.life = 0; boom(s.x, s.y, 3, ['W', 'y'], 20); break; } }
       else {
         for (const o of allies) if (!o.dead && dist(s, o) < 6) { hurtAlly(o, s.dmg); s.life = 0; boom(s.x, s.y, 3, ['W', 'r'], 20); break; }
-        if (s.life > 0 && s.y > ST_Y - 1) { hurtStation(s.dmg * 0.5, s.x); s.life = 0; }
+        if (s.life > 0 && s.y > ST_Y - 1) s.life = 0; // a stray bolt splashes on the deck
       }
     }
     F.shots = F.shots.filter(s => s.life > 0 && s.y > -20 && s.y < H + 10 && s.x > F.L - 30 && s.x < F.R + 30);
@@ -222,10 +261,12 @@ const Dogfight = (() => {
       if (o.dead) continue;
       const fl = Math.hypot(o.vx, o.vy) > 15 && blink(t, 12) ? 'o' : 'y';
       drawRot(c, SP[o.t], o.x, o.y, o.a, o.hit ? { G: 'r', g: 'r', w: 'W' } : { y: fl }, Z);
+      if (!o.hit) gear(c, o.t, F.tech, o.x, o.y, Z, t);
       if (o.lead) { px(c, blink(t, 2) ? 'c' : 'b', o.x - 5, o.y + 11, 11, 1); }
       if (o.hp < o.maxHp) { px(c, 'k', o.x - 6, o.y + 13, 13, 3); px(c, o.hp / o.maxHp > 0.4 ? 'l' : 'r', o.x - 5, o.y + 14, Math.max(1, Math.round(11 * o.hp / o.maxHp)), 1); }
     }
-    for (const s of F.shots) { if (s.miss) { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, 'o', s.x - s.vx * 0.03 - 1, s.y - s.vy * 0.03 - 1, 2, 2); } else { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, s.col, s.x - s.vx * 0.015 - 1, s.y - s.vy * 0.015 - 1, 2, 2); px(c, s.col, s.x - s.vx * 0.03 - 1, s.y - s.vy * 0.03 - 1, 2, 2); } }
+    for (const s of F.shots) { if (s.miss) { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, 'o', s.x - s.vx * 0.03 - 1, s.y - s.vy * 0.03 - 1, 2, 2); } else if (s.side === 0) { px(c, 'W', s.x, s.y - 1, 1, 2); px(c, s.col, s.x - s.vx * 0.012, s.y - s.vy * 0.012, 1, 3); }
+      else { px(c, 'W', s.x - 1, s.y - 1, 2, 2); px(c, s.col, s.x - s.vx * 0.015 - 1, s.y - s.vy * 0.015 - 1, 2, 2); } }
     for (const p of F.parts) px(c, p.c, p.x - 1, p.y - 1, p.life > 0.3 ? 2 : 1, p.life > 0.3 ? 2 : 1);
     c.restore();
     // the top line: back out, the wave, the station's shield
@@ -262,7 +303,7 @@ const Dogfight = (() => {
   // ---- the hangar: the inside of the defense platform ----
   const BAY = i => ({ x: 5 + (i % 3) * 51, y: 22 + Math.floor(i / 3) * 64, w: 48, h: 58 }); // up to 5 bays, one per Attack Hangar level
   function drawHangar(c, S, t, sel, pad, cw) {
-    const d = E.def(S) || {}, L = -pad, now = Date.now();
+    const d = E.def(S) || {}, L = -pad, now = Date.now(), tech = d.tech || null;
     c.fillStyle = '#0c0f1c'; c.fillRect(L, 0, cw, H);
     // the ribbed back wall: tall steel panels with seams and rivets
     for (let x = Math.floor(L / 20) * 20; x < L + cw; x += 20) {
@@ -317,6 +358,7 @@ const Dogfight = (() => {
         // the fighter, twice the size, nose up
         const h = spr.length, w = spr[0].length, X0 = b.x + Math.round(b.w / 2) - Math.round(h * 1.5), Y0 = b.y + 24 - Math.round(w * 1.5);
         for (let sy = 0; sy < h; sy++) for (let sx = 0; sx < w; sx++) { const ch = spr[sy][sx]; if (ch === '.') continue; px(c, down ? (ch === 'k' ? 'k' : 'g') : ch === 'y' ? (blink(t, 6) ? 'o' : 'y') : ch, X0 + sy * 3, Y0 + (w - 1 - sx) * 3, 3, 3); }
+        if (!down) gear(c, f.t, tech, b.x + Math.round(b.w / 2), b.y + 24, 3, t);
         drawText(c, f.n.toUpperCase(), b.x + 3, b.y + 44, d.lead === f.id ? '#ffd34d' : '#c9d1e0');
         for (let k = 0; k < f.lv; k++) px(c, 'y', b.x + 3 + k * 3, b.y + 51, 2, 1);
         if (f.home) drawText(c, 'HOME', b.x + b.w - 3 - textWidth('HOME'), b.y + 4, '#6b7387');
@@ -363,5 +405,5 @@ const Dogfight = (() => {
     if (d.raid && blink(t, 2)) { px(c, 'r', x - 14, y - 4, 1, 1); px(c, 'r', x + 14, y - 4, 1, 1); drawText(c, '!', x - 1, y - 14, '#e2453c'); }
   }
 
-  return { start, draw, point, retreat, active: () => !!F, fighting: () => !!(F && !F.end), drawHangar, hitHangar, platform, SP, drawRot };
+  return { start, draw, point, retreat, peek: () => F, active: () => !!F, fighting: () => !!(F && !F.end), drawHangar, hitHangar, platform, SP, drawRot };
 })();
