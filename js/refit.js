@@ -124,7 +124,7 @@ const RefitView = (() => {
     { const sx = 114, sy = 94; for (let k = 0; k < 6; k++) px(c, '#2e8a3e', sx + 2, sy + 2 + k * 2, 6 + ((Math.floor(t * 2) + k) * 5 % 10), 1); const sc = (t * 0.7) % 1; px(c, '#4fd6e8', sx + 18 + Math.round(sc * 16), sy + 1, 1, 12); px(c, blink(t, 2) ? '#a6f06a' : '#2e8a3e', sx + 30, sy + 10, 4, 2); }
     // the deck stations: small drones in clamps, a welder hanging from the rail over each
     small.forEach((it, i) => {
-      const cx = SMALL[i], s = sprOf(it.id), [sw, sh] = sprSize(s), dy = DECK - 5 - sh, dx = Math.round(cx - sw / 2);
+      const cx = SMALL[i], s = sprOf(it.id), [sw, sh] = sprSize(s), dy = DECK - 5 - sh + BAY_PAD.B, dx = Math.round(cx - sw / 2);
       
       px(c, '#3b4252', cx - 11, DECK - 5, 2, 2); px(c, '#3b4252', cx + 9, DECK - 5, 2, 2); // clamps
       drawSprite(c, s, dx, dy, i === 2);
@@ -140,14 +140,14 @@ const RefitView = (() => {
     // the big cradle
     if (big) {
       // the drone as big as fits (its sprite has room for every part, so it keeps one size as upgrades go on)
-      const s = sprOf(big.id), [sw, sh] = sprSize(s), k = Math.max(1, Math.min(4, Math.floor(104 / sw), Math.floor(64 / sh))), dw = sw * k, dh = sh * k, lift = Math.round(Math.sin(t * 0.5) * 1.5);
-      const dx = Math.round(80 - dw / 2), dy = JACK - dh + lift;
+      const s = sprOf(big.id), [sw, sh] = sprSize(s), k = (([hw, hh]) => Math.max(1, Math.min(3, Math.floor(80 / hw), Math.floor(54 / hh))))(sprSize('bay_' + big.id)), dw = sw * k, dh = sh * k, lift = Math.round(Math.sin(t * 0.5) * 1.5);
+      const dx = Math.round(80 - dw / 2), dy = JACK - dh + BAY_PAD.B * k + lift, hb = dy + dh - BAY_PAD.B * k; // hb: the hull's underside
       // jacks
-      for (const jx of [64, 92]) { px(c, 'k', jx - 1, dy + dh - 2, 6, JACK + 7 - (dy + dh - 2)); px(c, '#6b7387', jx, dy + dh - 1, 4, JACK + 6 - (dy + dh - 1)); px(c, '#f0c020', jx, JACK + 2, 4, 1); }
+      for (const jx of [64, 92]) { px(c, 'k', jx - 1, hb - 2, 6, JACK + 7 - (hb - 2)); px(c, '#6b7387', jx, hb - 1, 4, JACK + 6 - (hb - 1)); px(c, '#f0c020', jx, JACK + 2, 4, 1); }
       // the drone drawn with real detail at this size (thin outlines, light and shade, seams, rivets), and its parts alive:
       // the booster burns, the gun's muzzle glints, the antenna blinks, a quantum glow hums underneath, void wisps and gold sparkles
       const lv = curS ? upLevel(curS, big.id) : 0, meta = SPR_META[s] || {}, at = (p, ox = 0, oy = 0) => [dx + p[0] * k + Math.floor(k / 2) + ox, dy + p[1] * k + Math.floor(k / 2) + oy];
-      if (lv >= 6) { const a = 0.22 + Math.sin(t * 3) * 0.08, cx = dx + dw / 2, gy = dy + dh - 4; c.save(); for (let i = 0; i < 4; i++) { const hw = Math.round(dw * (0.3 - i * 0.06)); c.globalAlpha = a * (0.45 + i * 0.25); px(c, i === 3 ? '#bff4fa' : '#4fd6e8', cx - hw, gy + i, hw * 2, 1); } c.restore(); }
+      if (lv >= 6) { const a = 0.22 + Math.sin(t * 3) * 0.08, cx = dx + dw / 2, gy = meta.pod ? at(meta.pod)[1] + k * 2 : hb; c.save(); for (let i = 0; i < 4; i++) { const hw = Math.round(dw * (0.3 - i * 0.06)); c.globalAlpha = a * (0.45 + i * 0.25); px(c, i === 3 ? '#bff4fa' : '#4fd6e8', cx - hw, gy + i, hw * 2, 1); } c.restore(); }
       if (k > 1) c.drawImage(hdSprite(s, k).c, dx, dy); else drawSprite(c, s, dx, dy);
       if (lv >= 3 && meta.flame) { const [fx, fy] = at(meta.flame), L = 4 + Math.floor(Math.random() * 6); px(c, '#f08a24', fx - L, fy - 1, L, 3); px(c, '#ffd34d', fx - Math.ceil(L * 0.6), fy, Math.ceil(L * 0.6), 1); if (Math.random() < 0.3) px(c, '#ffffff', fx - 1, fy, 1, 1); }
       if (lv >= 4 && meta.muzzle && Math.sin(t * 2.3) > 0.85) { const [mx, my] = at(meta.muzzle, Math.floor(k / 2) + 1); px(c, '#ffffff', mx, my, 1, 1); px(c, '#ffd34d', mx + 1, my - 1, 1, 3); }

@@ -117,9 +117,10 @@ const BaysView = (() => {
     const lvl = upLevel(S, h.id), name = SHORT[h.id] || h.id.toUpperCase(), n = 'x' + fmt(own), tx = s => (b.left ? b.x + 3 : b.x + b.w - 3 - textWidth(s)); // on the back wall
     drawText(c, name, tx(name), b.y + 3, '#8a93a8', null); drawText(c, n, tx(n), b.y + 9, '#ffd34d', null);
     // the drones on the pad: a couple more behind when you have them, the front one bigger, bobbing on its thrusters
-    const spr = bayUp(h.id, lvl), [sw, sh] = sprSize(spr), k = 1, padY = b.y + b.h - 3, fx = b.left ? b.x + b.w - 4 - sw * k : b.x + 4;
-    const bob = Math.round(Math.sin(t * 3 + i) * 1);
-    c.save(); c.translate(Math.round(fx), Math.max(b.y + 1, padY - sh * k - 1 + bob)); c.scale(k, k); drawSprite(c, spr, 0, 0, !b.left); c.restore();
+    // placed by its hull (the sprite has room around it for every upgrade part), so parts stick out without moving the drone
+    const spr = bayUp(h.id, lvl), [sw, sh] = sprSize('bay_' + h.id), [W] = sprSize(spr), k = 1, padY = b.y + b.h - 3, fx = b.left ? b.x + b.w - 4 - sw * k : b.x + 4;
+    const bob = Math.round(Math.sin(t * 3 + i) * 1), hx = b.left ? BAY_PAD.L : W - BAY_PAD.L - sw;
+    c.save(); c.translate(Math.round(fx) - hx, Math.max(b.y + 1, padY - sh * k - 1 + bob) - BAY_PAD.T); drawSprite(c, spr, 0, 0, !b.left); c.restore();
     if (blink(t * 2 + i, 2)) P('#4fd6e8', Math.round(fx + sw * k / 2 - 1), padY - 1 + bob, 2, 1); // thruster glow
     // a fuel line along the floor from a tank on the back wall up to the drone
     const tx0 = b.left ? b.x + 2 : b.x + b.w - 6; P('#0b0d1a', tx0 - 1, padY - 5, 6, 5); P('#7a4a3a', tx0, padY - 4, 4, 4); P('#ffffff33', tx0, padY - 4, 1, 4); P('#f0c020', tx0, padY - 3, 4, 1);

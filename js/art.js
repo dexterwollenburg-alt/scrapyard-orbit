@@ -112,29 +112,57 @@ function drawSprite(ctx, name, x, y, flip = false, pal = PAL, alpha = 1) {
   if (alpha !== 1) ctx.globalAlpha = 1;
 }
 const sprSize = name => { const r = SPR[name]; return [Math.max(...r.map(x => x.length)), r.length]; };
-// a bay drone with its upgrades on it (Yard, Drones and Upgrades): each of the 8 upgrade tiers adds a part you can see, on top of
-// the ones before. 1 Tuned: an orange racing stripe. 2 Reinforced: riveted bronze armour on top. 3 Overclocked: a booster at the back.
-// 4 Military: a gun barrel on top. 5 Alien-tech: green lights and an antenna. 6 Quantum: a cyan glow underneath.
-// 7 Void-forged: purple-black shading. 8 Starborn: gold trim. Made once per drone and tier, kept as its own sprite.
+// a bay drone with its upgrades on it (Yard, Drones and Upgrades): each of the 8 upgrade tiers bolts a new part onto the hull,
+// on top of the ones before, so the shape grows as you upgrade. 1 Tuned: a tail fin. 2 Reinforced: riveted armour plates on top
+// and a ram on the nose. 3 Overclocked: a big booster engine at the back. 4 Military: a gun turret. 5 Alien-tech: an antenna dish
+// and green running lights. 6 Quantum: a glowing emitter pod underneath. 7 Void-forged: purple spikes along the back.
+// 8 Starborn: a gold wing and gold trim. Made once per drone and tier, kept as its own sprite. Every tier has the same size
+// (room is left around the hull for all the parts), so the drone never jumps about as parts go on.
+const BAY_PAD = { L: 6, T: 6, R: 5, B: 5 };
 const upLevel = (s, id) => { let n = 0; for (let t = 0; t < 8; t++) if (s.ups[id + t]) n++; return n; };
 function bayUp(id, lvl) {
   const base = SPR['bay_' + id] ? 'bay_' + id : id;
-  const name = base + '@' + lvl; if (SPR[name]) return name; // no upgrades yet: the same room around it, so the drone keeps its size when the first part goes on
-  const rows = SPR[base], w = Math.max(...rows.map(r => r.length)), h = rows.length, OX = 4, OY = 2;
-  const g = Array.from({ length: h + OY }, () => Array(w + OX + 4).fill('.'));
+  const name = base + '@' + lvl; if (SPR[name]) return name;
+  const rows = SPR[base], w = Math.max(...rows.map(r => r.length)), h = rows.length, { L: OX, T: OY, R, B } = BAY_PAD;
+  const g = Array.from({ length: h + OY + B }, () => Array(w + OX + R).fill('.'));
   rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) g[y + OY][x + OX] = r[x]; });
   const at = (x, y) => (g[y] && g[y][x]) || '.', set = (x, y, c) => { if (g[y] && x >= 0 && x < g[y].length) g[y][x] = c; };
-  const filled = y => { let l = -1, r = -1; for (let x = 0; x < g[y].length; x++) if (g[y][x] !== '.') { if (l < 0) l = x; r = x; } return [l, r]; };
-  const top = OY, mid = OY + Math.floor(h / 2), meta = {};
-  if (lvl >= 1) { const y = OY + Math.floor(h * 0.6); for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'G') set(x, y, 'o'); }
-  if (lvl >= 2) for (let y = OY + 1; y <= OY + Math.max(1, Math.floor(h * 0.3)); y++) for (let x = 0; x < g[y].length; x++) if ('Gw'.includes(at(x, y))) set(x, y, x % 3 === 1 ? 'n' : 'N');
-  if (lvl >= 3) { const [l] = filled(mid); if (l > 3) { for (let y = mid - 2; y <= mid + 2; y++) for (let x = l - 3; x <= l; x++) set(x, y, (y === mid - 2 || y === mid + 2 || x === l - 3) ? 'k' : 'G'); set(l - 2, mid - 1, 'w'); set(l - 3, mid, 'o'); set(l - 4, mid, 'y'); set(l - 3, mid - 1, 'o'); set(l - 3, mid + 1, 'o'); meta.flame = [l - 4, mid]; } }
-  if (lvl >= 4) { const [, r] = filled(top), e = Math.min(g[0].length - 1, r + 3); if (r > 6) { for (let x = r - 6; x <= e; x++) { set(x, top - 1, 'w'); set(x, top - 2, 'k'); } set(r - 6, top - 1, 'k'); set(e, top - 1, 'r'); set(r - 5, top, 'g'); set(r - 4, top, 'g'); meta.muzzle = [e, top - 1]; } }
-  if (lvl >= 5) { for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'c') set(x, y, 'L'); const [l, r] = filled(top), cx = Math.round((l + r) / 2) - 2; set(cx, top - 1, 'l'); set(cx, top - 2, 'L'); meta.antenna = [cx, top - 2]; }
-  if (lvl >= 6) for (let x = 0; x < g[0].length; x++) { for (let y = g.length - 1; y >= 0; y--) if (at(x, y) !== '.') { if (at(x, y) === 'k') set(x, y, 'c'); break; } }
-  if (lvl >= 7) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'g') set(x, y, 'P');
-  if (lvl >= 8) for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'w') set(x, y, 'y');
-  SPR[name] = g.map(r => r.join('')); // keep the empty margin: the same size at every level
+  // stamp a little picture (rows of letters, '.' leaves what is there) with its top-left at x, y
+  const stamp = (pic, x, y) => pic.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') set(x + i, y + j, r[i]); });
+  const span = y => { let l = -1, r = -1; for (let x = 0; x < g[y].length; x++) if (g[y][x] !== '.') { if (l < 0) l = x; r = x; } return [l, r, l < 0 ? 0 : r - l + 1]; };
+  const surf = x => { for (let y = 0; y < g.length; y++) if (at(x, y) !== '.') return y; return OY + h - 1; };
+  const belly = x => { for (let y = g.length - 1; y >= 0; y--) if (at(x, y) !== '.') return y; return OY; };
+  // the hull's body: the run of columns at least half as tall as the tallest (so arms, claws and legs are left out);
+  // its back (l), nose (r) and middle row
+  const colH = x => { let n = 0; for (let y = 0; y < g.length; y++) if (at(x, y) !== '.') n++; return n; };
+  let maxH = 0, best = OX; for (let x = 0; x < g[0].length; x++) { const n = colH(x); if (n > maxH) { maxH = n; best = x; } }
+  let l = best, r = best; while (colH(l - 1) >= maxH * 0.5) l--; while (colH(r + 1) >= maxH * 0.5) r++;
+  let bTop = 99, bBot = 0; for (let x = l; x <= r; x++) { bTop = Math.min(bTop, surf(x)); bBot = Math.max(bBot, belly(x)); }
+  const mid = Math.round((bTop + bBot) / 2), back = span(mid)[0] >= 0 ? Math.max(0, Math.min(l, span(mid)[0])) : l;
+  const X = f => Math.round(l + (r - l) * f), meta = {};
+  if (lvl >= 1) { const x = X(0.08); stamp(['k...', 'kok.', 'kook', 'kGGk'], x, surf(x + 1) - 3); }                                    // tail fin
+  if (lvl >= 2) {                                                                                                                       // armour plates + ram
+    const x0 = X(0.3), x1 = X(0.78);
+    for (let x = x0; x <= x1; x++) { const y = surf(x); set(x, y - 1, 'k'); set(x, y, (x - x0) % 3 === 1 ? 'n' : 'N'); if (at(x, y + 1) !== 'k' && at(x, y + 1) !== '.') set(x, y + 1, 'N'); }
+    set(x0 - 1, surf(x0), 'k'); set(x1 + 1, surf(x1), 'k');
+    { let e = r; while (at(e + 1, mid) !== '.' && e < r + 2) e++; stamp(['kk..', 'NNk.', 'NnNk', 'NNk.', 'kk..'], e - 1, mid - 2); }
+  }
+  if (lvl >= 3) { stamp(['.kkkkkk', 'koGGGGk', 'kywGGGk', 'koGGGGk', '.kkkkkk'], back - 5, mid - 2); meta.flame = [back - 5, mid]; }            // booster engine
+  if (lvl >= 4) { const x = X(0.55), y = surf(x + 1); stamp(['.kkkkkkkkk', 'kGGkwwwwwr', 'kGwGkkkkkk', 'kgggk.....'], x - 1, y - 3); meta.muzzle = [x + 8, y - 2]; } // gun turret
+  if (lvl >= 5) {                                                                                                                       // antenna dish + running lights
+    const x = X(0.25), y = surf(x + 2); stamp(['k...k', 'kLLLk', '.kgk.', '.kgk.', '.kgk.'], x, y - 4); meta.antenna = [x + 2, y - 4];
+    for (let xx = l + 3; xx < r - 2; xx += 5) if ('Gg'.includes(at(xx, mid))) set(xx, mid, 'L');
+  }
+  if (lvl >= 6) { const x = X(0.5), y = belly(x); stamp(['kgggk', '.kck.', 'kcWck', '.kck.', '..k..'], x - 2, y); meta.pod = [x, y + 2]; } // quantum pod
+  if (lvl >= 7) {                                                                                                                       // void spikes
+    for (let x = X(0.15); x < X(0.48); x += 4) { const y = surf(x + 1); stamp(['.k.', 'kpk', 'kPk'], x, y - 2); }
+    for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'g') set(x, y, 'P');
+  }
+  if (lvl >= 8) {                                                                                                                       // gold wing + trim
+    for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (at(x, y) === 'w') set(x, y, 'y');
+    const x = X(0.12); stamp(['kk......', 'kyyk....', '.kyyyk..', '..kywyyk', '...kkkkk'], x, mid - 3);
+  }
+  SPR[name] = g.map(r => r.join(''));
   SPR_META[name] = meta;
   return name;
 }
@@ -566,3 +594,32 @@ function icon(key) {
   return (ICONS[key] = c.toDataURL());
 }
 const iconImg = (key, cls = 'ico') => `<img class="${cls}" src="${icon(key)}" alt="">`;
+
+// Shading (Log > Stats & save, on by default): a last pass over the whole picture each frame. Every flat patch of one colour
+// (a wall panel, a crate, a hull plate) is lit from the top left: brighter along its top and left, darker towards its bottom and
+// right, the steps between tones blended with an ordered dither. Black, space and small details (text, thin lines) are left alone.
+const Shade = (() => {
+  let on = localStorage.getItem('scrapyardOrbit.shade') !== '0', up, dn, lf, rt, cap = 0;
+  const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16 - 0.5), M = 40;
+  function pass(ctx, x0, y0, w, h) {
+    if (w <= 0 || h <= 0) return;
+    const img = ctx.getImageData(x0, y0, w, h), d = img.data, u = new Uint32Array(d.buffer), n = w * h;
+    if (cap < n) { up = new Uint8Array(n); dn = new Uint8Array(n); lf = new Uint8Array(n); rt = new Uint8Array(n); cap = n; }
+    for (let x = 0; x < w; x++) { up[x] = 0; for (let i = x + w; i < n; i += w) up[i] = u[i] === u[i - w] ? Math.min(M, up[i - w] + 1) : 0;
+      dn[n - w + x] = 0; for (let i = n - w + x - w; i >= 0; i -= w) dn[i] = u[i] === u[i + w] ? Math.min(M, dn[i + w] + 1) : 0; }
+    for (let y = 0; y < h; y++) { const a = y * w, e = a + w - 1; lf[a] = 0; for (let i = a + 1; i <= e; i++) lf[i] = u[i] === u[i - 1] ? Math.min(M, lf[i - 1] + 1) : 0;
+      rt[e] = 0; for (let i = e - 1; i >= a; i--) rt[i] = u[i] === u[i + 1] ? Math.min(M, rt[i + 1] + 1) : 0; }
+    for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+      const o = i * 4, r = d[o], g = d[o + 1], b = d[o + 2];
+      if (r < 30 && g < 30 && b < 40) continue; // black, outlines and space
+      const V = up[i] + dn[i] + 1, H = lf[i] + rt[i] + 1; if (V < 4 || H < 4) continue; // text, lines, tiny details
+      const fy = (up[i] + 0.5) / V, fx = (lf[i] + 0.5) / H;
+      const s = (0.5 - fy) * (V > 8 ? 2.2 : 1.4) + (0.5 - fx) * (H > 8 ? 0.9 : 0.5) + BY[((y0 + y) & 3) * 4 + ((x0 + x) & 3)];
+      const k = s >= 0.5 ? (s >= 1.5 ? 2 : 1) : s <= -0.5 ? (s <= -1.5 ? -2 : -1) : 0; if (!k) continue;
+      if (k > 0) { const f = 0.13 * k; d[o] = r + (255 - r) * f; d[o + 1] = g + (255 - g) * f; d[o + 2] = b + (255 - b) * f; }
+      else { const f = 1 + 0.16 * k; d[o] = r * f; d[o + 1] = g * f; d[o + 2] = b * f; }
+    }
+    ctx.putImageData(img, x0, y0);
+  }
+  return { get on() { return on; }, toggle() { on = !on; localStorage.setItem('scrapyardOrbit.shade', on ? '1' : '0'); }, pass };
+})();

@@ -582,6 +582,7 @@ const Scene = (() => {
   function render(S, dt) {
     draw(S, dt);
     const inside = showIn(); if (inside !== viewIn) applyView(inside);
+    if (Shade.on) { if (inside) Shade.pass(ctx, 0, 0, CW, H); else Shade.pass(ctx, CX0, CY0, VW, VH); } // light and dither on everything
     if (inside) vctx.drawImage(wcv, 0, 0); else vctx.drawImage(wcv, CX0, CY0, VW, VH, 0, 0, VW, VH);
   }
   function draw(S, dt) {
@@ -701,7 +702,7 @@ const Scene = (() => {
   const api = { time: () => t,
     W, H, pad: () => PAD,
     init(canvas, callbacks) {
-      cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d'); cb = callbacks; makeStars(); applyView(false);
+      cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d', { willReadFrequently: true }); cb = callbacks; makeStars(); applyView(false);
       // screen point to world point
       const toWorld = e => { const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height; return [viewIn ? fx * CW - PAD : CX0 + fx * VW - PAD, viewIn ? fy * H : CY0 + fy * VH]; };
       // hold to tap (the Grip Servos research): keep a finger on the ship and it keeps tapping
