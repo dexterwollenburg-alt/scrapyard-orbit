@@ -635,8 +635,8 @@ function drawColony() {
   const j = E.jobs(c), full = c.pop >= E.homes(c);
   html += `<h3>${esc(T.town)} · ${esc(planetName(p))}</h3>` +
     card('col:dome', `${c.pop} colonists · ${E.homes(c)} homes`, `${j} jobs · buildings working at <b>${pct(E.staffed(c))}</b>. <span id="colNext">${full ? 'Every home is taken: build domes for more.' : ''}</span>`) +
-    card('col:mine', 'This town gives', bonusTxt(E.townBonus(p, c)) + '.') +
-    (E.colonyList(S).length > 1 ? card('planet:' + p, 'All your towns give', bonusTxt(E.colonyBonus(S)) + '.') : '') +
+    card('col:mine', 'This town gives', bonusTxt(E.townBonus(p, c)) + '. It helps the station over this planet, and stations it has a trade route with.') +
+    (E.colonyList(S).length > 1 ? card('planet:' + p, 'Towns helping this station give', bonusTxt(E.colonyBonus(S)) + '.') : '') +
     `<p class="note">${here ? 'Tap an empty plot (the blinking +) to build, or a building to upgrade it.' : 'Land to build.'} New colonists move in while there are free homes; survivors from <b>habitat</b> sections settle in your towns too.</p>`;
   return html;
 }

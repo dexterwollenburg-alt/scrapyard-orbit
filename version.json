@@ -1,5 +1,5 @@
 {
-  "build": 124,
-  "date": "2026-12-05 21:02",
-  "note": "Station, Crew: each station has its own pet now. A pet adopted at one station stays there and is not at the others, so every station can adopt one of its own. Your current pet lives at Rustbelt"
+  "build": 125,
+  "date": "2026-12-05 21:05",
+  "note": "Stations keep their own helpers. A colony's town bonus now helps the station over its own planet and any station it has a trade route to or from, not every station. Crew stories only happen to the crew of the station you are at. Crew and pets already only help the station they live at; the guide now says so"
 }

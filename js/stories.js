@@ -20,10 +20,11 @@
     if (s.story && !storyCrew(s)) s.story = null; // they left the crew
     if (s.story) return null;
     if (!s.storyAt) { s.storyAt = now + between(T.first, rnd); return null; }
-    if (now < s.storyAt || !s.crew.length) return null;
+    const here = E.crewHere(s); // only the crew of the station you are at have stories
+    if (now < s.storyAt || !here.length) return null;
     s.storyAt = now + between(T.every, rnd);
     const last = s.storyLast || [];
-    const c = s.crew[Math.floor(rnd() * s.crew.length)];
+    const c = here[Math.floor(rnd() * here.length)];
     let pool = D.stories.filter(x => (!x.role || x.role.includes(c.role)) && !last.includes(x.id));
     if (!pool.length) pool = D.stories.filter(x => !x.role || x.role.includes(c.role));
     // stories for their own job come up more often
