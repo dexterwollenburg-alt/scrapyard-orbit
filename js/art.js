@@ -508,8 +508,9 @@ const MOD_ART = {
       if (L >= 4) { const a = Math.cos(t * 2.2), len = Math.round(6 * a), ay = top + 7; px(ctx, 'k', x - Math.abs(len) - 1, ay - 1, Math.abs(len) * 2 + 3, 3); px(ctx, 'w', x - Math.abs(len), ay, Math.abs(len) * 2 + 1, 1); px(ctx, 'c', x + len, ay); }
       const on = blink(t, 1.2);
       if (L >= 5) { const k = (t * 0.8) % 1, rr = 4 + k * 10; ctx.globalAlpha = 0.6 * (1 - k); for (let a = 0; a < 24; a++) { const r = a / 24 * Math.PI * 2; px(ctx, 'r', x + Math.cos(r) * rr, top - 5 + Math.sin(r) * rr * 0.6); } ctx.globalAlpha = 1; }
-      if (on) { ctx.globalAlpha = .3; px(ctx, 'r', x - 4, top - 7, 9, 9); ctx.globalAlpha = 1; }
-      px(ctx, 'k', x - 2, top - 5, 5, 5); px(ctx, on ? 'r' : 'R', x - 1, top - 4, 3, 3); px(ctx, on ? 'W' : 'r', x - 1, top - 4);
+      const glow = 0.5 - 0.5 * Math.cos(t * Math.PI * 1.2); // the light fades up and down instead of snapping on and off, with a soft round halo
+      for (const [rad, al] of [[4, .1], [3, .14], [2, .2]]) { ctx.globalAlpha = al * glow; px(ctx, 'r', x - rad, top - 3 - rad, rad * 2 + 1, rad * 2 - 1); px(ctx, 'r', x - rad + 1, top - 4 - rad, rad * 2 - 1, rad * 2 + 1); } ctx.globalAlpha = 1;
+      px(ctx, 'k', x - 2, top - 5, 5, 5); px(ctx, 'R', x - 1, top - 4, 3, 3); ctx.globalAlpha = glow; px(ctx, 'r', x - 1, top - 4, 3, 3); ctx.globalAlpha = .6 * glow; px(ctx, '#ffb0a0', x - 1, top - 4); ctx.globalAlpha = 1;
       if (L >= 5) { px(ctx, 'k', x - 2, top - 9, 5, 4); px(ctx, !on ? 'y' : 'o', x - 1, top - 8, 3, 2); }
     },
   },

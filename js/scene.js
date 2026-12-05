@@ -456,6 +456,16 @@ const Scene = (() => {
     if (burn) { px(ctx, blink(t, 8) ? 'y' : 'o', x + 11, y + 1, 2, 2); px(ctx, 'r', x + 13, y + 2); }
     ctx.globalAlpha = 1;
   }
+  // the Rift Gate stands on a lattice mast down to the main truss, a power line glowing up it into the ring
+  function riftMast(x, y0, y1) {
+    const n = y1 - y0; if (n <= 0) return;
+    px(ctx, 'k', x - 3, y0, 7, n); px(ctx, 'g', x - 2, y0, 1, n); px(ctx, 'g', x + 2, y0, 1, n);
+    for (let i = 0; i < n; i++) { const k = i % 6; px(ctx, 'G', x - 2 + (k < 3 ? k : 5 - k) + (k < 3 ? 0 : 0), y0 + i); }
+    for (let i = 0; i < n; i += 6) px(ctx, 'G', x - 2, y0 + i, 5, 1);
+    const q = (t * 14) % n; px(ctx, 'p', x, y0 + n - 1 - q, 1, 2); px(ctx, 'P', x, y0, 1, n - 1 - q);
+    px(ctx, 'k', x - 5, y1 - 2, 11, 3); px(ctx, 'G', x - 4, y1 - 2, 9, 2); px(ctx, 'w', x - 4, y1 - 2, 9, 1); // the clamp on the truss
+    px(ctx, 'k', x - 4, y0, 9, 2); px(ctx, 'G', x - 3, y0, 7, 1); // the collar under the gate
+  }
   function stationBody(S) {
     const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
@@ -463,7 +473,7 @@ const Scene = (() => {
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     const rOn = E.riftOpen(S);
     const rEnd = solarReach(E.lv(S, 'solar'));
-    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = E.riftLv(S, g.id); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
+    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = E.riftLv(S, g.id); if (l && g.id === 'gate') riftMast(x, y + 16, HY - 4); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
     const gmod = () => E.D.defense.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     drawTruss(ctx, HX, HY, TRUSS);
