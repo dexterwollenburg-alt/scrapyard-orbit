@@ -157,7 +157,7 @@ function drawInside() {
   if (Scene.view() !== 'station') return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
     <p class="note">Tap the middle of your station in the scene, or this button, to go inside. Build rooms in any slot you like: you choose the layout.</p>` + roomSummary();
   const pl = E.P(S), sel = Scene.selected();
-  let html = `<div class="btns"><button data-leave="1">◀ Back outside</button></div>`;
+  let html = '';
   if (sel === 'deck') {
     const c = E.deckCost(S);
     html += `<h3>Open deck ${pl.decks + 1}</h3><p class="note">Cut open the next sealed deck: 3 more room slots.</p>` + rowHtml('data-deck="1"', 'spr:crate', 'Open deck ' + (pl.decks + 1), 'Three more slots for rooms.', '', '<small class="cost mcost" data-cost="deck"></small>');
@@ -871,7 +871,7 @@ function liveOp() {
 function drawDefense() {
   const d = E.def(S), K = E.D.defense, view = Scene.view();
   if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go into the Attack Hangar</button>
-    <p class="note">Tap the hangar under your station's hab ring in the picture, or this button.</p>`;
+    <p class="note">Tap this button to go into the hangar.</p>`;
   if (view === 'fight') return `<p class="note"><b>In the fight!</b> Hold a finger (or the mouse button) in the picture and drag: your lead fighter flies there and shoots at whatever is near. Your wingmen pick their own targets. Keep the raiders off the station. Tap LEAVE (or press Escape) to pull back.</p>`;
   let html = `<div class="btns"><button data-leave="1">◀ Back outside</button></div>`;
   if (!E.defBuilt(S)) return html + `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on Station, Outside: it holds fighters you fly yourself. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The hangar and its fighters stay when you warp.</p>` +
