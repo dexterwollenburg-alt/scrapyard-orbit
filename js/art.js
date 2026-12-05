@@ -510,12 +510,13 @@ const MOD_ART = {
     draw(ctx, x, y, L, t) { ring3(ctx, x, y, L, t, false); },
   },
   foundry: {
-    box: [0, -11, 16, 32],
+    box: [0, -12, 16, 33],
     // 1 a small furnace; 2 more chimneys and a wide glowing mouth; 3 a crucible tank underneath; 4 molten metal pours from it; 5 a stack of gold ingots and gold trim
     draw(ctx, x, y, L, t) {
       const nch = [1, 2, 3, 4, 5][Math.min(5, Math.max(1, L)) - 1];
+      for (const sx of [x, x + 14]) { px(ctx, 'k', sx, y - 8, 1, 8); px(ctx, 'G', sx + 1, y - 8, 1, 8); } // hangers up to the truss
       for (let i = 0; i < nch; i++) {
-        const cx = x + 2 + i * 3, h = 6 + (i % 2) * 2; px(ctx, 'k', cx - 1, y - h + 1, 3, h); px(ctx, 'g', cx, y - h + 2, 1, h - 1);
+        const cx = x + 3 + i * 2, h = 6 + (i % 2) * 2; px(ctx, 'k', cx - 1, y - h + 1, 3, h); px(ctx, 'g', cx, y - h + 2, 1, h - 1);
         const e = Math.floor(t * 3 + i * 1.7) % 6; if (e < 4) px(ctx, e < 2 ? 'y' : 'o', cx, y - h - 1 - e);
       }
       hull(ctx, x, y, 15, 11, RUST);
@@ -530,7 +531,7 @@ const MOD_ART = {
     },
   },
   fab: {
-    box: [-1, -9, 16, 25],
+    box: [-1, -9, 16, 26],
     // 1 a workshop with one window; 2 a second window; 3 a robot arm welding on its roof; 4 a printer bay underneath; 5 a gold dish and trim
     draw(ctx, x, y, L, t) {
       if (L >= 5) { px(ctx, 'k', x + 8, y - 7, 6, 2); px(ctx, 'y', x + 9, y - 7, 4, 1); px(ctx, 'G', x + 10, y - 5, 1, 5); px(ctx, blink(t, 2.5) ? 'W' : 'y', x + 11, y - 8); }
@@ -542,6 +543,7 @@ const MOD_ART = {
         px(ctx, 'k', x + 2, y - 8, 5 + sw, 2); px(ctx, 'y', x + 3, y - 8, 3 + sw, 1);
         const tx = x + 7 + sw; px(ctx, 'k', tx, y - 8, 1, 3); if (blink(t, 6)) { px(ctx, 'W', tx, y - 5); px(ctx, 'y', tx - 1, y - 4); px(ctx, 'y', tx + 1, y - 4); }
       }
+      if (L < 4) for (const lx of [x + 2, x + 10]) { px(ctx, 'k', lx, y + 10, 2, 7); px(ctx, 'G', lx, y + 10, 1, 7); } // legs down to the truss (the printer bay takes their place)
       hull(ctx, x, y, 14, 10);
       if (L >= 5) px(ctx, 'y', x + 1, y + 1, 12, 1);
       const nw = L >= 2 ? 2 : 1;

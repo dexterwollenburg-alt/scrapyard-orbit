@@ -7,7 +7,8 @@ const Scene = (() => {
   const parts = [], floats = [];
   let pod = null;
   // a slot on the station for each module: where it sits relative to the hub
-  const SLOT = { solar: [[-40, 0], [40, 0]], scanner: [[0, -15]], beacon: [[19, -4]], hab: [[0, 9]], foundry: [[18, 8]], fab: [[-33, 6]], dock: [[0, 16]], drive: [[-13, 19]] };
+  const SLOT = { solar: [[-54, 0], [54, 0]], scanner: [[0, -15]], beacon: [[28, -4]], hab: [[0, 9]], foundry: [[30, 12]], fab: [[-35, -21]], dock: [[0, 16]], drive: [[-36, 19]] }; // laid out so no module runs into another as it grows: Fab Lab and Beacon on top of the truss, Drive and Foundry hanging below it outside the hab ring
+  const TRUSS = 55;
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
@@ -407,12 +408,12 @@ const Scene = (() => {
     // decorations, in front
     // each one that is up takes the next free spot of its kind
     // with the beacon up on the right of the truss, the top decorations keep clear of it
-    const { out } = E.decorSlots(S), TOP = E.lv(S, 'beacon') ? [-15, -26, 28, -34, 35, -21] : [-15, 15, -26, 26, -34, 34], HANG = [26, -26];
+    const { out } = E.decorSlots(S), TOP = [-16, 16, -42, 42, -49, 49];
     for (const d of E.D.style.decor) {
       const k = out[d.id]; if (k === undefined) continue;
       const at = d.at || 'top';
-      if (at === 'line') drawDecor(ctx, d.id, HX, HY - 5, t, 39);
-      else if (at === 'hang') drawDecor(ctx, d.id, HX + HANG[k], HY + 4, t);
+      if (at === 'line') drawDecor(ctx, d.id, HX, HY - 5, t, TRUSS - 2);
+      else if (at === 'hang') drawDecor(ctx, d.id, HX, HY + 42 + k * 11, t); // under the docking clamp
       else if (at === 'cap') drawDecor(ctx, d.id, HX, HY - 17, t);
       else drawDecor(ctx, d.id, HX + TOP[k], HY - 4, t);
     }
@@ -422,7 +423,7 @@ const Scene = (() => {
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
     const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
-    drawTruss(ctx, HX, HY, 41);
+    drawTruss(ctx, HX, HY, TRUSS);
     const mod = front => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
     mod(false);
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);

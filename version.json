@@ -1,5 +1,5 @@
 {
-  "build": 80,
-  "date": "2026-12-05 06:20",
-  "note": "Every station module grows a new part at each level, so upgrades show on the station"
+  "build": 81,
+  "date": "2026-12-05 06:25",
+  "note": "Station rearranged so modules never overlap as they grow"
 }
