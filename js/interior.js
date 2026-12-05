@@ -101,14 +101,13 @@ const Interior = (() => {
     for (let i = 11; i < ROOM_W; i += 11) px(c, 't', x + i, y, 1, ROOM_H);
     px(c, 'k', x, y, ROOM_W, 1);
     if (id) {
-      const dark = opts.powered === false, on = !dark && (!blink(t, .13, x * .01) || id !== 'storage');
+      const dark = opts.powered === 0, on = !dark && (!blink(t, .13, x * .01) || id !== 'storage');
       px(c, on ? look[0] : 'g', x + 8, y + 1, ROOM_W - 16, 1);
       if (on) { c.globalAlpha = .12; px(c, look[0], x + 4, y + 2, ROOM_W - 8, 6); c.globalAlpha = 1; }
       furniture(c, id, x, y, room.l, t, S);
       for (let i = 0; i < E.D.interior.roomMax; i++) px(c, i < room.l ? 'y' : 't', x + 2 + i * 3, y + ROOM_H - 2, 2, 1);
       // no power: the room goes dim, the ceiling light is off and a red lamp blinks now and then
-      if (dark) { c.globalAlpha = .55; px(c, '#05060c', x, y + 1, ROOM_W, ROOM_H - 1); c.globalAlpha = 1; for (let i = 0; i < E.D.interior.roomMax; i++) px(c, i < room.l ? 'y' : 't', x + 2 + i * 3, y + ROOM_H - 2, 2, 1); if (blink(t, .7, x * .03)) px(c, 'r', x + ROOM_W - 4, y + 3, 2, 2); }
-      if (opts.powered) drawSprite(c, 'bolt', x + ROOM_W - 6, y + 2);
+      if (dark) { c.globalAlpha = .55; px(c, '#05060c', x, y + 1, ROOM_W, ROOM_H - 1); c.globalAlpha = 1; for (let i = 0; i < E.D.interior.roomMax; i++) px(c, i < room.l ? 'y' : 't', x + 2 + i * 3, y + ROOM_H - 2, 2, 1); if (blink(t, .7, x * .03)) drawSprite(c, 'bolt', x + ROOM_W - 6, y + 2); }
     } else {
       for (let i = 0; i < ROOM_W; i += 2) { px(c, 'g', x + i, y + 1); px(c, 'g', x + i, y + ROOM_H - 1); }
       for (let j = 0; j < ROOM_H; j += 2) { px(c, 'g', x, y + j); px(c, 'g', x + ROOM_W - 1, y + j); }

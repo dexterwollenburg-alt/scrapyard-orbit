@@ -41,20 +41,24 @@
 
   // ---- rooms inside a station ----
   const deckOf = i => Math.floor(i / D.interior.perDeck), colOf = i => i % D.interior.perDeck;
-  // power is one shared pool per station: every Reactor Room level adds D.interior.perReactor power, every other room
-  // uses 1. Rooms take power in slot order (deck 1 first), so when the pool runs short the highest rooms go dark
+  // power is one shared pool per station: every Reactor Room level adds D.interior.perReactor power. Every other room
+  // needs 1 power to run at full strength, and a 2nd power boosts it +50%. Power goes out deck by deck from the top:
+  // first 1 to every room, then the spare as boosts. So one maxed reactor runs a full station, two boost it all.
+  // lv[i]: 0 = no power (half strength), 1 = powered, 2 = boosted
   function power(pl) {
     const rooms = (pl && pl.rooms) || [];
-    let have = 0, need = 0; const on = [];
-    rooms.forEach(r => { if (r && r.t === 'reactor') have += r.l * D.interior.perReactor; });
-    rooms.forEach((r, i) => { if (r && r.t !== 'reactor') { need++; if (need <= have) on[i] = true; } });
-    return { have, need, on };
+    let have = 0; const lv = [], users = [];
+    rooms.forEach((r, i) => { if (r && r.t === 'reactor') have += r.l * D.interior.perReactor; else if (r) users.push(i); });
+    let left = have;
+    for (const i of users) { lv[i] = left > 0 ? 1 : 0; if (left > 0) left--; }
+    for (const i of users) if (left > 0 && lv[i] === 1) { lv[i] = 2; left--; }
+    return { have, need: users.length, full: users.length * 2, used: have - left, lv };
   }
-  const powered = (pl, i) => !!power(pl).on[i];
-  // a room type's strength at one station: levels added up, powered rooms count 1.5x
+  const powered = (pl, i) => power(pl).lv[i] || 0;
+  // a room type's strength at one station: levels added up; no power x0.5, boosted x1.5
   function roomLv(s, id, p = s.at) {
     const pl = P(s, p); if (!pl || !pl.rooms) return 0;
-    const pw = power(pl).on; let t = 0; pl.rooms.forEach((r, i) => { if (r && r.t === id) t += r.l * (pw[i] ? D.interior.power : 1); });
+    const pw = power(pl).lv, k = [D.interior.dark, 1, D.interior.power]; let t = 0; pl.rooms.forEach((r, i) => { if (r && r.t === id) t += r.l * (id === 'reactor' ? 1 : k[pw[i] || 0]); });
     return t;
   }
   const roomAll = (s, id) => s.planets.reduce((t, _, p) => t + roomLv(s, id, p), 0);

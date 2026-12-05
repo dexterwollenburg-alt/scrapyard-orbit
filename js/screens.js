@@ -166,8 +166,8 @@ const ROOM_TAGS = {
   trade: l => ['+1 contract slot', l ? `Contract rewards +${15 * l}%` : 'Contract rewards +15% / level'],
   gallery: l => [l ? `Relic bonuses +${5 * l}%` : 'Relic bonuses +5% / level'],
 };
-const roomTags = (id, l, pw) => `<span class="tags">${(ROOM_TAGS[id] ? ROOM_TAGS[id](l) : []).map(x => `<i>${esc(x)}</i>`).join('')}${pw === true ? '<i class="pw">Powered +50%</i>' : pw === false ? '<i class="nopw">No power</i>' : ''}</span>`;
-// pw for room i: true / false, or undefined for a Reactor (it makes power, it doesn't use it)
+const roomTags = (id, l, pw) => `<span class="tags">${(ROOM_TAGS[id] ? ROOM_TAGS[id](l) : []).map(x => `<i>${esc(x)}</i>`).join('')}${pw === 2 ? '<i class="pw">Boosted +50%</i>' : pw === 0 ? '<i class="nopw">No power: half strength</i>' : ''}</span>`;
+// pw for room i: 0 no power / 1 powered / 2 boosted, or undefined for a Reactor (it makes power, it doesn't use it)
 const roomPw = (pl, i) => pl.rooms[i] && pl.rooms[i].t !== 'reactor' ? E.powered(pl, i) : undefined;
 function drawInside() {
   if (Scene.view() !== 'station') return `<button class="big" data-go-in="1">${iconImg('room:reactor')} Go inside the station</button>
@@ -180,7 +180,7 @@ function drawInside() {
   } else if (typeof sel === 'number') {
     const r = pl.rooms[sel], where = `Deck ${E.deckOf(sel) + 1}, slot ${E.colOf(sel) + 1}`;
     if (!r) {
-      html += `<h3>Build a room · ${where}</h3><p class="note">Every room uses 1 power from the station's pool, and powered rooms work at +50%. Reactor Rooms fill the pool: +3 power each level. Every room you add makes the next one cost more.</p>` +
+      html += `<h3>Build a room · ${where}</h3><p class="note">Every room needs 1 power from the station's pool to run at full strength (half without), and a 2nd power boosts it +50%. Reactor Rooms fill the pool: +3 power each level. Every room you add makes the next one cost more.</p>` +
         E.D.rooms.map(rm => E.roomOpen(S, rm.id)
           ? rowHtml(`data-room="${rm.id}"`, 'room:' + rm.id, rm.n, esc(rm.d), '', roomTags(rm.id, 0) + '<small class="cost mcost" data-cost="room"></small>')
           : card('spr:lock', rm.n, 'Opens with ' + esc(E.D.features[rm.need].n.toLowerCase()) + '.', '', '', 'myst')).join('');
@@ -197,8 +197,8 @@ function drawInside() {
 const roomCount = () => { const pl = E.P(S); return ` Rooms at <b>${esc(planetName())}</b>: ${pl.rooms.filter(Boolean).length} built, ${pl.decks} of ${E.D.interior.decks} decks open.`; };
 function roomSummary() {
   const pl = E.P(S), per = E.D.interior.perDeck, D = E.D.interior.decks;
-  const pw = E.power(pl), short = pw.need > pw.have;
-  let h = `<h3>Power · ${Math.min(pw.need, pw.have)} of ${pw.have} used</h3><p class="note">${short ? `<b class="warn">${pw.need - pw.have} room${pw.need - pw.have > 1 ? 's have' : ' has'} no power</b> (dark in the picture): they still work, but without the +50%. Build or upgrade a Reactor Room for more.` : pw.have ? `Every room is powered (+50%). ${pw.have - pw.need} spare.` : 'No Reactor Room yet: build one to power your rooms (+50% each).'}</p>`;
+  const pw = E.power(pl), dark = Math.max(0, pw.need - pw.have), plain = pw.need - dark - (pw.used - Math.min(pw.need, pw.have));
+  let h = `<h3>Power · ${pw.used} of ${pw.have} used</h3><p class="note">Each room needs 1 power to run at full strength, and 2 to be boosted +50%. ${!pw.need ? '' : dark ? `<b class="warn">${dark} room${dark > 1 ? 's have' : ' has'} no power</b> and work${dark > 1 ? '' : 's'} at half strength (dark in the picture, with a bolt). Build or upgrade a Reactor Room for more.` : plain ? `Every room runs. ${plain} more power would boost ${plain < pw.need ? (plain > 1 ? 'the rest' : 'the last one') : 'them all'} +50%: a second Reactor Room does it.` : 'Every room is boosted +50%.'}</p>`;
   for (let d = 0; d < pl.decks; d++) {
     const slots = Array.from({ length: per }, (_, c) => d * per + c), built = slots.filter(i => pl.rooms[i]);
     h += `<h3>Deck ${d + 1} of ${D} · ${built.length} of ${per} built</h3>` + built.map(i => { const r = pl.rooms[i]; return card('room:' + r.t, E.RM[r.t].n + ' · level ' + r.l, esc(E.RM[r.t].d), '', roomTags(r.t, r.l, roomPw(pl, i)), 'slim'); }).join('');
