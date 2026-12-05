@@ -358,6 +358,17 @@ body[data-tab=home] #scene { height: min(140vw, 56dvh); }
 .goal small { display: block; color: var(--mute); font-size: 12px; font-weight: 500; margin-top: 4px; }
 .goal .bar { margin-top: 6px; }
 .goal .btns { margin-top: 8px; }
+/* compact: the title and its button on one row, the description cut to one line, a thin bar */
+.goal { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; }
+#hgoal { min-width: 0; }
+.goal .gt img.ico { width: 22px; height: 22px; }
+.goal .gt small { display: none; }
+.goal .gt b { font-size: 13px; line-height: 1.2; }
+.goal #hgoal > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goal .bar { height: 4px; }
+.goal .btns:empty { display: none; }
+.goal .btns { margin: 0 !important; display: flex; flex-direction: column; gap: 4px; }
+.goal .btns button { padding: 4px 8px !important; font-size: 11px !important; white-space: nowrap; }
 .now { display: grid; grid-template-columns: 24px 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; margin-bottom: 4px; }
 .now span:nth-child(3n+2) { color: var(--mute); }
 .now b { color: var(--text); }

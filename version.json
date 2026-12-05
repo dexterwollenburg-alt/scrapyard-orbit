@@ -1,5 +1,5 @@
 {
-  "build": 122,
-  "date": "2026-12-05 20:57",
-  "note": "Phone, Home: more room for the list. The picture is the same height as on the other tabs (it was taller), the sell bar is two lines (the sell slider sits on one line with its numbers), the Log is a slim one-line button, the goal box is tighter, and Ready now is a grid of small tiles, two to a row"
+  "build": 123,
+  "date": "2026-12-05 21:00",
+  "note": "Home: the goal box is shorter. Its title and button sit side by side, the description is cut to one line, and the progress bar is thinner"
 }
