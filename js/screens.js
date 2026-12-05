@@ -50,10 +50,24 @@ function liveDrones() {
 }
 const openUps = () => E.D.upgrades.filter(u => E.upgradeOpen(S, u)).sort((a, b) => a.cost - b.cost);
 const upIcon = u => (u.kind === 'helper' ? `spr:${u.target}:${u.tier}` : u.kind === 'tap' ? (u.tier ? 'spr:torch:' + u.tier : 'spr:glove:0') : 'spr:press:' + u.tier);
+// the next upgrades still hidden: the first one not yet open in each line (each drone you have, tapping, selling), closest first,
+// as mystery cards that say what opens them; enough of them that the list never looks empty
+function lockedUps(n) {
+  const next = {};
+  for (const u of E.D.upgrades) { const k = u.kind === 'helper' ? u.target : u.kind; if (S.ups[u.id] || next[k]) continue; next[k] = u; }
+  return Object.values(next).filter(u => !E.upgradeOpen(S, u) && (u.kind !== 'helper' || E.ownMax(S, u.target) > 0)).map(u => {
+    const q = u.need;
+    if (q.own) { const h = E.H[q.own[0]], have = E.ownMax(S, q.own[0]); return { u, f: have / q.own[1], txt: `Own ${q.own[1]} ${esc(h.n)}s at one station (${have} now)` }; }
+    if (q.taps !== undefined) return { u, f: S.tapsEver / q.taps, txt: `Tap the ship ${fmt(q.taps)} times (${fmt(S.tapsEver)} so far)` };
+    return { u, f: S.credAll / q.credAll, txt: `Earn ${fmt(q.credAll)} credits in all (${fmt(S.credAll)} so far)` };
+  }).sort((a, b) => b.f - a.f).slice(0, n);
+}
 function drawUps() {
-  const open = openUps(), got = E.D.upgrades.filter(u => S.ups[u.id]).length;
+  const open = openUps(), got = E.D.upgrades.filter(u => S.ups[u.id]).length, locked = lockedUps(Math.max(3, 7 - open.length));
   return (open.length ? open.map(u => rowHtml(`data-u="${u.id}"`, upIcon(u), u.n, esc(u.d), `<span class="cost">${fmt(u.cost)} cr</span>`)).join('')
-    : '<p class="note">No upgrades right now. Buy more drones and keep cutting to find new ones.</p>') + `<p class="note">${got} of ${E.D.upgrades.length} upgrades owned. Upgrades help every station.</p>`;
+    : '<p class="note">No upgrades to buy right now. The ones below open as you go.</p>') +
+    (locked.length ? '<h3>Coming up</h3>' + locked.map(l => card('spr:lock', 'Unknown upgrade…', l.txt, '', bar(l.f), 'myst')).join('') : '') +
+    `<p class="note">${got} of ${E.D.upgrades.length} upgrades owned. Upgrades help every station.</p>`;
 }
 function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => { const y = S.credits >= E.U[el.dataset.u].cost; ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); }); }
 
