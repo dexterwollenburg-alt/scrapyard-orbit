@@ -156,26 +156,61 @@ const Interior = (() => {
   }
   function love(t) { loveT = t; }
 
+  // ---- the station shell around the decks ----
+  const PLATE = '#2a3148', SEAM = '#1a1f33', HI = '#4a5370', LO = '#141826', RIVET = '#6b7387';
+  function hull(c, S, t, nd, bottom) {
+    // outrigger trusses just outside the hull (in the margin on wider screens), with an arm to each deck and nav lights
+    for (const side of [-1, 1]) {
+      const bx = side < 0 ? -9 : W + 4;
+      px(c, 'k', bx, 22, 5, bottom - 18); px(c, 'g', bx + 1, 22, 3, bottom - 18);
+      for (let y = 24; y < bottom + 2; y += 6) { px(c, 'k', bx + 1, y, 3, 1); px(c, 'G', bx + (((y / 6) | 0) % 2 ? 1 : 3), y + 2, 1, 2); }
+      for (let d = 0; d < nd; d++) { const ay = deckY(d) + 12, ax = side < 0 ? bx + 4 : W - 3; px(c, 'k', ax, ay - 1, 8, 3); px(c, 'G', ax, ay, 8, 1); }
+      const nav = side < 0 ? 'r' : 'l';
+      px(c, 'k', bx, 18, 5, 4); px(c, blink(t, 1, side) ? nav : 'k', bx + 1, 19, 3, 2);
+      px(c, 'k', bx, bottom + 4, 5, 4); px(c, blink(t, 1, side + 0.5) ? nav : 'k', bx + 1, bottom + 5, 3, 2);
+    }
+    // the roof: a sloped cap of plating
+    for (let j = 0; j < 14; j++) { const inset = Math.round((13 - j) * 1.6), x0 = 3 + inset, w = W - 6 - inset * 2; px(c, 'k', x0 - 1, 5 + j, w + 2, 1); px(c, j === 0 ? HI : PLATE, x0, 5 + j, w, 1); px(c, HI, x0, 5 + j, 1, 1); px(c, LO, x0 + w - 1, 5 + j, 1, 1); }
+    px(c, 'k', 24, 4, W - 48, 1);
+    for (let x = 30; x < W - 28; x += 8) px(c, RIVET, x, 16);
+    // antennas with blinking tips, and a small dish on the right
+    for (const [ax, h, k] of [[22, 12, 0], [30, 8, 0.4]]) { px(c, 'k', ax - 1, 8 - h + 4, 3, h); px(c, 'G', ax, 8 - h + 4, 1, h); px(c, blink(t, 1.3, k) ? 'r' : 'R', ax, 8 - h + 3); }
+    px(c, 'k', 134, 2, 2, 6); px(c, 'G', 134, 3, 1, 5); px(c, 'k', 129, 0, 11, 3); px(c, 'w', 130, 1, 9, 1); px(c, 'G', 131, 0, 7, 1); px(c, blink(t, 2) ? 'c' : 'b', 134, 1);
+    // the name plate
+    const name = (E.D.planets[S.at].n + ' station').toUpperCase(), nw = textWidth(name) + 10, nx = Math.round(80 - nw / 2);
+    px(c, 'k', nx - 1, 6, nw + 2, 12); px(c, 'o', nx, 7, nw, 10); px(c, '#1a1208', nx + 1, 8, nw - 2, 8);
+    drawText(c, name, nx + 5, 10, '#ffd34d', null);
+    // the main walls: plating with a bevel, seams at each deck, rivets
+    px(c, 'k', 2, 18, W - 4, bottom - 18 + 5); px(c, PLATE, 3, 19, W - 6, bottom - 19 + 3);
+    px(c, HI, 3, 19, W - 6, 1); px(c, HI, 3, 19, 1, bottom - 19 + 3); px(c, LO, W - 4, 19, 1, bottom - 19 + 3); px(c, LO, 3, bottom + 4, W - 6, 1);
+    for (let d = 0; d <= nd; d++) { const y = deckY(d); px(c, SEAM, 3, y, W - 6, 1); }
+    px(c, 'k', 3, 18, W - 6, 3); px(c, 'o', 3, 19, W - 6, 1); for (let x = 6; x < W - 6; x += 10) px(c, 'y', x, 19, 2, 1); // orange trim under the roof
+    for (const wx of [5, W - 7]) for (let y = 22; y < bottom; y += 5) px(c, RIVET, wx, y);
+    for (let d = 0; d < nd; d++) for (const [lx, k] of [[3, 0], [W - 5, 1]]) { px(c, 'k', lx, deckY(d) + 11, 2, 3); px(c, blink(t, 0.7, d + k * 0.5) ? 'y' : 'o', lx, deckY(d) + 12, 2, 1); } // a lamp where each truss arm meets the hull
+    // glowing coolant pipes down both walls: a pulse runs down them
+    for (const px0 of [7, W - 9]) {
+      px(c, 'k', px0 - 1, 20, 3, bottom - 18); px(c, 'B', px0, 20, 1, bottom - 18);
+      for (let k = 0; k < 3; k++) { const y = 20 + ((t * 26 + k * 50 + (px0 > 80 ? 25 : 0)) % (bottom - 18)); px(c, 'c', px0, y, 1, 3); px(c, 'W', px0, y + 1); }
+    }
+    // the engine skirt: tapered, with a stripe and three engine bells
+    for (let j = 0; j < 7; j++) { const inset = 18 + j * 4, w = W - inset * 2; px(c, 'k', inset - 1, bottom + 5 + j, w + 2, 1); px(c, j < 2 ? HI : PLATE, inset, bottom + 5 + j, w, 1); }
+    hazard(c, 22, bottom + 7, W - 44, 1);
+    for (const ex of [52, 76, 100]) {
+      px(c, 'k', ex - 1, bottom + 11, 10, 4); px(c, 'G', ex, bottom + 11, 8, 3); px(c, 'w', ex, bottom + 11, 8, 1);
+      const fl = 2 + (Math.floor(t * 12 + ex) % 3); px(c, 'c', ex + 2, bottom + 15, 4, fl); px(c, 'W', ex + 3, bottom + 15, 2, 1);
+    }
+  }
+
   // ---- the whole view ----
   function draw(c, S, t, sel) {
     ctx = c;
     const pl = E.P(S), I = E.D.interior;
     c.fillStyle = '#070816'; c.fillRect(0, 0, W, H);
     stars.forEach(([sx, sy, z]) => px(c, z === 2 ? 'w' : 'g', (sx - t * (z + 1) * 2 + W * 10) % W, sy));
-    // the hull: cap, walls, thruster skirt
-    const bottom = deckY(DECKS());
-    px(c, 'k', 30, 6, 100, 14); px(c, 'G', 31, 7, 98, 12); px(c, 'w', 31, 7, 98, 1); px(c, 'g', 31, 18, 98, 1);
-    px(c, 'k', 79, 0, 2, 6); px(c, blink(t, 1.2) ? 'r' : 'R', 79, 0, 2, 1);
-    px(c, 'k', 4, 18, W - 8, bottom - 18 + 4); px(c, 'G', 5, 19, W - 10, bottom - 19 + 2); px(c, 'w', 5, 19, W - 10, 1); px(c, 'w', 5, 19, 1, bottom - 19);
-    px(c, 'g', W - 6, 20, 1, bottom - 20);
-    px(c, 'k', 40, bottom + 4, 80, 6); px(c, 'g', 41, bottom + 4, 78, 4); hazard(c, 42, bottom + 5, 76, 1);
-    for (let i = 0; i < 6; i++) { const fl = 2 + (Math.floor(t * 12 + i) % 3); px(c, 'c', 48 + i * 12, bottom + 10, 4, fl); px(c, 'W', 49 + i * 12, bottom + 10, 2, 1); }
-    const name = (E.D.planets[S.at].n + ' station').toUpperCase();
-    drawText(c, name, Math.round(80 - textWidth(name) / 2), 10, '#0b0d1a', null);
+    // the hull: outrigger trusses, plated walls with glowing pipes, a sloped roof with the name plate and antennas, an engine skirt
+    hull(c, S, t, DECKS(), deckY(DECKS()));
     for (let d = 0; d < DECKS(); d++) {
       const y = deckY(d);
-      // portholes in the outer walls
-      for (const wx of [5, W - 8]) { px(c, 'k', wx, y + 8, 3, 6); px(c, '#0f1428', wx + 1, y + 9, 1, 4); if ((stars[d * 3][0] + Math.floor(t * 3)) % 5 === 0) px(c, 'W', wx + 1, y + 10); }
       if (d < pl.decks) {
         for (let k = 0; k < PER(); k++) {
           const i = d * PER() + k, rx = roomX(k), ry = y + 2;
