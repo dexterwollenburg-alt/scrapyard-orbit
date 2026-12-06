@@ -17,10 +17,8 @@ const ExpMap = (() => {
   function background(pad, cw) {
     const key = pad + ':' + cw; if (bg && bgKey === key) return bg;
     bg = document.createElement('canvas'); bg.width = cw; bg.height = H; bgKey = key;
-    const g = bg.getContext('2d'); g.fillStyle = '#070816'; g.fillRect(0, 0, cw, H);
-    let r = 12345; const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-    for (let i = 0; i < cw * 1.1; i++) { const x = Math.floor(rnd() * cw), y = Math.floor(rnd() * H), k = rnd(); g.fillStyle = k > .93 ? '#c9d1e0' : k > .7 ? '#3b4252' : '#1d2135'; g.fillRect(x, y, 1, 1); }
-    for (let i = 0; i < 5; i++) { const x = rnd() * cw, y = TOP + rnd() * (MAPB - TOP), rr = 14 + rnd() * 20; for (let k = 0; k < 220; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rr; g.fillStyle = i % 2 ? '#1a1640' : '#141a38'; g.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.6), 1, 1); } }
+    const g = bg.getContext('2d'); // see-through: the scene's moving space dust and stars show behind the chart
+    // (the purple space dust is the scene's own, moving)
     return bg;
   }
   // a small ship for a fleet slot: Shipyard ships use their own picture, the others a little hull in their role's colour

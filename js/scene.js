@@ -804,11 +804,16 @@ const Scene = (() => {
   }
   // Station, Outside: the station alone, big and in the middle, floating above the planet; nothing else flies about.
   // Only here do the empty module slots blink, to show where the next part can go.
-  function soloFrame(S) {
+  // the moving sky of this planet: space dust, the sun, the turning planet and its ring, drifting stars
+  // planet = false: deep space only (the expedition chart), dust and stars without the sun and planet
+  function sky(S, planet = true) {
     const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); } // the sky and planet for this picture size (a resize clears it)
     ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
-    const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
+    const st = Math.floor(t * 8); if (planet) { if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0); }
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
+  }
+  function soloFrame(S) {
+    sky(S);
     ctx.save(); ctx.translate(PAD, 0);
     const b = stationBox(S), z = Math.max(1, Math.min(2.5, (CW - 10) / (b.r - b.l), H * 0.55 / (b.b - b.t))), bob = Math.round(Math.sin(t * 0.8) * 1.5);
     staM = { ax: HX, ay: HY, bx: Math.round(W / 2 - (b.l + b.r) / 2 * z), by: Math.round(H * 0.42 - (b.t + b.b) / 2 * z) + bob, z };
@@ -903,9 +908,9 @@ const Scene = (() => {
     if (inKind === 'showcase') { fk = 1; showFrame(S); return; }
     if (inKind === 'colony') { ctx.save(); ctx.translate(PAD, 0); Colony.draw(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
     if (inKind === 'galaxy') { ctx.save(); ctx.translate(PAD, 0); Galaxy.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
-    if (inKind === 'exps') { ctx.save(); ctx.translate(PAD, 0); ExpMap.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'exps') { fk = 1; sky(S, false); ctx.save(); ctx.translate(PAD, 0); ExpMap.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (inKind === 'refit') { ctx.save(); ctx.translate(PAD, 0); RefitView.draw(ctx, S, t, PAD, CW, cb.refitSel ? cb.refitSel() : null); ctx.restore(); return; }
-    if (inKind === 'docks') { ctx.save(); ctx.translate(PAD, 0); DockView.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'docks') { fk = 1; sky(S); ctx.save(); ctx.translate(PAD, 0); DockView.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (inKind === 'bays') { ctx.save(); ctx.translate(PAD, 0); BaysView.draw(ctx, S, t, PAD, CW, cb.baySel ? cb.baySel() : null); ctx.restore(); return; }
     if (inKind === 'shop') { ctx.save(); ctx.translate(PAD, 0); ShopView.draw(ctx, S, t, PAD, CW, cb.shopSel ? cb.shopSel() : null); ctx.restore(); return; }
     if (inKind === 'lab') { ctx.save(); ctx.translate(PAD, 0); LabTree.draw(ctx, S, t, PAD, CW, cb.labSel ? cb.labSel() : null); ctx.restore(); return; }

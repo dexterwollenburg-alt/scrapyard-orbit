@@ -9,29 +9,47 @@ const DockView = (() => {
   let hits = [], ROW = 20; // rows share the room down to the planet: few berths, big docks
   const dock = (i, L, R) => { const left = i % 2 === 0, y = Y0 + Math.floor(i / 2) * ROW; return { left, y, x0: left ? L + 2 : MX1 + 3, x1: left ? MX0 - 3 : R - 2 }; };
 
-  // ---- stars, the planet far below and the station's hull overhead: drawn once per width and planet ----
+  // ---- the station's hull overhead (the sky, planet, dust and stars behind are the scene's own, moving): drawn once per width ----
   let bg = null, bgKey = '';
-  function background(pad, cw, planet) {
-    const key = pad + ':' + cw + ':' + planet; if (bg && bgKey === key) return bg;
+  const LAMPS = [12, 50, 110, 148]; // floodlights under the hull
+  function background(pad, cw) {
+    const key = pad + ':' + cw; if (bg && bgKey === key) return bg;
     bg = document.createElement('canvas'); bg.width = cw; bg.height = H; bgKey = key;
     const g = bg.getContext('2d'), P = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x + pad, y, w, h); };
     let r = 4242; const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-    P('#070816', -pad, 0, cw, H);
-    for (let i = 0; i < cw * 0.9; i++) { const k = rnd(); P(k > .93 ? '#c9d1e0' : k > .7 ? '#3b4252' : '#1d2135', -pad + Math.floor(rnd() * cw), Math.floor(rnd() * H)); }
-    // the planet: a wide curve of its bands, lit from the left, with a bright rim
-    const Lk = Scene.look(planet), cx = 80, cy = H + 150, rad = 178;
-    for (let y = H - 40; y < H; y++) for (let x = -pad; x < W + pad; x++) {
-      const d = Math.hypot(x - cx, y - cy); if (d > rad) continue;
-      const band = Math.sin(y * 0.55 + Math.sin(x * 0.07) * 1.6);
-      let col = band > .5 ? Lk.bands[0] : band > -.3 ? Lk.bands[1] : Lk.bands[2];
-      if (x - cx > 40 + (y - (H - 40)) * 0.6) col = Lk.night; if (d > rad - 1.5) col = Lk.limb;
-      P(col, x, y);
-    }
-    // the station's hull overhead: plating with a row of lit windows, a hazard stripe along its lower edge
+    // plating with a row of lit windows, a hazard stripe along its lower edge, cargo hatches and the floodlight housings
     P('#0b0d1a', -pad, TOP, cw, HULL - TOP + 3); P('#2a2f3d', -pad, TOP, cw, HULL - TOP); P('#3b4252', -pad, TOP, cw, 1); P('#1b2133', -pad, HULL - 2, cw, 2);
     for (let x = -pad - ((pad % 18) + 18) % 18; x < W + pad; x += 18) { P('#1b2133', x, TOP + 1, 1, HULL - TOP - 3); P('#0b0d1a', x + 5, TOP + 3, 7, 3); P(rnd() < 0.75 ? '#ffd34d' : '#4fd6e8', x + 6, TOP + 4, 5, 1); }
     for (let x = -pad; x < W + pad; x += 6) { P('#f0c020', x, HULL, 3, 2); P('#0b0d1a', x + 3, HULL, 3, 2); }
+    for (const x of [30, 130]) { P('#0b0d1a', x - 6, HULL - 1, 13, 4); P('#4a5266', x - 5, HULL, 11, 2); P('#1b2133', x - 1, HULL, 3, 2); } // hatches the drones use
+    for (const x of LAMPS) { P('#0b0d1a', x - 2, HULL + 2, 5, 3); P('#6b7387', x - 1, HULL + 2, 3, 1); P('#fff4c0', x - 1, HULL + 4, 3, 1); }
     return bg;
+  }
+  // soft cones of light from the hull's floodlights
+  function lights(c, t) {
+    c.save(); c.globalAlpha = 0.035 + 0.01 * Math.sin(t * 0.9); c.fillStyle = '#fff4c0';
+    for (const x of LAMPS) for (let y = HULL + 5; y < 120; y += 1) { const w = 2 + (y - HULL) * 0.28; c.fillRect(Math.round(x - w / 2), y, Math.round(w), 1); }
+    c.restore();
+  }
+  // the lift car that rides up and down the mast with a crate
+  function lift(c, t, bottom) {
+    const span = bottom - HULL - 14, y = Math.round(HULL + 5 + span * (0.5 - 0.5 * Math.cos(t * 0.45)));
+    px(c, 'k', MX0 - 3, y - 1, MX1 - MX0 + 7, 8); px(c, '#4a5266', MX0 - 2, y, MX1 - MX0 + 5, 6); px(c, '#6b7387', MX0 - 2, y, MX1 - MX0 + 5, 1);
+    px(c, '#8a6a3a', MX0, y + 2, 4, 3); px(c, '#e8e0c8', MX0 + 1, y + 3, 2, 1); px(c, blink(t, 3) ? '#ffd34d' : '#6a5a1a', MX1 + 1, y + 1);
+  }
+  // a little worker drone: hops between a hatch in the hull and a cradle, carrying a crate on the way out
+  function workDrone(c, t, k, from, to) {
+    const per = 7 + k * 1.3, p = ((t + k * 2.9) / per) % 1, out = p < 0.5, q = out ? p * 2 : (1 - p) * 2, e = q * q * (3 - 2 * q);
+    const x = Math.round(from[0] + (to[0] - from[0]) * e + Math.sin(t * 3 + k) * 1.5), y = Math.round(from[1] + (to[1] - from[1]) * e + Math.sin(e * Math.PI) * -6);
+    px(c, 'k', x - 2, y - 1, 6, 4); px(c, '#8a93a8', x - 1, y, 4, 2); px(c, '#c9d1e0', x - 1, y, 4, 1); px(c, blink(t, 4, k) ? '#4fd6e8' : '#1d3a52', x, y + 1);
+    if (out && e < 0.98) { px(c, 'k', x - 1, y + 3, 4, 3); px(c, '#8a6a3a', x, y + 3, 2, 2); }
+    if (blink(t, 8, k)) px(c, '#f08a24', x + (to[0] > from[0] ? -2 : 3), y + 1); // thruster
+  }
+  // a worker in a suit walking along an arm, stopping now and then
+  function walker(c, t, k, x0, x1, fy) {
+    const ph = t * 0.25 + k * 1.7, u = 0.5 + 0.5 * Math.sin(ph), x = Math.round(x0 + (x1 - x0) * u), step = Math.abs(Math.cos(ph)) > 0.2 && Math.floor(t * 4 + k) % 2;
+    px(c, 'k', x - 1, fy - 6, 4, 6); px(c, '#e3e8f2', x, fy - 6, 2, 2); px(c, '#4fd6e8', x + (Math.cos(ph) > 0 ? 1 : 0), fy - 5); px(c, '#f08a24', x, fy - 4, 2, 2);
+    px(c, '#3b4252', x + (step ? 0 : 1), fy - 2, 1, 2); px(c, '#3b4252', x + (step ? 1 : 0), fy - 2, 1, 1);
   }
 
   // the mast and one arm with its cradle (lights and ships are drawn on top each frame)
@@ -41,12 +59,14 @@ const DockView = (() => {
     px(c, 'k', MX0 - 3, HULL + 1, MX1 - MX0 + 7, 3); px(c, '#4a5266', MX0 - 2, HULL + 2, MX1 - MX0 + 5, 1); // collar under the hull
     px(c, 'k', MX0 - 2, bottom - 1, MX1 - MX0 + 5, 3); px(c, '#ff5a4a', MX0 + 2, bottom, 3, 1); // the mast's foot, with a beacon
   }
+  let T = 0;
   function cradle(c, d, lit) {
     const by = d.y + ROW - 5, root = d.left ? MX0 - 1 : MX1 + 1;
     // the arm: a girder from the mast out to the far end, a brace back up to the mast
     const ax0 = Math.min(d.x0, root), ax1 = Math.max(d.x1, root);
     px(c, 'k', ax0, by, ax1 - ax0 + 1, 4); px(c, '#6b7387', ax0, by, ax1 - ax0 + 1, 1); px(c, '#3b4252', ax0, by + 1, ax1 - ax0 + 1, 2);
     for (let x = ax0 + 1; x < ax1; x += 4) px(c, '#1b2133', x, by + 1, 2, 2);
+    if (lit) for (let x = ax0 + 2, k = 0; x < ax1 - 1; x += 6, k++) if (((k + Math.floor(T * 5) * (d.left ? 1 : -1)) % 6 + 6) % 6 === 0) px(c, '#ffd34d', x, by + 3);
     for (let i = 0; i < 10; i++) { const bx = d.left ? root - 1 - i : root + 1 + i; px(c, 'k', bx, by + 3 + (9 - i) - 1, 1, 3); px(c, '#4a5266', bx, by + 3 + (9 - i), 1, 1); } // a knee brace up from the mast
     // clamps at each end of the cradle
     for (const cx of [d.x0 + 1, d.x1 - 2]) { px(c, 'k', cx - 1, by - 6, 4, 6); px(c, '#8a93a8', cx, by - 5, 2, 5); px(c, '#c9d1e0', cx, by - 5, 2, 1); }
@@ -64,10 +84,11 @@ const DockView = (() => {
 
   function draw(c, S, t, pad, cw) {
     const L = -pad, R = W + pad, n = E.berths(S), ships = S.yard || [], sel = typeof yardSel !== 'undefined' ? yardSel : null;
-    hits = [];
-    c.drawImage(background(pad, cw, S.at || 0), -pad, 0);
+    hits = []; T = t;
+    c.drawImage(background(pad, cw), -pad, 0); lights(c, t);
     const rows = Math.ceil(Math.max(n, ships.length) / 2); ROW = Math.max(20, Math.min(40, Math.floor((FLOOR - Y0) / rows))); const bottom = Y0 + rows * ROW + 6;
-    mast(c, bottom);
+    mast(c, bottom); lift(c, t, bottom);
+    const spots = []; // where the worker drones fly to: cradles with a ship in them (any cradle if none)
     for (let i = 0; i < Math.max(n, ships.length); i++) {
       const d = dock(i, L, R), sh = ships[i], away = sh && E.shipBusy(S, sh), ready = sh && E.shipReady(sh);
       const lit = !sh ? null : away ? (blink(t, 1, i * 0.3) ? '#4fd6e8' : '#1d3a52') : ready ? '#a6f06a' : (blink(t, 2, i * 0.5) ? '#f08a24' : '#6a3a1a');
@@ -76,6 +97,9 @@ const DockView = (() => {
       if (!sh) { const s = 'BERTH ' + (i + 1); drawText(c, s, mid - Math.round(textWidth(s) / 2), d.y + Math.round(ROW / 2) - 2, '#3b4252', null); continue; }
       if (away) { drawText(c, 'AWAY', mid - Math.round(textWidth('AWAY') / 2), d.y + Math.round(ROW / 2) - 2, '#4fd6e8', null); hits.push({ box: [d.x0, d.y, d.x1 - d.x0, ROW], h: { ship: sh.id } }); continue; }
       const [x, y, w, h] = shipIn(c, pic(sh), d, ready ? Math.round(Math.sin(t * 1.4 + i) * 0.6) : 0);
+      spots.push([Math.round(x + w / 2), y - 2]);
+      if (ready) { const hx = d.left ? x + Math.round(w * 0.7) : x + Math.round(w * 0.3), fy = d.y + ROW - 5; px(c, '#1b2133', hx, y + h - 1, 1, fy - (y + h - 1)); const py = fy - 1 - Math.floor((t * 6 + i * 3) % Math.max(1, fy - (y + h))); px(c, '#a6f06a', hx, py); }
+      walker(c, t, i, d.x0 + 6, d.x1 - 8, d.y + ROW - 5);
       if (!ready) { // scaffolding: poles either side and a rail over the top, and a welding spark somewhere along the hull
         for (const sx of [x - 2, x + w + 1]) px(c, '#8a6a3a', sx, y - 3, 1, d.y + ROW - 5 - (y - 3));
         px(c, '#8a6a3a', x - 2, y - 3, w + 4, 1);
@@ -84,6 +108,9 @@ const DockView = (() => {
       if (sel === sh.id) { const bx = d.x0 + 3, bw = d.x1 - d.x0 - 6, c1 = '#ffd34d'; for (const [cx, cy, dx, dy] of [[bx, d.y, 1, 1], [bx + bw - 1, d.y, -1, 1], [bx, d.y + ROW - 6, 1, -1], [bx + bw - 1, d.y + ROW - 6, -1, -1]]) { px(c, c1, cx, cy, 1, 1); px(c, c1, cx + dx, cy, 1, 1); px(c, c1, cx, cy + dy, 1, 1); } }
       hits.push({ box: [d.x0, d.y, d.x1 - d.x0, ROW], h: { ship: sh.id } });
     }
+    // the worker drones, from the hull hatches out to the docks and back
+    const tg = spots.length ? spots : [dock(0, L, R)].map(d => [Math.round((d.x0 + d.x1) / 2), d.y + ROW - 8]);
+    for (let k = 0; k < 4; k++) workDrone(c, t, k, [k % 2 ? 130 : 30, HULL + 3], tg[k % tg.length]);
     // header
     px(c, '#070816', -pad, 0, cw, TOP);
     const title = 'SHIPYARD DOCKS', sub = ships.length + ' / ' + n + ' BERTHS' + (ships.length ? '  TAP A SHIP' : '');
