@@ -5,7 +5,7 @@
 // berth is an unlit cradle. Tap a ship to open it in the list below. No wrecks to cut here: just your ships.
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const DockView = (() => {
-  const W = 160, H = 200, TOP = 16, HULL = 24, Y0 = 30, FLOOR = 162, MX0 = 77, MX1 = 83;
+  const W = 160, H = 200, TOP = 16, HULL = 24, Y0 = 30, FLOOR = 162, MX0 = 74, MX1 = 86;
   let hits = [], ROW = 20; // rows share the room down to the planet: few berths, big docks
   const dock = (i, L, R) => { const left = i % 2 === 0, y = Y0 + Math.floor(i / 2) * ROW; return { left, y, x0: left ? L + 2 : MX1 + 3, x1: left ? MX0 - 3 : R - 2 }; };
 
@@ -53,30 +53,55 @@ const DockView = (() => {
   }
 
   // the mast and one arm with its cradle (lights and ships are drawn on top each frame)
+  // the mast: a heavy lattice tower, two thick chords with X bracing and cross battens, a big collar where it meets the hull
+  // and a foot block with a beacon
   function mast(c, bottom) {
-    px(c, 'k', MX0 - 1, HULL + 2, MX1 - MX0 + 3, bottom - HULL);
-    for (let y = HULL + 2; y < bottom; y++) { px(c, '#6b7387', MX0, y); px(c, '#6b7387', MX1, y); px(c, ((y >> 1) % 2) ? '#3b4252' : '#1b2133', MX0 + 1, y, MX1 - MX0 - 1, 1); if ((y - HULL) % 4 === 0) px(c, '#4a5266', MX0 + 1, y, MX1 - MX0 - 1, 1); }
-    px(c, 'k', MX0 - 3, HULL + 1, MX1 - MX0 + 7, 3); px(c, '#4a5266', MX0 - 2, HULL + 2, MX1 - MX0 + 5, 1); // collar under the hull
-    px(c, 'k', MX0 - 2, bottom - 1, MX1 - MX0 + 5, 3); px(c, '#ff5a4a', MX0 + 2, bottom, 3, 1); // the mast's foot, with a beacon
+    const w = MX1 - MX0 + 1, top = HULL + 2;
+    px(c, 'k', MX0 - 1, top, w + 2, bottom - top);
+    px(c, '#1b2133', MX0 + 2, top, w - 4, bottom - top);
+    for (const x of [MX0, MX1 - 1]) { px(c, '#4a5266', x, top, 2, bottom - top); px(c, '#8a93a8', x, top, 1, bottom - top); }
+    for (let y = top; y < bottom - 8; y += 8) {
+      px(c, '#3b4252', MX0 + 2, y, w - 4, 1); px(c, '#6b7387', MX0 + 2, y, w - 4, 1);
+      for (let k = 0; k < 7; k++) { const fx = Math.round(k * (w - 5) / 6); px(c, '#3b4252', MX0 + 2 + fx, y + 1 + k, 1, 1); px(c, '#3b4252', MX1 - 2 - fx, y + 1 + k, 1, 1); }
+    }
+    px(c, 'k', MX0 - 5, HULL, w + 10, 6); px(c, '#4a5266', MX0 - 4, HULL + 1, w + 8, 4); px(c, '#6b7387', MX0 - 4, HULL + 1, w + 8, 1);
+    for (const x of [MX0 - 3, MX1 + 2]) px(c, '#c9d1e0', x, HULL + 3); // bolts
+    px(c, 'k', MX0 - 4, bottom - 2, w + 8, 6); px(c, '#4a5266', MX0 - 3, bottom - 1, w + 6, 4); px(c, '#6b7387', MX0 - 3, bottom - 1, w + 6, 1);
+    px(c, '#ff5a4a', MX0 + Math.floor(w / 2) - 1, bottom + 4, 3, 1);
   }
   let T = 0;
+  // a docking arm: a deep girder (thick top and bottom chords with a zigzag web) from the mast out to an end plate, two heavy
+  // braces up to the mast, a deck plate under the ship and big hydraulic clamps at each end
   function cradle(c, d, lit) {
-    const by = d.y + ROW - 5, root = d.left ? MX0 - 1 : MX1 + 1;
-    // the arm: a girder from the mast out to the far end, a brace back up to the mast
-    const ax0 = Math.min(d.x0, root), ax1 = Math.max(d.x1, root);
-    px(c, 'k', ax0, by, ax1 - ax0 + 1, 4); px(c, '#6b7387', ax0, by, ax1 - ax0 + 1, 1); px(c, '#3b4252', ax0, by + 1, ax1 - ax0 + 1, 2);
-    for (let x = ax0 + 1; x < ax1; x += 4) px(c, '#1b2133', x, by + 1, 2, 2);
-    if (lit) for (let x = ax0 + 2, k = 0; x < ax1 - 1; x += 6, k++) if (((k + Math.floor(T * 5) * (d.left ? 1 : -1)) % 6 + 6) % 6 === 0) px(c, '#ffd34d', x, by + 3);
-    for (let i = 0; i < 10; i++) { const bx = d.left ? root - 1 - i : root + 1 + i; px(c, 'k', bx, by + 3 + (9 - i) - 1, 1, 3); px(c, '#4a5266', bx, by + 3 + (9 - i), 1, 1); } // a knee brace up from the mast
-    // clamps at each end of the cradle
-    for (const cx of [d.x0 + 1, d.x1 - 2]) { px(c, 'k', cx - 1, by - 6, 4, 6); px(c, '#8a93a8', cx, by - 5, 2, 5); px(c, '#c9d1e0', cx, by - 5, 2, 1); }
+    const by = d.y + ROW - 5, root = d.left ? MX0 - 1 : MX1 + 1, dir = d.left ? -1 : 1;
+    const ax0 = Math.min(d.x0, root), ax1 = Math.max(d.x1, root), aw = ax1 - ax0 + 1, GH = 6;
+    px(c, 'k', ax0, by - 1, aw, GH + 2);
+    px(c, '#6b7387', ax0, by, aw, 1); px(c, '#4a5266', ax0, by + 1, aw, 1); // top chord
+    px(c, '#3b4252', ax0, by + GH - 1, aw, 1); px(c, '#2a2f3d', ax0, by + GH - 2, aw, 1); // bottom chord
+    px(c, '#141826', ax0, by + 2, aw, GH - 4);
+    for (let x = ax0; x < ax1; x++) { const k = (x - ax0) % 6; px(c, '#4a5266', x, by + 2 + (k < 3 ? k : 5 - k) * (GH - 5) / 2, 1, 1); } // web
+    if (lit) for (let x = ax0 + 2, k = 0; x < ax1 - 1; x += 6, k++) if (((k + Math.floor(T * 5) * (d.left ? 1 : -1)) % 6 + 6) % 6 === 0) px(c, '#ffd34d', x, by + GH - 2);
+    // the end plate at the outer end
+    const ex = d.left ? ax0 : ax1 - 2; px(c, 'k', ex - 1, by - 3, 4, GH + 5); px(c, '#6b7387', ex, by - 2, 2, GH + 3); px(c, '#c9d1e0', ex, by - 2, 2, 1);
+    // two braces from the mast down under the arm, two pixels thick
+    for (const [len, off] of [[16, 0], [9, 3]]) for (let i = 0; i < len; i++) {
+      const bx = root + dir * (1 + i), byy = by + GH + Math.round((len - i) * 0.7) + off - 1; px(c, 'k', bx, byy - 1, 1, 4); px(c, '#4a5266', bx, byy, 1, 2); px(c, '#6b7387', bx, byy, 1, 1);
+    }
+    // a deck plate between the clamps for the ship to sit on
+    px(c, 'k', d.x0 + 3, by - 2, d.x1 - d.x0 - 6, 2); px(c, '#3b4252', d.x0 + 4, by - 2, d.x1 - d.x0 - 8, 1);
+    // hydraulic clamps: a thick post with a hook leaning in over the ship and a piston behind it
+    for (const [cx, inward] of [[d.x0 + 2, 1], [d.x1 - 5, -1]]) {
+      px(c, 'k', cx - 1, by - 10, 6, 10); px(c, '#6b7387', cx, by - 9, 4, 9); px(c, '#8a93a8', cx, by - 9, 1, 9); px(c, '#c9d1e0', cx, by - 9, 4, 1);
+      const hx = inward > 0 ? cx + 4 : cx - 2; px(c, 'k', hx - 1, by - 11, 4, 4); px(c, '#8a93a8', hx, by - 10, 2, 2);
+      const pxx = inward > 0 ? cx - 2 : cx + 5; px(c, '#3b4252', pxx, by - 6, 1, 6); px(c, '#c9d1e0', pxx, by - 6);
+    }
     // a light at the outer end
-    const lx = d.left ? d.x0 + 1 : d.x1 - 2; px(c, 'k', lx - 1, by + 3, 4, 3); px(c, lit || '#2a2f3d', lx, by + 4, 2, 1);
+    const lx = d.left ? d.x0 + 3 : d.x1 - 4; px(c, 'k', lx - 1, by + GH + 1, 4, 3); px(c, lit || '#2a2f3d', lx, by + GH + 2, 2, 1);
   }
   // a ship's picture in its cradle, as big as fits (whole pixels when it can)
   function shipIn(c, im, d, bob) {
-    const w = d.x1 - d.x0 - 8, h = ROW - 7; let k = Math.min(w / im.width, h / im.height); k = k >= 1 ? Math.min(3, Math.floor(k)) : k;
-    const iw = Math.max(1, Math.round(im.width * k)), ih = Math.max(1, Math.round(im.height * k)), x = Math.round((d.x0 + d.x1) / 2 - iw / 2), y = d.y + ROW - 6 - ih + bob;
+    const w = d.x1 - d.x0 - 16, h = ROW - 9; let k = Math.min(w / im.width, h / im.height); k = k >= 1 ? Math.min(3, Math.floor(k)) : k;
+    const iw = Math.max(1, Math.round(im.width * k)), ih = Math.max(1, Math.round(im.height * k)), x = Math.round((d.x0 + d.x1) / 2 - iw / 2), y = d.y + ROW - 7 - ih + bob;
     c.imageSmoothingEnabled = false; c.drawImage(im, x, y, iw, ih); return [x, y, iw, ih];
   }
   const PICS = new Map();
