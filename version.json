@@ -1,5 +1,5 @@
 {
-  "build": 231,
-  "date": "2026-12-06 22:30",
-  "note": "Operations: the salvage barge is now one of our freighters (engine, three cargo sections, bridge) with scrap piling up on its cargo as you go; the cutter ships and suited crew have proper sprites; the whole fleet moves and changes spots much more slowly"
+  "build": 232,
+  "date": "2026-12-06 22:36",
+  "note": "Operations: the salvage ships and crew never stop on top of each other: each keeps its spot until its turn to move, then picks one clear of everyone else's; they can still fly through each other on the way"
 }

@@ -938,9 +938,9 @@ function opBand(A, st) {
   return (A.band[st] = l);
 }
 // where unit i wants to be: the spot it cuts (hulk pixel) and where it hovers to do it
-function opAim(i, kind, A, ox, oy, st, t, done) {
-  if (done) return { x: OPBARGE.x - 40 + i * 8, y: OPBARGE.y - 12 - (i % 2) * 5, tx: null };
-  const slot = Math.floor((t + i * 3.7) / 15), l = opBand(A, st), p = l[opHash(i * 97 + st * 13 + slot * 7 + 1) % l.length];
+function opAim(i, kind, A, ox, oy, st, t, done, k = 0) {
+  if (done) return kind === 'cut' ? { x: OPBARGE.x - 32 + i * 16, y: OPBARGE.y - 26, tx: null } : { x: OPBARGE.x - 30 + (i - 5) * 12, y: OPBARGE.y - 16, tx: null }; // parked in two rows
+  const slot = Math.floor((t + i * 3.7) / 15), l = opBand(A, st), p = l[opHash(i * 97 + st * 13 + slot * 7 + 1 + k * 7919) % l.length];
   const tx = ox + p.x, ty = oy + p.y, side = p.y < A.h / 2 ? -1 : 1, dx = (opHash(i * 31 + slot) % 9) - 4;
   return kind === 'cut' ? { x: tx + dx, y: ty + side * (10 + (opHash(i + slot * 3) % 5)), tx, ty } : { x: tx + Math.sign(dx || 1) * 2, y: ty + side * 3, tx, ty };
 }
@@ -951,9 +951,21 @@ function opFrame(dt) {
     const st = Math.min(E.D.ops.stages.length - 1, S.op.stage);
     if (opFx.stage !== undefined && opFx.stage !== S.op.stage && !done) opFx.banner = { s: 'CREWS TO THE ' + E.D.ops.stages[st].toUpperCase(), l: 3 };
     opFx.stage = S.op.stage;
-    if (!opFx.u || opFx.u.hulk !== h.id) { opFx.u = OPU.map((k, i) => ({ k, x: OPBARGE.x - 20 + i * 6, y: OPBARGE.y - 6 })); opFx.u.hulk = h.id; }
+    if (!opFx.u || opFx.u.hulk !== h.id) { opFx.u = OPU.map(k => ({ k, x: null, y: null })); opFx.u.hulk = h.id; }
+    // how far apart two of them must keep (a cutter is 14 x 7, someone in a suit 5 x 5)
+    const gap = (p, q) => (p === 'cut' && q === 'cut' ? [16, 9] : p === 'cut' || q === 'cut' ? [11, 7] : [7, 6]);
     opFx.u.forEach((u, i) => {
-      const a = opAim(i, u.k, A, ox, oy, st, opFx.t, done || !live), sp = u.k === 'cut' ? 0.45 : 0.6;
+      // each keeps its spot until it is its own turn to move on; then it picks one clear of where every other one is
+      // parked or headed (they may fly through each other on the way, but never stop on top of each other)
+      const key = (done || !live) ? 'park' : st + ':' + Math.floor((opFx.t + i * 3.7) / 15);
+      if (u.key !== key) {
+        const others = opFx.u.filter(o => o !== u && o.aim);
+        let a; for (let k = 0; k < 24; k++) { a = opAim(i, u.k, A, ox, oy, st, opFx.t, done || !live, k); if (!others.some(o => { const [gx, gy] = gap(o.k, u.k); return Math.abs(o.aim.x - a.x) < gx && Math.abs(o.aim.y - a.y) < gy; })) break; }
+        u.aim = a; u.key = key;
+      }
+      const a = u.aim;
+      if (u.x === null) { u.x = a.x; u.y = a.y; } // the first time: already at their spots
+      const sp = u.k === 'cut' ? 0.45 : 0.6;
       u.x += (a.x - u.x) * Math.min(1, dt * sp); u.y += (a.y - u.y) * Math.min(1, dt * sp); u.tx = a.tx; u.ty = a.ty;
       u.on = a.tx !== null && Math.hypot(a.x - u.x, a.y - u.y) < 1 && Math.sin(opFx.t * 2 + i * 1.9) > -0.5;
       if (u.on && Math.random() < dt * (u.k === 'cut' ? 9 : 5)) opFx.sparks.push({ x: u.tx, y: u.ty, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.7) * 25, l: 0.25 + Math.random() * 0.3, c: Math.random() < 0.5 ? 'y' : 'W' });
