@@ -381,8 +381,8 @@ const Interior = (() => {
     const chat = [{ k: 'chat', x: 72, y: 187, f: 1 }, { k: 'chat', x: 83, y: 187, f: -1 }];
     const cards = [{ k: 'cards', x: cardX - 18, y: 187, f: 1 }, { k: 'cards', x: cardX + 13, y: 187, f: -1 }];
     const view = [{ k: 'view', x: 66, y: 116, f: 0 }, { k: 'view', x: 89, y: 116, f: 0 }];
-    const bag = { k: 'tv', x: a + 9, y: 163, f: 0 }, arcade = { k: 'arcade', x: cabs[cabs.length - 1] - 7, y: 187, f: 1 };
-    const spots = [tv[0], bar[0], pool[0], pool[1], chat[0], chat[1], cards[0], cards[1], view[0], bar[1], arcade, tv[1], bag, bar[2], view[1], tv[2]].filter(Boolean);
+    const arcade = { k: 'arcade', x: cabs[cabs.length - 1] - 7, y: 187, f: 1 };
+    const spots = [tv[0], bar[0], pool[0], pool[1], chat[0], chat[1], cards[0], cards[1], view[0], bar[1], arcade, tv[1], bar[2], view[1], tv[2]].filter(Boolean);
     return { L, R, h, DW, a, b, hw, wl, wr, tvL, tvR, tvW, barL, barR, stools, cabs, juke, cardX, aq, vend, spots };
   }
   // a potted plant standing on the floor at y; x is the pot's left edge
@@ -499,8 +499,10 @@ const Interior = (() => {
     // a side table with a lava lamp on it
     const st = x1 + 3; px(g, 'k', st, 134, 8, 2); px(g, '#4a2c1c', st, 134, 8, 1); px(g, '#3a2214', st + 3, 136, 2, 7); px(g, '#3a2214', st + 1, 142, 6, 1);
     px(g, 'G', st + 2, 132, 4, 2); px(g, 'G', st + 3, 123, 2, 1);
-    // a beanbag by the couch
-    const bb = a + 6; px(g, 'k', bb - 1, 156, 14, 9); px(g, '#c0503c', bb, 157, 12, 7); px(g, '#e2704a', bb + 1, 157, 9, 2); px(g, '#8c3a2a', bb, 163, 12, 1);
+    // the pet's bed by the couch: a round padded rim with a soft cushion in the dip
+    const bb = a + 6; px(g, 'k', bb, 156, 12, 9); px(g, 'k', bb - 1, 157, 14, 7);
+    px(g, '#c0503c', bb, 157, 12, 6); px(g, '#e2704a', bb + 1, 157, 10, 1); px(g, '#8c3a2a', bb, 162, 12, 1);
+    px(g, '#e8c8a0', bb + 2, 158, 8, 3); px(g, '#c8a880', bb + 2, 160, 8, 1); px(g, '#e8c8a0', bb + 3, 158, 6, 1);
     // the pool table: wooden rails, pockets, green felt
     px(g, 'k', 47, 140, 66, 24); px(g, '#5a3420', 48, 141, 64, 22); px(g, '#7a4a32', 48, 141, 64, 1); px(g, '#1f6a3a', 51, 144, 58, 15); px(g, '#257a44', 55, 146, 50, 11);
     for (const [qx, qy] of [[51, 144], [107, 144], [79, 144], [51, 157], [107, 157], [79, 157]]) px(g, 'k', qx, qy, 2, 2);
@@ -540,8 +542,12 @@ const Interior = (() => {
     const G = recGeo(pad, cw, h), mk = fn => { const o = document.createElement('canvas'); o.width = cw; o.height = h; const g = o.getContext('2d'); g.translate(pad, 0); fn(g, G); return o; };
     return (recCache = { key, G, back: mk(recBack), mid: mk(recMid) });
   }
-  // the view out of the bay window: stars, a nebula, a moon, the odd ship going by, and the planet turning below
-  function recWindow(c, G, t) {
+  // the view out of the bay window: stars, a nebula, a moon, the odd ship going by, and the planet turning below, in the
+  // colours of the planet the station is over (its look comes from the outside picture)
+  function recWindow(c, G, t, at = 2) {
+    const L = (typeof Scene !== 'undefined' && Scene.look) ? Scene.look(at) : null;
+    const sea = L ? L.bands[1] : '#1d4f8a', lnd = L ? L.bands[0] : '#3f8f4a', hi = L ? (L.cracks || L.bands[2]) : '#8a7a4a', cloud = L ? (L.clouds || L.storm) : '#e8f0ff', rim = L ? L.limb : '#8fe8ff', glow = L ? L.limb : '#4fd6e8';
+    const dots = L ? (L.lava ? L.lava[1] : L.clouds ? 'y' : null) : 'y'; // city lights on the green worlds, glowing lava on the hot ones
     const x0 = G.wl, ww = 2 * G.hw, y0 = 18, y1 = 98;
     px(c, '#04050f', x0, y0, ww, y1 - y0);
     c.globalAlpha = .22; px(c, '#4d2a8a', x0 + ww * .1, 24, ww * .3, 12); px(c, '#4d2a8a', x0 + ww * .17, 20, ww * .16, 22); px(c, '#173a7a', x0 + ww * .55, 30, ww * .32, 9); px(c, '#173a7a', x0 + ww * .62, 26, ww * .14, 17); c.globalAlpha = 1;
@@ -556,21 +562,22 @@ const Interior = (() => {
       px(c, 'G', sx, sy, 5, 3); px(c, 'w', sx + 1, sy, 3, 1); px(c, 'y', dir > 0 ? sx - 1 : sx + 5, sy + 1); px(c, 'c', dir > 0 ? sx + 4 : sx, sy + 1);
     }
     const Rp = Math.round(G.hw * 1.9), cy = y1 - 26 + Rp, cx = 80;
-    for (let y = y1 - 31; y < y1; y++) { const d = y - cy, g2 = (Rp + 4) ** 2 - d * d; if (g2 <= 0) continue; const gx = Math.sqrt(g2), xa = Math.max(x0, Math.round(cx - gx)), xb = Math.min(x0 + ww, Math.round(cx + gx)); c.globalAlpha = .16; px(c, '#4fd6e8', xa, y, xb - xa, 1); c.globalAlpha = 1; }
+    for (let y = y1 - 31; y < y1; y++) { const d = y - cy, g2 = (Rp + 4) ** 2 - d * d; if (g2 <= 0) continue; const gx = Math.sqrt(g2), xa = Math.max(x0, Math.round(cx - gx)), xb = Math.min(x0 + ww, Math.round(cx + gx)); c.globalAlpha = .16; px(c, glow, xa, y, xb - xa, 1); c.globalAlpha = 1; }
     const land = (x, y) => { const u = x + t * 1.2; return Math.sin(u * .09 + y * .21) + Math.sin(u * .037 - y * .13 + 1.7) * .9; };
     for (let y = y1 - 26; y < y1; y++) {
       const d = y - cy, hc = Math.sqrt(Math.max(0, Rp * Rp - d * d)), xa = Math.max(x0, Math.round(cx - hc)), xb = Math.min(x0 + ww, Math.round(cx + hc)), xn = Math.round(cx + hc * .3);
       if (xb <= xa) continue;
-      px(c, '#1d4f8a', xa, y, xb - xa, 1);
+      px(c, sea, xa, y, xb - xa, 1);
       for (let x = xa; x < xb; x += 2) {
         const n = land(x, y), v = x + t * 2.4, m = Math.sin(v * .12 + y * .5) + Math.sin(v * .045 - y * .31 + .6), wd = Math.min(2, xb - x);
-        if (n > .55) px(c, n > 1.3 ? '#8a7a4a' : '#3f8f4a', x, y, wd, 1);
-        if (m > 1.15) { c.globalAlpha = .85; px(c, '#e8f0ff', x, y, wd, 1); c.globalAlpha = 1; }
+        if (n > .55) px(c, n > 1.3 ? hi : lnd, x, y, wd, 1);
+        if (L && L.lava && n > 1.25) px(c, L.lava[0], x, y, wd, 1);
+        if (m > 1.15) { c.globalAlpha = .85; px(c, cloud, x, y, wd, 1); c.globalAlpha = 1; }
       }
       const nx = Math.max(xa, xn); c.globalAlpha = .55; px(c, '#04050f', nx, y, xb - nx, 1); c.globalAlpha = 1;
-      for (let x = nx; x < xb; x += 2) if (land(x, y) > .7 && hash(x * 31 + y * 977) % 5 === 0) px(c, 'y', x, y);
-      if (cx - hc >= x0) px(c, '#8fe8ff', xa, y);
-      if (y === y1 - 26) px(c, '#8fe8ff', xa, y, xb - xa, 1);
+      if (dots) for (let x = nx; x < xb; x += 2) if (land(x, y) > .7 && hash(x * 31 + y * 977) % 5 === 0) px(c, dots, x, y);
+      if (cx - hc >= x0) px(c, rim, xa, y);
+      if (y === y1 - 26) px(c, rim, xa, y, xb - xa, 1);
     }
   }
   // what is on the TV: four channels in turn, with a flicker of static between them
@@ -620,7 +627,7 @@ const Interior = (() => {
   }
   function drawRec(c, S, t, pad = 0, cw = W, h = H) {
     const { G, back, mid } = recLayers(pad, cw, h), { L, a, b, tvL, tvR, tvW, barL, barR, stools, cabs, juke, cardX, aq, spots } = G;
-    recWindow(c, G, t);
+    recWindow(c, G, t, S.at);
     c.drawImage(back, L, 0);
     // glare on the glass
     c.globalAlpha = .05; for (let i = 0; i < 30; i++) { px(c, 'W', G.wl + 14 + i, 62 - i, 4, 1); px(c, 'W', G.wr - 40 + i, 78 - i, 2, 1); } c.globalAlpha = 1;
@@ -677,10 +684,24 @@ const Interior = (() => {
     recPet = null;
     const p = E.pet(S);
     if (p) {
-      const love = t - loveT < 2.5, x0 = a + 38, span = Math.max(20, (b - 46) - x0), q = (t * 5 + 30) % (span * 2), back2 = q > span, nap = !love && !p.box.length && Math.floor(t / 30) % 4 === 3 && !E.happy(S);
-      const x = Math.round(x0 + (nap ? span / 2 : back2 ? span * 2 - q : q)), y = 182, f = back2 ? -1 : 1;
-      critter(c, p.sp, x, y, f, nap ? 0 : Math.floor(t * 6) % 2, nap);
-      if (nap) { const z = (t * 1.5) % 3; px(c, 'w', x + 7 + z, y - 1 - z * 2, 2, 1); }
+      const love = t - loveT < 2.5, BX = a + 8, OUT = BX + 12, END = OUT + 18, BED = 154, FLOOR = 159;
+      const R = [['sleep', 16], ['wake', 1.2], ['hop', 0.6], ['out', 3.6], ['loop', 2.4], ['look', 1.2], ['back', 3.6], ['up', 0.6], ['turn', 1.6], ['settle', 0.6]];
+      let q = t % R.reduce((m, r) => m + r[1], 0), st = R[0][0], f = 0;
+      for (const [k, d] of R) { if (q < d) { st = k; f = q / d; break; } q -= d; }
+      const e = f * f * (3 - 2 * f), step = Math.floor(t * 6) % 2;
+      let x = BX, y = BED, dir = 1, walk = 0, nap = false;
+      if (st === 'sleep' || st === 'settle') { y = BED + 2; nap = st === 'sleep' || f > 0.5; }
+      else if (st === 'wake') { dir = Math.floor(f * 3) % 2 ? -1 : 1; } // looks about
+      else if (st === 'hop') { x = BX + (OUT - BX) * e; y = BED + (FLOOR - BED) * e - Math.sin(f * Math.PI) * 3; }
+      else if (st === 'out') { x = OUT + (END - OUT) * e; y = FLOOR; walk = 1; }
+      else if (st === 'loop') { const th = f * Math.PI * 2; x = END + Math.sin(th) * 4; y = FLOOR + (1 - Math.cos(th)) * 1.5; dir = Math.cos(th) >= 0 ? 1 : -1; walk = 1; } // a little circle
+      else if (st === 'look') { x = END; y = FLOOR; dir = -1; }
+      else if (st === 'back') { x = END + (OUT - END) * e; y = FLOOR; dir = -1; walk = 1; }
+      else if (st === 'up') { x = OUT + (BX - OUT) * e; y = FLOOR + (BED - FLOOR) * e - Math.sin(f * Math.PI) * 3; dir = -1; }
+      else if (st === 'turn') { dir = Math.floor(f * 4) % 2 ? 1 : -1; walk = 1; } // round and round before lying down
+      x = Math.round(x); y = Math.round(y);
+      critter(c, p.sp, x, y, dir, nap ? 0 : walk ? step : 0, nap);
+      if (nap && st === 'sleep') { const z = (t * 1.5) % 3; px(c, 'w', x + 7 + z, y - 1 - z * 2, 2, 1); }
       if (p.box.length) { const by = y - 7 + Math.round(Math.sin(t * 4)); px(c, 'k', x + 3, by - 1, 3, 7); px(c, 'y', x + 4, by, 1, 3); px(c, 'y', x + 4, by + 4); }
       if (love || E.happy(S) && (t % 4) < 0.6) { const k = love ? (t - loveT) : (t % 4); heart(c, x + 3 + Math.sin(k * 5) * 2, y - 4 - k * 4); }
       recPet = { x, y };
