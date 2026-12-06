@@ -95,6 +95,8 @@
     return { list, guns, sci, speed, time, loot, short, f, need: d.need || null };
   }
   // a starting fleet: enough ships for the guns and science the site needs, or the one best ship for its loot
+  const fitScore = (d, x) => (d.need ? Object.entries(d.need).reduce((t, [a, v]) => t + 10 * Math.min(x[a === 'guns' ? 'guns' : 'sci'], v), 0) : 0)
+    + Object.entries(d.loot || {}).reduce((t, [k, w]) => t + w * (x.st.all + (x.st[k] || 0)), 0) + 0.3 * x.st.speed + 0.2 * x.st.relic;
   function suggest(s, d) {
     const free = freeShips(s).filter(x => !tooFar(x, d)); if (!d || !free.length) return [];
     const pick = [], have = a => pick.reduce((t, x) => t + x[a], 0);
@@ -132,6 +134,6 @@
     (s.yard = s.yard || []).push({ id: s.yardId, n: 'Rattler', cls: 0, secs: ['cargo', 'engine'], model: null, range: E.SKIFF.range, gift: 1 }); E.touch(s); return true;
   }
 
-  Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
+  Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, fitScore, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

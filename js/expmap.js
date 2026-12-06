@@ -4,7 +4,7 @@
 // that is home, LAUNCH to send them. With nothing picked the bottom lists the fleets that are out (tap one that is home to
 // collect it). Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const ExpMap = (() => {
-  const W = 160, H = 200, TOP = 17, MAPB = 122, PANEL = 127;
+  const W = 160, H = 200, TOP = 17, MAPB = 122, STRIP = H - 31;
   let L = 4, R = W - 4, hits = [];
   const ROLE_COL = { hauler: '#f08a24', science: '#4fd6e8', gunship: '#e2453c', scout: '#a6f06a' };
   const at = (x, y) => [Math.round(L + 4 + (x / 160) * (R - L - 8)), Math.round(TOP + 4 + (y / 110) * (MAPB - TOP - 8))];
@@ -92,44 +92,47 @@ const ExpMap = (() => {
     const title = 'EXPEDITIONS', sub = pick ? 'PICK THE FLEET BELOW' : 'TAP A PLACE OR A SIGNAL';
     drawText(c, title, Math.round(W / 2 - textWidth(title) / 2), 2, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 9, '#8a93a8');
     // the bottom panel
-    px(c, '#0b0d1a', -pad, PANEL - 2, cw, H - PANEL + 2); px(c, '#3b4252', -pad, PANEL - 2, cw, 1);
-    if (pick) fleetPanel(c, S, pick); else outPanel(c, S, now, t);
+    const py = pick ? STRIP : H - 13 - 10 * Math.min(6, Math.max(1, S.exps.length)); // the fleets list grows a row per fleet out px(c, '#0b0d1a', -pad, py - 2, cw, H - py + 2); px(c, '#3b4252', -pad, py - 2, cw, 1);
+    if (pick) fleetPanel(c, S, pick); else outPanel(c, S, now, t, py);
   }
 
+  // the picked place's fleet: a small strip at the bottom. FLEET n/m and what it brings on top, then a slot for each picked
+  // ship and one empty slot (tap it to add the next ship home), and LAUNCH right after them, lit once a ship is in.
   function fleetPanel(c, S, d) {
     const free = E.freeShips(S), byKey = new Map(free.map(x => [x.key, x])), chosen = expFleet.map(k => byKey.get(k)).filter(Boolean), P = E.plan(S, d, expFleet);
-    drawText(c, 'FLEET ' + chosen.length + '/' + free.length, L, PANEL + 1, '#ffd34d');
-    const close = 'X'; px(c, 'k', R - 9, PANEL - 1, 9, 9); px(c, 'g', R - 8, PANEL, 7, 7); drawText(c, close, R - 6, PANEL + 1, '#e3e8f2', null); hits.push({ box: [R - 11, PANEL - 3, 13, 13], h: 'unpick' });
-    // slots: one for every ship at home, the picked ones first
-    const sw = 27, sh = 20, gap = 2, per = Math.max(1, Math.floor((R - L + gap) / (sw + gap))), rows = Math.min(2, Math.ceil(Math.max(1, free.length) / per)), y0 = PANEL + 9;
-    const slots = Math.min(per * rows, Math.max(free.length, 1));
-    for (let i = 0; i < slots; i++) {
-      const x = L + (i % per) * (sw + gap), y = y0 + Math.floor(i / per) * (sh + gap), ship = chosen[i];
-      px(c, 'k', x, y, sw, sh); px(c, ship ? '#1b2033' : '#141826', x + 1, y + 1, sw - 2, sh - 2);
-      if (ship) { px(c, ROLE_COL[ship.role], x + 1, y + sh - 2, sw - 2, 1); drawShipIn(c, ship, x + 1, y + 1, sw - 2, sh - 3); hits.push({ box: [x, y, sw, sh], h: { drop: ship.key } }); }
-      else if (i < free.length) { px(c, '#3b4252', x + 10, y + 5, 1, 6); px(c, '#3b4252', x + 7, y + 8, 7, 1); hits.push({ box: [x, y, sw, sh], h: 'add' }); }
-    }
-    if (!free.length) drawText(c, 'EVERY SHIP IS OUT', L + 26, y0 + 5, '#8a93a8');
-    // what the fleet brings home, and the launch button
-    const yb = H - 15;
+    const y0 = STRIP;
+    drawText(c, 'FLEET ' + chosen.length + '/' + free.length, L, y0 + 1, '#ffd34d');
+    px(c, 'k', R - 9, y0 - 1, 9, 9); px(c, 'g', R - 8, y0, 7, 7); drawText(c, 'X', R - 6, y0 + 1, '#e3e8f2', null); hits.push({ box: [R - 11, y0 - 3, 13, 13], h: 'unpick' });
     if (P) {
       const need = d.need ? Object.entries(d.need).map(([a, v]) => (a === 'guns' ? 'GUN ' : 'SCI ') + +(a === 'guns' ? P.guns : P.sci).toFixed(1) + '/' + v).join(' ') : '';
-      drawText(c, durS(P.time) + (need ? '  ' + need : ''), L, yb + 1, P.short.length ? '#e2453c' : '#a6f06a');
-      if (P.short.length) drawText(c, 'ONLY ' + Math.round(P.f * 100) + '% OF LOOT', L, yb + 8, '#e2453c');
-    } else drawText(c, 'TAP A SLOT TO ADD A SHIP', L, yb + 3, '#8a93a8');
-    button(c, R - 40, yb - 1, 40, 14, 'LAUNCH', !!P); if (P) hits.push({ box: [R - 42, yb - 3, 44, 18], h: 'launch' });
+      drawText(c, durS(P.time) + (need ? ' ' + need : ''), L + 42, y0 + 1, P.short.length ? '#e2453c' : '#a6f06a');
+    }
+    // the slots, then LAUNCH
+    const sw = 22, sh = 15, gap = 2, bw = 34, y = y0 + 9, room = Math.max(1, Math.floor((R - L - bw - 2 + gap) / (sw + gap)));
+    const extra = chosen.length < free.length ? 1 : 0, shown = Math.min(room, Math.max(1, chosen.length + extra));
+    for (let i = 0; i < shown; i++) {
+      const x = L + i * (sw + gap), ship = chosen[i];
+      px(c, 'k', x, y, sw, sh); px(c, ship ? '#1b2033' : '#141826', x + 1, y + 1, sw - 2, sh - 2);
+      if (ship) { px(c, ROLE_COL[ship.role], x + 1, y + sh - 2, sw - 2, 1); drawShipIn(c, ship, x + 1, y + 1, sw - 2, sh - 3); hits.push({ box: [x, y, sw, sh], h: { drop: ship.key } }); }
+      else if (free.length) { px(c, '#3b4252', x + 10, y + 4, 1, 7); px(c, '#3b4252', x + 7, y + 7, 7, 1); hits.push({ box: [x, y, sw, sh], h: 'add' }); }
+    }
+    if (chosen.length > shown) drawText(c, '+' + (chosen.length - shown), L + shown * (sw + gap) - 1, y + 5, '#8a93a8');
+    const bx = L + shown * (sw + gap) + (chosen.length > shown ? 10 : 2);
+    if (!free.length) drawText(c, 'EVERY SHIP IS OUT', bx + bw + 4, y + 5, '#8a93a8');
+    button(c, bx, y, bw, sh, 'LAUNCH', !!P); if (P) hits.push({ box: [bx - 2, y - 2, bw + 4, sh + 4], h: 'launch' });
+    if (P && P.short.length) drawText(c, 'ONLY ' + Math.round(P.f * 100) + '% OF LOOT', bx + bw + 4, y + 5, '#e2453c');
   }
-  function outPanel(c, S, now, t) {
-    drawText(c, S.exps.length ? 'OUT THERE' : 'NO FLEETS OUT', L, PANEL + 1, '#ffd34d');
-    const free = E.freeShips(S).length; drawText(c, free + ' SHIP' + (free === 1 ? '' : 'S') + ' HOME', R - textWidth(free + ' SHIPS HOME'), PANEL + 1, '#8a93a8');
+  function outPanel(c, S, now, t, y0) {
+    drawText(c, S.exps.length ? 'OUT THERE' : 'NO FLEETS OUT', L, y0 + 1, '#ffd34d');
+    const free = E.freeShips(S).length; drawText(c, free + ' SHIP' + (free === 1 ? '' : 'S') + ' HOME', R - textWidth(free + ' SHIPS HOME'), y0 + 1, '#8a93a8');
     S.exps.slice(0, 6).forEach((e, i) => {
-      const y = PANEL + 9 + i * 10, home = now >= e.end, f = Math.min(1, (now - e.start) / (e.end - e.start)), nm = short(E.expName(S, e).toUpperCase(), 20);
+      const y = y0 + 10 + i * 10, home = now >= e.end, f = Math.min(1, (now - e.start) / (e.end - e.start)), nm = short(E.expName(S, e).toUpperCase(), 20);
       drawText(c, nm, L, y + 1, '#e3e8f2');
       const bx = L + 84, bw = Math.max(10, R - bx - 28); px(c, 'k', bx, y + 1, bw, 4); px(c, home ? '#a6f06a' : '#4fd6e8', bx + 1, y + 2, Math.round((bw - 2) * f), 2);
       if (home) { button(c, R - 26, y - 1, 26, 9, 'GET', blink(t, 1.5) || true); hits.push({ box: [L, y - 1, R - L, 10], h: { collect: i } }); }
       else drawText(c, durS((e.end - now) / 1000), R - 24, y + 1, '#8a93a8');
     });
-    if (!S.exps.length) drawText(c, 'TAP A PLACE ON THE MAP', L, PANEL + 12, '#8a93a8');
+    if (!S.exps.length) drawText(c, 'TAP A PLACE ON THE MAP', L, y0 + 11, '#8a93a8');
   }
 
   // what a tap means: 'back', 'add', 'launch', 'unpick', { site }, { drop }, { collect }, or null

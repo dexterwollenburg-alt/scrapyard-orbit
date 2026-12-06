@@ -296,9 +296,9 @@ Scene.init($('scene'), {
   onExp: h => {
     if (h === 'back') { goOutside(); return; }
     if (h === 'unpick') { if (expPick) { expPick = null; expFleet = []; Sfx.play('blip'); } }
-    else if (h === 'add') { const k = E.freeShips(S).find(x => !expFleet.includes(x.key) && !E.tooFar(x, E.site(S, expPick))); if (k) { expFleet = [...expFleet, k.key]; Sfx.play('blip'); } }
+    else if (h === 'add') { const k = expOrder(E.site(S, expPick)).find(x => !expFleet.includes(x.key) && !E.tooFar(x, E.site(S, expPick))); if (k) { expFleet = [...expFleet, k.key]; Sfx.play('blip'); } }
     else if (h === 'launch') launchExp();
-    else if (h.site) { pickExp(h.site); Sfx.play('blip'); }
+    else if (h.site) { if (h.site === expPick) { expPick = null; expFleet = []; } else pickExp(h.site); Sfx.play('blip'); }
     else if (h.drop) { expFleet = expFleet.filter(k => k !== h.drop); Sfx.play('blip'); }
     else if (h.collect !== undefined) collectExp(h.collect);
     dirty = true; structKey = ''; redrawNow();
@@ -762,9 +762,7 @@ $('view').addEventListener('click', e => {
   else if (d.gscrap) { const g = S.gear.find(x => x.id === +d.gscrap); if (g) modal(`<h2>Scrap this ${esc(E.D.quality[g.q].n)} ${esc(E.RC[g.r].n)}?</h2><p>You get back ${fmt(Math.floor((g.cost || 0) * E.D.craft.salvage))} alloy.</p>`, 'Scrap it', () => { E.scrapGear(S, g.id); dirty = true; }, 'Keep it'); }
   else if (d.epick !== undefined) { pickExp(d.epick || null); $('panel').scrollTop = 0; dirty = true; structKey = ''; }
   else if (d.fsel) { expFleet = expFleet.includes(d.fsel) ? expFleet.filter(k => k !== d.fsel) : [...expFleet, d.fsel]; Sfx.play('blip'); dirty = true; }
-  else if (d.fsug) { expFleet = E.suggest(S, E.site(S, expPick)); dirty = true; }
-  else if (d.fall) { expFleet = E.freeShips(S).map(x => x.key); dirty = true; }
-  else if (d.fclr) { expFleet = []; dirty = true; }
+  else if (d.fsug) { expSug = !expSug; Sfx.play('blip'); dirty = true; structKey = ''; } // the ship list: best for this place first, or smallest first
   else if (d.fgo) launchExp();
   else if (d.collect) collectExp(+d.collect);
   else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.${r.f ? ` ${esc(E.FAC[r.f].n)} +${r.rep}` + (r.rival ? `, ${esc(E.FAC[r.rival].n)} -${E.D.facCfg.rivalLoss}` : '') + '.' : ''}`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); repToasts(r.change); repToasts(r.rivalChange); dirty = true; } }
@@ -818,7 +816,7 @@ function cargoToast(c) {
   dirty = true;
 }
 // expeditions: pick a place (a suggested fleet comes with it), and launch
-function pickExp(id) { expPick = id; expFleet = id ? E.suggest(S, E.site(S, id)) : []; }
+function pickExp(id) { expPick = id; expFleet = []; }
 function launchExp() {
   const site = E.site(S, expPick), P = site && E.launchFleet(S, expPick, expFleet, Date.now());
   if (P) { Sfx.play('ship'); toast(`${P.list.length > 1 ? `A fleet of <b>${P.list.length}</b>` : `<b>${esc(P.list[0].n)}</b>`} launched to <b>${esc(site.n)}</b>.`, 'spr:rocket'); expPick = null; expFleet = []; Save.store(S); }

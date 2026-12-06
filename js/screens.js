@@ -443,7 +443,7 @@ function liveMap() {
 }
 
 // expeditions: pick a site (a known place or a signal), then the fleet that flies there
-let expPick = null, expFleet = [];
+let expPick = null, expFleet = [], expSug = true; // expSug: the ship list puts the best ships for the place first
 const siteIco = d => 'site:' + (d.k || (E.D.dests.find(x => x.id === (d.start ? d.d : d.id)) || {}).id || 'wreck'); // a known place by id, a signal by kind; d may be a trip (it has start)
 const ROLE_ICO = { hauler: 'spr:credits', science: 'spr:flask', gunship: 'ftr:dart', scout: 'spr:rocket' };
 const needText = (need, P) => Object.entries(need || {}).map(([a, v]) => { const have = P ? (a === 'guns' ? P.guns : P.sci) : null; return `${a === 'guns' ? 'guns' : 'science'} ${have !== null ? `<b class="${have >= v ? 'up' : 'down'}">${+have.toFixed(1)}</b> / ` : ''}${v}`; }).join(' · ');
@@ -470,22 +470,29 @@ function drawExps() {
     : card('spr:lock', d.n, `Reach ${esc(planetName(Math.min(E.LAST, d.tier)))} to find the way.`, '', '', 'myst')).join('');
   return h;
 }
+// the ships at home in the order the plan lists them: with Suggested on, the best for this place first; off, smallest first
+function expOrder(d) {
+  const size = x => (x.sh ? x.sh.secs.length * 10 + x.sh.cls : 0);
+  return E.freeShips(S).sort(expSug ? (p, q) => E.fitScore(d, q) - E.fitScore(d, p) : (p, q) => size(p) - size(q));
+}
 function drawFleetPlan(d) {
-  const free = E.freeShips(S), P = E.plan(S, d, expFleet), now = Date.now();
-  let h = `<div class="btns"><button data-epick="">◀ All places</button></div>` +
-    card(siteIco(d), d.n, esc(d.d) + (d.sig ? ` Fades in <span data-sig-t="${d.id}"></span>.` : ''), '', '', 'slim');
+  // the place (tap it again on the map to let it go), what it needs, what the picked fleet brings; the map's strip launches it
+  const P = E.plan(S, d, expFleet);
+  let h = card(siteIco(d), d.n, esc(d.d) + (d.sig ? ` Fades in <span data-sig-t="${d.id}"></span>.` : ''), '', '', 'slim');
   // what the place needs, as bars that fill with the picked fleet's guns and science
   if (d.need) h += '<div class="needs">' + Object.entries(d.need).map(([a, v]) => {
     const have = P ? (a === 'guns' ? P.guns : P.sci) : 0, met = have >= v;
-    return `<div class="need">${iconImg(a === 'guns' ? ROLE_ICO.gunship : ROLE_ICO.science)}<span>${a === 'guns' ? 'Guns' : 'Science'}</span>${bar(have / v, met ? 'green' : 'red')}<b class="${met ? 'up' : 'down'}">${+have.toFixed(1)} / ${v}</b></div>`;
+    return `<div class="need">${iconImg(a === 'guns' ? 'gun:x' : ROLE_ICO.science)}<span>${a === 'guns' ? 'Guns' : 'Science'}</span>${bar(have / v, met ? 'green' : 'red')}<b class="${met ? 'up' : 'down'}">${+have.toFixed(1)} / ${v}</b></div>`;
   }).join('') + '</div>';
   if (P) {
     h += `<p class="ftrip"><b>${P.list.length} ship${P.list.length > 1 ? 's' : ''}</b> · ${dur(P.time)} there and back</p><div class="loot">${lootChips(P.loot)}</div>`;
     if (P.short.length) h += `<p class="note"><b class="down">Only ${Math.round(P.f * 100)}% of the loot makes it home.</b> Add ${P.short.map(a => a === 'guns' ? 'Gunships' : 'Science ships').join(' or ')}.</p>`;
-  } else h += `<p class="note">Pick at least one ship.</p>`;
-  h += `<button class="big" data-fgo="1" ${P ? '' : 'disabled'}>Launch the fleet</button>`;
-  h += `<h3>Ships at home · ${expFleet.length} picked</h3><div class="btns"><button data-fsug="1">Suggested</button><button data-fall="1">All</button><button data-fclr="1">None</button></div>`;
-  h += free.length ? free.map(x => E.tooFar(x, d) ? card(ROLE_ICO[x.role], `${x.n} · ${E.D.shipRoles[x.role].n}`, 'Too far for it: it only reaches nearby places.', '', '', 'slim myst') : `<button class="row ${expFleet.includes(x.key) ? 'ok' : ''}" data-fsel="${x.key}">${(x.sh ? yardImg(x.sh, 1) : iconImg(ROLE_ICO[x.role]))}<span><b>${esc(x.n)} · ${E.D.shipRoles[x.role].n}</b><small>${shipLine(x)}${x.range !== undefined ? ' · nearby places only' : ''}</small></span><span class="r">${expFleet.includes(x.key) ? '✓' : ''}</span></button>`).join('')
+  }
+  // the ships at home, in the Suggested order (expOrder). Tap one to put it in the fleet.
+  const list = expOrder(d);
+  h += `<div class="fhead"><h3>Ships at home · ${expFleet.length} picked</h3><button class="small ${expSug ? 'on' : ''}" data-fsug="1">Suggested: ${expSug ? 'on' : 'off'}</button></div>`;
+  h += list.length ? list.map(x => E.tooFar(x, d) ? card(ROLE_ICO[x.role], `${x.n} · ${E.D.shipRoles[x.role].n}`, 'Too far for it: it only reaches nearby places.', '', '', 'slim myst')
+    : `<button class="row ${expFleet.includes(x.key) ? 'ok' : ''}" data-fsel="${x.key}">${(x.sh ? yardImg(x.sh, 1) : iconImg(ROLE_ICO[x.role]))}<span><b>${esc(x.n)} · ${E.D.shipRoles[x.role].n}</b><small>${shipLine(x)}${x.range !== undefined ? ' · nearby places only' : ''}</small></span><span class="r">${expFleet.includes(x.key) ? '✓' : ''}</span></button>`).join('')
     : '<p class="note">Every ship is out. Wait for one to come home.</p>';
   return h;
 }

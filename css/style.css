@@ -312,6 +312,8 @@ span.mute { color: var(--mute); }
 .fship.hauler { border-bottom-color: var(--orange); } .fship.science { border-bottom-color: var(--cyan); } .fship.gunship { border-bottom-color: var(--red); } .fship.scout { border-bottom-color: var(--green); }
 .fship.busy { opacity: .6; }
 .fship.on { border-color: var(--yellow); }
+.fhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0 6px; } .fhead h3 { margin: 0; }
+.fhead button.small { padding: 3px 8px; font-size: 11px; min-height: 0; flex: none; opacity: .75; } .fhead button.small.on { opacity: 1; border-color: var(--yellow); }
 .rolepick { margin-bottom: 8px; } .rolepick > p { margin: 0 0 4px; }
 .needs { margin: 4px 0 8px; }
 .need { display: grid; grid-template-columns: 24px 64px 1fr auto; gap: 6px; align-items: center; margin-bottom: 4px; }

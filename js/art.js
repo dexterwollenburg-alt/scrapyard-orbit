@@ -839,6 +839,14 @@ function icon(key) {
   else if (kind === 'decor') { const big = !['whale', 'lamp', 'moon', 'tree', 'vending', 'flag', 'chimney', 'bell', 'neon', 'kettle'].includes(id); ctx.save(); ctx.translate(12, id === 'neon' ? 6 : big ? 20 : id === 'whale' ? 23 : 19); if (big) ctx.scale(2, 2); drawDecor(ctx, id, 0, 0, 0.3, 6); ctx.restore(); }
   else if (kind === 'ftr') { ctx.save(); ctx.translate(12, 12); ctx.scale(2, 2); Dogfight.drawRot(ctx, Dogfight.SP[id], 0, 0, -Math.PI / 2); ctx.restore(); } // fighters and raiders, nose up
   else if (kind === 'relic') center(id);
+  else if (kind === 'gun') { // a gun turret: a riveted base, a domed head and twin barrels angled up and right
+    const P = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+    for (let i = 0; i < 9; i++) { P('#0b0d1a', 10 + i, 11 - i, 3, 3); P('#0b0d1a', 13 + i, 13 - i, 3, 3); }
+    for (let i = 0; i < 8; i++) { P('#8a93a8', 11 + i, 12 - i); P('#8a93a8', 14 + i, 14 - i); }
+    P('#e2453c', 19, 4, 2, 1); P('#e2453c', 22, 6, 1, 2);
+    P('#0b0d1a', 5, 9, 12, 9); P('#5a6378', 6, 10, 10, 7); P('#8a93a8', 7, 10, 7, 2); P('#c9d1e0', 8, 10, 3, 1); P('#f08a24', 9, 13, 3, 2);
+    P('#0b0d1a', 2, 17, 18, 5); P('#3b4252', 3, 18, 16, 3); P('#5a6378', 3, 18, 16, 1); for (let x = 5; x < 19; x += 4) P('#0b0d1a', x, 20);
+  }
   else if (kind === 'mod') { const a = MOD_ART[id], [bx, by, bw, bh] = a.box, sc = Math.max(1, Math.min(2, Math.floor(22 / Math.max(bw, bh)))); ctx.save(); ctx.translate(12 - (bx + bw / 2) * sc, 12 - (by + bh / 2) * sc); ctx.scale(sc, sc); a.back && a.back(ctx, 0, 0, 3, 0); a.draw(ctx, 0, 0, 3, 0); ctx.restore(); }
   else center(id);
   if (tier !== undefined) { // a little rank badge
