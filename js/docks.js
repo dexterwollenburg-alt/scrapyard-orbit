@@ -83,10 +83,7 @@ const DockView = (() => {
     if (lit) for (let x = ax0 + 2, k = 0; x < ax1 - 1; x += 6, k++) if (((k + Math.floor(T * 5) * (d.left ? 1 : -1)) % 6 + 6) % 6 === 0) px(c, '#ffd34d', x, by + GH - 2);
     // the end plate at the outer end
     const ex = d.left ? ax0 : ax1 - 2; px(c, 'k', ex - 1, by - 3, 4, GH + 5); px(c, '#6b7387', ex, by - 2, 2, GH + 3); px(c, '#c9d1e0', ex, by - 2, 2, 1);
-    // two braces from the mast down under the arm, two pixels thick
-    for (const [len, off] of [[16, 0], [9, 3]]) for (let i = 0; i < len; i++) {
-      const bx = root + dir * (1 + i), byy = by + GH + Math.round((len - i) * 0.7) + off - 1; px(c, 'k', bx, byy - 1, 1, 4); px(c, '#4a5266', bx, byy, 1, 2); px(c, '#6b7387', bx, byy, 1, 1);
-    }
+    strut(c, root, by + GH, dir);
     // a deck plate between the clamps for the ship to sit on
     px(c, 'k', d.x0 + 3, by - 2, d.x1 - d.x0 - 6, 2); px(c, '#3b4252', d.x0 + 4, by - 2, d.x1 - d.x0 - 8, 1);
     // hydraulic clamps: a thick post with a hook leaning in over the ship and a piston behind it
@@ -97,6 +94,23 @@ const DockView = (() => {
     }
     // a light at the outer end
     const lx = d.left ? d.x0 + 3 : d.x1 - 4; px(c, 'k', lx - 1, by + GH + 1, 4, 3); px(c, lit || '#2a2f3d', lx, by + GH + 2, 2, 1);
+  }
+  // the strut under an arm: a thick bar at 45 degrees from the mast up to the arm's underside, bolted at both ends through
+  // a plate on the mast and a plate under the arm
+  const SL = 13;
+  function strut(c, root, under, dir) {
+    const my = under + SL; // where it meets the mast
+    // the bar: each step down-and-in is a short column, outlined, lit on its upper edge
+    for (let i = 0; i <= SL; i++) { const x = root + dir * (2 + i), y = my - i - 1; px(c, 'k', x, y - 1, 1, 5); }
+    for (let i = 0; i <= SL; i++) { const x = root + dir * (2 + i), y = my - i - 1; px(c, '#8a93a8', x, y, 1, 1); px(c, '#6b7387', x, y + 1, 1, 1); px(c, '#3b4252', x, y + 2, 1, 1); }
+    // the plate on the mast: bolted on, with the bar's end pinned to it
+    const mx = dir < 0 ? root - 3 : root; px(c, 'k', mx, my - 5, 4, 9); px(c, '#4a5266', mx + 1, my - 4, 2, 7); px(c, '#6b7387', mx + 1, my - 4, 2, 1);
+    px(c, '#c9d1e0', mx + 1, my - 3); px(c, '#c9d1e0', mx + 2, my + 1);
+    // the plate under the arm, bolted to its bottom chord
+    const ax = root + dir * (SL + 2), px0 = Math.min(ax - 3 * dir, ax + 3 * dir) - 1; px(c, 'k', px0, under - 1, 9, 4); px(c, '#4a5266', px0 + 1, under, 7, 2); px(c, '#6b7387', px0 + 1, under, 7, 1);
+    px(c, '#c9d1e0', px0 + 2, under + 1); px(c, '#c9d1e0', px0 + 6, under + 1);
+    // the pin where the bar meets each plate
+    px(c, '#e3e8f2', root + dir * 2, my - 1); px(c, '#e3e8f2', ax, under + 1);
   }
   // a ship's picture in its cradle, as big as fits (whole pixels when it can)
   function shipIn(c, im, d, bob) {
