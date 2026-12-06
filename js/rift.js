@@ -18,18 +18,17 @@
   }
   const gateReady = s => riftLv(s, 'gate') >= K.gate.max;
 
-  // the warp, with the Rift parts: the gate is needed, the core adds charts, the anchor and the vault carry things over
+  // the warp, with the Rift parts: the gate is needed, the others add star charts
   const canWarp0 = E.canWarp, pot0 = E.chartsPotential, warp0 = E.warp;
-  const bonusCharts = s => Math.floor(pot0(s) * K.core.charts * riftLv(s, 'core'));
+  // every Rift part but the gate adds star charts (the warp carries nothing else): the core and the vault a share, the anchor a few flat
+  const bonusCharts = s => Math.floor(pot0(s) * (K.core.charts * riftLv(s, 'core') + K.vault.charts * riftLv(s, 'vault')) + K.anchor.charts * riftLv(s, 'anchor'));
   E.chartsPotential = s => pot0(s) + bonusCharts(s);
   E.canWarp = s => canWarp0(s) && gateReady(s);
   E.chartsFor = s => (E.canWarp(s) ? E.chartsPotential(s) : 0);
   E.warp = s => {
-    const extra = bonusCharts(s), anchor = riftLv(s, 'anchor'), vault = riftLv(s, 'vault'), research = s.research || {};
+    const extra = bonusCharts(s);
     const keep = warp0(s); // (s.rift is not kept: the parts are built again for the next warp)
     keep.charts += extra; keep.chartsEver += extra;
-    if (anchor) K.anchorMods.forEach(id => { const m = keep.planets[0].mods; m[id] = Math.max(m[id] || 0, Math.min(anchor, E.M[id].max)); });
-    if (vault) { const r = {}; for (const id in research) { const v = Math.floor((+research[id] || 0) * K.vault.keep * vault); if (v > 0) r[id] = v; } keep.research = r; }
     return keep;
   };
 

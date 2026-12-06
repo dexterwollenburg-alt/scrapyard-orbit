@@ -459,12 +459,11 @@
   const canWarp = s => s.reached > LAST && lv(s, 'drive', LAST) > 0;
   const chartsPotential = s => Math.max(0, Math.floor(D.jump.chartPerDecade * (Math.log10(s.galaxyScrap + 1) - D.jump.chartFrom)));
   const chartsFor = s => (canWarp(s) ? chartsPotential(s) : 0);
-  // warp: a new galaxy. Keep perks, achievements, crew, gear, relics and what has been unlocked; stations and research start over.
+  // warp (through the Rift Gate at the last planet): the whole game starts over. Only the end-game currency (star charts)
+  // and what it bought (perks) go through, plus achievements, lifetime counts, the real-time daily and weekly records and settings.
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
-    for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pets', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned', 'def', 'runRoles', 'dealer', 'dships', 'dshipId']) keep[k] = s[k];
-    keep.crew.forEach(c => { c.at = 0; });
+    for (const k of ['perks', 'ach', 'cnt', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'daily', 'week', 'weekLog', 'bestWeek', 'zoom', 'sizes']) if (s[k] !== undefined) keep[k] = s[k];
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
     keep.planets = [newPlanet(keep)];

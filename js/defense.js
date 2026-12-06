@@ -46,7 +46,7 @@
 
   // ---- the defense station parts (Station, Outside): Attack Hangar, Point Defense, Shield Generator, Shuttle Port ----
   // They open with raids (the defense feature) and cost minutes of credit income. Each station builds its own; a warp
-  // carries your best level of each over to the new galaxy's first station.
+  // starts them over like everything else.
   const GM = Object.fromEntries(K.mods.map(m => [m.id, m]));
   const gOpen = s => !!(s.feat && s.feat.defense);
   const gCost = (s, id) => ({ credits: mins(s, K[id].sec * K[id].grow ** gLv(s, id)) });
@@ -142,8 +142,6 @@
     return h === 'debris' && gLv(s, 'turret') && rnd() < K.turret.autoChance * gLv(s, 'turret') ? 'auto' : h;
   };
 
-  const warpDef0 = E.warp;
-  E.warp = s => { const best = {}; let sq = null; (s.planets || []).forEach(pl => { PARTS.forEach(k => { const v = (pl.g && pl.g[k]) || 0; if (v > (best[k] || 0)) best[k] = v; }); if (pl.g && pl.g.fighters && pl.g.fighters.length && (!sq || (pl.g.hangar || 0) > (sq.hangar || 0))) sq = pl.g; }); const keep = warpDef0(s); if (Object.keys(best).length || sq) keep.planets[0].g = { ...best, ...(sq ? { fighters: sq.fighters, lead: sq.lead || 0, tech: sq.tech } : {}) }; return keep; }; // the best levels and the squad of the best hangar go with you
 
   Object.assign(E, { FT, RAID, def, defBuilt: built, defEnsure: ensure, GM, gLv, gOpen, gCost, gBuild, fighterOpen, fighterCap, turretMeteorRate, shieldBlock, fighterCost, buildFighter, upCost, upgradeFighter, scrapFighter,
     fighter, fighterReady: ready, TECH, techLv, techCost, buyTech, repairSec, readyList, fighterStats: stats, stationHp, raidTier: tier, raidTick, fightDone });

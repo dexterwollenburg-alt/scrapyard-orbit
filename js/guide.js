@@ -59,7 +59,7 @@ function drawGuide() {
     `<b>Drone tiers</b>: when you own ${tierTxt} of one drone type, a tier upgrade opens for it. Each tier doubles that drone's salvage.`,
     `<b>Cutting tools</b> (${D.upgrades.filter(u => u.kind === 'tap').map(u => u.n).join(', ')}) make every tap salvage more. Most add a share of your scrap per second to each tap, so taps keep up with your drones. They open as you tap more.`,
     `<b>Recycler presses</b> (${D.upgrades.filter(u => u.kind === 'sell').map(u => u.n).join(', ')}) each give x1.5 credits per scrap you sell. They open as you earn more credits.`,
-    'Upgrades are shared by all your stations, and are lost when you warp to a new galaxy.',
+    'Each station has its own upgrades. They are lost when you warp to a new galaxy.',
   ])) +
 
   sec('pods', 'spr:pod', 'Derelict pods', null, `<p>Small pods drift past the station about every ${Math.round(E.podGap(S))} seconds right now. Tap one before it floats away. What's inside is random:</p>` +
@@ -85,7 +85,7 @@ function drawGuide() {
     `Crew gain experience every second, even offline, and level up on their own. Normal max level is ${D.crewCfg.maxLevel}; the Veterans research raises it. Each level takes longer than the last.`,
     'Level up faster with a Mess Hall where they live, the Field Training research, and the planet Galeheart.',
     'Every station has its own crew, and they only help the station they live at. The same goes for pets: each station adopts its own, and it only finds things there. Crew stories happen to the crew of the station you are at.',
-    'Crew stay with you when you warp to a new galaxy.',
+    'Crew live and work at one station. A warp to a new galaxy starts the crew over.',
   ]) + D.roles.map(r => it('role:' + r.id, r.n, esc(r.d))).join('')) +
 
   sec('lab', 'spr:flask', 'Rare parts and research', 'lab', `<p><b>Rare parts</b> come from Reactor and Bridge sections, finishing big ships, boss wrecks, expeditions, contracts and daily goals. Spend them in Yard, Research.</p>` + li([
@@ -94,7 +94,7 @@ function drawGuide() {
     'Tap a project to see how it adds up: everything that changes the same thing (drone output, credits, tap damage...) is listed with its part, and parts shown as x multiply together.',
     `Most projects can be bought several times (the dots show levels). Each level costs ${D.researchGrow}x the last.`,
     `When you have ${24} research levels in a galaxy, <b>${D.deep.n}</b> opens: ${esc(D.deep.d)}`,
-    'Research is lost when you warp, but every galaxy after the first gives more rare parts.',
+    'Research is shared by all your stations. It is lost when you warp, but every galaxy after the first gives more rare parts.',
   ]) + [...new Set(D.research.map(r => r.br))].map(br => `<p class="gsub">${esc(br)}</p>` + li(D.research.filter(r => r.br === br).map(r => `<b>${esc(r.n)}</b> (up to ${r.max}): ${esc(r.d)}`))).join('')) +
 
   sec('cutter', 'spr:cutbot', 'The cutter drone', 'lab', li([
@@ -115,7 +115,7 @@ function drawGuide() {
     `Finds wait in its toy box (up to ${D.petCfg.box}). Tap the pet inside the station, or Collect in Station, Crew. A <b>!</b> above it means it has something for you.`,
     'Each kind has a favourite find: ' + D.pets.map(p => `${p.n} (${{ credits: 'credits', alloy: 'alloy', parts: 'rare parts', relic: 'relics' }[p.find]})`).join(', ') + `. It finds its favourite most often, worth double; the Void Cat instead turns up a relic about 1 time in ${Math.round(1 / D.petCfg.relicChance)}. You can swap kind for free any time.`,
     `Tap it with an empty toy box to give it a pat: it is happy for ${D.petCfg.happyMin} minutes and finds things ${D.petCfg.happyFast}x as fast. Happy pets show little hearts; bored ones nap.`,
-    `Every find raises its friendship (up to ${D.petCfg.maxLvl}); each level makes finds ${Math.round(D.petCfg.lvlMult * 100)}% bigger. Your pet comes with you when you warp.`,
+    `Every find raises its friendship (up to ${D.petCfg.maxLvl}); each level makes finds ${Math.round(D.petCfg.lvlMult * 100)}% bigger.`,
   ])) +
 
   sec('workshop', 'spr:wrench', 'Workshop and gear', 'workshop', `<p>Craft gear in Yard, Workshop, from alloy and rare parts. Crafting takes a while; you can do other things meanwhile.</p>` + li([
@@ -123,7 +123,7 @@ function drawGuide() {
     'Gear made after you reach more planets is stronger (its tier is shown). Some recipes only open on later planets.',
     `Equip it into slots: ${Object.values(D.gearSlots).map(g => `${g.count} ${g.n}`).join(', ')}. If a slot is full, equipping swaps out the weakest piece there.`,
     `You can store up to 30 pieces. Scrap a piece (the ✕) to get back ${pc(D.craft.salvage)} of the alloy it cost.`,
-    'Every Work Bay room, on any of your stations, adds a bench (up to 16 in all) and makes crafting faster. Tap a bench in the Workshop picture to pick what it makes. Gear stays with you when you warp.',
+    'Every Work Bay room, on any of your stations, adds a bench (up to 16 in all) and makes crafting faster. Tap a bench in the Workshop picture to pick what it makes.',
   ]) + D.recipes.map(r => it('gear:' + r.id, r.n, `${esc(D.gearSlots[r.slot].n)} · ${esc(r.d)} +${pc(r.base)} at Common${r.at ? ` · opens at ${esc(D.planets[r.at].n)}` : ''}`)).join('')) +
 
   sec('planets', 'planet:1', 'Planets and travel', null, `<p>There are ${D.planets.length} planets in each galaxy. Build a Jump Drive at your newest planet to open the route to the next one (Planets, Travel).</p>` + li([
@@ -180,12 +180,12 @@ function drawGuide() {
   sec('relics', 'relic:navy0', 'Relics', 'museum', `<p>Relics are rare finds from cutting ships (bigger ships, better odds), boss wrecks, expeditions, contracts and daily crates. See them in Home, Log, Relics.</p>` + li([
     `There are ${D.relicSets.length} sets of 4. Each relic gives a bonus; finding one you already have adds a shard. Level 1 to 2 needs 2 shards, 2 to 3 needs 3, and so on up to level ${D.relicCfg.maxLevel}. After that, duplicates turn into rare parts.`,
     `A full set of 4 gives +${pc(D.relicCfg.setBonus)} on top.`,
-    'Relic Gallery rooms make every relic stronger. Relics stay with you when you warp.',
+    'Relic Gallery rooms make every relic stronger.',
   ]) + D.relicSets.map(r => it('relic:' + r.id + '0', r.n, `${r.items.join(', ')} · ${esc({ drones: 'all drones', credits: 'credits per scrap', alloy: 'alloy', parts: 'rare parts', tap: 'tap salvage', exp: 'expedition loot' }[r.key])} +${pc(r.per)} each per level`)).join('')) +
 
   sec('style', 'decor:flag', 'Station style', 'interior', li([
     `Station, Style: ${D.style.paints.length - 1} paint jobs and ${D.style.decor.length} decorations for your station. They are for looks only.`,
-    'Each is bought once with credits (the price follows your income) and kept forever, even when you warp. Owned paint can be switched any time; decorations can be put up and taken down.',
+    'Each is bought once with credits (the price follows your income) and works on every station until you warp. Each station has its own paint and decorations.',
   ])) +
   sec('crates', 'spr:crate', 'Salvage crates', null, `<p>Now and then a section that breaks off leaves a glowing crate behind (cargo sections more often, after your first ${D.crate.minShips} ships). Tap it within ${D.crate.life} seconds. Inside is one of:</p>` + li([
     'Credits worth about 3 minutes of selling.', 'Alloy worth about 4 minutes of melting (once you make alloy).', 'A handful of rare parts (once you have found some).',
@@ -200,10 +200,10 @@ function drawGuide() {
   sec('codex', 'spr:paper', 'The Codex', null, li([
     `Every wreck is a ship type: ${E.D.ships.reduce((t, c) => t + c.models.length, 0)} kinds across the classes, each with its own paint. Home, Log, Codex shows which you have scrapped and how often, and the ship you are cutting right now.`,
     `Unique wrecks (${E.D.uniques.length} of them) are rare one-off ships with their own names and stories. They show up about once in ${Math.round(1 / E.D.uniqueChance)} ships after your first 10, drop their own keepsake (paint, decoration, drone paint or trail) about 1 time in ${Math.round(1 / E.D.uniqueLoot)}, pay triple scrap, and ones you have not found come first.`,
-    'Finding ship types and unique wrecks earns achievements. The Codex is kept when you warp.',
+    'Finding ship types and unique wrecks earns achievements.',
     '<b>Codex sets:</b> log every type in a group for a permanent bonus. Each group in the Codex shows its count and reward:',
   ]) + E.CODEX_SETS.map(c => it(c.id === 'uniques' ? 'spr:star' : c.id === 'bosses' ? 'spr:skull' : 'ship:' + c.id, c.n + ` (${E.setHave(S, c)}/${c.ids.length})`, esc(c.d) + (E.setDone(S, c) ? ' · <b>done</b>' : ''))).join('')) +
-  sec('colonies', 'col:dome', 'Colonies', null, `<p>The <b>Colony</b> tab opens after your first 25 ships. Fly down to a planet you have reached and found a little town on it. Towns are <b>kept when you warp</b>.</p>` + li([
+  sec('colonies', 'col:dome', 'Colonies', null, `<p>The <b>Colony</b> tab opens after your first 25 ships. Fly down to a planet you have reached and found a little town on it. </p>` + li([
     `Each town has ${D.colony.plots} plots along its street. Tap the blinking + to build, tap a building to upgrade it (up to level ${D.colony.maxLevel}). Prices are a few minutes of your credit income.`,
     'Buildings need colonists to work them. Short of colonists, every building in the town works at (colonists ÷ jobs). Habitat Domes add homes; new colonists move in while there are free homes, faster with Hydro Farms.',
     `<b>Ore deposits</b>: tap a planet on the galaxy map to zoom in on it. Drag to turn it (on a computer: drag with the mouse, or use the arrow keys or the mouse wheel), tap <b>Scout</b> to see its deposits. <b>Colonize</b> brings you here to pick the spot. You found a town by tapping where it goes. The best deposit of each ore inside the ring round the town gives +${Math.round(D.depCfg.normal * 100)}% (rich ones +${Math.round(D.depCfg.rich * 100)}%) to that ore's bonus, everywhere. Towns founded before the survey can stake their spot once.`,
@@ -212,7 +212,7 @@ function drawGuide() {
     `On ${D.planets[D.hazard.from].n} and deeper, storms sometimes knock a building out. Land there and tap it to fix it. Deflector Plating research makes storms rarer.`,
     'Each planet digs up its own good with Extractors:',
   ]) + D.colonyTowns.slice(0, D.planets.length).map((t, p) => it('planet:' + p, `${t.town} · ${D.planets[p].n}`, `${esc(t.good)}: ${t.key === 'section' ? 'ship sections pay' : t.key === 'exp' ? 'expedition loot' : t.key === 'pods' ? 'pods come' : t.key === 'relic' ? 'relic finds' : t.key === 'tap' ? 'taps' : t.key} +${pc(t.per)} per level, at every station.`)).join('')) +
-  sec('defense', 'ftr:dart', 'Defense and dogfights', 'defense', `<p>Raiders come for your station. When raids begin, four new station parts open on <b>Station, Outside</b>: the <b>Attack Hangar</b>, <b>Point Defense</b>, the <b>Shield Generator</b> and the <b>Shuttle Port</b>. They are paid in credits, stay when you warp and show on every station. Tap the hangar under the hab ring, or open <b>Station, Hangar</b>, to manage your fighters.</p>` + li([
+  sec('defense', 'ftr:dart', 'Defense and dogfights', 'defense', `<p>Raiders come for your station. When raids begin, four new station parts open on <b>Station, Outside</b>: the <b>Attack Hangar</b>, <b>Point Defense</b>, the <b>Shield Generator</b> and the <b>Shuttle Port</b>. They are paid in credits, and each station builds its own, with its own fighters. Tap the hangar under the hab ring, or open <b>Station, Hangar</b>, to manage your fighters.</p>` + li([
     `Every so often while you play, an alarm sounds: a <b>raid</b> waits for you for ${D.defense.raidStay} minutes. Pirates, an alien swarm or a meteor storm, in three waves; the last brings something big (a gunboat, a hive ship, giant rocks that split).`,
     '<b>You fly the lead fighter</b>: hold a finger (or the mouse button) in the picture and drag. It flies there, turns to whatever is near and fires on its own. Your other fighters fly as wingmen. Keep the raiders off the station; tap LEAVE (or press Escape) to pull back.',
     `A won raid pays about ${Math.round(D.defense.pay.sec / 60)} minutes of credit income, the same of alloy, some rare parts, and a ${Math.round(D.defense.pay.relic * 100)}% chance of a relic. Every two raids won, the next ones get tougher. A lost fight still pays a little for what you shot down.`,
@@ -223,13 +223,13 @@ function drawGuide() {
     `<b>Shield Generator</b>: the station takes ${D.defense.shield.perLv} more hits in a fight per level, and ${Math.round(D.defense.shield.block * 100)}% of debris per level breaks up on the shield.`,
     `<b>Shuttle Port</b>: shuttles to your towns. Per level, every town gets ${D.defense.shuttle.homes} more homes and settlers arrive ${Math.round(D.defense.shuttle.grow2 * 100)}% faster.`,
   ]) + D.defense.fighters.map(f => it('ftr:' + f.id, f.n, esc(f.d))).join('')) +
-  sec('shipwright', 'spr:wrench', 'The Shipyard', null, `<p>Once expeditions are open and you have scrapped a Freighter, <b>Fleet, Shipyard</b> lets you build your own ships. They stay when you warp.</p>` + li([
+  sec('shipwright', 'spr:wrench', 'The Shipyard', null, `<p>Once expeditions are open and you have scrapped a Freighter, <b>Fleet, Shipyard</b> lets you build your own ships.</p>` + li([
     'Every section you cut leaves a <b>spare</b> of its type (boss sections leave 3).',
     `Lay a keel on the frame of any ship class you have scrapped (bigger frames have more slots), then fill each slot with spares: ${D.wright.spareBase} + the frame's size per slot. You have ${D.wright.berths} berths.`,
     'A finished ship is an <b>extra expedition ship</b>. Your best free ship always flies first, and its sections change the trip:',
     'Pick its paint and shape from any ship type in your Codex, unique wrecks included. Swap sections any time it is home.',
   ]) + Object.entries(D.wright.stats).map(([t, st]) => it('spr:scrap', D.sections[t].n, esc(st.t))).join('')) +
-  sec('factions', 'spr:paper', 'Factions', null, `<p>Every contract is posted by one of three factions (Trade, Factions). Standing is kept when you warp.</p>` + li([
+  sec('factions', 'spr:paper', 'Factions', null, `<p>Every contract is posted by one of three factions (Trade, Factions).</p>` + li([
     `Finishing a job earns +${D.facCfg.gain} standing with whoever posted it, and costs ${D.facCfg.rivalLoss} with their rival. The Free Traders and Red Corsairs can't stand each other; the Salvage Guild has no rival.`,
     `Ranks: ${D.facCfg.names.map((n, i) => n + ' ' + D.facCfg.ranks[i]).join(', ')}. Each rank gives that faction's bonus everywhere, for good.`,
     'Gifts on the way up: a salvage crate at Friend, a relic at Trusted, the faction’s own paint for your station and drones at Honored, and +1 contract slot at Legend.',
@@ -255,12 +255,12 @@ function drawGuide() {
   ])) +
 
   sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Planets, Travel). It is a fresh start that makes you stronger.</p>` + li([
-    'You lose every station, room, drone, upgrade, research level, credit, alloy and rare part.',
-    'You keep achievements, perks, star charts, crew, gear, relics, your colonies and your daily streak.',
+    'You lose everything else: every station, crew member, fighter, ship, colony, relic, piece of gear, cosmetic, research level, credit, alloy and rare part.',
+    'It is a complete restart. You keep only your star charts, perks, achievements and your daily streak.',
     `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,
     `Each star chart gives all drones +${pc(D.jump.chartBonus)}. You can spend them on perks below, but spent charts stop giving the bonus, so choose what is worth it.`,
     'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',
-    `Drones and modules cost ${fmt(D.galaxyCost)}x more in each new galaxy, so your kept bonuses speed you up without skipping the trip.`,
+    `Drones and modules cost ${fmt(D.galaxyCost)}x more in each new galaxy, so your star charts and perks speed you up without skipping the trip.`,
   ]) + D.perks.map(p => it('spr:chart', p.n, `${p.cost} charts · ${esc(p.d)}`)).join('')) +
 
   sec('offline', 'spr:star', 'Offline and saving', null, li([

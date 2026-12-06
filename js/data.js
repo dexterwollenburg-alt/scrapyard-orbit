@@ -314,20 +314,19 @@
   // repeatable research for when the tree is done
   const deep = { n: 'Salvage Theory', d: 'All drones x1.12 per level (it stacks). Can be researched again and again.', cost: 2000, grow: 1.5 };
 
-  // Prestige: warp to a new galaxy from the last planet. Keep star charts, perks, crew, gear and relics.
+  // Prestige: warp to a new galaxy from the last planet. Everything starts over but star charts, perks and achievements.
   // ---- the Rift parts: end-game station parts for the warp. Open from the 3rd-to-last planet, paid in credits (minutes of
   // income), lost when you warp (you build them again for the next one). The Rift Gate must be finished before you can warp.
   const rift = {
     unlock: 8, // planets reached
     gate:   { sec: 2400, grow: 1.8, max: 5 },                 // the last thing you build: each stage costs more than any other Rift part at that level
     core:   { sec: 1200, grow: 1.8, max: 5, charts: 0.05 },  // +5% star charts per level when you warp
-    anchor: { sec: 1200, grow: 1.8, max: 5 },                 // the next galaxy's first station starts with these modules at its level
-    vault:  { sec: 1500, grow: 1.8, max: 5, keep: 0.05 },    // keeps 5% of each research project's levels per level
-    anchorMods: ['solar', 'dock', 'foundry'],
+    anchor: { sec: 1200, grow: 1.8, max: 5, charts: 1 },      // +1 star chart per level when you warp
+    vault:  { sec: 1500, grow: 1.8, max: 5, charts: 0.03 },  // +3% star charts per level when you warp
     mods: [
       { id: 'core', n: 'Singularity Core', d: 'A tiny black hole, held in a cage.', fx: 'More star charts when you warp: +5% per level.' },
-      { id: 'anchor', n: 'Rift Anchor', d: 'A spike driven into the next universe.', fx: "The next galaxy's first station starts with Solar Wings, Docking Clamp and Foundry at this level." },
-      { id: 'vault', n: 'Echo Vault', d: 'Keeps a copy of what you learned.', fx: 'Keeps 5% of your research levels per level through the warp.' },
+      { id: 'anchor', n: 'Rift Anchor', d: 'A spike driven into the next universe.', fx: '+1 star chart per level when you warp.' },
+      { id: 'vault', n: 'Echo Vault', d: 'Keeps a record of the galaxy you leave behind.', fx: 'More star charts when you warp: +3% per level.' },
       { id: 'gate', n: 'Rift Gate', d: 'A ring that tears a way into a parallel universe.', fx: 'The last and biggest part: no bonus, but you need all 5 stages built before you can warp.' },
     ],
   };
@@ -606,13 +605,13 @@
     freight:     { n: 'Galactic trade', d: 'Wrecks carry lost cargo now. Store goods in town Warehouses and ship them to the planets that pay most: Planets, Galaxy and Planets, Goods.' },
     ops:         { n: 'Salvage operations', d: 'Once a day a giant derelict parks nearby for a day: Fleet, Operation.' },
     shipwright:  { n: 'Shipyard', d: 'Build your own ships from spare sections in Fleet, Shipyard. They fly expeditions for you.' },
-    colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Planets tab (Town). They stay when you warp.' },
+    colony:      { n: 'Colonies', d: 'Found little towns on the planets in the new Planets tab (Town).' },
     boss:        { n: 'Boss wrecks', d: 'Huge wrecks drift past now and then. Cut them up before they leave.' },
     defense:     { n: 'Attack Hangar', d: 'Raiders have noticed you. New station parts are open on Station, Outside: an Attack Hangar for fighters, point defense turrets, a shield generator and a shuttle port.' },
   };
 
   // ---- defense: a platform moored beside the station, with hangar bays for fighters. Raids come now and then; you pick a squad
-  // and fly the lead fighter yourself (drag to steer, it fires on its own). Kept when you warp. Costs are minutes of income.
+  // and fly the lead fighter yourself (drag to steer, it fires on its own). Costs are minutes of income.
   const defense = {
     unlock: 4,                       // planets reached
     platform: 1800,                  // seconds of credit income
@@ -621,7 +620,7 @@
     shield: { sec: 600, grow: 1.9, max: 5, hp: 12, perLv: 5, block: 0.12 },  // the station's hit points in a fight; each level stops 12% of debris hits
     hangar: { sec: 1800, grow: 1.8, max: 5, cap: [4, 6, 8, 10, 12] }, // one bay per level; each level opens a better fighter and raises the top fighter level
     shuttle: { sec: 1200, grow: 1.9, max: 5, homes: 2, grow2: 0.2 },   // per level: +2 homes in every town, settlers come 20% faster
-    // the station parts for defense and the colonies: open with raids, kept when you warp, drawn on every station
+    // the station parts for defense and the colonies: open with raids, built on each station
     mods: [
       { id: 'hangar', n: 'Attack Hangar', d: 'Bays for the fighters you fly in raids.', fx: 'One bay per level. Each level opens a better fighter and lets fighters train higher.' },
       { id: 'turret', n: 'Point Defense', d: 'Gun turrets on the truss.', fx: 'Shoot raiders in fights, shoot down debris, and shoot meteors for you in a meteor shower (more each level).' },
@@ -638,7 +637,7 @@
       { id: 'phantom', n: 'Phantom skirmisher', d: 'Very fast and light, it fires a steady stream of small homing missiles.', sec: 2100, hp: 6, spd: 84, gun: [1, 6], miss: [3.5, 1.8], hl: 4 },
       { id: 'valk', n: 'Valkyrie strike fighter', d: 'The best there is: tough, fast, twin guns and missiles.', sec: 2400, hp: 10, spd: 74, gun: [1.4, 6], twin: 1, miss: [6, 1.1], hl: 5 },
     ],
-    // squad upgrades (Hangar, Upgrades): they help every fighter, cost minutes of credit income and are kept when you warp
+    // squad upgrades (Hangar, Upgrades): they help every fighter, cost minutes of credit income; each station's hangar has its own
     tech: [
       { id: 'guns', n: 'Laser Coils', ico: 'spr:torch', d: 'Lasers hit harder: +15% damage a level, for every fighter.', sec: 600, grow: 1.9, max: 8 },
       { id: 'rate', n: 'Rapid Cyclers', ico: 'spr:graph', d: 'Lasers fire faster: +10% a level.', sec: 700, grow: 1.9, max: 6 },
@@ -660,7 +659,7 @@
     practice: 0.25, practiceGap: 10,                    // minutes between paid practice runs
   };
 
-  // ---- colonies: little towns on the planets. They stay when you warp. ----
+  // ---- colonies: little towns on the planets ----
   // Each planet's town digs up its own good (Extractor), which feeds one bonus everywhere. storm = its hazard (deeper planets only).
   // deposits: ore fields on each planet's surface (Planets, Galaxy: tap a planet, then Scout). A town founded near one gets a
   // small bonus to that ore's key, everywhere: the best deposit of each kind within reach counts, rich ones count double.

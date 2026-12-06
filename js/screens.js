@@ -107,7 +107,7 @@ function drawStyle() {
   // the details open right under the row of the tapped tile, so its Buy button is where you are looking
   const group = (k, kind, title, list, extra = '') => { const i = list.findIndex(x => x.id === styleSel[kind]), after = i < 0 ? -1 : Math.min(list.length - 1, Math.floor(i / 4) * 4 + 3);
     return grp(k, title, extra + `<div class="tiles">${list.map((it, j) => tile(kind, it) + (j === after ? detail(kind, list) : '')).join('')}</div>`); };
-  let h = `<p class="note">Make your station and drones yours: the picture shows them off. All of this is for looks only. What you buy is yours forever (even when you warp), but each station has its own look: paint and decorate this one, and the others keep theirs. Tap a tile to use it, or to see it if you do not own it yet: its details open right under it, and tapping it again buys it. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
+  let h = `<p class="note">Make your station and drones yours: the picture shows them off. All of this is for looks only. What you buy works on every station (until you warp: then everything starts over), but each station has its own look: paint and decorate this one, and the others keep theirs. Tap a tile to use it, or to see it if you do not own it yet: its details open right under it, and tapping it again buys it. Bought items cost credits. <b>Keepsakes</b> cannot be bought: each unique wreck has one, and drops it about 1 time in ${Math.round(1 / E.D.uniqueLoot)} when you scrap it. Keepsakes found: <b>${keeps} / ${keepAll}</b>.</p>`;
   h += group('paint', 'paint', `Station paint · ${esc(name(D.paints, st.paint))}`, D.paints);
   h += group('decor', 'decor', `Decorations · ${up} up`, D.decor, `<p class="note">Room for ${D.topSlots} on top (${used.top} up), ${D.hangSlots} hanging below (${used.hang} up), one on the hub's cap and the string lights.</p>`);
   h += group('dpaint', 'dpaint', `Drone paint · ${esc(name(D.dpaints, st.drone))}`, D.dpaints);
@@ -130,7 +130,7 @@ function drawMods() {
     return rowHtml(`data-m="${m.id}"`, 'mod:' + m.id, m.n + (l ? '' : ' (new!)'), esc(l ? m.fx : m.d + ' ' + m.fx), '', lv + '<small class="cost mcost"></small>');
   }).join('') + drawGmods() + drawRift();
 }
-// the defense and colony parts: open once raids begin, paid in credits, kept when you warp and shown on every station
+// the defense and colony parts: open once raids begin, paid in credits, built on each station
 const GM_LEVELS = {
   hangar: l => { const f = E.D.defense.fighters.find(x => x.hl === l + 1); return `Next: bay ${l + 1}${f ? ', the ' + f.n : ''}, fighters up to level ${E.D.defense.hangar.cap[l]}.`; },
   turret: l => `Next: ${l + 1 === 2 ? 'a second turret, ' : l + 1 === 3 ? 'twin barrels, ' : ''}shoots ${((l + 1) * E.D.defense.turret.meteor).toFixed(1)} meteors a second in a shower, ${Math.round((l + 1) * E.D.defense.turret.autoChance * 100)}% of debris.`,
@@ -150,8 +150,8 @@ function drawGmods() {
 const RIFT_NEXT = {
   gate: l => `Stage ${l + 1} of 5.`,
   core: l => `Next: +${Math.round((l + 1) * E.D.rift.core.charts * 100)}% star charts when you warp.`,
-  anchor: l => `Next: the next galaxy starts with those modules at level ${l + 1}.`,
-  vault: l => `Next: keeps ${Math.round((l + 1) * E.D.rift.vault.keep * 100)}% of research levels.`,
+  anchor: l => `Next: +${(l + 1) * E.D.rift.anchor.charts} star chart${l ? 's' : ''} when you warp.`,
+  vault: l => `Next: +${Math.round((l + 1) * E.D.rift.vault.charts * 100)}% star charts when you warp.`,
 };
 function drawRift() {
   if (!E.riftOpen(S)) return S.reached > E.LAST ? `<h3>Rift parts · for the warp</h3><p class="note">The Rift Gate and the other Rift parts can only be built on the ${esc(planetName(E.LAST))} station, where the warp leaves from.</p>` : '';
@@ -361,7 +361,7 @@ function drawWorkshop() {
   const c = E.craftCost(S), n = E.benches(S), at = E.benchMap(S), slots = E.D.gearSlots, now = Date.now();
   const on = slot => S.gear.filter(g => g.eq && E.RC[g.r].slot === slot).length;
   const gearOnly = {}; S.gear.forEach(g => { if (g.eq) gearOnly[E.RC[g.r].key] = (gearOnly[E.RC[g.r].key] || 0) + g.v; });
-  let h = `<p class="note">Craft gear from alloy and rare parts on the benches in the picture: tap a bench to pick it, then pick what it makes (or just tap Craft and it goes on the next free bench). Each piece comes out Common, Rare, Epic or Legendary. Equip the best ones: ${Object.entries(slots).map(([k, v]) => `${v.n} <b>${on(k)}/${v.count}</b>`).join(', ')}. Gear is kept when you warp. Every Work Bay room adds a bench, up to ${E.BENCH_MAX}.</p>` +
+  let h = `<p class="note">Craft gear from alloy and rare parts on the benches in the picture: tap a bench to pick it, then pick what it makes (or just tap Craft and it goes on the next free bench). Each piece comes out Common, Rare, Epic or Legendary. Equip the best ones: ${Object.entries(slots).map(([k, v]) => `${v.n} <b>${on(k)}/${v.count}</b>`).join(', ')}. Every Work Bay room adds a bench, up to ${E.BENCH_MAX}.</p>` +
     `<p>${fmt(c.alloy)} alloy + ${c.parts} parts · ${dur(E.craftTime(S))} each · <b>${S.crafting.length}/${n}</b> benches busy</p>`;
   const back = `<div class="btns"><button data-ssel="none">◀ All benches</button></div>`;
   if (shopSel === 'more') h += back + `<h3>More benches</h3><p class="note">You have ${n} bench${n > 1 ? 'es' : ''}. Every Work Bay room, on any of your stations, adds one (up to ${E.BENCH_MAX}) and makes crafting 10% faster per level. Build Work Bays inside your stations.</p>` +
@@ -431,7 +431,7 @@ function drawMap() {
   const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : E.canWarpBase(S) ? `Finish the Rift Gate at ${esc(planetName(E.LAST))} (Station, Outside): ${E.riftLv(S, 'gate')} of 5` : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
   return `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>${rows}
     <h3>Warp</h3>
-    <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. Stations and research start over; crew, gear, relics and perks come with you. You earn star charts from the scrap salvaged this galaxy. Each chart gives every drone +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% for good.</p>
+    <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. It is a complete restart: everything starts over except your star charts, perks and achievements. You earn star charts from the scrap salvaged this galaxy. Each chart gives every drone +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% for good.</p>
     <p>${iconImg('spr:chart')} You have <b>${S.charts}</b> chart${S.charts === 1 ? '' : 's'}.${S.galaxyScrap && can ? ` Warping now would give <b>${g}</b>.` : ''}</p>
     <button class="big" id="warpBtn" ${can && g >= 1 ? '' : 'disabled'}>${warpTxt}</button>
     ${S.chartsEver || can ? '<h3>Perks (spend charts)</h3>' + E.D.perks.map(p => S.perks[p.id] ? card('spr:star', p.n, esc(p.d), 'OWNED', '', 'done')
@@ -878,7 +878,7 @@ function drawYard() {
     }).join('') + `<div class="btns"><button data-yscrap="1" class="warn">Scrap this ship</button></div>`;
     return html;
   }
-  let html = `<p class="note">Build your own ships from the sections you cut. Lay a keel, fill every slot with spare sections, then it flies expeditions as an extra ship. Its sections make the trips faster or richer. Ships stay when you warp.</p>` + spares;
+  let html = `<p class="note">Build your own ships from the sections you cut. Lay a keel, fill every slot with spare sections, then it flies expeditions as an extra ship. Its sections make the trips faster or richer.</p>` + spares;
   if (yard.length) html += `<h3>Your ships · ${yard.length} / ${W.berths} berths</h3>` + yard.map(x => `<button class="row yardrow" data-ysel="${x.id}">${yardImg(x)}<span><b>${esc(x.n)}</b><small>${esc(E.D.ships[x.cls].n)} frame. ${statText(x)}.</small><small>${shipState(x)}</small></span></button>`).join('');
   if (yard.length < W.berths) html += `<h3>Lay a new keel</h3>` + E.frames(S).map(f => f.open
     ? rowHtml(`data-keel="${f.cls}"`, 'ship:' + f.id, f.n + ' frame', `${f.slots} section slots.`, '', `<small class="cost mcost" data-cost="keel${f.cls}"></small>`)
@@ -895,7 +895,7 @@ function liveYard() {
 const facTag = id => { const f = E.FAC[id]; return f ? `<i class="fac" style="color:${f.col}">■</i> ${esc(f.n)}` : ''; };
 function drawFactions() {
   const F = E.D.facCfg;
-  return `<p class="note">Every contract is posted by a faction. Finishing it earns <b>+${F.gain}</b> standing with them, and costs ${F.rivalLoss} with their rival. Each rank gives a bonus everywhere, for good. Standing is kept when you warp.</p>` +
+  return `<p class="note">Every contract is posted by a faction. Finishing it earns <b>+${F.gain}</b> standing with them, and costs ${F.rivalLoss} with their rival. Each rank gives a bonus everywhere, for good.</p>` +
     E.D.factions.map(f => {
       const r = E.repOf(S, f.id), k = E.rankOf(S, f.id), nx = E.nextRank(S, f.id), lo = F.ranks[k];
       const gifts = ['', '', 'a salvage crate', 'a relic', `the ${f.n} paint for your station and drones`, '+1 contract slot'];
@@ -1043,7 +1043,7 @@ function drawDefense() {
   if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go into the Attack Hangar</button>
     <p class="note">Tap this button to go into the hangar.</p>`;
   if (view === 'fight') return `<p class="note">Drag anywhere to move your squad; they fire on their own. LEAVE pulls back.</p>`;
-  if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on this station's Station, Outside: it holds fighters you fly yourself. Each station has its own hangar, and the fighters built there are docked there: every station keeps its own squad. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. When you warp, the squad from your best hangar comes along.</p>` +
+  if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on this station's Station, Outside: it holds fighters you fly yourself. Each station has its own hangar, and the fighters built there are docked there: every station keeps its own squad. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time.</p>` +
     `<button class="big" data-hgo="station:outside">${iconImg('mod:hangar')} Station, Outside</button>`;
   const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, sq = squadOf();
   // the status box: a raid to fight, or practice
@@ -1057,7 +1057,7 @@ function drawDefense() {
       const lv = E.techLv(S, T.id), top = lv >= T.max;
       return rowHtml(top ? 'disabled' : `data-tech="${T.id}"`, T.ico, `${T.n} · ${lv}/${T.max}`, esc(T.d), top ? '<span class="cost">Top</span>' : `<span class="cost">${costHtml(E.techCost(S, T.id))}</span>`);
     }).join('');
-    return html + `<p class="note">These upgrades belong to this station's hangar. When you warp, your best hangar's squad and its upgrades come along.</p>`;
+    return html + `<p class="note">These upgrades belong to this station's hangar.</p>`;
   }
   // an empty bay picked: the fighters to build, as tiles (tap one to see it, tap it again to build it)
   if (bay !== null && !d.fighters[bay]) {
