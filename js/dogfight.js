@@ -456,9 +456,9 @@ const Dogfight = (() => {
         inspector(c, b.x, fy, t, i);
       }
       // a deckhand pushing a cart of parts back and forth along the deck
-      const run = (t * 7) % 220, gx = Math.round(run < 110 ? 2 + run : 222 - run), rt = run < 110, step = Math.floor(t * 6) % 2;
+      if (d.fighters.some(Boolean)) { const run = (t * 7) % 220, gx = Math.round(run < 110 ? 2 + run : 222 - run), rt = run < 110, step = Math.floor(t * 6) % 2;
       const cxr = rt ? gx + 4 : gx - 8; px(c, 'k', cxr, 156, 7, 3); px(c, 'n', cxr + 1, 155, 5, 2); px(c, 'N', cxr + 1, 155, 5, 1); px(c, 'k', cxr + 1, 159, 1, 1); px(c, 'k', cxr + 5, 159, 1, 1);
-      guy(c, gx, 159, 'G', 'o', SKIN, step);
+      guy(c, gx, 159, 'G', 'o', SKIN, step); } // only once there is a fighter to work on
     }
     // the launch door along the floor: guide lights run towards it, red and flashing when a raid waits
     if (d.on) {
