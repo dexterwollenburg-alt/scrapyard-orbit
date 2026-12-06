@@ -608,7 +608,8 @@ function refresh() {
   $('rAlloy').hidden = !S.planets.some((_, p) => E.lv(S, 'foundry', p)) && !S.alloy; topNum('rAlloy', S.alloy);
   $('rParts').hidden = !S.partsEver && !S.parts; topNum('rParts', S.parts);
   const other = E.totalPerSec(S) - f.sps, sh = pl.ship;
-  const gp = tab === 'colony' && sub.colony === 'galaxy' && Scene.view() === 'galaxy' ? (Galaxy.focused() !== null ? Galaxy.focused() : galSel === null ? S.at : galSel) : null;
+  // Planets (Galaxy, Travel, Town): the line shows what the planet you are looking at makes
+  const gp = tab !== 'colony' ? null : sub.colony === 'town' ? Colony.view(S) : sub.colony === 'galaxy' || sub.colony === 'map' ? (Galaxy.focused() !== null ? Galaxy.focused() : galSel === null ? S.at : galSel) : null;
   let rh;
   if (gp !== null) { // the Galaxy screen: what the picked planet makes
     const col = E.colony(S, gp), g = gp < S.planets.length ? E.flows(S, gp) : null, own = E.G[E.ownGood(gp)];

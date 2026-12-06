@@ -153,15 +153,32 @@ const Galaxy = (() => {
     const ang = spreadOut(N, rx, ry), turn = (now / 1000) * (2 * Math.PI / 1200); // one slow turn every 20 minutes
     for (let i = 0; i < N; i++) pos.push([Math.round(cx + Math.cos(ang[i] + turn) * rx[i]), Math.round(cy + Math.sin(ang[i] + turn) * ry[i])]);
   }
-  // the background: deep space, faint dust and far stars (drawn once per size)
+  // the background: deep space and faint dust clouds (drawn once per size); the stars and drifting dust go on top, live
   let back = null, backKey = '';
   function background(pad, cw, gal) {
     const key = pad + ':' + cw + ':' + gal; if (back && backKey === key) return back;
     const b = document.createElement('canvas'); b.width = cw; b.height = H; const g = b.getContext('2d');
     g.fillStyle = '#070816'; g.fillRect(0, 0, cw, H);
     for (let y = 0; y < H; y++) for (let x = 0; x < cw; x++) { const n = noise(x / 22, y / 22, 40 + gal) * 0.7 + noise(x / 7, y / 7, 50 + gal) * 0.3; if (n > 0.62 && n - 0.62 > BAYER[y & 3][x & 3] * 0.25) { g.fillStyle = n > 0.7 ? '#1d1838' : '#120f28'; g.fillRect(x, y, 1, 1); } }
-    for (let k = 0; k < 160; k++) { g.fillStyle = k % 11 === 0 ? '#c9d1e0' : k % 4 ? '#2a3048' : '#5a6478'; g.fillRect(Math.floor(hash(k, 1 + gal) * cw), Math.floor(hash(k, 2 + gal) * H), 1, 1); }
     back = b; backKey = key; return b;
+  }
+  // far stars that twinkle (each at its own pace; the bright ones flash a little cross), and specks of dust drifting about
+  function sky(c, t, pad, cw, gal) {
+    for (let k = 0; k < 160; k++) {
+      const x = Math.floor(hash(k, 1 + gal) * cw) - pad, y = Math.floor(hash(k, 2 + gal) * H);
+      const tw = Math.sin(t * (0.5 + hash(k, 8 + gal) * 1.6) + hash(k, 7 + gal) * 6.28), big = k % 11 === 0, mid = !big && k % 4 === 0;
+      let col = big ? '#c9d1e0' : mid ? '#5a6478' : '#2a3048';
+      if (tw > 0.75) col = big ? '#ffffff' : mid ? '#b8c2d8' : '#6a7490'; else if (tw < -0.7) col = big ? '#7a849a' : mid ? '#323a50' : null;
+      if (col) px(c, col, x, y);
+      if (big && tw > 0.93) { px(c, '#5a6478', x - 1, y); px(c, '#5a6478', x + 1, y); px(c, '#5a6478', x, y - 1); px(c, '#5a6478', x, y + 1); }
+    }
+    for (let k = 0; k < 40; k++) {
+      const a = hash(k, 21 + gal) * 6.28, v = 0.5 + hash(k, 22 + gal) * 1.5; // which way and how fast (pixels a second)
+      let x = (hash(k, 23 + gal) * cw + Math.cos(a) * v * t + Math.sin(t * 0.31 + k) * 4) % cw; if (x < 0) x += cw;
+      let y = (hash(k, 24 + gal) * H + Math.sin(a) * v * t + Math.cos(t * 0.23 + k * 1.7) * 4) % H; if (y < 0) y += H;
+      const f = Math.sin(t * 0.7 + k * 2.3);
+      if (f > -0.5) px(c, f > 0.55 ? '#6a5ea0' : '#3a3266', Math.floor(x) - pad, Math.floor(y));
+    }
   }
   function drawSun(c, t, gal) {
     const [cx, cy] = sun, C = SUNS[gal % SUNS.length], pulse = Math.sin(t * 1.3) * 0.6;
@@ -184,7 +201,7 @@ const Galaxy = (() => {
   }
   function drawMap(c, S, t, pad, cw) {
     const N = E.D.planets.length;
-    c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0);
+    c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0);
     const sel = galSel === null ? S.at : galSel, F = !!S.feat.freight, rush = F ? E.rushAt(S) : null, pick = routePick && routePick.g ? routePick : null;
     // the orbits: dotted, brighter for planets you have reached, brightest for the one you are looking at
     const [cx, cy] = sun;
@@ -329,7 +346,7 @@ const Galaxy = (() => {
   function drawGlobe(c, S, t, pad, cw, q) {
     const i = G.p, geo = globeAt(cw), e = q * q * (3 - 2 * q), [fx, fy] = pos[i] || [geo.x, geo.y];
     const R = Math.max(3, Math.round(SHAPE[i % SHAPE.length].r + (geo.R - SHAPE[i % SHAPE.length].r) * e)), X = Math.round(fx + (geo.x - fx) * e), Y = Math.round(fy + (geo.y - fy) * e);
-    if (q >= 1) c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0);
+    if (q >= 1) { c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); }
     else { c.globalAlpha = e * 0.9; c.fillStyle = '#070816'; c.fillRect(-pad, 0, cw, H); c.globalAlpha = 1; }
     // turning: dragging, then it coasts to a stop; left alone a while, it turns slowly by itself
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
