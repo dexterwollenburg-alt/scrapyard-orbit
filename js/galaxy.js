@@ -387,7 +387,8 @@ const Galaxy = (() => {
     // turning: dragging, then it coasts to a stop; left alone a while, it turns slowly by itself
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4 && !G.pick) G.rot += 0.07 * dt; } }
-    const img = globeImg(i, R, t); c.drawImage(img, X - R, Y - R);
+    // near the small end of the zoom the big globe melts into the map's own picture of the planet, so the swap never shows
+    const img = globeImg(i, R, t); if (q < 1) c.globalAlpha = Math.min(1, Math.max(0, (q - 0.08) / 0.5)) ** 1.5; c.drawImage(img, X - R, Y - R); c.globalAlpha = 1;
     lastGeo = { x: X, y: Y, R };
     if (q < 1) return;
     const N = E.D.planets.length, pr = (v, dot) => { const [nx, ny, nz] = project(v); return nz > 0.08 ? [Math.round(X + nx * R), Math.round(Y + ny * R), nz] : null; };
