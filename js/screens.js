@@ -733,7 +733,7 @@ function drawTrade() {
   let h = '';
   if (r.q === S.at) h += card('spr:graph', `Rush at ${here}`, `${goodName(r.g)} sells for x${TR.rush} more here for <b id="rushT">${dur((r.end - now) / 1000)}</b>.`);
   const hold = Object.entries(S.hold || {});
-  h += `<h3>Space station hold · ${E.holdN(S)}/${TR.hold}</h3>` + (hold.length ? hold.map(([g, n]) => goodLine('hold', g, n)).join('') + '<p class="note">Check the Trade tab, Market, for prices on other planets.</p>'
+  h += `<h3>Space station hold · ${E.holdN(S)}/${TR.hold}</h3>` + (hold.length ? hold.map(([g, n]) => goodLine('hold', g, n)).join('') + '<p class="note">Check the Trade tab for market prices on goods.</p>'
     : '<p class="note">Empty. Lost cargo from wrecks waits here when there is no room below.</p>');
   const c = E.colony(S, S.at);
   if (c) h += `<h3>${esc(E.town(S.at).town)} warehouse · ${E.stock(c)}/${E.storeCap(c)}</h3>` + (E.stock(c) ? Object.entries(c.goods || {}).map(([g, n]) => goodLine(S.at, g, n)).join('') : '<p class="note">Empty. Its Extractors fill it.</p>');
