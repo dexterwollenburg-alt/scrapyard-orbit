@@ -800,8 +800,10 @@ function globeCard(p) {
 function stationCard() {
   const DL = E.D.dealer;
   return `<div class="btns gbar"><button data-gback="1">${iconImg('planet:4')} Back to galaxy</button><button data-gtrade="1" class="on">${iconImg('site:yard')} Trade</button></div>` +
-    `<div class="pcard"><div class="pchead">${iconImg('site:yard')}<span><b>${esc(DL.station)}</b><small>shipbreaking station · run by ${esc(DL.owner)}</small></span></div><p>${esc(DL.d)}</p></div>`;
+    `<div class="pcard"><div class="pchead">${iconImg('site:yard')}<span><b>${esc(DL.station)}</b><small>shipbreaking station · run by ${esc(DL.owner)}</small></span></div><p>${esc(DL.d)}</p>` +
+    `<h3>What ${esc(DL.owner)} sells</h3><dl class="sells">${(DL.sells || []).map(it => `<dt><b>${esc(it.n)}</b>${it.soon ? ' <small>(coming soon)</small>' : ''}</dt><dd>${esc(it.d)}<br><small>Pay with</small> ${it.pay.map(c => `${iconImg('spr:' + c)} ${CUR_NAME[c]}`).join(' and ')}</dd>`).join('')}</dl></div>`;
 }
+const CUR_NAME = { credits: 'credits', alloy: 'alloy', parts: 'rare parts' };
 // inside, at Rusk's counter. The first visit he introduces himself and hands you the Rattler.
 function dealerCard() {
   const DL = E.D.dealer, R = DL.ships.rattler, mine = (S.dships || []).map(x => ({ ...x, M: DL.ships[x.m] })).filter(x => x.M);
