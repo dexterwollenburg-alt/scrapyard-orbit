@@ -399,10 +399,10 @@ function liveWorkshop() {
 let galSel = null, routePick = null; // the planet looked at; a trade route being set up: { p: from town, g: good }
 const goodIcon = g => (E.G[g].wreck ? 'spr:crate' : 'planet:' + E.G[g].from);
 const goodName = g => esc(E.G[g].n);
-function planetCard(i) {
+function planetCard(i, fit) {
   const pl = E.D.planets[i], T = E.town(i), col = E.colony(S, i), seen = i < S.reached, here = i === S.at, F = !!S.feat.freight, now = Date.now(), TR = E.D.trade;
   const status = here ? 'you are here' : seen ? 'reached' : col ? 'your town' : 'not reached yet';
-  let h = `<div class="pcard"><div class="pchead">${iconImg('planet:' + i)}<span><b>${esc(pl.n)}</b><small>${status}${pl.bt ? ' · ' + esc(pl.bt) : ''}</small></span></div><p>${esc(pl.d)}</p><dl>`;
+  let h = `<div class="pcard${fit ? ' fit' : ''}"><div class="pchead">${iconImg('planet:' + i)}<span><b>${esc(pl.n)}</b><small>${status}${pl.bt ? ' · ' + esc(pl.bt) : ''}</small></span></div><p>${esc(pl.d)}</p><dl>`;
   h += `<dt>Harvest</dt><dd>${goodName(E.ownGood(i))}, dug up by Extractors in ${esc(T.town)}${col ? ` (${fmt(E.minePerHour(col))} an hour now)` : ''}. Each Extractor level there also gives ${BONUS_N[T.key]} +${pct(T.per)} everywhere.</dd>`;
   h += `<dt>Pays well for</dt><dd>${E.wantsAt(i).map(goodName).join(', ')} (about x${TR.want}).</dd>`;
   h += `<dt>Cheap here</dt><dd>${goodName(E.ownGood(i))}: they dig it up themselves (x${TR.own}).</dd>`;
@@ -412,7 +412,7 @@ function planetCard(i) {
     const r = E.rushAt(S, now); if (r.q === i) h += `<dt class="warn">Rush!</dt><dd>${goodName(r.g)} sells for x${TR.rush} more here for ${dur((r.end - now) / 1000)}.</dd>`;
   }
   h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
-  h += `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`;
+  h += fit && seen ? '</dl>' : `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`; // on the Galaxy screen the line above the menu shows what it makes
   const btns = (Galaxy.focused() === null ? `<button data-globe="${i}">${iconImg('planet:' + i)} View planet${E.canFound(S, i) && !col ? ' · colonize' : ''}</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (col ? `<button data-gtown="${i}">Town</button>` : '') + (F ? '<button data-tradego="1">Goods</button>' : '');
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
 }
@@ -743,7 +743,7 @@ function drawGalaxy() {
   let h = Scene.view() !== 'galaxy' ? `<button class="big" data-galaxy="1">${iconImg('planet:4')} Show the galaxy</button>` : '';
   if (routePick) return h + routePicker();
   if (Scene.view() === 'galaxy' && Galaxy.focused() !== null) return h + globeCard(Galaxy.focused()) + planetCard(Galaxy.focused());
-  h += planetCard(galSel === null ? S.at : galSel);
+  h += planetCard(galSel === null ? S.at : galSel, true);
   return h;
 }
 // Trade, Routes: every trade route, and new ones (each Freight Port level runs one)

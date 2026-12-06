@@ -1,5 +1,5 @@
 {
-  "build": 155,
-  "date": "2026-12-06 01:13",
-  "note": "Planets: tap picks a planet, View planet zooms in, Scout below, routes in Trade"
+  "build": 156,
+  "date": "2026-12-06 01:49",
+  "note": "Galaxy: the planet card sizes itself to fit, no scrolling"
 }

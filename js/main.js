@@ -557,7 +557,17 @@ function structure() {
   drawSub();
   $('view').innerHTML = sc[2]();
   foldNotes(tab + '.' + sc[0]);
+  fitCard();
 }
+// the planet card on the Galaxy screen sizes its text to fill the menu exactly, so it never needs scrolling
+function fitCard() {
+  const c = document.querySelector('#view .pcard.fit'), pn = $('panel'); if (!c) return;
+  const fits = f => { c.style.fontSize = f + 'px'; return pn.scrollHeight <= pn.clientHeight; };
+  let lo = 8, hi = 16; if (fits(hi)) return;
+  while (hi - lo > 0.2) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+  fits(lo);
+}
+addEventListener('resize', () => requestAnimationFrame(fitCard));
 // explanations fold into a one-line "Info" that opens on a tap, so the menus stay short. Short status notes stay out;
 // notes next to each other share one Info. Each one remembers whether you left it open.
 const infoOpen = (() => { try { return JSON.parse(localStorage.getItem('scrapyardOrbit.info')) || {}; } catch (e) { return {}; } })();

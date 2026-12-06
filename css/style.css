@@ -319,6 +319,11 @@ label.snd input { flex: 1; }
 .pchead span { display: flex; flex-direction: column; } .pchead small { color: var(--mute); font-size: 12px; }
 .pcard p { margin: 6px 0; font-size: 13px; color: var(--text); }
 .pcard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 6px 0; font-size: 12px; }
+.pcard.fit { margin-bottom: 0; padding: .55em .65em; font-size: 12px; }
+.pcard.fit .pchead b { font-size: 1.2em; } .pcard.fit .pchead small { font-size: 1em; }
+.pcard.fit p { font-size: 1.08em; margin: .3em 0; }
+.pcard.fit dl { font-size: 1em; gap: .2em .7em; margin: .3em 0 .45em; }
+.pcard.fit .btns { flex-wrap: nowrap; gap: .4em; } .pcard.fit .btns button { flex: 1 1 auto; font-size: 1em; padding: .45em .5em; }
 .pcard dt { color: var(--orange); } .pcard dt.warn { color: var(--red); } .pcard dd { margin: 0; color: var(--text); }
 /* goods price board (Trade, Market) */
 .gboard { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
