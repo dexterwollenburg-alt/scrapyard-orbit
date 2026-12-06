@@ -419,16 +419,16 @@ const Scene = (() => {
     for (const [x0, x1, y] of (lay.beams || []).slice(1)) busy.push([x0, y - 3, x1, y + 3]);
     for (const k of [lay.front, lay.back]) for (const r of FIT_OCC[k] || []) busy.push(k === lay.back ? [...r, 1] : r); // a mast may pass in front of the fittings at the back
     const clear = (x0, y0, x1, y1, pole, mm) => busy.every(([a, b, c, d, bk, own]) => (pole && (bk || (own !== undefined && own === mm))) || x1 < a || x0 > c || y1 < b || y0 > d); // a mast may also pass through its own lower deck
-    const out = [], take = (x, y, sh) => { out.push([x, y, sh]); const w = sh ? SHELF_HW + 1 : DECO_HW; busy.push([x - w, y - DECO_H - 1, x + w, sh ? y + 3 : y, 0, sh ? sh[0] : undefined]); if (sh) busy.push([sh[0] - 2, y, sh[0] + 2, -4, 0, sh[0]]); };
+    const out = [], take = (x, y, sh) => { out.push([x, y, sh]); const w = sh ? SHELF_HW + 1 : DECO_HW; busy.push([x - w, y - DECO_H - 1, x + w, sh ? y + 3 : y, 0, sh ? sh[0] : undefined]); if (sh) busy.push([sh[0] - 3, y, sh[0] + 3, -4, 0, sh[0]]); };
     const onBeam = x => x - SHELF_HW >= mb[0] + 1 && x + SHELF_HW <= mb[1] - 1;
     for (let d = 0; d <= 70 && out.length < n; d++) for (const x of d ? [-d, d] : [0]) // on the beam itself
       if (out.length < n && onBeam(x) && clear(x - DECO_HW, -4 - DECO_H, x + DECO_HW, -5)) take(x, -4, false);
     // on a shelf: the deck may sit a little to one side of its mast, so a mast can rise through a narrow gap and the deck
     // lean out over the parts below it. A deck holds two or three decorations side by side when there is sky for them.
-    // (first decks for two or three, low ones first, then decks for one; only if there is still no room, higher ones, which may stand on a lower deck's mast)
-    for (const [pair, hi] of [[true, -48], [false, -48], [false, -70]]) for (let y = -22; y >= hi && out.length < n; y--) for (let d = 0; d <= 70 && out.length < n; d++) for (const x of d ? [-d, d] : [0]) for (const off of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7]) {
+    // (first decks for two or three on a stout mast, low ones first, then decks for one; then the same on a slim mast; only if there is still no room, higher ones, which may stand on a lower deck's mast)
+    for (const [pair, hi, mh] of [[true, -48, 2], [false, -48, 2], [true, -48, 1], [false, -48, 1], [false, -70, 1]]) for (let y = -22; y >= hi && out.length < n; y--) for (let d = 0; d <= 70 && out.length < n; d++) for (const x of d ? [-d, d] : [0]) for (const off of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7]) {
       const m = x - off, room = xx => clear(xx - SHELF_HW, y - DECO_H, xx + SHELF_HW, y + 3);
-      if (out.length >= n || (pair && n - out.length < 2) || !onBeam(m) || !room(x) || !clear(m - 1, y + 3, m + 1, -5, true, hi < -48 ? m : undefined)) continue;
+      if (out.length >= n || (pair && n - out.length < 2) || !onBeam(m) || !room(x) || !clear(m - mh, y + 3, m + mh, -5, true, hi < -48 ? m : undefined)) continue;
       // a deck grows sideways (up to three on it) while there is sky; a deck for two or more is tried first
       const deck = [x], away = Math.sign(x) || 1;
       if (pair) for (const dir of [away, -away]) { let x2 = x; for (;;) { x2 += dir * DECO_PAIR; if (deck.length >= Math.min(3, n - out.length) || Math.abs(x2 - m) > DECO_PAIR * 2 || !room(x2)) break; deck.push(x2); } }
@@ -436,18 +436,34 @@ const Scene = (() => {
       for (const xx of deck) take(xx, y, [m]);
       break;
     }
+    // each mast is made as stout as the room around it allows (7 wide, else 5, else 3)
+    for (const m of new Set(out.filter(o => o[2]).map(o => o[2][0]))) {
+      const mine = out.filter(o => o[2] && o[2][0] === m), y0 = Math.max(...mine.map(o => o[1])) + 3, top = Math.min(...mine.map(o => o[1])) + 3;
+      const w = [3, 2].find(h => clear(m - h, top, m + h, -5, true, m) && clear(m - h, y0, m + h, -5, true, m)); mine.forEach(o => { o[2][1] = w ? w * 2 + 1 : 3; });
+    }
     return (spotCache[key] = out);
   }
   const DECO_PAIR = 14; // how far apart two decorations on one deck stand
-  // a shelf: a small lattice mast bolted to the beam, a riveted deck on top with a low rail, a brace under the deck where it
-  // leans out past the mast, and a lamp blinking on its outer corner (all in the station's paint)
-  function shelf(x0, x1, y, m) {
-    const L = x0 - SHELF_HW, R = x1 + SHELF_HW, x = (x0 + x1) / 2, top = y + 3, foot = HY - 4, side = Math.sign(x - m) || (x < HX ? -1 : 1);
-    // the mast: a slim ladder (lit rungs between dark rails) on a foot plate
-    px(ctx, 'k', m - 1, top, 3, foot - top); for (let yy = top + 1; yy < foot - 1; yy++) px(ctx, (yy - top) % 3 ? 'g' : 'G', m, yy);
-    px(ctx, 'k', m - 2, foot - 2, 5, 2); px(ctx, 'g', m - 1, foot - 2, 3, 1);
-    // a brace from the mast out under the far end of the deck
-    for (const sd of [-1, 1]) if ((sd < 0 ? m - L : R - m) > 5) for (let i = 0; i < 5; i++) { const bx = m + sd * (1 + i), by = top + 5 - i; px(ctx, 'k', bx, by, 1, 2); px(ctx, 'g', bx, by + 1); }
+  // a shelf: a stout lattice mast bolted to the beam (as wide as there is room for: two rails with cross bracing between),
+  // a collar under the deck, knee braces out towards both ends of the deck, a riveted deck with a low rail, and a lamp
+  // blinking on its outer corner (all in the station's paint)
+  function shelf(x0, x1, y, m, w = 3) {
+    const L = x0 - SHELF_HW, R = x1 + SHELF_HW, x = (x0 + x1) / 2, top = y + 3, foot = HY - 4, side = Math.sign(x - m) || (x < HX ? -1 : 1), h = (w - 1) >> 1;
+    // the mast
+    px(ctx, 'k', m - h, top, w, foot - top);
+    if (w >= 5) {
+      for (let yy = top; yy < foot; yy++) { px(ctx, 'G', m - h + 1, yy); px(ctx, 'G', m + h - 1, yy); } // the rails
+      const seg = w + 1; // cross bracing: an X in every section, a rung between sections
+      for (let yy = top + 2; yy < foot - 1; yy++) { const k = (yy - top - 2) % seg; if (k === seg - 1) { px(ctx, 'w', m - h + 1, yy, w - 2, 1); continue; } const d = Math.round(k * (w - 5) / Math.max(1, seg - 2)); px(ctx, 'g', m - h + 2 + d, yy); px(ctx, 'g', m + h - 2 - d, yy); }
+    } else for (let yy = top + 1; yy < foot - 1; yy++) px(ctx, (yy - top) % 3 ? 'g' : 'G', m, yy);
+    // a heavy foot plate with bolts, and a collar under the deck
+    px(ctx, 'k', m - h - 3, foot - 3, w + 6, 3); px(ctx, 'G', m - h - 2, foot - 3, w + 4, 1); px(ctx, 'g', m - h - 2, foot - 2, w + 4, 1); px(ctx, 'k', m - h - 1, foot - 2); px(ctx, 'k', m + h + 1, foot - 2);
+    px(ctx, 'k', m - h - 2, top, w + 4, 3); px(ctx, 'G', m - h - 1, top + 1, w + 2, 1);
+    // knee braces from the mast out under each side of the deck
+    for (const sd of [-1, 1]) {
+      const reach = Math.min(9, (sd < 0 ? m - h - L : R - m - h) - 2); if (reach < 3) continue;
+      for (let i = 0; i < reach; i++) { const bx = m + sd * (h + 1 + i), by = top + 2 + reach - i; px(ctx, 'k', bx, by - 1, 1, 3); px(ctx, 'g', bx, by); }
+    }
     // the deck: dark outline, a lit top edge, rivets underneath
     px(ctx, 'k', L - 1, y - 1, R - L + 3, 4); px(ctx, 'w', L, y - 1, R - L + 1, 1); px(ctx, 'G', L, y, R - L + 1, 1); px(ctx, 'g', L, y + 1, R - L + 1, 1);
     for (let xx = L + 1; xx < R; xx += 3) px(ctx, 'k', xx, y + 1);
@@ -457,6 +473,7 @@ const Scene = (() => {
     // the lamp on the outer corner
     const lx = side < 0 ? L : R; px(ctx, blink(t, 0.8, x * 0.1) ? 'y' : 'o', lx, y - 6);
   }
+
 
   const BEAM_END = new Set(['vault', 'anchor']); // these sit on the ends of the main beam, which reach further out as the solar wings grow
   const GPART = new Set(['hangar', 'turret', 'shield', 'shuttle']), RPART = new Set(['gate', 'core', 'vault', 'anchor']);
@@ -508,7 +525,7 @@ const Scene = (() => {
     const st = E.styleOf(S), paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
     if (paint) [PAL.G, PAL.g, PAL.w] = paint;
     const lay = layoutOf(S), mb = (lay.beams || [[-TRUSS, TRUSS, 0]])[0], { out } = E.decorSlots(S), TOP = topSpots(S, E.D.style.topSlots);
-    try { stationBody(S); recruitShuttle(S); const decks = {}; for (const d of E.D.style.decor) { const k = out[d.id], sp = k !== undefined && (d.at || 'top') === 'top' && TOP[k]; if (sp && sp[2]) { const g = decks[sp[2][0] + ':' + sp[1]] || (decks[sp[2][0] + ':' + sp[1]] = [sp[0], sp[0], sp[1], sp[2][0]]); g[0] = Math.min(g[0], sp[0]); g[1] = Math.max(g[1], sp[0]); } } for (const [a, b, y, m] of Object.values(decks).sort((p, q) => p[2] - q[2])) shelf(HX + a, HX + b, HY + y, HX + m); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
+    try { stationBody(S); recruitShuttle(S); const decks = {}; for (const d of E.D.style.decor) { const k = out[d.id], sp = k !== undefined && (d.at || 'top') === 'top' && TOP[k]; if (sp && sp[2]) { const g = decks[sp[2][0] + ':' + sp[1]] || (decks[sp[2][0] + ':' + sp[1]] = [sp[0], sp[0], sp[1], sp[2][0], sp[2][1] || 3]); g[0] = Math.min(g[0], sp[0]); g[1] = Math.max(g[1], sp[0]); } } for (const [a, b, y, m, w] of Object.values(decks).sort((p, q) => p[2] - q[2])) shelf(HX + a, HX + b, HY + y, HX + m, w); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     // decorations, in front
     // each one that is up takes the next free spot of its kind
     for (const d of E.D.style.decor) {
