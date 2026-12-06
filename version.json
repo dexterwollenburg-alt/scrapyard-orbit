@@ -1,5 +1,5 @@
 {
-  "build": 147,
-  "date": "2026-12-06 00:11",
-  "note": "Hangar: the deckhand only comes out once there is a fighter"
+  "build": 148,
+  "date": "2026-12-06 00:13",
+  "note": "Hangar: the deckhand now works the corner by the crates, carrying them between two stacks and counting stock"
 }
