@@ -764,7 +764,8 @@ $('view').addEventListener('click', e => {
   else if (d.fall) { expFleet = E.freeShips(S).map(x => x.key); dirty = true; }
   else if (d.fclr) { expFleet = []; dirty = true; }
   else if (d.fgo) launchExp();
-  else if (d.frole) { const n = +d.frole, ids = Object.keys(E.D.shipRoles), r = ids[(ids.indexOf(E.runRole(S, n)) + 1) % ids.length]; if (E.setRunRole(S, n, r)) Sfx.play('blip'); dirty = true; structKey = ''; }
+  else if (d.frole) { const n = +d.frole; roleSel = roleSel === n ? null : n; Sfx.play('blip'); dirty = true; structKey = ''; } // opens (or closes) that runabout's role picker
+  else if (d.fsetrole) { const [n, r] = d.fsetrole.split(':'); if (E.setRunRole(S, +n, r)) Sfx.play('blip'); roleSel = null; dirty = true; structKey = ''; }
   else if (d.collect) collectExp(+d.collect);
   else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.${r.f ? ` ${esc(E.FAC[r.f].n)} +${r.rep}` + (r.rival ? `, ${esc(E.FAC[r.rival].n)} -${E.D.facCfg.rivalLoss}` : '') + '.' : ''}`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); repToasts(r.change); repToasts(r.rivalChange); dirty = true; } }
   else if (d.daily) { const r = E.claimDaily(S, +d.daily); if (r) { toast(`Daily goal: +${fmt(r.credits)} credits and ${r.parts} rare parts.`, 'spr:calendar'); if (r.crate) { toast(`All three done! Streak: <b>${r.streak}</b> day${r.streak > 1 ? 's' : ''}.`, 'spr:star'); relicToast(r.crate, 'Daily crate'); } dirty = true; } }

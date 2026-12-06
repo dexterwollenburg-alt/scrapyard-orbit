@@ -299,6 +299,24 @@ label.snd input { flex: 1; }
 .colp { gap: 3px; } .colp button { min-width: 0; }
 .colp button:not(.has) img { opacity: .45; }
 span.mute { color: var(--mute); }
+/* Fleet, Expeditions: your ships as tiles, the role picker, a place's needs as bars, the loot as chips */
+.fships { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+.fship { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; background: var(--panel); border: 2px solid var(--line); border-bottom-width: 4px; text-align: center; min-width: 0; }
+.fship img.ico { width: 28px; height: 28px; }
+.fship b { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fship small { font-size: 10px; color: var(--mute); font-weight: 500; }
+.fship small.home { color: var(--green); }
+.fship.hauler { border-bottom-color: var(--orange); } .fship.science { border-bottom-color: var(--cyan); } .fship.gunship { border-bottom-color: var(--red); } .fship.scout { border-bottom-color: var(--green); }
+.fship.busy { opacity: .6; }
+.fship.on { border-color: var(--yellow); }
+.rolepick { margin-bottom: 8px; } .rolepick > p { margin: 0 0 4px; }
+.needs { margin: 4px 0 8px; }
+.need { display: grid; grid-template-columns: 24px 64px 1fr auto; gap: 6px; align-items: center; margin-bottom: 4px; }
+.need img.ico { width: 24px; height: 24px; } .need .bar { margin: 0; height: 8px; }
+.ftrip { margin: 4px 0; }
+.loot { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; }
+.loot span { display: inline-flex; align-items: center; gap: 3px; }
+.loot img.ico { width: 20px; height: 20px; }
 details.tb { background: var(--panel); border: 2px solid var(--line); margin-bottom: 4px; }
 details.tb summary { display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer; list-style: none; }
 details.tb summary::-webkit-details-marker { display: none; }

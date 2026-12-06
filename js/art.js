@@ -776,6 +776,27 @@ const GOOD_SPR = {
   g8: ["............","...kkkkkk...","...kWWWWk...","....kggk....","...kggggk...","..kgWggggk..","..kgWggggk..","..kgggggGk..","..kgggggGk..","...kggggk...","....kkkk....","............"],
   g9: ["............","....kkkk....","..kkuUUukk..",".kuuUwUuuuk.",".kuUUUuuuuk.","kuuuuuuuwuuk","kuuuUuuuuuuk","kuwuuuuuUuuk",".kuuuuuuuuk.","..kkuuuukk..","....kkkk....","............"],
 };
+// pictures for the expedition places (known places by id, signals by kind), same palette, drawn at 2x in the lists (the star chart keeps its diamonds)
+const SITE_SPR = {
+  ringfield: ["............","....kkkk....","...kWWgGk...",".ttkgggGktt.","tt..kkkk..tt","t..........t","tt...kkk..tt",".tttkWGkttt.","....kgGk....","....kkk.....","............","............"],
+  yard: ["............","kk........kk","ko.kkkkkk.ok","kokWWWWggkok","kokWggggGkok","kkkgggggGkkk","kokgggGGGkok","ko.kGG.kk.ok","ko..kk....ok","kkkkkkkkkkkk","ko........ok","kk........kk"],
+  convoy: ["............","............","kkkkkkkkkkk.","kookbbkllkWk","kookbbkllkWk","kookbbkllkWk","knnkBBkLLkgk","kkkkkkkkkkkk","..g...g...g.","............","............","............"],
+  relay: ["....krk.....","..kkkkkkk...",".kWWWWWWWk..","..kggggGk...","...kkkkk....",".....kk.....","....kgGk....","....kgGk....","...kkgGkk...","...kgggGk...","..kGGGGGGk..","..kkkkkkkk.."],
+  grave: ["............","kkkkk.......","kgrrgkk.....","kggggggk....","kGGGgggk.o..",".kkkGGGkoyo.","....kkkk.o..","......kkkk..",".....kgggGk.","....kggGGGGk","....kGGGkkk.",".....kkk...."],
+  nebula: ["............","....pp..b...","..ppPPp.....",".pPPppPPp...","pPpbbpPPpp..",".pPbibbpPPp.","..pbbbpPPp..","...pPPpp..b.","....pp......",".b......pp..","......ppPPp.",".......pp..."],
+  ark: ["............","....kkkk....","...kllLlk...","..kliwlLLk..",".kkkkkkkkkk.","kWyWyWyWyWWk","kgggggggggGk",".kGGGGGGGGk.","..kkkkkkkk..","............","............","............"],
+  ruins: ["............","kkkkkkkkkkkk","kUUUUUUUUUUk","kkkkkkkkkkkk",".kUk....kUk.",".kUk.ll.kUk.",".kUkllllkUk.",".kUk.ll.kUk.",".kUk....kUk.",".kUk....kkk.","kkkkkkkkkkkk","kuuuuuuuuuuk"],
+  rift: [".....k...g..",".....kp.....","....kpk.....","....kpwk....","...kpwwpk...","g..kpwwpk...","....kpwpk...","....kpwk..g.","...kpwk.....","...kpk......","....kp......",".....k......"],
+  void: ["............","...oooooo...","..o.kkkk.o..",".o.kkkkkk.o.","oykkkkkkkkyo","o.kkkkkkkk.o","oykkkkkkkkyo",".o.kkkkkk.o.","..o.kkkk.o..","...oooooo...","............","............"],
+  wreck: ["............","........kk..","......kkWgk.","....kkWWggk.","..kkWWgkggk.",".kWWggkkgGk.","kWgggkkgGGk.","kgggggGGGk..","kGGGGGGkk...",".kkkkkk..g..","........g...","...g........"],
+  field: ["............",".kkk........","kntnk...kk..","knnNk..kgtk.",".kkk...kgGk.","........kk..","...kkkk.....","..kntWnk....","..knnntk....","..kNnnNk....","...kkkk.....","............"],
+  comet: ["............","............","........kkk.",".......kiwik","...b..kiwwik","..bb.kIiiik.",".bIbbkIIik..","bIibbIIkk...",".bbIbbk.....","..bb.b......","............","............"],
+  pirate: ["...kkkkkk...","..kWWWWWWk..",".kWWWWWWWWk.",".kWkkWWkkWk.",".kWkkWWkkWk.",".kWWWkkWWWk.","..kWWWWWWk..","...kWkWkWk..","...kkkkkkk..","kk........kk","..kk....kk..","....kkkk...."],
+  battle: [".....y......","..o..y..o...","...o.y.o....","....oyo.....","yyyyywyyyyy.","....oyo.....","...o.y.o....","..o..y..o...",".....y......","............","..kk...kkk..",".kGgk.kgGk.."],
+  anomaly: ["............","...kkkkkk...","..kpppppPk..",".kpkkkkkpPk.",".kpkPPPkpPk.",".kpkPwPkpPk.",".kpkPPkkpPk.",".kpkkkkppPk.",".kppppppPk..","..kPPPPPk...","...kkkkk....","............"],
+  distress: ["......r.....",".r..r.r.r...","..r..rrr..r.","....krrrk...","....kwwwk...","...kwwwwwk..","..kWWWWWWWk.","..kWbWbWbWk.","..kgggggggk.","...kkkkkkk..","............","............"],
+  vault: ["..kkkkkkkk..",".kGGGGGGGGk.","kGgggggggGGk","kGgkkkkkgGGk","kGgkykykgGGk","kGgkkWkkgGGk","kGgkykykgGGk","kGgkkkkkgGGk","kGgggggggGGk","kGGGGGGGGGGk",".kkkkkkkkkk.","............"],
+};
 // ---- list icons: sprites drawn onto little canvases, cached as data URLs ----
 const ICONS = {};
 function icon(key) {
@@ -785,8 +806,8 @@ function icon(key) {
   const [kind, id, tier] = key.split(':');
   const center = name => { const [w, h] = sprSize(name), sc = Math.max(1, Math.min(3, Math.floor(20 / Math.max(w, h)))); ctx.save(); ctx.translate(12 - w * sc / 2, 12 - h * sc / 2); ctx.scale(sc, sc); drawSprite(ctx, name, 0, 0); ctx.restore(); };
   if (kind === 'ship' || kind === 'planet') { const src = kind === 'ship' ? Scene.shipIcon(id) : Scene.planetIcon(+id), sc = Math.max(1, Math.floor(22 / Math.max(src.width, src.height))), w = src.width * Math.min(sc, 22 / src.width), h = src.height * Math.min(sc, 22 / src.width); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, Math.round(12 - w / 2), Math.round(12 - h / 2), Math.round(w), Math.round(h)); }
-  else if (kind === 'good') { // galactic goods: 12 x 12 pixel pictures drawn at double size
-    const rows = GOOD_SPR[id] || GOOD_SPR.contra;
+  else if (kind === 'good' || kind === 'site') { // galactic goods and expedition places: 12 x 12 pixel pictures drawn at double size
+    const rows = kind === 'site' ? SITE_SPR[id] || SITE_SPR.wreck : GOOD_SPR[id] || GOOD_SPR.contra;
     rows.forEach((r, y) => { for (let x = 0; x < 12; x++) { const ch = r[x]; if (ch !== '.') { ctx.fillStyle = GOOD_PAL[ch]; ctx.fillRect(x * 2, y * 2, 2, 2); } } });
   }
   else if (kind === 'claim') { // founding a town: a flag planted on a rounded dirt patch beside a little dome

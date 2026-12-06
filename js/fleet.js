@@ -109,7 +109,7 @@
   function launchFleet(s, id, keys, now = Date.now()) {
     const d = site(s, id); if (!siteOpen(s, d, now)) return null;
     const P = plan(s, d, keys); if (!P) return null;
-    s.exps.push({ d: d.id, n: d.n, x: d.x, y: d.y, sig: d.sig || undefined, c: d.c, start: now, end: now + P.time * 1000, loot: P.loot, inc: E.incomes(s),
+    s.exps.push({ d: d.id, n: d.n, x: d.x, y: d.y, sig: d.sig || undefined, c: d.c, k: d.k, start: now, end: now + P.time * 1000, loot: P.loot, inc: E.incomes(s),
       ships: P.list.map(x => x.key), short: P.short.length ? P.short : undefined });
     if (d.sig) s.sigs = sigs(s).filter(x => x.id !== d.id);
     E.touch(s); return P;
