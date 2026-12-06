@@ -615,14 +615,16 @@ function refresh() {
     rh = `<span class="where">${esc(planetName(gp))}</span>` + (g ? `<span><b>${fmt(g.sps)}</b> scrap/s</span><span><b>${fmt(g.credits)}</b> cr/s</span>${g.alloy > 0 ? `<span><b>${fmt(g.alloy)}</b> alloy/s</span>` : ''}` : '<span>not reached yet</span>') + (col ? `<span><b>${fmt(E.minePerHour(col))}</b> ${esc(own.n)}/h</span>` : '');
   } else
   rh = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
-  // the line keeps one line's height: a second line grows up over the picture, so the menu below never moves
   if ($('rate').dataset.h !== rh) { $('rate').dataset.h = rh; $('rate').innerHTML = `<div class="rin">${rh}</div>`; }
-  { const r = $('rate'), i = r.firstChild, up = i ? Math.max(0, Math.round(r.getBoundingClientRect().top - i.getBoundingClientRect().top - (i.offsetHeight - i.clientHeight) - parseFloat(getComputedStyle(i).paddingTop))) : 0, tb = up + 'px'; if ($('toasts').style.bottom !== tb) $('toasts').style.bottom = tb; } // the ticker rides up with it
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';
   const bh = (sh && sh.boss !== undefined ? `<span class="buff boss">${esc(E.D.bosses[sh.boss].n)} <i>${secs(sh.until)}</i></span>` : '') + S.buffs.map(b => `<span class="buff">${esc(b.n)} <i>${secs(b.until)}</i></span>`).join('');
   if ($('buffs').innerHTML !== bh) $('buffs').innerHTML = bh;
   $('buffs').hidden = !bh;
+  // when the line wraps or event chips show, the bar's top edge moves up over the bottom of the picture by that much
+  // (and the ticker with it), so the menu below stays put
+  { const i = $('rate').firstChild, bf = $('buffs'), up = (i && i.firstElementChild ? Math.max(0, Math.round(i.offsetHeight - i.firstElementChild.offsetHeight)) : 0) + (bf.hidden ? 0 : Math.round(bf.offsetHeight + 4)), px_ = up + 'px';
+    if ($('toasts').style.bottom !== px_) { $('toasts').style.bottom = px_; $('stage').style.marginBottom = up ? -up + 'px' : ''; } }
   const live = currentScreen()[3]; if (live) live();
   // dots: something to do in a menu
   const can = readyNow();

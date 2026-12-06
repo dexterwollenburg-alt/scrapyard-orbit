@@ -1,5 +1,5 @@
 {
-  "build": 157,
-  "date": "2026-12-06 01:57",
-  "note": "Galaxy: card refits as the space changes; stat line grows up, not down"
+  "build": 158,
+  "date": "2026-12-06 02:01",
+  "note": "Stat bar wraps inside itself and grows upward; menu stays put"
 }
