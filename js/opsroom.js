@@ -1,15 +1,20 @@
-// Scrapyard Orbit - the operations room (Fleet, Operation): fills the big picture. The station's briefing room: a holo-table
-// in the middle shows the day's derelict as a turning blue hologram (the parts already cut away flicker as an outline), the
-// crew stand round it pointing things out, two more work the consoles at the walls, wall screens show the four stages and a
-// radar sweep, and through the big window the target hangs out in space.
+// Scrapyard Orbit - the operations room (Fleet, Operation): fills the big picture. The station's busy briefing room: a waist-high
+// holo-table in the middle shows the day's derelict as a turning blue hologram (the parts already cut away flicker as an
+// outline) with crew round it pointing things out; a bank of monitors along the back wall with people at it; consoles and
+// their operators at the sides; a printer churning out paper and a coffee machine; and people hurrying across the floor with
+// clipboards and stacks of paper. Wall screens show the four stages and a radar sweep, and the target hangs out the window.
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const OpsRoom = (() => {
-  const W = 160, H = 200, WALL = 118, WX0 = 36, WX1 = 124, WY0 = 20, WY1 = 72, TX = 80, TY = 148;
-  // stand-ins when nobody lives at this station yet
+  const W = 160, H = 200, CEIL = 22, WALL = 100, WX0 = 42, WX1 = 118, WY0 = 27, WY1 = 60, TX = 80, TY = 146;
   const hash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
-  const STAND = [{ id: 901, role: 'pilot' }, { id: 902, role: 'cutter' }, { id: 903, role: 'scav' }, { id: 904, role: 'engineer' }, { id: 905, role: 'scientist' }, { id: 906, role: 'trader' }];
-  // where people stand: [x, feet y, facing, what they do, behind the table?]
-  const SPOTS = [[63, 151, 1, 'point', 1], [93, 151, -1, 'chat', 1], [44, 174, 1, 'chat', 0], [112, 174, -1, 'point', 0], [23, 120, -1, 'arcade', 0], [133, 120, 1, 'arcade', 0]];
+  // stand-ins so the room is always busy (the station's own crew come first)
+  const ROLES = ['pilot', 'cutter', 'scav', 'engineer', 'scientist', 'trader'];
+  const STAND = Array.from({ length: 14 }, (_, i) => ({ id: 900 + i, role: ROLES[i % 6], skin: ['#f2c29b', '#c98e5f', '#8d5a3b', '#f7d7b5', '#a86b45'][i % 5], hair: ['#3a2a20', '#c8a050', '#1b1b1b', '#8a4a2a', '#d8d0c0', '#5a3a6a'][(i * 5) % 6] }));
+  // where people are: [x, feet y, facing, what they do, layer] - layer 1 at the table's far side, 2 in front of everything
+  const SEATS = [[50, 97], [78, 97], [106, 97]]; // sitting at the monitor bank, seen from behind
+  const SPOTS = [[66, 147, 1, 'point', 1], [90, 147, -1, 'chat', 1], [21, 118, -1, 'arcade', 2], [134, 118, 1, 'arcade', 2], [46, 166, 1, 'chat', 2], [111, 166, -1, 'point', 2]];
+  // people crossing the floor: [feet y, speed, start, what they carry]
+  const LANES = [[127, 13, 0, 'clip'], [178, -17, 60, 'papers'], [192, 11, 120, 'clip'], [184, 15, 150, 'mug']];
 
   // ---- the room itself: drawn once per width ----
   let bg = null, bgKey = '';
@@ -18,28 +23,42 @@ const OpsRoom = (() => {
     bg = document.createElement('canvas'); bg.width = cw; bg.height = H; bgKey = key;
     const g = bg.getContext('2d'), P = (c, x, y, w = 1, h = 1) => { g.fillStyle = PAL[c] || c; g.fillRect(x + pad, y, w, h); };
     const L = -pad, R = W + pad;
-    // ceiling with strip lights, back wall with panel seams and a pipe, the floor with its plates
-    P('#0b0d1a', L, 0, cw, 16); for (let x = L + 6; x < R; x += 26) { P('#3b4252', x, 12, 16, 2); P('#fff4c0', x + 1, 13, 14, 1); }
-    P('#1a2033', L, 16, cw, WALL - 16); P('#141a2b', L, 16, cw, 3); P('#232a40', L, WALL - 14, cw, 1);
-    for (let x = L + 4; x < R; x += 20) P('#141a2b', x, 19, 1, WALL - 33);
-    P('#2a3044', L, 86, cw, 2); P('#3b4252', L, 86, cw, 1); for (let x = L + 9; x < R; x += 30) { P('#141a2b', x, 85, 2, 4); }
-    P('#0b0d1a', L, WALL, cw, 2); P('#232838', L, WALL + 2, cw, H - WALL - 2);
-    for (let y = WALL + 8, k = 0; y < H; y += 8 + k, k++) P('#1b2030', L, y, cw, 1);
-    for (let x = L + 10; x < R; x += 24) P('#1b2030', x, WALL + 2, 1, H - WALL - 2);
-    // the big window's frame (the glass is drawn live)
+    // ceiling with strip lights, the back wall with panel seams, a pipe and warning stripes, the floor plates
+    P('#0b0d1a', L, 0, cw, CEIL); for (let x = L + 4; x < R; x += 24) { P('#3b4252', x, CEIL - 3, 16, 2); P('#fff4c0', x + 1, CEIL - 2, 14, 1); }
+    P('#1a2033', L, CEIL, cw, WALL - CEIL); P('#141a2b', L, CEIL, cw, 2);
+    for (let x = L + 4; x < R; x += 20) P('#141a2b', x, CEIL + 2, 1, 40);
+    P('#2a3044', L, 63, cw, 2); P('#3b4252', L, 63, cw, 1); for (let x = L + 9; x < R; x += 30) P('#141a2b', x, 62, 2, 4);
+    for (let x = L; x < R; x += 6) { P('#f0c020', x, WALL - 3, 3, 2); P('#0b0d1a', x + 3, WALL - 3, 3, 2); }
+    P('#0b0d1a', L, WALL - 1, cw, 2); P('#232838', L, WALL + 1, cw, H - WALL - 1);
+    for (let y = WALL + 7, k = 0; y < H; y += 7 + k, k++) P('#1b2030', L, y, cw, 1);
+    for (let x = L + 10; x < R; x += 22) P('#1b2030', x, WALL + 1, 1, H - WALL - 1);
+    // the window's frame (the glass is live)
     P('#0b0d1a', WX0 - 3, WY0 - 3, WX1 - WX0 + 6, WY1 - WY0 + 6); P('#4a5266', WX0 - 2, WY0 - 2, WX1 - WX0 + 4, 1); P('#2a3044', WX0 - 2, WY1 + 1, WX1 - WX0 + 4, 1);
     for (const x of [WX0 - 2, WX1 + 1]) P('#3b4252', x, WY0 - 1, 1, WY1 - WY0 + 2);
-    P('#0b0d1a', 79, WY0, 2, WY1 - WY0); // the mullion down the middle
-    // wall screens left and right of the window
-    for (const x of [6, 132]) { P('#0b0d1a', x - 1, 27, 24, 40); P('#3b4252', x, 28, 22, 38); P('#070816', x + 1, 29, 20, 36); }
-    // the consoles along the walls
-    for (const [x0, w] of [[2, 18], [138, 20]]) { P('#0b0d1a', x0, 104, w, 16); P('#3b4252', x0 + 1, 104, w - 2, 3); P('#2a3044', x0 + 1, 107, w - 2, 12); P('#4a5266', x0 + 1, 104, w - 2, 1); }
-    // the holo-table: a round-cornered top on a pedestal
-    P('#0b0d1a', TX - 13, TY + 4, 26, 22); P('#2a3044', TX - 12, TY + 5, 24, 20); P('#3b4252', TX - 12, TY + 5, 3, 20);
-    P('#0b0d1a', TX - 26, TY - 2, 52, 10); P('#4a5266', TX - 25, TY - 1, 50, 3); P('#6b7387', TX - 24, TY - 1, 48, 1); P('#2a3044', TX - 25, TY + 2, 50, 5);
-    for (let x = TX - 21; x <= TX + 20; x += 6) P('#1b2133', x, TY + 4, 2, 1);
-    P('#0b0d1a', TX - 16, TY + 26, 32, 3); P('#3b4252', TX - 15, TY + 26, 30, 1);
+    // wall screens beside the window, and a pinboard of charts and notes at each end on wide screens
+    for (const x of [8, 130]) { P('#0b0d1a', x - 1, 26, 24, 34); P('#3b4252', x, 27, 22, 32); P('#070816', x + 1, 28, 20, 30); }
+    for (const x of [L + 2, R - 22]) if (x + 20 < 7 || x > 153) {
+      P('#0b0d1a', x, 30, 20, 24); P('#8a6a40', x + 1, 31, 18, 22);
+      for (const [nx, ny, c] of [[2, 2, 'W'], [9, 3, 'y'], [3, 11, 'W'], [11, 12, 'c'], [6, 17, 'W']]) { P(c, x + nx, ny + 30, 6, 5); P('k', x + nx + 1, ny + 32, 4, 1); P('r', x + nx + 2, ny + 30); }
+    }
+    // the monitor bank along the back: five screens on arms over a long desk
+    P('#0b0d1a', 28, 66, 104, 2);
+    for (let i = 0; i < 5; i++) { const x = 30 + i * 20; P('#0b0d1a', x, 67, 18, 14); P('#3b4252', x + 1, 68, 16, 12); P('#070816', x + 2, 69, 14, 10); P('#3b4252', x + 8, 81, 2, 4); }
+    P('#0b0d1a', 26, 84, 108, 14); P('#4a5266', 27, 85, 106, 2); P('#6b7387', 27, 85, 106, 1); P('#2a3044', 27, 87, 106, 10);
+    for (let x = 32; x < 130; x += 9) P('#1b2133', x, 90, 5, 4);
+    // the side consoles: a tall cabinet of lights on each side
+    for (const x0 of [2, 140]) { P('#0b0d1a', x0, 98, 18, 22); P('#3b4252', x0 + 1, 99, 16, 3); P('#4a5266', x0 + 1, 99, 16, 1); P('#2a3044', x0 + 1, 102, 16, 17); P('#070816', x0 + 3, 104, 12, 6); }
+    // a printer on a stand (left) and a coffee machine on a cabinet (right)
+    P('#0b0d1a', 3, 136, 15, 18); P('#2a3044', 4, 144, 13, 9); P('#0b0d1a', 3, 134, 15, 9); P('#c8ccd8', 4, 135, 13, 7); P('#8a93a8', 4, 140, 13, 2); P('#0b0d1a', 6, 141, 9, 1);
+    P('#0b0d1a', 142, 130, 15, 24); P('#3b4252', 143, 131, 13, 12); P('#6b7387', 143, 131, 13, 1); P('#0b0d1a', 147, 136, 5, 4); P('#2a3044', 143, 144, 13, 9); P('#4a5266', 146, 146, 7, 1);
     return bg;
+  }
+  // the holo-table: a low, wide table at waist height, with a glowing projector set in its top
+  function table(c) {
+    px(c, '#0b0d1a', TX - 24, TY - 1, 48, 9); px(c, '#4a5266', TX - 23, TY, 46, 2); px(c, '#6b7387', TX - 22, TY, 44, 1);
+    px(c, '#2a3044', TX - 23, TY + 2, 46, 5); for (let x = TX - 19; x <= TX + 17; x += 6) px(c, '#1b2133', x, TY + 4, 2, 1);
+    px(c, '#0b0d1a', TX - 20, TY + 8, 4, 5); px(c, '#0b0d1a', TX + 16, TY + 8, 4, 5); px(c, '#3b4252', TX - 19, TY + 8, 2, 4); px(c, '#3b4252', TX + 17, TY + 8, 2, 4);
+    px(c, '#0b0d1a', TX - 8, TY + 8, 16, 3); px(c, '#3b4252', TX - 7, TY + 8, 14, 1);
   }
 
   // ---- the hologram: the derelict's own pixels, tinted blue; cut-away sections only as a broken outline ----
@@ -62,8 +81,19 @@ const OpsRoom = (() => {
     a.secs.forEach(s => s.pix.forEach(p => { g.fillStyle = p.c === 'k' ? '#0b0d1a' : '#3b4252'; g.fillRect(1 + a.total / 2 + s.dx + p.x, 1 + a.hmax / 2 + s.dy + p.y, 1, 1); }));
     FAR.set(h.id, c); return c;
   }
+  const STARS = []; { let q = 77; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 30; i++) STARS.push([r() * (WX1 - WX0), WY0 + 1 + Math.floor(r() * (WY1 - WY0 - 2)), r() < 0.2]); }
 
-  const STARS = []; { let q = 77; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 34; i++) STARS.push([r() * (WX1 - WX0), WY0 + 1 + Math.floor(r() * (WY1 - WY0 - 2)), r() < 0.2]); }
+  // someone hurrying along, 5 wide and 12 tall like everyone else, legs going, carrying something in front
+  function walker(c, x, y, cm, f, t, k, carry) {
+    const suit = PAL[ROLE_COL[cm.role]] || PAL.b, skin = cm.skin || PAL.f, hair = cm.hair || PAL.h, top = y - 12, st = Math.floor(t * 9 + k) % 2, bob = st;
+    px(c, hair, x, top + bob, 5, 2); px(c, skin, x, top + 2 + bob, 5, 3); px(c, hair, f > 0 ? x : x + 4, top + 2 + bob, 1, 2); px(c, 'k', f > 0 ? x + 3 : x + 1, top + 3 + bob);
+    px(c, suit, x, top + 5 + bob, 5, 4); px(c, '#00000033', x, top + 8 + bob, 5, 1); px(c, '#ffffff33', x, top + 5 + bob, 5, 1);
+    px(c, 'm', x + (st ? 0 : 1), top + 9, 1, 2); px(c, 'm', x + (st ? 4 : 3), top + 9, 1, 2); px(c, 'k', x + (st ? -1 : 0), y - 1, 2, 1); px(c, 'k', x + (st ? 4 : 3), y - 1, 2, 1);
+    const hx = f > 0 ? x + 5 : x - 2;
+    if (carry === 'clip') { px(c, 'n', hx, top + 4 + bob, 3, 5); px(c, 'W', hx, top + 5 + bob, 3, 3); px(c, 'k', hx + 1, top + 4 + bob); px(c, skin, f > 0 ? hx - 1 : hx + 3, top + 7 + bob); }
+    else if (carry === 'papers') { px(c, 'W', hx - (f > 0 ? 1 : 0), top + 5 + bob, 4, 3); px(c, '#c8ccd8', hx - (f > 0 ? 1 : 0), top + 6 + bob, 4, 1); px(c, skin, hx + (f > 0 ? 2 : 0), top + 8 + bob); }
+    else if (carry === 'mug') { px(c, 'W', hx, top + 6 + bob, 2, 2); px(c, 'n', hx, top + 6 + bob, 2, 1); if (blink(t, 0.5, k)) px(c, '#8a93a8', hx, top + 4 + bob); }
+  }
 
   function draw(c, S, t, pad = 0, cw = W) {
     c.drawImage(room(pad, cw), -pad, 0);
@@ -71,63 +101,84 @@ const OpsRoom = (() => {
     const h = live || done ? E.hulkOf(op) : E.todaysHulk(now), prog = live ? E.opProgress(op) : done ? 4 : 0;
     const cut = Math.floor((prog / 4) * h.secs.length);
 
-    // through the window: drifting stars and the target, small and dark, with its marker light
+    // the sign and the briefing line in the ceiling
+    Interior.neon(c, 'OPERATIONS', 80 - Math.round(textWidth('OPERATIONS') / 2), 3, '#ffd34d', Math.floor(t * 2.7) % 29 !== 3);
+    const line = h.n.toUpperCase() + ' - ' + (live ? `STAGE ${Math.min(4, op.stage + 1)} OF 4  ${Math.floor((prog % 1) * 100)}%` : done ? 'CLEARED' : E.opReady(S, now) ? 'READY' : 'NEXT');
+    drawText(c, line, Math.round(W / 2 - textWidth(line) / 2), 12, live ? '#4fd6e8' : '#8a93a8', null);
+
+    // through the window: drifting stars and the target, dark, with its marker light
     c.save(); c.beginPath(); c.rect(WX0, WY0, WX1 - WX0, WY1 - WY0); c.clip();
     px(c, '#070816', WX0, WY0, WX1 - WX0, WY1 - WY0);
     for (const [x0, y, big] of STARS) { const x = WX0 + ((x0 - t * 1.2) % (WX1 - WX0) + (WX1 - WX0)) % (WX1 - WX0); px(c, big ? 'W' : '#8a93a8', Math.floor(x), y); }
-    const f = far(h), fs = Math.min(0.6, 70 / f.width), fx = 80 - f.width * fs / 2 + Math.sin(t * 0.15) * 3, fy = 44 - f.height * fs / 2 + Math.sin(t * 0.21) * 1.5;
+    const f = far(h), fs = Math.min(0.55, 62 / f.width), fx = 80 - f.width * fs / 2 + Math.sin(t * 0.15) * 3, fy = 43 - f.height * fs / 2 + Math.sin(t * 0.21) * 1.5;
     c.drawImage(f, Math.round(fx), Math.round(fy), Math.round(f.width * fs), Math.round(f.height * fs));
     if (blink(t, 1.1)) px(c, 'r', Math.round(fx + f.width * fs * 0.8), Math.round(fy + 1));
-    c.globalAlpha = 0.05; for (let i = 0; i < 26; i++) px(c, 'W', WX0 + 8 + i, WY1 - 4 - i, 3, 1); c.globalAlpha = 1;
-    c.restore();
-    px(c, '#0b0d1a', 79, WY0, 2, WY1 - WY0);
-    Interior.neon(c, 'OPERATIONS', 80 - Math.round(textWidth('OPERATIONS') / 2), 3, '#ffd34d', Math.floor(t * 2.7) % 29 !== 3);
+    c.globalAlpha = 0.05; for (let i = 0; i < 22; i++) px(c, 'W', WX0 + 6 + i, WY1 - 3 - i, 3, 1); c.globalAlpha = 1;
+    c.restore(); px(c, '#0b0d1a', 79, WY0, 2, WY1 - WY0);
 
-    // the left screen: the four stages, done ones green, the current one filling in yellow
+    // the left screen: the four stages; the right: a radar sweep with the target's blip
     for (let i = 0; i < 4; i++) {
-      const y = 32 + i * 8, f1 = Math.max(0, Math.min(1, prog - i));
-      drawText(c, String(i + 1), 9, y, f1 >= 1 ? '#5fd35f' : f1 > 0 ? '#ffd34d' : '#3b4252', null);
-      px(c, '#1b2133', 14, y + 1, 12, 3); if (f1 > 0) px(c, f1 >= 1 ? 'L' : (blink(t, 0.6) ? 'y' : 'o'), 14, y + 1, Math.max(1, Math.round(12 * f1)), 3);
+      const y = 31 + i * 7, f1 = Math.max(0, Math.min(1, prog - i));
+      drawText(c, String(i + 1), 11, y, f1 >= 1 ? '#5fd35f' : f1 > 0 ? '#ffd34d' : '#3b4252', null);
+      px(c, '#1b2133', 16, y + 1, 12, 3); if (f1 > 0) px(c, f1 >= 1 ? 'L' : (blink(t, 0.6) ? 'y' : 'o'), 16, y + 1, Math.max(1, Math.round(12 * f1)), 3);
     }
-    // the right screen: a radar sweep with the target's blip
-    { const cx = 143, cy = 47, r = 8, a = t * 2;
+    { const cx = 141, cy = 43, r = 8, a = t * 2;
       for (let k = 0; k < 24; k++) { const q = k / 24 * Math.PI * 2; px(c, '#1f5f3a', Math.round(cx + Math.cos(q) * r), Math.round(cy + Math.sin(q) * r)); }
       px(c, '#1f5f3a', cx - r, cy, r * 2 + 1, 1); px(c, '#1f5f3a', cx, cy - r, 1, r * 2 + 1);
       for (let i = 0; i <= r; i++) px(c, 'L', Math.round(cx + Math.cos(a) * i), Math.round(cy + Math.sin(a) * i));
       const ba = 0.9, near = ((a - ba) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); c.globalAlpha = Math.max(0.25, 1 - near / 3);
       px(c, 'y', Math.round(cx + Math.cos(ba) * 5), Math.round(cy + Math.sin(ba) * 5), 2, 2); c.globalAlpha = 1; }
-    // console lights
-    for (const [x0, n] of [[3, 4], [140, 4]]) for (let i = 0; i < n; i++) px(c, ['L', 'y', 'c', 'r'][(i + Math.floor(t * 2 + x0)) % 4], x0 + 2 + i * 4, 109, 2, 1);
-    for (const x0 of [4, 141]) { px(c, '#070816', x0, 112, 13, 5); const q = Math.floor(t * 5 + x0) % 11; px(c, 'L', x0 + q, 114, 2, 1); }
 
-    // the crew: those at this station (or stand-ins), a new mix now and then
-    const here = S.crew.filter(cm => cm.at === S.at), pool = here.length ? here : STAND, seg = Math.floor(t / 40);
-    const who = pool.map(cm => [hash(cm.id * 17 + seg * 5 + S.at), cm]).sort((p, q) => p[0] - q[0]).slice(0, SPOTS.length).map(x => x[1]);
-    const at = who.map((cm, i) => [SPOTS[i], cm]);
-    at.filter(([sp]) => sp[4]).forEach(([sp, cm]) => Interior.hangout(c, sp[0], sp[1], cm, sp[2], sp[3], t, cm.id));
-    c.drawImage(room(pad, cw), TX - 26 + pad, TY - 2, 52, 31, TX - 26, TY - 2, 52, 31); // the table again, in front of the people behind it
+    // the monitor bank: a graph, scrolling text, a schematic, a route map, a camera on the target
+    const M = i => 32 + i * 20;
+    for (let x = 0; x < 14; x++) px(c, 'L', M(0) + x, 76 - Math.round(3 + 3 * Math.sin(x * 0.7 + t * 2)));
+    for (let r = 0; r < 4; r++) { const w = 4 + (hash(r + Math.floor(t * 2)) % 9); px(c, '#4fd6e8', M(1), 70 + r * 2, w, 1); }
+    px(c, '#ffd34d', M(2) + 2, 71, 10, 1); px(c, '#ffd34d', M(2) + 2, 71, 1, 6); px(c, '#ffd34d', M(2) + 11, 71, 1, 6); px(c, '#ffd34d', M(2) + 2, 77, 10, 1); px(c, blink(t, 0.7) ? 'r' : '#ffd34d', M(2) + 6, 74, 2, 1);
+    for (let i = 0; i < 5; i++) px(c, '#3b4252', M(3) + 1 + i * 3, 74 + (i % 2), 2, 1); { const q = Math.floor(t * 3) % 5; px(c, 'y', M(3) + 1 + q * 3, 74 + (q % 2), 2, 1); }
+    c.drawImage(f, M(4), 71, 13, Math.max(3, Math.round(13 * f.height / f.width))); if (blink(t, 0.5)) px(c, 'r', M(4) + 12, 70);
+    // desk lights and a few things left on the desk
+    for (let i = 0; i < 10; i++) px(c, ['L', 'y', 'c', 'r', 'L'][(i + Math.floor(t * 2)) % 5], 33 + i * 10, 88, 1, 1);
+    px(c, 'W', 62, 83, 4, 1); px(c, 'W', 93, 83, 3, 1); px(c, 'n', 120, 82, 2, 2);
+    // the side consoles' screens and lights
+    for (const x0 of [5, 143]) { const q = Math.floor(t * 4 + x0) % 10; px(c, 'L', x0 + q, 106, 2, 1); px(c, '#4fd6e8', x0, 108, 2 + (hash(x0 + Math.floor(t * 3)) % 9), 1);
+      for (let i = 0; i < 4; i++) px(c, ['r', 'y', 'L', 'c'][(i + Math.floor(t * 2 + x0)) % 4], x0 + i * 3, 113, 2, 1); }
+    // the printer churning out paper; steam off the coffee machine
+    { const q = (t % 5) / 5; if (q < 0.6) px(c, 'W', 6, 141 + Math.round(q * 8), 9, Math.max(1, Math.round(q * 9))); px(c, blink(t, 0.4) ? 'L' : 'l', 15, 136); }
+    for (let i = 0; i < 3; i++) { const q = ((t * 0.8 + i / 3) % 1); c.globalAlpha = 0.5 * (1 - q); px(c, 'W', 149 + Math.round(Math.sin(q * 6 + i) * 1.5), 134 - Math.round(q * 9), 1, 1); } c.globalAlpha = 1;
+    px(c, 'W', 148, 140, 3, 2); px(c, blink(t, 1) ? 'r' : 'o', 154, 133);
+
+    // the people: this station's crew first, then stand-ins, a new mix now and then
+    const here = S.crew.filter(cm => cm.at === S.at), seg = Math.floor(t / 40);
+    const mixed = here.map(cm => [hash(cm.id * 17 + seg * 5 + S.at), cm]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+    const who = [...mixed, ...STAND];
+    let n = 0;
+    // seated at the monitor bank, then the chairs' backs
+    SEATS.forEach(([x, y]) => { const cm = who[n++]; Interior.hangout(c, x, y, cm, 0, 'sit', t, cm.id); px(c, '#0b0d1a', x - 1, y - 1, 7, 2); px(c, '#3b4252', x, y - 1, 5, 1); px(c, '#0b0d1a', x + 2, y + 1, 1, 2); });
+    const spots = SPOTS.map(sp => [sp, who[n++]]), lanes = LANES.map(ln => [ln, who[n++]]);
+    const walkAt = ([, sp, off]) => { const span = cw + 24, q = ((t * Math.abs(sp) + off) % span + span) % span; return sp > 0 ? -pad - 12 + q : W + pad + 12 - q; };
+    // someone crossing behind the table, then the two standing at its far side, then the table
+    lanes.filter(([ln]) => ln[0] < TY).forEach(([ln, cm]) => walker(c, Math.round(walkAt(ln)), ln[0], cm, Math.sign(ln[1]), t, cm.id, ln[3]));
+    spots.filter(([sp]) => sp[4] === 1).forEach(([sp, cm]) => Interior.hangout(c, sp[0], sp[1], cm, sp[2], sp[3], t, cm.id));
+    table(c);
 
     // the light up from the projector and the hologram turning (squashing side to side) above the table
     const fl = 0.85 + 0.15 * Math.sin(t * 13) * (Math.sin(t * 0.7) > 0.9 ? 1 : 0.2);
     c.globalAlpha = 0.07 * fl; c.fillStyle = '#4fd6e8';
-    c.beginPath(); c.moveTo(TX - 8, TY - 1); c.lineTo(TX + 8, TY - 1); c.lineTo(TX + 50, TY - 46); c.lineTo(TX - 50, TY - 46); c.closePath(); c.fill(); c.globalAlpha = 1;
-    px(c, blink(t, 0.4) ? '#9ff4ff' : '#4fd6e8', TX - 6, TY - 1, 12, 1);
-    const hp = holo(h, cut), turn = Math.cos(t * 0.6), sc = Math.min(1.5, 104 / hp.width, 34 / hp.height), hw = Math.max(2, Math.round(hp.width * sc * Math.abs(turn))), hh = Math.round(hp.height * sc);
-    const hy = TY - 32 - Math.round(hh / 2) + Math.round(Math.sin(t * 1.3)), hxl = TX - Math.round(hw / 2);
+    c.beginPath(); c.moveTo(TX - 8, TY); c.lineTo(TX + 8, TY); c.lineTo(TX + 44, TY - 36); c.lineTo(TX - 44, TY - 36); c.closePath(); c.fill(); c.globalAlpha = 1;
+    px(c, blink(t, 0.4) ? '#9ff4ff' : '#4fd6e8', TX - 6, TY, 12, 1);
+    const hp = holo(h, cut), turn = Math.cos(t * 0.6), sc = Math.min(1.5, 92 / hp.width, 26 / hp.height), hw = Math.max(2, Math.round(hp.width * sc * Math.abs(turn))), hh = Math.round(hp.height * sc);
+    const hy = TY - 22 - Math.round(hh / 2) + Math.round(Math.sin(t * 1.3)), hxl = TX - Math.round(hw / 2);
     c.globalAlpha = 0.8 * fl;
     if (turn < 0) { c.save(); c.translate(hxl + hw, hy); c.scale(-1, 1); c.drawImage(hp, 0, 0, hw, hh); c.restore(); } else c.drawImage(hp, hxl, hy, hw, hh);
     c.globalAlpha = 0.35; const sy = hy + Math.floor((t * 14) % (hh + 4)) - 2; px(c, '#9ff4ff', hxl - 2, sy, hw + 4, 1); c.globalAlpha = 1;
 
-    at.filter(([sp]) => !sp[4]).sort((p, q) => p[0][1] - q[0][1]).forEach(([sp, cm]) => Interior.hangout(c, sp[0], sp[1], cm, sp[2], sp[3], t, cm.id));
-    // the two at the table take turns explaining
-    const talk = at.filter(([sp]) => sp[3] === 'chat');
+    // everyone in front, back to front: the console operators, the two at the table's near corners, people hurrying past
+    const front = [...spots.filter(([sp]) => sp[4] === 2).map(([sp, cm]) => [sp[1], () => Interior.hangout(c, sp[0], sp[1], cm, sp[2], sp[3], t, cm.id)]),
+      ...lanes.filter(([ln]) => ln[0] >= TY).map(([ln, cm]) => [ln[0], () => walker(c, Math.round(walkAt(ln)), ln[0], cm, Math.sign(ln[1]), t, cm.id, ln[3])])];
+    front.sort((p, q) => p[0] - q[0]).forEach(([, fn]) => fn());
+    // whoever is talking at the table takes a turn
+    const talk = spots.filter(([sp]) => sp[3] === 'chat');
     if (talk.length) { const [sp] = talk[Math.floor(t / 3) % talk.length], bx = sp[0] - 2, by = sp[1] - 21; px(c, 'W', bx, by, 9, 6); px(c, 'W', bx + (sp[2] > 0 ? 6 : 2), by + 6); for (let i = 0; i < 3; i++) if (Math.floor(t * 3) % 4 > i) px(c, 'k', bx + 2 + i * 2, by + 3); }
-
-    // the briefing line along the bottom
-    const name = h.n.toUpperCase(), sub = live ? `STAGE ${Math.min(4, op.stage + 1)} OF 4  ${Math.floor((prog % 1) * 100)}%` : done ? 'CLEARED. NEW TARGET TOMORROW' : E.opReady(S, now) ? 'READY TO LAUNCH' : 'NEXT TARGET';
-    px(c, '#0b0d1a', -pad, H - 17, cw, 17);
-    drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), H - 15, '#4fd6e8', null);
-    drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), H - 8, live ? '#ffd34d' : '#8a93a8', null);
   }
   return { draw };
 })();
