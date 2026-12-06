@@ -453,7 +453,7 @@ function drawExps() {
   if (site && E.siteOpen(S, site)) return drawFleetPlan(site);
   expPick = null;
   const all = E.fleetShips(S), free = all.filter(x => !x.busy).length, now = Date.now();
-  if (!all.length) return `<h3>Your ships · none yet</h3><p>${iconImg('site:yard')} You have no expedition ships yet. Go and visit Rusk at the <b>Breaker's Yard</b>, a shipbreaking station nearby: he has a ship for you. Find him in the bottom corner of the galaxy map (look for the <b>!</b>).</p><button class="big" data-gstation="1">${iconImg('site:yard')} Visit the Breaker's Yard</button>`;
+  if (!all.length) return `<h3>Your ships · none yet</h3><p>${iconImg('site:yard')} You have no expedition ships yet. Go and visit Rusk at the <b>Breaker's Yard</b>, a shipbreaking yard nearby.</p><button class="big" data-gstation="1">${iconImg('site:yard')} Visit the Breaker's Yard</button>`;
   // your ships first: a compact grid, home or out with a timer. Each ship's role was set when it was bought or built.
   let h = `<h3>Your ships · ${free} of ${all.length} home</h3><div class="fships">` + all.map(x => {
     const R = E.D.shipRoles[x.role];
