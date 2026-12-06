@@ -278,6 +278,7 @@ Scene.init($('scene'), {
   baySel: () => baySel,
   onOps: h => opTap(h.x, h.y),
   onWeekly: h => wkTap(h.x, h.y),
+  onBoard: h => { const id = h && h.id !== undefined ? h.id : null; if (id === null && conSel === null) return; conSel = id === conSel ? null : id; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
   onDocks: h => { // a ship tapped in the Shipyard docks opens it below; tapping it again (or empty space) goes back to the list
     const id = h && h.ship !== undefined ? h.ship : null; yardSel = id === yardSel ? null : id; yardSlot = null; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = '';
   },
@@ -522,6 +523,7 @@ function show(t, s, keep) {
 const PLACE = {
   home: 'out',
   yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'ops', weekly: 'weekly' },
+  trade: { contracts: 'board' },
   station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'rec', pet: 'rec', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
@@ -560,7 +562,7 @@ function structure() {
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && sub.trade === 'routes' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + Galaxy.station() + !!S.dealer + (S.dships || []).length + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
-    tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
+    tab === 'trade' ? conSel + ':' + S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
   drawSub();
@@ -773,6 +775,7 @@ $('view').addEventListener('click', e => {
   else if (d.fsug) { expSug = !expSug; Sfx.play('blip'); dirty = true; structKey = ''; } // the ship list: best for this place first, or smallest first
   else if (d.fgo) launchExp();
   else if (d.collect) collectExp(+d.collect);
+  else if (d.consel !== undefined) { conSel = d.consel === '' ? null : +d.consel; $('panel').scrollTop = 0; dirty = true; structKey = ''; }
   else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.${r.f ? ` ${esc(E.FAC[r.f].n)} +${r.rep}` + (r.rival ? `, ${esc(E.FAC[r.rival].n)} -${E.D.facCfg.rivalLoss}` : '') + '.' : ''}`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); repToasts(r.change); repToasts(r.rivalChange); dirty = true; } }
   else if (d.daily) { const r = E.claimDaily(S, +d.daily); if (r) { toast(`Daily goal: +${fmt(r.credits)} credits and ${r.parts} rare parts.`, 'spr:calendar'); if (r.crate) { toast(`All three done! Streak: <b>${r.streak}</b> day${r.streak > 1 ? 's' : ''}.`, 'spr:star'); relicToast(r.crate, 'Daily crate'); } dirty = true; } }
   else if (d.tsell) { const [w, g] = d.tsell.split(':'), n = w === 'hold' ? (S.hold || {})[g] : (E.goodsOf(E.colony(S, +w))[g] || 0), got = w === 'hold' ? E.sellHold(S, g, n) : E.sellTown(S, +w, g, n); if (got) { Sfx.play('buy'); toast(`Sold ${n} ${esc(E.G[g].n)} at ${esc(planetName(w === 'hold' ? S.at : +w))} for <b>${fmt(got)}</b> credits.`, 'spr:credits'); } dirty = true; }

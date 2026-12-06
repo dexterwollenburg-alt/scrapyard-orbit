@@ -518,20 +518,59 @@ function liveExps() {
   document.querySelectorAll('#view [data-fst]').forEach(el => { const k = el.dataset.fst, e = S.exps.find(x => (x.ships || []).includes(k) || (x.ship && 'y' + x.ship === k)); el.textContent = !e ? 'out' : now >= e.end ? 'back!' : dur((e.end - now) / 1000); el.classList.toggle('home', !!e && now >= e.end); });
 }
 // ================= TRADE =================
+let conSel = null; // the contract picked on the board (the panel shows it in full), or null for the overview
+const conIcon = c => c.k === 'alloy' ? 'spr:alloy' : c.k === 'scrap' ? 'spr:scrap' : c.k === 'pods' ? 'spr:pod' : c.k === 'taps' ? 'spr:glove' : c.k === 'sec' ? 'spr:torch' : c.k === 'big' ? 'spr:skull' : 'spr:paper';
+const conDeliver = c => c.k === 'alloy' || c.k === 'scrap';
+const conPay = c => [fmt(c.credits) + ' credits', c.parts ? c.parts + ' rare parts' : '', c.relic ? 'a relic' : ''].filter(Boolean).join(' + ');
+// a faction's standing: rank, bar to the next rank
+function facLine(f, add = 0) {
+  const F = E.D.facCfg, r = E.repOf(S, f.id), k = E.rankOf(S, f.id), nx = E.nextRank(S, f.id), lo = F.ranks[k];
+  const after = Math.max(0, r + add); let k2 = 0; F.ranks.forEach((v, i) => { if (after >= v) k2 = i; });
+  return { r, k, nx, lo, after, k2, bar: bar(nx === null ? 1 : (r - lo) / (nx - lo)) };
+}
 function drawContracts() {
-  return `<p class="note">Buyers post jobs here. Finish them before the timer runs out. Slots: <b>${S.contracts.length} / ${E.contractSlots(S)}</b> (a Trade Office inside adds more). <span data-next-contract></span></p>` +
-    (S.contracts.length ? S.contracts.map(c => {
-      const deliver = c.k === 'alloy' || c.k === 'scrap', ic = c.k === 'alloy' ? 'spr:alloy' : c.k === 'scrap' ? 'spr:scrap' : c.k === 'pods' ? 'spr:pod' : c.k === 'taps' ? 'spr:glove' : c.k === 'sec' ? 'spr:torch' : 'spr:paper';
-      const pay = [fmt(c.credits) + ' cr', c.parts ? c.parts + ' parts' : '', c.relic ? 'a relic' : ''].filter(Boolean).join(' + ');
-      return `<div class="row">${iconImg(ic)}<span><b>${esc(E.contractText(c))}</b><small>Pays ${pay}${c.f ? ` · ${facTag(c.f)} +${E.D.facCfg.gain}` : ''}</small><small>${bar(0)} <span data-con="${c.id}"></span></small></span><span class="r"><button data-claim="${c.id}">${deliver ? 'Deliver' : 'Claim'}</button></span></div>`;
-    }).join('') : '<p class="note">No jobs posted right now.</p>');
+  if (conSel !== null && !S.contracts.some(c => c.id === conSel)) conSel = null;
+  const F = E.D.facCfg, slots = E.contractSlots(S);
+  if (conSel !== null) { // one contract, in full
+    const c = S.contracts.find(x => x.id === conSel), f = E.FAC[c.f], rv = f && f.rival ? E.FAC[f.rival] : null, deliver = conDeliver(c);
+    let h = `<div class="btns"><button data-consel="">◀ All contracts</button><button data-claim="${c.id}">${deliver ? 'Deliver' : 'Claim'}</button></div>
+      <h3>${esc(E.contractText(c))}</h3>`;
+    h += `<div class="row">${iconImg(conIcon(c))}<span><b>The job</b><small>${deliver ? `Have ${fmt(c.a)} ${c.k === 'alloy' ? 'alloy' : 'kept scrap at ' + esc(planetName(c.p))} when you press Deliver. It is taken from your stock then, so time it.` : 'Counts everything you do from when it was posted. Once it is done it waits for you, even after the timer runs out.'}</small><small>${bar(0)} <span data-con="${c.id}"></span></small></span></div>`;
+    h += `<div class="row">${iconImg('spr:credits')}<span><b>Pays</b><small><b>${conPay(c)}</b>${c.relic ? ' (the relic is rolled when you claim)' : ''}.${f ? ` Plus <b>+${F.gain}</b> standing with the ${esc(f.n)}.` : ''}</small></span></div>`;
+    if (f) {
+      const L = facLine(f, F.gain);
+      h += `<h3>Who it helps</h3><div class="row fac" style="border-left:6px solid ${f.col}">${iconImg('spr:paper')}<span><b>${esc(f.n)} · ${F.names[L.k]}</b><small>They posted it. ${esc(f.d)}</small>
+        <small>${L.bar} ${L.r} standing → <b>${L.after}</b> after this job${L.k2 > L.k ? `: up to <b>${F.names[L.k2]}</b>!` : L.nx !== null ? ` (${F.names[L.k + 1]} at ${L.nx})` : ''}</small>
+        <small>Each rank with them gives ${BONUS_N[f.key] || f.key} <b>+${pct(f.per)}</b> everywhere, for good.</small></span></div>`;
+      h += '<h3>Who won\'t like it</h3>';
+      if (rv) { const R = facLine(rv, -F.rivalLoss);
+        h += `<div class="row fac" style="border-left:6px solid ${rv.col}">${iconImg('spr:skull')}<span><b>${esc(rv.n)} · ${F.names[R.k]}</b><small>The ${esc(f.n)}' rivals. Doing this job costs you <b>-${F.rivalLoss}</b> standing with them.</small>
+          <small>${R.bar} ${R.r} standing → <b>${R.after}</b>${R.k2 < R.k ? `: down to <b>${F.names[R.k2]}</b>, and you lose that rank's bonus.` : '. Your rank with them holds.'}</small></span></div>`; }
+      else h += `<div class="row">${iconImg('spr:star')}<span><b>Nobody minds</b><small>The ${esc(f.n)} have no rival, so this job costs you nothing with anyone.</small></span></div>`;
+    }
+    return h;
+  }
+  // nothing picked: what is on the board, the slots, your standing, how it all works
+  let h = `<p class="note">Tap a paper on the board to see it in full.</p><h3>On the board · ${S.contracts.length} of ${slots}</h3>`;
+  h += S.contracts.length ? S.contracts.map(c => {
+    const deliver = conDeliver(c), ready = E.contractReady(S, c);
+    return `<div class="row">${iconImg(conIcon(c))}<span><b>${esc(E.contractText(c))}</b><small>Pays ${conPay(c)}${c.f ? ` · ${facTag(c.f)}` : ''}</small><small>${bar(0)} <span data-con="${c.id}"></span></small></span><span class="r">${ready ? `<button data-claim="${c.id}">${deliver ? 'Deliver' : 'Claim'}</button>` : `<button data-consel="${c.id}">View</button>`}</span></div>`;
+  }).join('') : '<p class="note">No jobs posted right now.</p>';
+  h += `<div class="row">${iconImg('spr:calendar')}<span><b>Slots · ${slots}</b><small><span data-next-contract></span> Up to ${E.D.contractCfg.slots} to start, +1 for each Trade Office room inside (up to 3), and +1 for each faction you make a Legend.</small></span></div>`;
+  h += '<h3>Your standing</h3>' + E.D.factions.map(f => { const L = facLine(f);
+    return `<div class="row fac" style="border-left:6px solid ${f.col}">${iconImg('spr:paper')}<span><b>${esc(f.n)} · ${F.names[L.k]}</b><small>${L.bar} ${L.r} standing${L.nx !== null ? ` · ${F.names[L.k + 1]} at ${L.nx}` : ''}</small><small>Now: ${L.k ? `${BONUS_N[f.key] || f.key} <b>+${pct(f.per * L.k)}</b>` : 'no bonus yet'}. ${f.rival ? `Rival: ${facTag(f.rival)}.` : 'No rival.'}</small></span></div>`; }).join('');
+  h += `<h3>How contracts work</h3>
+    <div class="row">${iconImg('spr:paper')}<span><b>Jobs get posted</b><small>A new one every ${Math.round(E.D.contractCfg.every / 60)} minutes while a slot is open. Each stays up for ${Math.round(E.D.contractCfg.life[0] / 60)} to ${Math.round(E.D.contractCfg.life[1] / 60)} minutes.</small></span></div>
+    <div class="row">${iconImg('spr:glove')}<span><b>Two kinds</b><small>Counting jobs (cut, scrap, catch) count what you do after they're posted, and wait for you once done. Deliveries (alloy, kept scrap) need the goods in stock before time runs out.</small></span></div>
+    <div class="row">${iconImg('spr:medal')}<span><b>Factions</b><small>Every job helps whoever posted it (+${F.gain}) and annoys their rival (-${F.rivalLoss}). Ranks give gifts and a bonus for good: see Factions.</small></span></div>`;
+  return h;
 }
 function liveContracts() {
   const now = Date.now();
   document.querySelectorAll('#view [data-con]').forEach(el => {
     const c = S.contracts.find(x => x.id === +el.dataset.con); if (!c) return;
     const p = E.contractProgress(S, c), b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(p / c.a * 100) + '%';
-    el.textContent = `${fmt(p)} / ${fmt(c.a)} · ${now < c.end ? dur((c.end - now) / 1000) + ' left' : 'time up'}`;
+    el.textContent = `${fmt(p)} / ${fmt(c.a)} · ${p >= c.a && !conDeliver(c) ? 'done, waiting for you' : now < c.end ? dur((c.end - now) / 1000) + ' left' : 'time up'}`;
   });
   document.querySelectorAll('#view [data-claim]').forEach(el => { const c = S.contracts.find(x => x.id === +el.dataset.claim); ok(el, c && E.contractReady(S, c)); });
   const nx = document.querySelector('#view [data-next-contract]'); if (nx) nx.textContent = S.contracts.length < E.contractSlots(S) ? `Next job in ${dur((S.contractAt - now) / 1000)}.` : '';
