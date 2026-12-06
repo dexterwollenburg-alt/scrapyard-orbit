@@ -377,20 +377,20 @@ const Interior = (() => {
     const aq = a - L >= 28 ? a - 24 : null, vend = R - b >= 22 ? b + 3 : null;
     const tv = [tvL + 4, tvL + Math.round(tvW / 2) - 2, tvR - 8].map(x => ({ k: 'tv', x, y: 136, f: 0 }));
     const bar = stools.map((x, i) => ({ k: 'bar', x, y: 150, f: i % 2 ? -1 : 1 }));
-    const pool = [{ k: 'pool', x: 39, y: 171, f: 1 }, { k: 'pool', x: 116, y: 171, f: -1 }];
-    const chat = [{ k: 'chat', x: 72, y: 197, f: 1 }, { k: 'chat', x: 83, y: 197, f: -1 }];
-    const cards = [{ k: 'cards', x: cardX - 18, y: 197, f: 1 }, { k: 'cards', x: cardX + 13, y: 197, f: -1 }];
+    const pool = [{ k: 'pool', x: 39, y: 165, f: 1 }, { k: 'pool', x: 116, y: 165, f: -1 }];
+    const chat = [{ k: 'chat', x: 72, y: 187, f: 1 }, { k: 'chat', x: 83, y: 187, f: -1 }];
+    const cards = [{ k: 'cards', x: cardX - 18, y: 187, f: 1 }, { k: 'cards', x: cardX + 13, y: 187, f: -1 }];
     const view = [{ k: 'view', x: 66, y: 116, f: 0 }, { k: 'view', x: 89, y: 116, f: 0 }];
-    const bag = { k: 'tv', x: a + 9, y: 163, f: 0 }, arcade = { k: 'arcade', x: cabs[cabs.length - 1] - 7, y: 197, f: 1 };
+    const bag = { k: 'tv', x: a + 9, y: 163, f: 0 }, arcade = { k: 'arcade', x: cabs[cabs.length - 1] - 7, y: 187, f: 1 };
     const spots = [tv[0], bar[0], pool[0], pool[1], chat[0], chat[1], cards[0], cards[1], view[0], bar[1], arcade, tv[1], bag, bar[2], view[1], tv[2]].filter(Boolean);
     return { L, R, h, DW, a, b, hw, wl, wr, tvL, tvR, tvW, barL, barR, stools, cabs, juke, cardX, aq, vend, spots };
   }
   // a potted plant standing on the floor at y; x is the pot's left edge
-  function recPlant(g, x, y, big) {
+  function recPlant(g, x, y, big, narrow = false) {
     px(g, 'k', x - 1, y - 9, 10, 9); px(g, '#5a3a5a', x, y - 8, 8, 8); px(g, '#7a4a7a', x, y - 8, 8, 1); px(g, '#3a2a44', x, y - 2, 8, 2);
     const cx = x + 3, by = y - 9, n = big ? 7 : 5, len = big ? 20 : 11;
     for (let k = 0; k < n; k++) {
-      const ang = -Math.PI / 2 + (k - (n - 1) / 2) * (big ? 0.38 : 0.5);
+      const ang = -Math.PI / 2 + (k - (n - 1) / 2) * (narrow ? 0.24 : big ? 0.38 : 0.5);
       for (let s = 0; s < len; s++) {
         const q = s / len, xx = cx + Math.cos(ang) * s * 0.9, yy = by + Math.sin(ang) * s + q * q * len * 0.55;
         px(g, k % 2 ? '#2a8a44' : 'l', xx, yy, 2, 1); if (s > 3 && s % 3 === 0) px(g, 'L', xx + (k < n / 2 ? -1 : 2), yy - 1);
@@ -417,8 +417,8 @@ const Interior = (() => {
     for (let y = 118, r = 0; y < h; y += 10, r++) { px(g, '#1e1a2b', L, y, w, 1); px(g, '#2d2840', L, y + 1, w, 1); for (let x = Math.floor(L / 20) * 20 + (r % 2) * 10; x < R; x += 20) px(g, '#1e1a2b', x, y, 1, 10); }
     g.globalAlpha = .35; px(g, 'k', L, 118, w, 3); g.globalAlpha = 1;
     // a rug under the pool table
-    px(g, '#341f48', 32, 141, 96, 42); px(g, '#5a3a78', 34, 143, 92, 1); px(g, '#5a3a78', 34, 180, 92, 1); px(g, '#5a3a78', 34, 143, 1, 38); px(g, '#5a3a78', 125, 143, 1, 38);
-    for (let x = 38; x < 124; x += 8) for (const y of [146, 177]) { px(g, '#4a2c62', x, y, 3, 1); px(g, '#4a2c62', x + 1, y - 1, 1, 3); }
+    px(g, '#341f48', 32, 135, 96, 42); px(g, '#5a3a78', 34, 137, 92, 1); px(g, '#5a3a78', 34, 174, 92, 1); px(g, '#5a3a78', 34, 137, 1, 38); px(g, '#5a3a78', 125, 137, 1, 38);
+    for (let x = 38; x < 124; x += 8) for (const y of [140, 171]) { px(g, '#4a2c62', x, y, 3, 1); px(g, '#4a2c62', x + 1, y - 1, 1, 3); }
     // the bay window: a thick frame with bolts and cut top corners, the hole left clear for the view drawn under it
     const ww = 2 * hw, y0 = 18, y1 = 98;
     px(g, 'k', wl - 6, y0 - 6, ww + 12, y1 - y0 + 8); px(g, '#2a3150', wl - 5, y0 - 5, ww + 10, y1 - y0 + 6); px(g, '#3a4466', wl - 5, y0 - 5, ww + 10, 1); px(g, '#1a2036', wl - 2, y0 - 2, ww + 4, y1 - y0 + 3);
@@ -437,20 +437,18 @@ const Interior = (() => {
     const bL = wl + 2, bW = ww - 4;
     px(g, 'k', bL - 1, 110, bW + 2, 8); px(g, '#232a46', bL, 114, bW, 4); for (let x = bL + 3; x < bL + bW - 3; x += 6) px(g, '#1a2036', x, 115, 3, 2);
     for (let x = bL; x < bL + bW; x += 12) { const cw2 = Math.min(11, bL + bW - x); px(g, '#3a5a8a', x, 111, cw2, 3); px(g, '#5a7aaa', x, 111, cw2, 1); }
-    // plants either side of the window
-    recPlant(g, wl - 7, 118, true); recPlant(g, wl + ww - 2, 118, true);
     // the TV: a big wall screen above a media console with speakers and a games console
     px(g, 'k', tvL - 1, 63, tvW + 2, 36); px(g, '#2a3150', tvL, 64, tvW, 34); px(g, '#3a4466', tvL, 64, tvW, 1);
     g.globalAlpha = .35; px(g, '#4fd6e8', tvL - 2, 62, tvW + 4, 1); px(g, '#4fd6e8', tvL - 2, 99, tvW + 4, 1); g.globalAlpha = 1;
-    px(g, 'k', tvL, 104, tvW, 14); px(g, '#221e33', tvL + 1, 105, tvW - 2, 12); px(g, '#2e2a44', tvL + 1, 105, tvW - 2, 1);
-    for (let x = tvL + 6; x < tvR - 12; x += 9) { px(g, '#16131f', x, 108, 7, 7); px(g, '#3a3450', x + 3, 111); }
+    px(g, 'k', tvL, 105, tvW, 14); px(g, '#221e33', tvL + 1, 106, tvW - 2, 12); px(g, '#2e2a44', tvL + 1, 106, tvW - 2, 1); px(g, '#16131f', tvL + 2, 118, 2, 1); px(g, '#16131f', tvR - 4, 118, 2, 1);
+    for (let x = tvL + 4; x + 7 <= tvR - 4; x += 9) { px(g, '#16131f', x, 109, 7, 7); px(g, '#3a3450', x + 3, 112); }
     for (const sx of [tvL + 1, tvR - 5]) { px(g, 'k', sx, 99, 4, 6); px(g, '#141826', sx, 100, 4, 5); px(g, '#2a3048', sx + 1, 101, 2, 2); }
     const cx = tvL + Math.round(tvW / 2); px(g, '#0b0d1a', cx - 4, 101, 8, 3); px(g, '#3b4466', cx - 4, 101, 8, 1);
     const sx0 = cx - 19; px(g, 'k', sx0, 42, 38, 12); px(g, '#2a3150', sx0, 42, 38, 1); // the sign's backing
     // the back bar: a lit glass panel with shelves of bottles
     const bw = barR - barL;
-    px(g, 'k', barL - 2, 24, bw + 4, 88); px(g, '#3a4466', barL - 1, 25, bw + 2, 86);
-    for (let y = 26; y < 110; y++) px(g, `rgb(${14 + (y - 26) * 0.25 | 0},${36 + (y - 26) * 0.55 | 0},${50 + (y - 26) * 0.6 | 0})`, barL, y, bw, 1);
+    px(g, 'k', barL - 2, 24, bw + 4, 95); px(g, '#3a4466', barL - 1, 25, bw + 2, 93);
+    for (let y = 26; y < 92; y++) px(g, `rgb(${14 + (y - 26) * 0.25 | 0},${36 + (y - 26) * 0.55 | 0},${50 + (y - 26) * 0.6 | 0})`, barL, y, bw, 1);
     const BOT = ['#3fbf5a', '#e2453c', '#ffd34d', '#4fd6e8', '#9b5cff', '#f08a24', '#c9d1e0', '#b5733f'];
     for (const sy of [48, 68, 88]) {
       for (let x = barL + 2, i = 0; ; i++) {
@@ -462,6 +460,14 @@ const Interior = (() => {
         x += bwid + 1 + (hh >> 12) % 2;
       }
       px(g, '#bfe8ff', barL, sy, bw, 1); px(g, '#2a4a5a', barL, sy + 1, bw, 1); g.globalAlpha = .2; px(g, '#bfe8ff', barL, sy + 2, bw, 4); g.globalAlpha = 1;
+    }
+    // the cabinet under the last shelf: two rows of drawers with handles, on a kick plate down to the floor
+    px(g, 'k', barL - 1, 92, bw + 2, 1); px(g, '#2a1d30', barL, 93, bw, 24); px(g, '#16101c', barL, 116, bw, 2);
+    const nd = Math.max(1, Math.round(bw / 14)), dw = bw / nd;
+    for (let r = 0; r < 2; r++) for (let i = 0; i < nd; i++) {
+      const dx = Math.round(barL + i * dw) + 1, dy = 94 + r * 11, w2 = Math.round(dw) - 2;
+      px(g, '#3a2a48', dx, dy, w2, 9); px(g, '#4a3a5a', dx, dy, w2, 1); px(g, '#22182a', dx, dy + 8, w2, 1);
+      px(g, '#c9d1e0', dx + Math.floor(w2 / 2) - 2, dy + 4, 4, 1);
     }
     const bx0 = Math.round((barL + barR) / 2) - 13; px(g, 'k', bx0, 12, 26, 11); px(g, '#2a3150', bx0, 12, 26, 1);
     // past the room's own width: an aquarium on the left, a vending machine on the right, plants along the walls
@@ -478,41 +484,42 @@ const Interior = (() => {
       px(g, '#141826', vend + 12, 100, 3, 8); px(g, 'L', vend + 13, 101); px(g, 'k', vend + 2, 113, 9, 3);
     }
     for (let x = (vend !== null ? vend + 24 : b + 6); x < R - 4; x += 36) recPlant(g, x, 118, true);
+    recPlant(g, wl + 1, 118, true, true); recPlant(g, wl + ww - 9, 118, true, true); // either end of the window seat
   }
   function recMid(g, G) {
     const { a, b, tvL, tvR, barL, stools, cabs, juke, cardX } = G;
     // the couch, its back towards us, with a blanket over it
     const x0 = tvL - 2, x1 = tvR + 2, w = x1 - x0;
-    px(g, 'k', x0 + 1, 130, w - 2, 13); px(g, '#6a2e3a', x0 + 2, 131, w - 4, 10); px(g, '#8c3a4a', x0 + 2, 131, w - 4, 2); px(g, '#7a3446', x0 + 2, 133, w - 4, 1);
-    for (let x = x0 + 6; x < x1 - 5; x += 7) px(g, '#4e2230', x, 136);
+    px(g, 'k', x0 + 1, 128, w - 2, 15); px(g, '#6a2e3a', x0 + 2, 129, w - 4, 12); px(g, '#8c3a4a', x0 + 2, 129, w - 4, 2); px(g, '#7a3446', x0 + 2, 131, w - 4, 1);
+    for (let x = x0 + 6; x < x1 - 5; x += 7) { px(g, '#4e2230', x, 134); px(g, '#4e2230', x + 3, 137); } // buttoned back
     px(g, '#4a1e28', x0 + 2, 139, w - 4, 2);
-    for (const ax of [x0 - 1, x1 - 4]) { px(g, 'k', ax, 128, 5, 15); px(g, '#7a3446', ax + 1, 129, 3, 13); px(g, '#9a4a5a', ax + 1, 129, 3, 1); }
+    for (const ax of [x0 - 1, x1 - 4]) { px(g, 'k', ax, 130, 5, 13); px(g, '#7a3446', ax + 1, 131, 3, 11); px(g, '#9a4a5a', ax + 1, 131, 3, 1); }
     px(g, 'k', x0 + 1, 143, 2, 2); px(g, 'k', x1 - 3, 143, 2, 2);
-    px(g, '#3a5a8a', x0 + 5, 130, 7, 5); px(g, '#5a7aaa', x0 + 5, 130, 7, 1); px(g, '#3a5a8a', x0 + 7, 135, 3, 3);
+    const bk = x0 - 2; px(g, '#3a5a8a', bk, 128, 7, 2); px(g, '#5a7aaa', bk, 128, 7, 1); px(g, '#3a5a8a', bk + 1, 130, 5, 5); px(g, '#2e4a74', bk + 2, 135, 3, 3); // a blanket thrown over the arm
     // a side table with a lava lamp on it
     const st = x1 + 3; px(g, 'k', st, 134, 8, 2); px(g, '#4a2c1c', st, 134, 8, 1); px(g, '#3a2214', st + 3, 136, 2, 7); px(g, '#3a2214', st + 1, 142, 6, 1);
     px(g, 'G', st + 2, 132, 4, 2); px(g, 'G', st + 3, 123, 2, 1);
     // a beanbag by the couch
     const bb = a + 6; px(g, 'k', bb - 1, 156, 14, 9); px(g, '#c0503c', bb, 157, 12, 7); px(g, '#e2704a', bb + 1, 157, 9, 2); px(g, '#8c3a2a', bb, 163, 12, 1);
     // the pool table: wooden rails, pockets, green felt
-    px(g, 'k', 47, 146, 66, 24); px(g, '#5a3420', 48, 147, 64, 22); px(g, '#7a4a32', 48, 147, 64, 1); px(g, '#1f6a3a', 51, 150, 58, 15); px(g, '#257a44', 55, 152, 50, 11);
-    for (const [qx, qy] of [[51, 150], [107, 150], [79, 150], [51, 163], [107, 163], [79, 163]]) px(g, 'k', qx, qy, 2, 2);
-    px(g, '#4a2c1c', 48, 169, 64, 3); px(g, '#3a2214', 50, 172, 4, 5); px(g, '#3a2214', 106, 172, 4, 5); px(g, 'k', 50, 177, 4, 1); px(g, 'k', 106, 177, 4, 1);
+    px(g, 'k', 47, 140, 66, 24); px(g, '#5a3420', 48, 141, 64, 22); px(g, '#7a4a32', 48, 141, 64, 1); px(g, '#1f6a3a', 51, 144, 58, 15); px(g, '#257a44', 55, 146, 50, 11);
+    for (const [qx, qy] of [[51, 144], [107, 144], [79, 144], [51, 157], [107, 157], [79, 157]]) px(g, 'k', qx, qy, 2, 2);
+    px(g, '#4a2c1c', 48, 163, 64, 3); px(g, '#3a2214', 50, 166, 4, 5); px(g, '#3a2214', 106, 166, 4, 5); px(g, 'k', 50, 171, 4, 1); px(g, 'k', 106, 171, 4, 1);
     // the card table and its two chairs
-    px(g, '#3a2214', cardX - 21, 185, 1, 12); px(g, '#4a2c1c', cardX - 20, 191, 7, 2); px(g, 'k', cardX - 20, 193, 1, 4); px(g, 'k', cardX - 14, 193, 1, 4);
-    px(g, '#3a2214', cardX + 20, 185, 1, 12); px(g, '#4a2c1c', cardX + 13, 191, 7, 2); px(g, 'k', cardX + 13, 193, 1, 4); px(g, 'k', cardX + 19, 193, 1, 4);
-    px(g, 'k', cardX - 12, 187, 25, 5); px(g, '#1f4a6a', cardX - 11, 188, 23, 2); px(g, '#4a2c1c', cardX - 11, 190, 23, 1); px(g, 'G', cardX - 1, 192, 3, 4); px(g, 'G', cardX - 5, 196, 11, 1);
-    px(g, 'r', cardX + 6, 186, 2, 2); px(g, 'y', cardX + 6, 185, 2, 1); px(g, 'c', cardX - 8, 186, 2, 2); // chips
+    px(g, '#3a2214', cardX - 21, 175, 1, 12); px(g, '#4a2c1c', cardX - 20, 181, 7, 2); px(g, 'k', cardX - 20, 183, 1, 4); px(g, 'k', cardX - 14, 183, 1, 4);
+    px(g, '#3a2214', cardX + 20, 175, 1, 12); px(g, '#4a2c1c', cardX + 13, 181, 7, 2); px(g, 'k', cardX + 13, 183, 1, 4); px(g, 'k', cardX + 19, 183, 1, 4);
+    px(g, 'k', cardX - 12, 177, 25, 5); px(g, '#1f4a6a', cardX - 11, 178, 23, 2); px(g, '#4a2c1c', cardX - 11, 180, 23, 1); px(g, 'G', cardX - 1, 182, 3, 4); px(g, 'G', cardX - 5, 186, 11, 1);
+    px(g, 'r', cardX + 6, 176, 2, 2); px(g, 'y', cardX + 6, 175, 2, 1); px(g, 'c', cardX - 8, 176, 2, 2); // chips
     // the arcade cabinets, and a jukebox when there is room
     cabs.forEach((x, i) => {
       const col = ['#3a2a6a', '#6a2a3a'][i % 2];
-      px(g, 'k', x - 1, 175, 14, 23); px(g, col, x, 176, 12, 21); px(g, 'k', x + 2, 180, 8, 7); px(g, '#2a3048', x, 188, 12, 2); px(g, '#3b4466', x, 188, 12, 1);
-      px(g, 'k', x + 2, 186, 1, 2); px(g, 'r', x + 2, 185); px(g, 'y', x + 7, 188); px(g, 'c', x + 9, 188); px(g, 'k', x + 4, 191, 4, 4); px(g, 'o', x + 5, 192, 2, 1);
-      px(g, '#ffffff22', x, 176, 1, 21);
+      px(g, 'k', x - 1, 165, 14, 23); px(g, col, x, 166, 12, 21); px(g, 'k', x + 2, 170, 8, 7); px(g, '#2a3048', x, 178, 12, 2); px(g, '#3b4466', x, 178, 12, 1);
+      px(g, 'k', x + 2, 176, 1, 2); px(g, 'r', x + 2, 175); px(g, 'y', x + 7, 178); px(g, 'c', x + 9, 178); px(g, 'k', x + 4, 181, 4, 4); px(g, 'o', x + 5, 182, 2, 1);
+      px(g, '#ffffff22', x, 166, 1, 21);
     });
     if (juke !== null) {
-      const x = juke; px(g, 'k', x, 178, 12, 20); px(g, 'k', x + 1, 177, 10, 1); px(g, '#6a2e3a', x + 1, 179, 10, 18); px(g, '#e8c070', x + 3, 181, 6, 5); px(g, '#2a1d14', x + 3, 188, 6, 6);
-      for (let i = 0; i < 3; i++) px(g, '#b5733f', x + 4, 189 + i * 2, 4, 1);
+      const x = juke; px(g, 'k', x, 168, 12, 20); px(g, 'k', x + 1, 167, 10, 1); px(g, '#6a2e3a', x + 1, 169, 10, 18); px(g, '#e8c070', x + 3, 171, 6, 5); px(g, '#2a1d14', x + 3, 178, 6, 6);
+      for (let i = 0; i < 3; i++) px(g, '#b5733f', x + 4, 179 + i * 2, 4, 1);
     }
     // the bar counter: polished top, panelled front with a light strip, a foot rail, and stools
     const c0 = barL - 4, cwid = b - c0;
@@ -523,7 +530,7 @@ const Interior = (() => {
     for (const x of stools) { px(g, 'k', x - 1, 144, 7, 3); px(g, '#c04070', x, 144, 5, 2); px(g, 'G', x + 2, 147, 1, 6); px(g, 'g', x, 153, 5, 1); }
     for (let i = 0; i < 4; i++) { const gx = c0 + 4 + ((hash(i * 7 + 3) % Math.max(1, cwid - 8))); px(g, '#bfe8ff99', gx, 130, 2, 4); px(g, ['r', 'y', 'L', 'p'][i], gx, 132, 2, 2); }
     // a little plant at the front corner
-    recPlant(g, 103, 199, false);
+    recPlant(g, 103, 189, false);
     // a holo-table in the middle of the room
     px(g, 'k', 71, 127, 18, 4); px(g, '#3a4466', 72, 127, 16, 2); px(g, '#56608a', 72, 127, 16, 1); px(g, '#4fd6e8', 78, 127, 4, 1); px(g, 'G', 78, 131, 4, 7); px(g, 'g', 74, 138, 12, 1);
   }
@@ -643,23 +650,23 @@ const Interior = (() => {
     const st = tvR + 5, lq = (t * 1.5) % 8; px(c, '#5a1f4a', st + 2, 124, 4, 8); px(c, 'o', st + 3, 124 + Math.round(lq < 4 ? lq : 8 - lq), 2, 2); px(c, 'r', st + 2, 130, 4, 1);
     c.globalAlpha = .1; px(c, 'o', st - 3, 119, 14, 16); c.globalAlpha = 1;
     cabs.forEach((x, i) => {
-      px(c, ['#ff5fd2', '#4fd6e8'][i % 2], x + 1, 177, 10, 2); const q = Math.floor(t * 4 + i * 3) % 6;
-      px(c, '#070816', x + 3, 181, 6, 5); px(c, 'L', x + 3 + q % 5, 181, 1, 1); px(c, 'L', x + 4 + (q + 2) % 4, 182, 1, 1); px(c, 'y', x + 5, 185); px(c, 'r', x + 3 + (5 - q % 6), 183);
+      px(c, ['#ff5fd2', '#4fd6e8'][i % 2], x + 1, 167, 10, 2); const q = Math.floor(t * 4 + i * 3) % 6;
+      px(c, '#070816', x + 3, 171, 6, 5); px(c, 'L', x + 3 + q % 5, 171, 1, 1); px(c, 'L', x + 4 + (q + 2) % 4, 172, 1, 1); px(c, 'y', x + 5, 175); px(c, 'r', x + 3 + (5 - q % 6), 173);
     });
-    if (juke !== null) for (let i = 0; i < 5; i++) px(c, ['r', 'y', 'L', 'c', 'p'][(i + Math.floor(t * 4)) % 5], juke + 1 + i * 2, 179, 2, 1);
-    if (juke !== null) { const nq = (t * 1.3) % 3; c.globalAlpha = 1 - nq / 3; px(c, 'y', juke + 9 + nq * 2, 174 - nq * 4); px(c, 'y', juke + 10 + nq * 2, 172 - nq * 4, 1, 3); c.globalAlpha = 1; }
-    if (at.some(([sp]) => sp.k === 'cards')) { const q = (t % 2.4) / 2.4, from = Math.floor(t / 2.4) % 2 ? cardX + 10 : cardX - 10; px(c, 'W', Math.round(from + (cardX - 1 - from) * Math.min(1, q * 2)), 188, 2, 1); px(c, 'W', cardX + 2, 188, 2, 1); px(c, 'r', cardX - 4, 188, 2, 1); }
+    if (juke !== null) for (let i = 0; i < 5; i++) px(c, ['r', 'y', 'L', 'c', 'p'][(i + Math.floor(t * 4)) % 5], juke + 1 + i * 2, 169, 2, 1);
+    if (juke !== null) { const nq = (t * 1.3) % 3; c.globalAlpha = 1 - nq / 3; px(c, 'y', juke + 9 + nq * 2, 164 - nq * 4); px(c, 'y', juke + 10 + nq * 2, 162 - nq * 4, 1, 3); c.globalAlpha = 1; }
+    if (at.some(([sp]) => sp.k === 'cards')) { const q = (t % 2.4) / 2.4, from = Math.floor(t / 2.4) % 2 ? cardX + 10 : cardX - 10; px(c, 'W', Math.round(from + (cardX - 1 - from) * Math.min(1, q * 2)), 178, 2, 1); px(c, 'W', cardX + 2, 178, 2, 1); px(c, 'r', cardX - 4, 178, 2, 1); }
     const shot = Math.floor(t / 4), roll = Math.min(1, (t % 4) / 1.5);
-    for (let i = 0; i < 7; i++) { const h0 = hash(shot * 13 + i), h1 = hash((shot + 1) * 13 + i), bx = 54 + (h0 % 50), by = 152 + (h0 >> 8) % 10, ex = 54 + (h1 % 50), ey = 152 + (h1 >> 8) % 10;
+    for (let i = 0; i < 7; i++) { const h0 = hash(shot * 13 + i), h1 = hash((shot + 1) * 13 + i), bx = 54 + (h0 % 50), by = 146 + (h0 >> 8) % 10, ex = 54 + (h1 % 50), ey = 146 + (h1 >> 8) % 10;
       px(c, ['W', 'r', 'y', 'b', 'p', 'k', 'o'][i], Math.round(bx + (ex - bx) * roll), Math.round(by + (ey - by) * roll), 2, 2); }
-    c.globalAlpha = .08; px(c, '#ffe8b0', 52, 150, 56, 14); c.globalAlpha = 1; // light on the felt
+    c.globalAlpha = .08; px(c, '#ffe8b0', 52, 144, 56, 14); c.globalAlpha = 1; // light on the felt
     // the hologram over the holo-table: a little planet turning
     c.globalAlpha = .1 + .05 * Math.sin(t * 9); px(c, '#4fd6e8', 76, 113, 8, 14); px(c, '#4fd6e8', 74, 113, 12, 10); c.globalAlpha = .75;
     for (let dy = -5; dy <= 5; dy++) { const r = Math.round(Math.sqrt(30.25 - dy * dy)); px(c, '#4fd6e8', 80 - r, 118 + dy); px(c, '#4fd6e8', 80 + r, 118 + dy); }
     for (let i = 0; i < 3; i++) { const o = Math.round(Math.sin(t * 1.4 + i * 2.1) * 5); px(c, '#8fe8ff', 80 + o, 114 + i * 4, 1, 1); px(c, '#8fe8ff', 80 + Math.round(o * .6), 113 + i * 4 + 1); }
     px(c, '#4fd6e8', 75, 118, 11, 1); c.globalAlpha = 1;
     // a cleaning robot doing its rounds
-    const cx = 80 + Math.round(Math.sin(t * .23) * 36), cyb = 181; px(c, 'k', cx - 4, cyb - 1, 9, 4); px(c, 'G', cx - 3, cyb - 1, 7, 2); px(c, 'g', cx - 3, cyb + 1, 7, 1); px(c, blink(t, 2) ? 'L' : 'l', cx, cyb - 2);
+    const cx = 80 + Math.round(Math.sin(t * .23) * 36), cyb = 176; px(c, 'k', cx - 4, cyb - 1, 9, 4); px(c, 'G', cx - 3, cyb - 1, 7, 2); px(c, 'g', cx - 3, cyb + 1, 7, 1); px(c, blink(t, 2) ? 'L' : 'l', cx, cyb - 2);
     // everyone else, back to front
     c.globalAlpha = fade;
     at.filter(([sp]) => sp.f !== 0).sort((p, q) => p[0].y - q[0].y).forEach(([sp, cm]) => hangout(c, sp.x, sp.y, cm, sp.f, sp.k, t, cm.id));
@@ -671,7 +678,7 @@ const Interior = (() => {
     const p = E.pet(S);
     if (p) {
       const love = t - loveT < 2.5, x0 = a + 38, span = Math.max(20, (b - 46) - x0), q = (t * 5 + 30) % (span * 2), back2 = q > span, nap = !love && !p.box.length && Math.floor(t / 30) % 4 === 3 && !E.happy(S);
-      const x = Math.round(x0 + (nap ? span / 2 : back2 ? span * 2 - q : q)), y = 189, f = back2 ? -1 : 1;
+      const x = Math.round(x0 + (nap ? span / 2 : back2 ? span * 2 - q : q)), y = 182, f = back2 ? -1 : 1;
       critter(c, p.sp, x, y, f, nap ? 0 : Math.floor(t * 6) % 2, nap);
       if (nap) { const z = (t * 1.5) % 3; px(c, 'w', x + 7 + z, y - 1 - z * 2, 2, 1); }
       if (p.box.length) { const by = y - 7 + Math.round(Math.sin(t * 4)); px(c, 'k', x + 3, by - 1, 3, 7); px(c, 'y', x + 4, by, 1, 3); px(c, 'y', x + 4, by + 4); }
