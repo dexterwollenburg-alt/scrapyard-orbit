@@ -1,7 +1,7 @@
 // Scrapyard Orbit - saving. Every save carries a version number; MIGRATE upgrades old saves instead of wiping them.
 const Save = (() => {
   const KEY = 'scrapyard-orbit';
-  const VERSION = 5;
+  const VERSION = 6;
   // MIGRATE[n] turns a version-n save into a version n+1 save. Add one whenever the save shape changes.
   const MIGRATE = {
     // v1 had one station; it becomes the first planet's station
@@ -25,12 +25,14 @@ const Save = (() => {
     // v4 kept Rusk's ships apart; his Rattler is now a Skiff in your Shipyard
     4: d => {
       (d.dships || []).forEach(ds => {
-        d.yardId = (d.yardId || 0) + 1; (d.yard = d.yard || []).push({ id: d.yardId, n: ds.n || 'Rattler', cls: 0, secs: ['cargo', 'engine'], model: null, range: 1, gift: 1 });
+        d.yardId = (d.yardId || 0) + 1; (d.yard = d.yard || []).push({ id: d.yardId, n: ds.n || 'Rattler', cls: 0, secs: ['engine', 'cargo'], model: null, range: 1, gift: 1 });
         (d.exps || []).forEach(e => { if (e.ships) e.ships = e.ships.map(k => (k === 'd' + ds.id ? 'y' + d.yardId : k)); });
       });
       d.dships = [];
       return d;
     },
+    // v5 let any section go in any slot; now engines sit at the rear and the bridge at the nose, so old ships are put in order
+    5: d => { (d.yard || []).forEach(sh => E.tidyOrder(sh)); return d; },
   };
 
   function upgrade(data) {

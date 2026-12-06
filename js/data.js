@@ -113,7 +113,7 @@
     shuttle: [['rust', 'Rust Bucket', GREY], ['courier', 'Courier Skiff', BLUE, null, 'wings'], ['miner', 'Mining Shuttle', ORANGE, null, 'twin'], ['medic', 'Ambulance Shuttle', WHITE, null, 'long'],
       ['prison', 'Prison Transport', NAVY], ['yacht', 'Space Yacht', TEAL, null, 'wings'], ['taxi', 'Orbit Taxi', YELLOW, null, 'long'], ['drill', 'Drill Pod', RUST, null, 'twin']],
     freight: [['bulk', 'Bulk Hauler', GREY], ['ice', 'Ice Freighter', WHITE, [E_, CA, TK, B_]], ['ore', 'Ore Barge', RUST, null, 'sag'], ['tanker', 'Fuel Tanker', ORANGE, [E_, TK, TK, B_]],
-      ['mail', 'Mail Runner', BLUE, null, 'fins'], ['reefer', 'Reefer Hauler', TEAL, [E_, CA, CA, B_], 'stagger'], ['solarb', 'Solar Barge', YELLOW, [SO, E_, CA, SO, B_]], ['express', 'Express Courier', RED, [E_, E_, CA, B_], 'fins']],
+      ['mail', 'Mail Runner', BLUE, null, 'fins'], ['reefer', 'Reefer Hauler', TEAL, [E_, CA, CA, B_], 'stagger'], ['solarb', 'Solar Barge', YELLOW, [E_, SO, CA, SO, B_]], ['express', 'Express Courier', RED, [E_, E_, CA, B_], 'fins']],
     cruiser: [['patrol', 'Patrol Cruiser', GREY], ['survey', 'Survey Cruiser', GREEN, [E_, SE, R_, B_]], ['raider', 'Pirate Raider', RED, null, 'fins'], ['liner', 'Luxury Liner', WHITE, [E_, HA, R_, B_], 'arch'],
       ['lab', 'Science Vessel', PURPLE, [E_, SE, R_, HA, B_], 'stagger'], ['scout', 'Scout Cruiser', BLUE, [E_, SE, R_, B_], 'fins'], ['armored', 'Armored Cruiser', DARK, [E_, AR, R_, AR, B_]], ['pilgrim', 'Pilgrim Liner', YELLOW, [E_, HA, HA, B_], 'arch']],
     warship: [['frigate', 'Frigate', GREY], ['corvette', 'Corvette', NAVY, null, 'sag'], ['gunboat', 'Gunboat', RED, [E_, T_, T_, R_, B_]], ['stealth', 'Stealth Destroyer', DARK, null, 'fins'],

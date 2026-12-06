@@ -875,10 +875,10 @@ function drawYard() {
       <div class="btns"><button data-yname="1">Rename</button><button data-ypaint="-1">◀ Paint</button><button data-ypaint="1">Paint ▶</button></div>
       <p class="note">Paint and shape: <b>${m ? esc(m.n) : 'bare metal'}</b> (any ship type in your Codex).</p>${spares}`;
     if (busy) return html + '<p class="note">It is out on an expedition. Refit it when it is home.</p>';
-    html += `<h3>Sections · ${fmt(E.fitCost(sh))} spares each</h3>` + sh.secs.map((t, k) => {
+    html += `<h3>Sections · ${fmt(E.fitCost(sh))} spares each</h3><p class="note">Engines go at the rear, the bridge at the nose.</p>` + sh.secs.map((t, k) => {
       const on = yardSlot === k;
-      return `<button class="row ${on ? 'sel' : ''}" data-yslot="${k}">${iconImg('spr:wrench')}<span><b>Slot ${k + 1}: ${t ? esc(secName(t)) : 'empty'}</b><small>${t ? esc(W.stats[t].t) : 'Tap to fit a section.'}</small></span><span class="r">${on ? '▼' : ''}</span></button>` +
-        (on ? Object.keys(W.stats).map(x => rowHtml(`data-yfit="${x}"`, 'spr:scrap', secName(x), esc(W.stats[x].t) + ` · you have ${fmt(E.spare(S, x))}`, x === t ? 'Fitted' : '')).join('') : '');
+      return `<button class="row ${on ? 'sel' : ''}" data-yslot="${k}">${iconImg('spr:wrench')}<span><b>Slot ${k + 1}${E.slotName(sh, k) ? ' (' + E.slotName(sh, k) + ')' : ''}: ${t ? esc(secName(t)) : 'empty'}</b><small>${t ? esc(W.stats[t].t) : 'Tap to fit a section.'}</small></span><span class="r">${on ? '▼' : ''}</span></button>` +
+        (on ? Object.keys(W.stats).filter(x => E.slotFits(sh, k, x) || x === t).map(x => rowHtml(`data-yfit="${x}"`, 'spr:scrap', secName(x), esc(W.stats[x].t) + ` · you have ${fmt(E.spare(S, x))}`, x === t ? 'Fitted' : '')).join('') : '');
     }).join('') + `<div class="btns"><button data-yscrap="1" class="warn">Scrap this ship</button></div>`;
     return html;
   }

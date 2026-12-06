@@ -129,9 +129,9 @@
 
   function meetDealer(s) {
     if (s.dealer) return false;
-    // his gift is a Skiff (two sections: cargo and an engine, so a hauler), kept in your Shipyard with the ships you build
+    // his gift is a Skiff (two sections: an engine at the back and cargo up front, so a hauler), kept in your Shipyard with the ships you build
     s.dealer = { met: Date.now() }; s.yardId = (s.yardId || 0) + 1;
-    (s.yard = s.yard || []).push({ id: s.yardId, n: 'Rattler', cls: 0, secs: ['cargo', 'engine'], model: null, range: E.SKIFF.range, gift: 1 }); E.touch(s); return true;
+    (s.yard = s.yard || []).push({ id: s.yardId, n: 'Rattler', cls: 0, secs: ['engine', 'cargo'], model: null, range: E.SKIFF.range, gift: 1 }); E.touch(s); return true;
   }
 
   Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, fitScore, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });

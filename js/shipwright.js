@@ -34,10 +34,24 @@
     const sh = { id: s.yardId, n: W.names[(s.yardId * 7) % W.names.length], cls, secs: new Array(f.slots).fill(null), model: null, ...(cls ? {} : { range: SKIFF.range }) };
     yard(s).push(sh); return sh;
   }
+  // The rule for every ship: engines at the rear, the bridge at the front. Slot 0 is the rear and always an engine; more
+  // engines may only follow other engines; on frames of 3+ slots the last slot (the nose) is always the bridge, and a bridge
+  // never goes anywhere but the nose.
+  function slotFits(sh, k, t) {
+    const n = sh.secs.length, nose = k === n - 1;
+    if (k === 0) return t === 'engine';
+    if (nose && n >= 3) return t === 'bridge';
+    if (t === 'bridge') return nose;
+    if (t === 'engine') return sh.secs.slice(0, k).every(x => x === 'engine');
+    return sh.secs[k + 1] !== 'engine' || nose; // an engine behind this slot would end up in front of a non-engine
+  }
+  const slotName = (sh, k) => (k === 0 ? 'rear' : k === sh.secs.length - 1 ? 'nose' : '');
+  // put an old ship's sections in order: engines to the rear, bridges to the nose, the rest kept as they were
+  const tidyOrder = sh => { const e = sh.secs.filter(t => t === 'engine'), b = sh.secs.filter(t => t === 'bridge'); sh.secs = [...e, ...sh.secs.filter(t => t !== 'engine' && t !== 'bridge'), ...b]; return sh; };
   // fit (or swap) one slot; uses spares of that type. Returns 'done' when it was the last empty slot.
   function fitSection(s, id, k, t) {
     const sh = yardShip(s, id);
-    if (!sh || shipBusy(s, sh) || k < 0 || k >= sh.secs.length || !W.stats[t] || sh.secs[k] === t) return false;
+    if (!sh || shipBusy(s, sh) || k < 0 || k >= sh.secs.length || !W.stats[t] || sh.secs[k] === t || !slotFits(sh, k, t)) return false;
     const n = fitCost(sh); if (spare(s, t) < n) return false;
     s.spares[t] -= n; const was = shipReady(sh); sh.secs[k] = t;
     if (!was && shipReady(sh)) { E.count(s, 'shipsBuilt'); return 'done'; }
@@ -70,7 +84,7 @@
     return sh || true;
   }
 
-  Object.assign(E, { SKIFF, frameName, yardShip, frames, spare, fitCost, keelCost, shipReady, shipBusy, shipStats, layKeel, fitSection, renameShip, paintChoices, repaintShip, scrapShip,
+  Object.assign(E, { SKIFF, frameName, yardShip, frames, spare, fitCost, keelCost, shipReady, shipBusy, shipStats, layKeel, fitSection, slotFits, slotName, tidyOrder, renameShip, paintChoices, repaintShip, scrapShip,
     nextShip, canLaunch, expShips, expTime, expPreview, launch, baseShips });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);
