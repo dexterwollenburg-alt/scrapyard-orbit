@@ -20,6 +20,10 @@
       const r = runRole(s, n), R = RO[r];
       return { key, n: 'Runabout ' + n, kind: 'run', num: n, role: r, st: { ...blank(), ...R.st }, guns: R.guns, sci: R.sci };
     }
+    if (key[0] === 'd') { // a ship from Rusk's yard
+      const ds = (s.dships || []).find(x => x.id === +key.slice(1)), M = ds && D.dealer.ships[ds.m]; if (!M) return null;
+      return { key, n: ds.n || M.n, kind: 'deal', role: M.role, st: { ...blank(), ...M.st }, guns: M.guns, sci: M.sci, range: M.range };
+    }
     const sh = E.yardShip(s, +key.slice(1)); if (!sh || !E.shipReady(sh)) return null;
     let guns = 0, sci = 0; sh.secs.forEach(t => { guns += D.secGuns[t] || 0; sci += D.secSci[t] || 0; });
     return { key, n: sh.n, kind: 'yard', role: yardRole(sh), st: { ...blank(), ...E.shipStats(sh) }, guns, sci, sh };
@@ -31,7 +35,7 @@
     for (let n = E.baseShips(s); n >= 1 && anon > 0; n--) if (!b.has('r' + n)) { b.add('r' + n); anon--; }
     return b;
   }
-  const allShips = s => [...Array.from({ length: E.baseShips(s) }, (_, i) => 'r' + (i + 1)), ...(s.yard || []).filter(E.shipReady).map(sh => 'y' + sh.id)]
+  const allShips = s => [...Array.from({ length: E.baseShips(s) }, (_, i) => 'r' + (i + 1)), ...(s.dships || []).map(x => 'd' + x.id), ...(s.yard || []).filter(E.shipReady).map(sh => 'y' + sh.id)]
     .map(k => shipOf(s, k)).filter(Boolean);
   const fleetShips = s => { const b = busyKeys(s); return allShips(s).map(x => ({ ...x, busy: b.has(x.key) })); };
   const freeShips = s => fleetShips(s).filter(x => !x.busy);
@@ -78,9 +82,10 @@
   const siteOpen = (s, d, now = Date.now()) => !!d && (d.sig ? d.until > now : E.destOpen(s, d)) && !s.exps.some(e => e.d === d.id);
   const expName = (s, e) => e.n || (site(s, e.d) || {}).n || 'deep space';
 
+  const tooFar = (x, d) => x.range !== undefined && !!d && (d.tier || 0) > x.range;
   // ---- a fleet: what it brings home, how long it takes, and whether it has the guns and science the site needs ----
   function plan(s, d, keys) {
-    const free = new Map(freeShips(s).map(x => [x.key, x])), list = [...new Set(keys || [])].map(k => free.get(k)).filter(Boolean);
+    const free = new Map(freeShips(s).map(x => [x.key, x])), list = [...new Set(keys || [])].map(k => free.get(k)).filter(x => x && !tooFar(x, d));
     if (!d || !list.length) return null;
     const guns = list.reduce((t, x) => t + x.guns, 0), sci = list.reduce((t, x) => t + x.sci, 0), n = list.length;
     const speed = Math.min(...list.map(x => x.st.speed));
@@ -95,7 +100,7 @@
   }
   // a starting fleet: enough ships for the guns and science the site needs, or the one best ship for its loot
   function suggest(s, d) {
-    const free = freeShips(s); if (!d || !free.length) return [];
+    const free = freeShips(s).filter(x => !tooFar(x, d)); if (!d || !free.length) return [];
     const pick = [], have = a => pick.reduce((t, x) => t + x[a], 0);
     for (const a of ['guns', 'sci']) while (d.need && d.need[a] && have(a) < d.need[a]) {
       const c = free.filter(x => !pick.includes(x) && x[a] > 0).sort((p, q) => q[a] - p[a])[0]; if (!c) break; pick.push(c);
@@ -124,6 +129,12 @@
     return out;
   }
 
-  Object.assign(E, { runRole, yardRole, shipOf, fleetShips, freeShips, setRunRole, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
+  function meetDealer(s) {
+    if (s.dealer) return false;
+    s.dealer = { met: Date.now() }; s.dships = s.dships || []; s.dshipId = (s.dshipId || 0) + 1;
+    s.dships.push({ id: s.dshipId, m: 'rattler' }); E.touch(s); return true;
+  }
+
+  Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, setRunRole, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

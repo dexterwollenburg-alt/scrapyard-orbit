@@ -51,7 +51,7 @@
   const nextShip = s => yard(s).filter(sh => shipReady(sh) && !shipBusy(s, sh)).sort((a, b) => shipScore(b) - shipScore(a))[0] || null;
   const genericFree = s => s.exps.filter(e => !e.ship).length < baseShips(s);
   const canLaunch = s => !!nextShip(s) || genericFree(s);
-  const expShips = s => baseShips(s) + yard(s).filter(shipReady).length;
+  const expShips = s => baseShips(s) + yard(s).filter(shipReady).length + (s.dships || []).length; // + the ships bought from (or given by) Rusk
   const expTime = (s, d, sh) => Math.max(d.time * 0.4, baseTime(s, d) / (1 + (sh ? shipStats(sh).speed : 0))); // never more than 2.5x faster in all
   function expPreview(s, d, sh) {
     const p = basePreview(s, d); if (!sh) return p;

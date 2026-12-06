@@ -145,7 +145,7 @@
   }
 
   // ---- expeditions ----
-  const expShips = s => 1 + Math.min(3, E.roomCount(s, 'hangar')) + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0);
+  const expShips = s => Math.min(3, E.roomCount(s, 'hangar')) + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0); // no free ship: the first comes from Rusk at the Breaker's Yard (fleet.js)
   const destOpen = (s, d) => d.tier <= s.reached - 1 + Math.min(2, s.galaxy);
   const pilotSpeed = s => Math.min(0.5, 0.005 * E.crewHere(s).reduce((t, c) => t + (c.role === 'pilot' ? c.lvl : 0), 0));
   const expTime = (s, d) => d.time * Math.max(0.4, (1 - 0.08 * E.rl(s, 'e1')) * 0.85 ** E.rl(s, 'e5') * (1 - pilotSpeed(s))); // at most 2.5x faster

@@ -210,6 +210,11 @@ const Galaxy = (() => {
 
   function draw(c, S, t, pad = 0, cw = W) {
     const now = Date.now(), N = E.D.planets.length; layout(pad, cw, now);
+    // the Breaker's Yard: inside (a quick flash of the station growing past you, then the counter), zoomed in, or zooming back out
+    if (ST.inside) { const q = (performance.now() - ST.in0) / 420; if (q < 1) { drawStation(c, S, t, pad, cw, 1); c.globalAlpha = q; drawInside(c, S, t, pad, cw); c.globalAlpha = 1; } else drawInside(c, S, t, pad, cw); return; }
+    if (ST.out0) { const q = (performance.now() - ST.out0) / 360; if (q < 1) { drawInside(c, S, t, pad, cw); c.globalAlpha = q; drawStation(c, S, t, pad, cw, 1); c.globalAlpha = 1; return; } ST.out0 = 0; }
+    if (ST.on) { const q = Math.min(1, (performance.now() - ST.t0) / 380); if (q < 1) drawMap(c, S, t, pad, cw); drawStation(c, S, t, pad, cw, q); return; }
+    if (ST.leave) { const q = 1 - (performance.now() - ST.leave) / 560; if (q > 0) { drawMap(c, S, t, pad, cw); drawStation(c, S, t, pad, cw, q); return; } ST.leave = 0; }
     if (G.p !== null) { const q = Math.min(1, (performance.now() - G.t0) / 380); if (q < 1) drawMap(c, S, t, pad, cw); drawGlobe(c, S, t, pad, cw, q); return; }
     if (G.leave) { // Back to galaxy: the zoom-in played backwards
       const q = 1 - (performance.now() - G.leave.t0) / 560; // a little slower than the zoom in
@@ -273,9 +278,13 @@ const Galaxy = (() => {
     // header: the galaxy's name
     const name = E.galaxyName(S.galaxy).toUpperCase(), sub = pick ? 'TAP WHERE TO SELL' : 'TAP A PLANET';
     drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
+    lastPad = pad; if (!pick) drawStationMap(c, S, t, pad);
   }
-  // what a tap means: 'back', a planet number, or null
+  // what a tap means: 'station', a planet number, or null
+  let lastPad = 0;
   function hit(x, y) {
+    if (ST.on || ST.inside) return null;
+    const [sx, sy] = stAt(lastPad); if (!routePick && Math.hypot(x - sx, y - sy) < 14) return 'station';
     let best = null, bd = 1e9; pos.forEach(([px_, py], i) => { const d = Math.hypot(x - px_, y - py), reach = Math.max(14, room(i) + 4); if (d < reach && d - room(i) * 0.3 < bd) { bd = d - room(i) * 0.3; best = i; } });
     return best;
   }
@@ -418,11 +427,185 @@ const Galaxy = (() => {
       ks.forEach(D2 => { const nm = D2.n.toUpperCase(); px(c, '#0b0d1a', lx, ly, 6, 6); px(c, D2.c, lx + 1, ly + 1, 4, 4); drawText(c, nm, lx + 8, ly + 1, '#e3e8f2'); lx += textWidth(nm) + 12; });
     }
   }
-  function focus(i) { if (G.p !== i) { G.leave = null; G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
-  function unfocus() { if (G.p !== null) G.leave = { p: G.p, t0: performance.now() }; G.p = null; G.pick = null; G.drag = null; }
+  // ================= the Breaker's Yard: a shipbreaking station in the open space below the planets =================
+  // Tap it on the map and it zooms in like a planet (drag to turn it). Trade flies you inside, where Rusk runs the counter.
+  // The station is a cloud of little surface points (each with a normal) turned in 3D, drawn with a depth buffer and lit
+  // like the globes. On the map the same model is drawn tiny, so the zoom grows the very same picture.
+  const ST = { on: false, t0: 0, leave: 0, inside: false, in0: 0, out0: 0, img: null, key: '' };
+  const stAt = pad => [Math.round(-pad + 22), H - 26]; // the bottom-left corner, outside every orbit
+  let MODEL = null;
+  function model() {
+    if (MODEL) return MODEL;
+    const P = [], add = (x, y, z, nx, ny, nz, c, glow) => P.push([x, y, z, nx, ny, nz, c, glow ? 1 : 0]), st = 1 / 95;
+    // a box of panels (outward normals on each face)
+    const box = (x0, x1, y0, y1, z0, z1, c, fn) => {
+      for (let a = x0; a <= x1; a += st) for (let b = y0; b <= y1; b += st) { add(a, b, z0, 0, 0, -1, fn ? fn(a, b, z0) : c); add(a, b, z1, 0, 0, 1, fn ? fn(a, b, z1) : c); }
+      for (let a = x0; a <= x1; a += st) for (let b = z0; b <= z1; b += st) { add(a, y0, b, 0, -1, 0, c); add(a, y1, b, 0, 1, 0, c); }
+      for (let a = y0; a <= y1; a += st) for (let b = z0; b <= z1; b += st) { add(x0, a, b, -1, 0, 0, fn ? fn(x0, a, b) : c); add(x1, a, b, 1, 0, 0, fn ? fn(x1, a, b) : c); }
+    };
+    // the hub: an upright drum with window bands and a dish on top
+    const HR = 0.22;
+    for (let a = 0; a < 6.283; a += st / HR) for (let y = -0.5; y <= 0.5; y += st) {
+      const band = Math.abs(((y + 0.5) * 10) % 2.5 - 1.2) < 0.18, win = band && Math.floor(a * 9) % 3 === 0;
+      add(Math.cos(a) * HR, y, Math.sin(a) * HR, Math.cos(a), 0, Math.sin(a), win ? '#ffd34d' : band ? '#4a5262' : '#8a93a8', win);
+    }
+    for (let r = 0; r <= HR; r += st) for (let a = 0; a < 6.283; a += st / Math.max(r, st)) { add(Math.cos(a) * r, 0.5, Math.sin(a) * r, 0, 1, 0, '#6b7387'); add(Math.cos(a) * r, -0.5, Math.sin(a) * r, 0, -1, 0, '#4a5262'); }
+    box(-0.015, 0.015, 0.5, 0.78, -0.015, 0.015, '#c9d1e0'); // mast
+    for (let r = 0; r <= 0.12; r += st) for (let a = 0; a < 6.283; a += st / Math.max(r, st)) add(Math.cos(a) * r, 0.72 + r * r * 3, Math.sin(a) * r, 0, 1, 0, '#c9d1e0'); // dish
+    // the ring: a fat tube round the hub, with lit windows on the outside and docking lights
+    const RR = 0.86, TR = 0.085;
+    for (let a = 0; a < 6.283; a += st / RR) for (let b = 0; b < 6.283; b += st / TR) {
+      const nx = Math.cos(a) * Math.cos(b), ny = Math.sin(b), nz = Math.sin(a) * Math.cos(b), win = Math.cos(b) > 0.6 && Math.abs(ny) < 0.35 && Math.floor(a * 40) % 3 === 0;
+      add(Math.cos(a) * (RR + TR * Math.cos(b)), TR * ny, Math.sin(a) * (RR + TR * Math.cos(b)), nx, ny, nz, win ? '#ffd34d' : Math.floor(a * 8) % 2 ? '#6b7387' : '#7a8296', win);
+    }
+    // four spokes
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) box(dx ? Math.min(dx * HR, dx * RR) : -0.03, dx ? Math.max(dx * HR, dx * RR) : 0.03, -0.03, 0.03, dz ? Math.min(dz * HR, dz * RR) : -0.03, dz ? Math.max(dz * HR, dz * RR) : 0.03, '#4a5262');
+    // the breaking dock under the hub: two girders hold a freighter that is half cut away (only its ribs are left at the back)
+    box(-0.42, -0.38, -0.86, -0.5, -0.02, 0.02, '#ffd34d'); box(0.38, 0.42, -0.86, -0.5, -0.02, 0.02, '#ffd34d');
+    const HX = 0.62, HY = 0.13, HZ = 0.15, HC = -0.98;
+    for (let u = -1; u <= 1; u += st / HX) for (let b = 0; b < 6.283; b += st / HY) {
+      const k = Math.sqrt(Math.max(0, 1 - u * u * u * u)), nx = u * u * u * 0.6, ny = Math.sin(b) * k, nz = Math.cos(b) * k;
+      const ribs = u > 0.05, rib = Math.floor((u + 1) * 14) % 3 === 0 || Math.abs(Math.sin(b)) > 0.97;
+      if (ribs && !rib) continue;
+      const plate = Math.floor((u + 1) * 7) % 2 ? '#8a5a3a' : '#a06a44';
+      add(u * HX, HC + ny * HY, nz * HZ, nx, ny, nz, ribs ? '#4a5262' : Math.abs(u - 0.04) < 0.03 ? '#f08a24' : plate, !ribs && Math.abs(u - 0.04) < 0.03);
+    }
+    // a crane on top of the hub, swinging a cut-off plate
+    box(-0.02, 0.62, 0.42, 0.46, -0.02, 0.02, '#ffd34d'); box(0.6, 0.61, 0.08, 0.42, -0.005, 0.005, '#c9d1e0'); box(0.5, 0.7, 0.02, 0.08, -0.06, 0.06, '#a06a44');
+    MODEL = P; return P;
+  }
+  const LIT = [-0.45, -0.55, 0.75].map((v, _, a) => v / Math.hypot(...a));
+  const SHADE = {}; const shade = (hex, f) => { const k = hex + f; if (SHADE[k]) return SHADE[k]; const c = rgb(hex).map(v => Math.round(v * f)); return (SHADE[k] = c); };
+  // the station's picture at radius R (pixels) turned to rot / tilt; blinking lights are drawn on top, live
+  function stationImg(R, rot, tilt, cache) {
+    const key = R + ':' + Math.round(rot * R / 0.8) + ':' + Math.round(tilt * R / 0.8);
+    if (cache && ST.img && ST.key === key) return ST.img;
+    const S2 = Math.ceil(R * 2.3) + 2, o = S2 / 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+    const g = cv.getContext('2d'), id = g.createImageData(S2, S2), d = id.data, zb = new Float32Array(S2 * S2).fill(-9);
+    const cr = Math.cos(rot), sr = Math.sin(rot), ct = Math.cos(tilt), stl = Math.sin(tilt);
+    for (const [x, y, z, nx, ny, nz, c, glow] of model()) {
+      const x1 = x * cr - z * sr, z1 = x * sr + z * cr, y2 = y * ct - z1 * stl, z2 = y * stl + z1 * ct; // turn round the upright axis, then lean towards you
+      const sx = Math.round(o + x1 * R), sy = Math.round(o - y2 * R); if (sx < 0 || sy < 0 || sx >= S2 || sy >= S2) continue;
+      const i = sy * S2 + sx; if (zb[i] >= z2) continue; zb[i] = z2;
+      const nx1 = nx * cr - nz * sr, nz1 = nx * sr + nz * cr, ny2 = ny * ct - nz1 * stl, nz2 = ny * stl + nz1 * ct;
+      const l = nx1 * LIT[0] - ny2 * LIT[1] + nz2 * LIT[2], b = BAYER[sy & 3][sx & 3];
+      const f = glow ? 1 : l > 0.55 ? 1.05 : l > 0.15 ? (l - 0.15) / 0.4 > b ? 1.05 : 0.78 : l > -0.25 ? (l + 0.25) / 0.4 > b ? 0.78 : 0.5 : 0.5;
+      const col = shade(c, f); d[i * 4] = Math.min(255, col[0]); d[i * 4 + 1] = Math.min(255, col[1]); d[i * 4 + 2] = Math.min(255, col[2]); d[i * 4 + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    if (cache) { ST.img = cv; ST.key = key; }
+    return cv;
+  }
+  let mapStation = null, mapKey = '';
+  // the station on the galaxy map: small, turning slowly, with a name tag
+  function drawStationMap(c, S, t, pad) {
+    const [x, y] = stAt(pad), r = 7, rot = t * 0.15, k = Math.round(rot / 0.12);
+    if (!mapStation || mapKey !== k) { mapStation = stationImg(r, k * 0.12, 0.45, false); mapKey = k; }
+    c.drawImage(mapStation, Math.round(x - mapStation.width / 2), Math.round(y - mapStation.height / 2));
+    if (blink(t, 1.2)) px(c, '#e2453c', x - 7, y); else px(c, '#a6f06a', x + 6, y);
+    const nm = "BREAKER'S YARD"; drawText(c, nm, Math.max(-pad + 2, Math.round(x - textWidth(nm) / 2)), y + 11, S.dealer ? '#8a93a8' : '#ffd34d');
+    if (!S.dealer && blink(t, 1.5)) drawText(c, '!', x + 9, y - 10, '#ffd34d'); // you haven't met Rusk yet
+  }
+  // zoomed in on the station: q runs 0 to 1 over the zoom; drag turns it, as with the globes
+  function drawStation(c, S, t, pad, cw, q) {
+    const geo = globeAt(cw), e = q * q * (3 - 2 * q), [fx, fy] = stAt(pad), R = Math.round(7 + (geo.R - 7) * e), X = Math.round(fx + (geo.x - fx) * e), Y = Math.round(fy + (geo.y - 10 - fy) * e); // a little above the globes' middle, so the dock underneath shows
+    if (q >= 1) { c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); }
+    else { c.globalAlpha = e; c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); c.globalAlpha = 1; }
+    const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
+    if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4) G.rot += 0.1 * dt; } }
+    const img = stationImg(R, G.rot, G.tilt, q >= 1); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2));
+    lastGeo = { x: X, y: Y, R };
+    if (q < 1) return;
+    // blinking docking lights at the ring's ends, and sparks where the freighter is being cut
+    const pr = (x, y, z) => { const cr = Math.cos(G.rot), sr = Math.sin(G.rot), x1 = x * cr - z * sr, z1 = x * sr + z * cr; return [Math.round(X + x1 * R), Math.round(Y - (y * Math.cos(G.tilt) - z1 * Math.sin(G.tilt)) * R)]; };
+    [[0.96, 0, 0, '#e2453c'], [-0.96, 0, 0, '#a6f06a'], [0, 0, 0.96, '#ffd34d'], [0, 0, -0.96, '#ffd34d']].forEach(([x, y, z, col], k) => { if (blink(t, 1.1, k * 0.7)) { const [a, b] = pr(x, y, z); px(c, col, a, b); } });
+    for (let k = 0; k < 5; k++) { const f = (t * 2.2 + k * 0.37) % 1, [a, b] = pr(0.025, -0.98 + 0.08 * Math.sin(k * 7), 0.12); px(c, f < 0.5 ? '#ffffff' : '#ffd34d', a + Math.round(Math.cos(k * 2.1) * f * 6), b + Math.round(f * f * 7 - f * 3)); }
+    const name = "BREAKER'S YARD", sub = 'DRAG TO TURN';
+    drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
+  }
+  // inside: Rusk behind his counter, a hull being cut up through the big window behind him
+  let insideBg = null, insideKey = '';
+  function drawInside(c, S, t, pad, cw) {
+    const key = pad + ':' + cw;
+    if (!insideBg || insideKey !== key) {
+      const b = document.createElement('canvas'); b.width = cw; b.height = H; const g = b.getContext('2d'), P = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+      P('#14161f', 0, 0, cw, H);
+      for (let y = 0; y < H; y += 12) P('#191c28', 0, y, cw, 1); for (let x = 0; x < cw; x += 20) P('#191c28', x, 0, 1, 120); // wall panels
+      // the big window: space, a dismantled freighter hanging in clamps
+      const wx = 10, wy = 22, ww = cw - 20, wh = 70;
+      P('#2a2f40', wx - 3, wy - 3, ww + 6, wh + 6); P('#070816', wx, wy, ww, wh);
+      let r = 7; const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+      for (let i = 0; i < ww * 0.5; i++) P(rnd() > 0.85 ? '#c9d1e0' : '#3b4252', wx + Math.floor(rnd() * ww), wy + Math.floor(rnd() * wh));
+      const hx = wx + Math.round(ww * 0.18), hy = wy + 30, hw = Math.round(ww * 0.62);
+      P('#0b0d1a', hx - 1, hy - 1, Math.round(hw * 0.55) + 2, 18); P('#8a5a3a', hx, hy, Math.round(hw * 0.55), 16); P('#a06a44', hx, hy, Math.round(hw * 0.55), 5); P('#5e3a26', hx, hy + 12, Math.round(hw * 0.55), 4);
+      for (let i = 4; i < hw * 0.55; i += 9) P('#5e3a26', hx + i, hy + 5, 1, 7); // plates
+      P('#0b0d1a', hx - 6, hy + 3, 6, 10); P('#c9d1e0', hx - 5, hy + 4, 4, 8); P('#4fd6e8', hx - 4, hy + 6, 2, 3); // the old cockpit
+      for (let i = Math.round(hw * 0.55); i < hw; i += 5) { P('#4a5262', hx + i, hy + 1, 2, 14); P('#4a5262', hx + i - 3, hy + 1, 5, 1); P('#4a5262', hx + i - 3, hy + 14, 5, 1); } // ribs where it is cut away
+      P('#4a5262', hx + Math.round(hw * 0.55), hy + 7, Math.round(hw * 0.45), 2); // keel
+      P('#ffd34d', hx + 10, wy, 2, hy - wy); P('#ffd34d', hx + hw - 14, wy, 2, hy - wy); P('#c08a20', hx + 8, hy - 3, 6, 3); P('#c08a20', hx + hw - 16, hy - 3, 6, 3); // clamps
+      for (let i = 0; i < 6; i++) { const px_ = wx + 6 + i * 23 % (ww - 20), py = wy + wh - 8 - (i % 3) * 3; P('#4a5262', px_, py, 7 + i % 3 * 3, 2); P('#6b7387', px_ + 1, py, 4, 1); } // drifting scrap
+      for (let x = wx; x < wx + ww; x += 24) P('#2a2f40', x, wy, 2, wh); // window frame bars
+      // a stack of hull plates and a parts bin by the wall
+      for (let i = 0; i < 5; i++) { P('#0b0d1a', 4 + i, 104 - i * 4, 34, 4); P(i % 2 ? '#8a5a3a' : '#6b7387', 5 + i, 105 - i * 4, 32, 2); }
+      P('#0b0d1a', cw - 40, 92, 34, 26); P('#4a5262', cw - 39, 93, 32, 24); P('#2a2f40', cw - 39, 93, 32, 4); for (let i = 0; i < 4; i++) P(['#ffd34d', '#4fd6e8', '#a6f06a', '#e2453c'][i], cw - 36 + i * 8, 97, 4, 3);
+      // the sign
+      const sg = "BREAKER'S YARD", sw = textWidth(sg) + 8, sx = Math.round(cw / 2 - sw / 2); P('#0b0d1a', sx - 1, 6, sw + 2, 11); P('#3a2a20', sx, 7, sw, 9);
+      // the counter
+      P('#0b0d1a', 0, 150, cw, 2); P('#5e3a26', 0, 152, cw, 8); P('#8a5a3a', 0, 152, cw, 2); P('#3a2a20', 0, 160, cw, H - 160);
+      for (let x = 6; x < cw; x += 16) P('#2a1a12', x, 162, 1, H - 162);
+      insideBg = b; insideKey = key; drawText(g, sg, sx + 4, 9, '#ffd34d');
+    }
+    c.drawImage(insideBg, -pad, 0);
+    // a welder's sparks on the far hull
+    const sx = -pad + Math.round(cw * 0.18) + 10 + Math.round((cw - 20) * 0.62 * 0.55), sy = 22 + 36;
+    for (let k = 0; k < 6; k++) { const f = (t * 2.5 + k * 0.29) % 1; px(c, f < 0.4 ? '#ffffff' : '#ffd34d', sx + Math.round(Math.cos(k * 1.9) * f * 9), sy + Math.round(f * f * 12 - f * 4)); }
+    if (blink(t, 0.4)) px(c, '#ffffff', sx, sy, 2, 2);
+    drawRusk(c, Math.round(W / 2) - 28, 104, t);
+    c.drawImage(insideBg, 0, 150, insideBg.width, 12, -pad, 150, insideBg.width, 12); // the counter's edge in front of him
+  }
+  // Rusk: a big shipbreaker with welding goggles up on his forehead, a grey beard and orange overalls, drawn at 2x
+  const RUSK = [
+    '..........kkkkkkk...........',
+    '........kkNNNNNNNkk.........',
+    '.......kNNNNNNNNNNNk........',
+    '......kkkkkkkkkkkkkkk.......',
+    '......kbbBkkkkkkkbbBk.......',
+    '......kkkkkttttkkkkkk.......',
+    '......kttttttttttttttk......',
+    '.....kttkkttttttkkttttk.....',
+    '.....kttwkttttttwktttk......',
+    '.....ktttttttnttttttttk.....',
+    '......kttttttnnttttttk......',
+    '......kWWWWWWWWWWWWWWk......',
+    '.....kWWWWkkkkkkkWWWWWk.....',
+    '.....kWWWWWWWWWWWWWWWWk.....',
+    '......kWWWWWWWWWWWWWWk......',
+    '.......kkWWWWWWWWWWkk.......',
+    '...kkkkkookWWWWWWkookkkkk...',
+    '..kooooooookkkkkkooooooook..',
+    '.kooooooooooooooooooooooook.',
+    '.koooyoooooooooooooooyoook..',
+    'kooooyoooooonnnnooooooyoooo.',
+    'kooooyooooonnkknnooooyooook.',
+    'kttooooooooonnnnoooooootttk.',
+    'kttkoooooooooooooooooookttk.',
+  ];
+  const RUSK_PAL = { k: '#1a1420', N: '#5e3a26', b: '#4fd6e8', B: '#2a6a80', t: '#d8a070', n: '#b07a4a', w: '#ffffff', W: '#c9d1e0', o: '#f08a24', y: '#ffd34d' };
+  function drawRusk(c, x, y, t) {
+    const blinkNow = (t % 4) < 0.15, nod = Math.round(Math.sin(t * 1.3) * 0.6);
+    RUSK.forEach((row, j) => { for (let i = 0; i < row.length; i++) { let ch = row[i]; if (ch === '.') continue; if (blinkNow && j === 8 && ch === 'w') ch = 't'; c.fillStyle = RUSK_PAL[ch]; c.fillRect(x + i * 2, y + j * 2 + (j < 16 ? nod : 0), 2, 2); } });
+  }
+  function focusStation() { G.leave = null; G.p = null; ST.on = true; ST.inside = false; ST.t0 = performance.now(); G.rot = 0.5; G.tilt = 0.4; G.vel = 0; G.idle = -10; ST.img = null; }
+  function enterStation() { if (ST.on) { ST.inside = true; ST.in0 = performance.now(); } }
+  function focus(i) { ST.on = false; ST.inside = false; if (G.p !== i) { G.leave = null; G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
+  function unfocus() {
+    if (ST.inside) { ST.inside = false; ST.out0 = performance.now(); return; } // leaving Rusk's counter: back to the station outside
+    if (ST.on) { ST.on = false; ST.leave = performance.now(); G.drag = null; return; }
+    if (G.p !== null) G.leave = { p: G.p, t0: performance.now() }; G.p = null; G.pick = null; G.drag = null;
+  }
   // touch on the globe: press, drag to turn, lift; a lift that barely moved is a tap
   function down(x, y) {
-    if (G.p === null) return false;
+    if (ST.inside || (G.p === null && !ST.on)) return false;
     G.drag = { x, y, x0: x, y0: y, moved: 0, t: performance.now() }; G.vel = 0; return true;
   }
   function move(x, y) {
@@ -438,12 +621,14 @@ const Galaxy = (() => {
     G.idle = Scene.time();
     if (d.moved >= 3) { if (performance.now() - d.t > 120) G.vel = 0; return null; }
     const g = lastGeo; if (!g) return null;
-    const nx = (x - g.x) / g.R, ny = (y - g.y) / g.R, r2 = nx * nx + ny * ny; if (r2 > 1.15) return 'back'; if (r2 > 1) return null; // a tap in space beside the globe goes back to the galaxy map
+    const nx = (x - g.x) / g.R, ny = (y - g.y) / g.R, r2 = nx * nx + ny * ny;
+    if (ST.on) return r2 > 1.5 ? 'back' : null; // the station: a tap well clear of it goes back to the map
+    if (r2 > 1.15) return 'back'; if (r2 > 1) return null; // a tap in space beside the globe goes back to the galaxy map
     const v = unproject(nx, ny, Math.sqrt(1 - r2)); G.vel = 0;
     G.pick = { lon: Math.atan2(v[0], v[2]), lat: Math.asin(Math.max(-1, Math.min(1, v[1]))) };
     return { spot: G.pick };
   }
   // keys and the mouse wheel on desktop: turn it a step
-  function nudge(dr, dt) { if (G.p === null) return; G.rot += dr; G.tilt = Math.max(-1.2, Math.min(1.2, G.tilt + dt)); G.vel = 0; G.idle = Scene.time(); }
-  return { draw, hit, icon, spots: () => pos, nudge, dragging: () => !!G.drag, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, toggleScout: () => { G.scout = !G.scout; }, down, move, up };
+  function nudge(dr, dt) { if (G.p === null && !(ST.on && !ST.inside)) return; G.rot += dr; G.tilt = Math.max(-1.2, Math.min(1.2, G.tilt + dt)); G.vel = 0; G.idle = Scene.time(); }
+  return { draw, hit, icon, spots: () => pos, nudge, dragging: () => !!G.drag, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, toggleScout: () => { G.scout = !G.scout; }, down, move, up, focusStation, enterStation, station: () => (ST.inside ? 'inside' : ST.on ? 'zoom' : null) };
 })();

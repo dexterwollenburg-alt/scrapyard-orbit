@@ -424,6 +424,15 @@
     gunship: { n: 'Gunship', st: {},                           guns: 2,   sci: 0,   d: 'Guns: keeps pirates off the haul.' },
     scout:   { n: 'Scout',   st: { speed: 0.25 },              guns: 0.5, sci: 0.5, d: 'Fast and light. A fleet flies at its slowest ship.' },
   };
+  // the Breaker's Yard: Rusk's shipbreaking station on the Galaxy map. The first time you meet him he gives you the Rattler,
+  // a cheap starter that only reaches nearby places (range = the highest place tier it can fly to)
+  const dealer = {
+    station: "Breaker's Yard", owner: 'Rusk',
+    d: 'A shipbreaking station parked out in open space. Rusk cuts up old hulls and sells whatever still flies.',
+    ships: {
+      rattler: { n: 'Rattler', role: 'hauler', guns: 0.5, sci: 0.5, st: {}, range: 1, d: 'A patched-up starter. Only reaches nearby places.' },
+    },
+  };
   // what each Shipyard section adds to a fleet's guns and science, and which role it leans to
   const secGuns = { turret: 2, armor: 1.5, hangar: 1, hull: 0.5 };
   const secSci = { sensor: 2, bridge: 1.5, reactor: 0.5 };
@@ -586,7 +595,7 @@
     crew:        { n: 'Crew', d: 'Hire crew in the Station tab. They level up and give bonuses.' },
     daily:       { n: 'Daily goals', d: 'Three goals a day in the Trade tab. Keep a streak going.' },
     contracts:   { n: 'Contracts', d: 'Buyers post jobs in the Trade tab.' },
-    expeditions: { n: 'Expeditions', d: 'Send ships out to far wrecks from the Fleet tab.' },
+    expeditions: { n: 'Expeditions', d: "Get your first ship from Rusk at the Breaker's Yard (Planets, Galaxy), then send it to far wrecks from the Fleet tab." },
     workshop:    { n: 'Workshop', d: 'Craft gear from alloy and rare parts in Yard, Workshop.' },
     lab:         { n: 'Research', d: 'Spend rare parts on research in Yard, Research.' },
     market:      { n: 'Market', d: 'Trade alloy and rare parts in the Trade tab. Prices move.' },
@@ -856,7 +865,7 @@
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
   const DATA = { rift, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
-    rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
+    rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, dealer, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicLore, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(this);

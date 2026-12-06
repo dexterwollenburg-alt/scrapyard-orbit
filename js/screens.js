@@ -453,6 +453,7 @@ function drawExps() {
   if (site && E.siteOpen(S, site)) return drawFleetPlan(site);
   expPick = null;
   const all = E.fleetShips(S), free = all.filter(x => !x.busy).length, now = Date.now();
+  if (!all.length) return `<h3>Your ships · none yet</h3><p>${iconImg('site:yard')} Rusk at the <b>Breaker's Yard</b> sells ships, and gives your first one away. Find his station in the bottom corner of the galaxy map.</p><button class="big" data-gstation="1">${iconImg('site:yard')} Visit the Breaker's Yard</button>`;
   // your ships first: a compact grid, home or out with a timer. Tap a runabout at home to pick its role.
   let h = `<h3>Your ships · ${free} of ${all.length} home</h3><div class="fships">` + all.map(x => {
     const R = E.D.shipRoles[x.role], run = x.kind === 'run' && !x.busy, on = run && roleSel === x.num;
@@ -489,7 +490,7 @@ function drawFleetPlan(d) {
   } else h += `<p class="note">Pick at least one ship.</p>`;
   h += `<button class="big" data-fgo="1" ${P ? '' : 'disabled'}>Launch the fleet</button>`;
   h += `<h3>Ships at home · ${expFleet.length} picked</h3><div class="btns"><button data-fsug="1">Suggested</button><button data-fall="1">All</button><button data-fclr="1">None</button></div>`;
-  h += free.length ? free.map(x => `<button class="row ${expFleet.includes(x.key) ? 'ok' : ''}" data-fsel="${x.key}">${iconImg(ROLE_ICO[x.role])}<span><b>${esc(x.n)} · ${E.D.shipRoles[x.role].n}</b><small>${shipLine(x)}</small></span><span class="r">${expFleet.includes(x.key) ? '✓' : ''}</span></button>`).join('')
+  h += free.length ? free.map(x => E.tooFar(x, d) ? card(ROLE_ICO[x.role], `${x.n} · ${E.D.shipRoles[x.role].n}`, 'Too far for it: it only reaches nearby places.', '', '', 'slim myst') : `<button class="row ${expFleet.includes(x.key) ? 'ok' : ''}" data-fsel="${x.key}">${iconImg(ROLE_ICO[x.role])}<span><b>${esc(x.n)} · ${E.D.shipRoles[x.role].n}</b><small>${shipLine(x)}${x.range !== undefined ? ' · nearby places only' : ''}</small></span><span class="r">${expFleet.includes(x.key) ? '✓' : ''}</span></button>`).join('')
     : '<p class="note">Every ship is out. Wait for one to come home.</p>';
   return h;
 }
@@ -795,10 +796,30 @@ function globeCard(p) {
   else h += `<p class="note">${!S.feat.colony ? 'Towns open after your first 25 ships.' : p >= S.reached ? 'Reach this planet to found a town on it.' : ''}</p>`;
   return h;
 }
+// the Breaker's Yard, zoomed in from the galaxy map: Back, and Trade (which takes you inside to Rusk)
+function stationCard() {
+  const DL = E.D.dealer;
+  return `<div class="btns gbar"><button data-gback="1">${iconImg('planet:4')} Back to galaxy</button><button data-gtrade="1" class="on">${iconImg('site:yard')} Trade</button></div>` +
+    `<div class="pcard"><div class="pchead">${iconImg('site:yard')}<span><b>${esc(DL.station)}</b><small>shipbreaking station · run by ${esc(DL.owner)}</small></span></div><p>${esc(DL.d)}</p></div>`;
+}
+// inside, at Rusk's counter. The first visit he introduces himself and hands you the Rattler.
+function dealerCard() {
+  const DL = E.D.dealer, R = DL.ships.rattler, mine = (S.dships || []).map(x => ({ ...x, M: DL.ships[x.m] })).filter(x => x.M);
+  let h = `<div class="btns gbar"><button data-gback="1">◀ Leave the station</button></div>`;
+  if (!S.dealer) {
+    h += `<div class="say"><b>${esc(DL.owner)}:</b> Didn't hear you dock. Name's ${esc(DL.owner)}. I cut up old ships and sell whatever still flies. You look like you need a ride. Take the <b>${esc(R.n)}</b>, on the house. She only makes it to nearby places, but she'll get you started.</div>`;
+    h += `<button class="big" data-dmeet="1">${iconImg(ROLE_ICO[R.role])} Take the ${esc(R.n)}</button>`;
+    return h;
+  }
+  h += `<div class="say"><b>${esc(DL.owner)}:</b> Back again? Still sorting through the new wrecks. Come by later and I'll have better ships and parts for you.</div>`;
+  if (mine.length) h += `<h3>Your ships from ${esc(DL.owner)}</h3>` + mine.map(x => card(ROLE_ICO[x.M.role], x.n || x.M.n, esc(x.M.d), '', '', 'slim')).join('');
+  return h;
+}
 // the Galaxy tab's menu: the planet you tapped
 function drawGalaxy() {
   let h = Scene.view() !== 'galaxy' ? `<button class="big" data-galaxy="1">${iconImg('planet:4')} Show the galaxy</button>` : '';
   if (routePick) return h + routePicker();
+  if (Scene.view() === 'galaxy' && Galaxy.station()) return h + (Galaxy.station() === 'inside' ? dealerCard() : stationCard());
   if (Scene.view() === 'galaxy' && Galaxy.focused() !== null) return h + globeCard(Galaxy.focused()) + planetCard(Galaxy.focused());
   h += planetCard(galSel === null ? S.at : galSel, true);
   return h;
@@ -1101,6 +1122,7 @@ function homeGoal() {
 const READY = {
   'colony:map': ['spr:chart', 'You can travel on', 'Planets, Travel'],
   'fleet:exps': ['spr:rocket', 'Ships to send out, or ships home', 'Fleet, Expeditions'],
+  'colony:galaxy': ['site:yard', "Rusk has a free ship for you", 'Planets, Galaxy'],
   'trade:contracts': ['spr:paper', 'A contract is ready to hand in', 'Trade, Contracts'],
   'trade:routes': ['col:hub', 'A Freight Port has a free route', 'Trade, Routes'],
   'trade:daily': ['spr:calendar', 'A daily goal is done', 'Trade, Daily'],
@@ -1153,7 +1175,7 @@ const SCREENS = {
   home: [['main', 'Home', drawHome, liveHome]],
   yard: [['drones', 'Drones', drawDrones, liveDrones], ['ups', 'Upgrades', drawUps, liveUps], ['research', 'Research', drawLab, liveLab, s => s.feat.lab], ['workshop', 'Workshop', drawWorkshop, liveWorkshop, s => s.feat.workshop]],
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', s2 => drawCrew() + storyLog(), liveCrew, s => s.feat.crew || s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior], ['defense', 'Hangar', drawDefense, liveDefense, s => s.feat.defense]],
-  colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['map', 'Travel', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
+  colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony || !!s.feat.expeditions], ['map', 'Travel', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
   fleet: [['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
   trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts], ['routes', 'Routes', drawRoutes, liveTrade, s => s.feat.freight]],
   log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Settings', drawStats, null]],

@@ -299,6 +299,9 @@ label.snd input { flex: 1; }
 .colp { gap: 3px; } .colp button { min-width: 0; }
 .colp button:not(.has) img { opacity: .45; }
 span.mute { color: var(--mute); }
+/* the Breaker's Yard: what Rusk says, in a speech box */
+.say { background: var(--panel); border: 2px solid var(--orange); padding: 8px 10px; margin: 6px 0 8px; line-height: 1.4; }
+.say b { color: var(--orange); }
 /* Fleet, Expeditions: your ships as tiles, the role picker, a place's needs as bars, the loot as chips */
 .fships { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
 .fship { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; background: var(--panel); border: 2px solid var(--line); border-bottom-width: 4px; text-align: center; min-width: 0; }

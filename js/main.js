@@ -258,8 +258,9 @@ Scene.init($('scene'), {
     Scene.select(h === Scene.selected() ? null : h); dirty = true;
   },
   onGalaxy: h => {
-    if (h === 'back') { if (Galaxy.focused() !== null) { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; } else goOutside(); return; }
+    if (h === 'back') { if (Galaxy.focused() !== null || Galaxy.station()) { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; } else goOutside(); return; }
     if (h === 'scout') { Sfx.play('blip'); dirty = true; return; }
+    if (h === 'station') { Galaxy.focusStation(); Sfx.play('whoosh'); dirty = true; if (tab !== 'colony' || sub.colony !== 'galaxy') show('colony', 'galaxy'); return; } // the Breaker's Yard zooms in
     if (h && h.spot) { Sfx.play('blip'); dirty = true; return; }
     if (routePick && routePick.g) { if (E.canReach(S, h)) pickRouteTo(h); else toast(`You can't reach ${esc(planetName(h))} yet.`, 'planet:' + h); return; }
     galSel = h; Sfx.play('blip'); dirty = true; // pick it: its card shows below; View planet zooms in
@@ -295,7 +296,7 @@ Scene.init($('scene'), {
   onExp: h => {
     if (h === 'back') { goOutside(); return; }
     if (h === 'unpick') { if (expPick) { expPick = null; expFleet = []; Sfx.play('blip'); } }
-    else if (h === 'add') { const k = E.freeShips(S).find(x => !expFleet.includes(x.key)); if (k) { expFleet = [...expFleet, k.key]; Sfx.play('blip'); } }
+    else if (h === 'add') { const k = E.freeShips(S).find(x => !expFleet.includes(x.key) && !E.tooFar(x, E.site(S, expPick))); if (k) { expFleet = [...expFleet, k.key]; Sfx.play('blip'); } }
     else if (h === 'launch') launchExp();
     else if (h.site) { pickExp(h.site); Sfx.play('blip'); }
     else if (h.drop) { expFleet = expFleet.filter(k => k !== h.drop); Sfx.play('blip'); }
@@ -316,7 +317,7 @@ ensureShip();
 // desktop: the arrow keys turn the planet globe, Escape backs out of it
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && Scene.view() === 'fight') { Dogfight.retreat(); return; }
-  if (Scene.view() !== 'galaxy' || Galaxy.focused() === null || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+  if (Scene.view() !== 'galaxy' || (Galaxy.focused() === null && !Galaxy.station()) || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
   const k = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
   if (k) { e.preventDefault(); Galaxy.nudge(k[0], k[1]); }
   else if (e.key === 'Escape') { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; }
@@ -552,7 +553,7 @@ function structure() {
     tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.shuttle ? S.shuttle.back : 0) + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (E.pet(S) ? E.pet(S).sp + E.pet(S).n + E.pet(S).lvl + E.pet(S).box.join() + E.happy(S) : '') : 0,
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
-    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && sub.trade === 'routes' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
+    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && sub.trade === 'routes' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + Galaxy.station() + !!S.dealer + (S.dships || []).length + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
@@ -655,6 +656,7 @@ function readyNow() {
     'fleet:weekly': !!S.feat.weekly && !(S.week && S.week.wk === E.weekNo() && S.week.clears),
     'colony:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
     'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || E.canLaunch(S) && (E.D.dests.some(d => E.siteOpen(S, d)) || E.sigs(S).length > 0)), // a free ship AND somewhere to send it
+    'colony:galaxy': !!S.feat.expeditions && !S.dealer, // Rusk's free starter ship is waiting
     'colony:trade': !!S.feat.freight && E.holdN(S) >= E.D.trade.hold,
     'trade:routes': !!S.feat.freight && E.colonyList(S).some(p => E.routes(S).filter(r => r.p === p).length < E.routeSlots(S, p)),
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
@@ -777,6 +779,9 @@ $('view').addEventListener('click', e => {
   else if (d.rstop) { E.removeRoute(S, +d.rstop); dirty = true; }
   else if (d.gsel !== undefined) { galSel = +d.gsel; dirty = true; }
   else if (d.gback) { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; }
+  else if (d.gtrade) { Galaxy.enterStation(); Sfx.play('whoosh'); dirty = true; } // through the doors to Rusk's counter
+  else if (d.gstation) { goGalaxy(); Galaxy.focusStation(); Sfx.play('whoosh'); dirty = true; }
+  else if (d.dmeet) { if (E.meetDealer(S)) { Sfx.play('fanfare'); toast(`Rusk hands you the keys to the <b>Rattler</b>. It flies expeditions to nearby places (Fleet, Expeditions).`, 'site:yard', 6000); Save.store(S); } dirty = true; }
   else if (d.gscout) { Galaxy.toggleScout(); Sfx.play('blip'); dirty = true; }
   else if (d.gfound !== undefined) foundAt(+d.gfound);
   else if (d.gclaim !== undefined) { const p = +d.gclaim; if (E.claimSite(S, p, Galaxy.pick())) { Galaxy.clearPick(); Sfx.play('build'); toast(`${esc(E.town(p).town)} stakes its claim.`, 'col:mine'); Save.store(S); } dirty = true; }
