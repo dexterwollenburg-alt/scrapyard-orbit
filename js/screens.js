@@ -413,7 +413,7 @@ function planetCard(i) {
   }
   h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
   h += `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`;
-  const btns = (Galaxy.focused() === null && !(E.canFound(S, i) && !col) ? `<button data-globe="${i}">Look closer</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (col ? `<button data-gtown="${i}">Town</button>` : E.canFound(S, i) ? (Galaxy.focused() === i ? '' : `<button data-globe="${i}">Colonize</button>`) : '') + (F ? '<button data-tradego="1">Goods</button>' : '');
+  const btns = (Galaxy.focused() === null ? `<button data-globe="${i}">${iconImg('planet:' + i)} View planet${E.canFound(S, i) && !col ? ' · colonize' : ''}</button>` : '') + (seen && !here ? `<button data-go="${i}">Fly here</button>` : '') + (col ? `<button data-gtown="${i}">Town</button>` : '') + (F ? '<button data-tradego="1">Goods</button>' : '');
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
 }
 function drawMap() {
@@ -725,11 +725,11 @@ function liveTrade() {
 const finds = (p, site) => { const f = E.siteFinds(p, site), ks = Object.keys(f); return ks.length ? ks.map(k => { const D = E.D.deposits[k]; return `<b style="color:${D.c}">${esc(D.n)}</b>${f[k].rich ? ' (rich)' : ''}: ${BONUS_N[D.key]} <b>+${pct(f[k].v)}</b>`; }).join(', ') : ''; };
 function globeCard(p) {
   const T = E.town(p), col = E.colony(S, p), pick = Galaxy.pick(), K = E.D.depCfg, deps = E.depositsOf(p);
-  let h = `<button class="big" data-gback="1">${iconImg('planet:4')} Back to the galaxy</button>`;
+  let h = `<div class="btns gbar"><button data-gback="1">${iconImg('planet:4')} Back to galaxy</button><button data-gscout="1" class="${Galaxy.scout() ? 'on' : ''}">${iconImg('spr:chart')} Scout${Galaxy.scout() ? ': on' : ''}</button></div>`;
   h += `<h3>${esc(planetName(p))} · ore deposits</h3>` + (T.dep || []).map(k => {
     const D = E.D.deposits[k], all = deps.filter(d => d.k === k), rich = all.filter(d => d.rich).length;
     return `<div class="row"><span class="sw"><i style="background:${D.c}"></i></span><span><b>${esc(D.n)}</b><small>${all.length} fields${rich ? `, ${rich} rich` : ''} · a town near one: ${BONUS_N[D.key]} +${pct(K.normal)} (rich +${pct(K.rich)}), everywhere</small></span></div>`;
-  }).join('') + `<p class="note">${Galaxy.scout() ? 'Scout is on: the markers on the planet are the deposits (bigger ones are rich).' : 'Tap <b>Scout</b> on the picture to see where the deposits are.'} Drag the planet to turn it. A town gets the best deposit of each ore inside the ring round it.</p>`;
+  }).join('') + `<p class="note">${Galaxy.scout() ? 'Scout is on: the markers on the planet are the deposits (bigger ones are rich).' : 'Tap <b>Scout</b> above to see where the deposits are.'} Drag the planet to turn it. A town gets the best deposit of each ore inside the ring round it.</p>`;
   const preview = site => { const f = finds(p, site); return f ? `Near: ${f}.` : 'No deposits inside the ring here. Try a spot among the markers.'; };
   if (col && col.site) h += `<p>${iconImg('col:dome')} <b>${esc(T.town)}</b> sits here. ${finds(p, col.site) ? `Near: ${finds(p, col.site)}.` : 'No deposits are close enough to give it a bonus.'}</p>`;
   else if (col) h += `<p class="note">${esc(T.town)} was founded before the survey. Tap a spot to stake where its mines dig (once).</p>` + (pick ? `<p>${preview(pick)}</p><button class="big" data-gclaim="${p}">Stake ${esc(T.town)}'s claim here</button>` : '');
@@ -738,13 +738,18 @@ function globeCard(p) {
   else h += `<p class="note">${!S.feat.colony ? 'Towns open after your first 25 ships.' : p >= S.reached ? 'Reach this planet to found a town on it.' : ''}</p>`;
   return h;
 }
-// the Galaxy tab's menu: the planet you tapped, then every trade route
+// the Galaxy tab's menu: the planet you tapped
 function drawGalaxy() {
   let h = Scene.view() !== 'galaxy' ? `<button class="big" data-galaxy="1">${iconImg('planet:4')} Show the galaxy</button>` : '';
   if (routePick) return h + routePicker();
   if (Scene.view() === 'galaxy' && Galaxy.focused() !== null) return h + globeCard(Galaxy.focused()) + planetCard(Galaxy.focused());
   h += planetCard(galSel === null ? S.at : galSel);
-  if (!S.feat.freight) return h + `<p class="note">Found a town (Planets, Town) to start trading between planets.</p>`;
+  return h;
+}
+// Trade, Routes: every trade route, and new ones (each Freight Port level runs one)
+function drawRoutes() {
+  let h = '';
+  if (routePick) return routePicker();
   const rs = E.routes(S), free = E.colonyList(S).filter(p => rs.filter(r => r.p === p).length < E.routeSlots(S, p));
   h += `<h3>Trade routes · ${rs.length}</h3>` + (rs.length ? rs.map(x => card('col:hub', `${E.G[x.g].n}: ${E.town(x.p).town} to ${planetName(x.q)}`, `<span data-rt="${x.id}"></span>`, `<button data-rstop="${x.id}" class="warn">Stop</button>`)).join('')
     : `<p class="note">No routes yet. Each level of a <b>Freight Port</b> in a town runs one route: it ships that town's goods to the planet you pick and sells them there, even while you are away.</p>`);
@@ -1040,6 +1045,7 @@ const READY = {
   'colony:map': ['spr:chart', 'You can travel on', 'Planets, Travel'],
   'fleet:exps': ['spr:rocket', 'Ships to send out, or ships home', 'Fleet, Expeditions'],
   'trade:contracts': ['spr:paper', 'A contract is ready to hand in', 'Trade, Contracts'],
+  'trade:routes': ['col:hub', 'A Freight Port has a free route', 'Trade, Routes'],
   'trade:daily': ['spr:calendar', 'A daily goal is done', 'Trade, Daily'],
   'station:outside': ['mod:solar', 'A station part you can build', 'Station, Outside'],
   'yard:ups': ['spr:wrench', 'An upgrade you can afford', 'Yard, Upgrades'],
@@ -1092,6 +1098,6 @@ const SCREENS = {
   station: [['outside', 'Outside', drawMods, liveMods], ['inside', 'Inside', drawInside, liveInside, s => s.feat.interior], ['crew', 'Crew', s2 => drawCrew() + storyLog(), liveCrew, s => s.feat.crew || s.feat.mascot], ['style', 'Style', drawStyle, liveStyle, s => s.feat.interior], ['defense', 'Hangar', drawDefense, liveDefense, s => s.feat.defense]],
   colony: [['galaxy', 'Galaxy', drawGalaxy, liveGalaxy, s => s.reached > 1 || !!s.feat.colony], ['map', 'Travel', drawMap, liveMap, s => s.reached > 1 || E.canTravel(s) || s.warps > 0 || E.moduleUnlocked(s, 'drive', 0)], ['town', 'Town', drawColony, liveColony, s => s.feat.colony], ['trade', 'Goods', drawTrade, liveTrade, s => s.feat.freight]],
   fleet: [['exps', 'Expeditions', drawExps, liveExps, s => s.feat.expeditions], ['yard', 'Shipyard', drawYard, liveYard, s => s.feat.shipwright], ['op', 'Operation', drawOp, liveOp, s => s.feat.ops], ['weekly', 'Weekly', drawWeekly, liveWeekly, s => s.feat.weekly]],
-  trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts]],
+  trade: [['contracts', 'Contracts', drawContracts, liveContracts, s => s.feat.contracts], ['daily', 'Daily', drawDaily, liveDaily, s => s.feat.daily], ['market', 'Market', drawMarket, liveMarket, s => s.feat.market], ['factions', 'Factions', drawFactions, null, s => s.feat.contracts], ['routes', 'Routes', drawRoutes, liveTrade, s => s.feat.freight]],
   log: [['relics', 'Relics', drawRelics, null, s => s.feat.museum], ['codex', 'Codex', drawCodex, null], ['guide', 'Guide', drawGuide, null], ['stats', 'Settings', drawStats, null]],
 };

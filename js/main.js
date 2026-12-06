@@ -261,7 +261,7 @@ Scene.init($('scene'), {
     if (h === 'scout') { Sfx.play('blip'); dirty = true; return; }
     if (h && h.spot) { Sfx.play('blip'); dirty = true; return; }
     if (routePick && routePick.g) { if (E.canReach(S, h)) pickRouteTo(h); else toast(`You can't reach ${esc(planetName(h))} yet.`, 'planet:' + h); return; }
-    galSel = h; Galaxy.focus(h); Sfx.play('whoosh'); dirty = true; // zoom in on the planet
+    galSel = h; Sfx.play('blip'); dirty = true; // pick it: its card shows below; View planet zooms in
     if (tab !== 'colony' || sub.colony !== 'galaxy') show('colony', 'galaxy');
   },
   onPlatform: goDefense,
@@ -550,7 +550,7 @@ function structure() {
     tab === 'station' ? JSON.stringify(S.def || 0) + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.shuttle ? S.shuttle.back : 0) + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (E.pet(S) ? E.pet(S).sp + E.pet(S).n + E.pet(S).lvl + E.pet(S).box.join() + E.happy(S) : '') : 0,
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
-    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
+    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && sub.trade === 'routes' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
@@ -590,6 +590,11 @@ function refresh() {
   $('rAlloy').hidden = !S.planets.some((_, p) => E.lv(S, 'foundry', p)) && !S.alloy; topNum('rAlloy', S.alloy);
   $('rParts').hidden = !S.partsEver && !S.parts; topNum('rParts', S.parts);
   const other = E.totalPerSec(S) - f.sps, sh = pl.ship;
+  const gp = tab === 'colony' && sub.colony === 'galaxy' && Scene.view() === 'galaxy' ? (Galaxy.focused() !== null ? Galaxy.focused() : galSel === null ? S.at : galSel) : null;
+  if (gp !== null) { // the Galaxy screen: what the picked planet makes
+    const col = E.colony(S, gp), g = gp < S.planets.length ? E.flows(S, gp) : null, own = E.G[E.ownGood(gp)];
+    $('rate').innerHTML = `<span class="where">${esc(planetName(gp))}</span>` + (g ? `<span><b>${fmt(g.sps)}</b> scrap/s</span><span><b>${fmt(g.credits)}</b> cr/s</span>${g.alloy > 0 ? `<span><b>${fmt(g.alloy)}</b> alloy/s</span>` : ''}` : '<span>not reached yet</span>') + (col ? `<span><b>${fmt(E.minePerHour(col))}</b> ${esc(own.n)}/h</span>` : '');
+  } else
   $('rate').innerHTML = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';
@@ -623,7 +628,8 @@ function readyNow() {
     'fleet:weekly': !!S.feat.weekly && !(S.week && S.week.wk === E.weekNo() && S.week.clears),
     'colony:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
     'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || E.canLaunch(S) && (E.D.dests.some(d => E.siteOpen(S, d)) || E.sigs(S).length > 0)), // a free ship AND somewhere to send it
-    'colony:trade': !!S.feat.freight && (E.holdN(S) >= E.D.trade.hold || E.colonyList(S).some(p => E.routes(S).filter(r => r.p === p).length < E.routeSlots(S, p))),
+    'colony:trade': !!S.feat.freight && E.holdN(S) >= E.D.trade.hold,
+    'trade:routes': !!S.feat.freight && E.colonyList(S).some(p => E.routes(S).filter(r => r.p === p).length < E.routeSlots(S, p)),
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
     'trade:daily': S.daily.goals.some(g => !g.done && E.dailyProgress(S, g) >= g.a),
   };
@@ -742,7 +748,8 @@ $('view').addEventListener('click', e => {
   else if (d.rcancel) { routePick = null; dirty = true; }
   else if (d.rstop) { E.removeRoute(S, +d.rstop); dirty = true; }
   else if (d.gsel !== undefined) { galSel = +d.gsel; dirty = true; }
-  else if (d.gback) { Galaxy.unfocus(); dirty = true; }
+  else if (d.gback) { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; }
+  else if (d.gscout) { Galaxy.toggleScout(); Sfx.play('blip'); dirty = true; }
   else if (d.gfound !== undefined) foundAt(+d.gfound);
   else if (d.gclaim !== undefined) { const p = +d.gclaim; if (E.claimSite(S, p, Galaxy.pick())) { Galaxy.clearPick(); Sfx.play('build'); toast(`${esc(E.town(p).town)} stakes its claim.`, 'col:mine'); Save.store(S); } dirty = true; }
   else if (d.globe !== undefined) { const p = +d.globe; galSel = p; goGalaxy(); Galaxy.focus(p); dirty = true; }

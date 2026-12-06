@@ -103,6 +103,9 @@ p.note { color: var(--mute); font-size: 12px; margin: 0 0 8px; font-weight: 500;
 textarea { width: 100%; height: 80px; background: var(--ink); color: var(--text); border: 2px solid var(--line); font: 11px var(--font); }
 .btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .btns button { padding: 8px 10px; background: var(--panel2); border: 2px solid var(--line); }
+.btns button.on { background: var(--orange); color: var(--ink); border-color: var(--ink); }
+.gbar { margin-bottom: 8px; }
+.gbar button { flex: 1; padding: 10px; }
 
 /* bottom tabs */
 #tabs { flex: none; display: flex; background: var(--ink); border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }

@@ -355,18 +355,15 @@ const Galaxy = (() => {
     if (col && col.site) { ring(col.site, '#a6f06a'); const s2 = pr(toV(col.site.lon, col.site.lat)); if (s2) { const [x, y] = s2; px(c, '#0b0d1a', x - 3, y - 3, 7, 6); px(c, '#a6f06a', x - 2, y - 2, 5, 4); px(c, '#0b0d1a', x - 1, y - 1, 2, 3); px(c, '#a6f06a', x - 1, y - 4, 3, 1); px(c, '#a6f06a', x, y - 5, 1, 1); } }
     if (G.pick) { ring(G.pick, '#ffd34d'); const s2 = pr(toV(G.pick.lon, G.pick.lat)); if (s2) { // a little flag on a pole
       const [x, y] = s2, f = blink(t, 2) ? 0 : 1; px(c, '#0b0d1a', x - 1, y - 10, 3, 11); px(c, '#0b0d1a', x + 1, y - 11, 7, 6); px(c, '#e3e8f2', x, y - 9, 1, 10); px(c, '#ffd34d', x + 1, y - 10 + f, 5, 4); px(c, '#0b0d1a', x - 2, y, 5, 2); px(c, '#ffd34d', x - 1, y, 3, 1); } }
-    // header, Scout button and the key
+    // header and the Scout key (the Scout button is in the menu below)
     const name = E.D.planets[i].n.toUpperCase(), sub = col && col.site ? E.town(i).town.toUpperCase() : 'DRAG TO TURN';
     drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
-    // Scout: top right (the bottom of the picture is where messages pop up); its key runs under the header
-    const sb = scoutBox(pad); px(c, 'k', sb.x, sb.y, sb.w, sb.h); px(c, G.scout ? '#a6f06a' : '#3b4252', sb.x + 1, sb.y + 1, sb.w - 2, sb.h - 2); drawText(c, 'SCOUT', sb.x + 4, sb.y + 3, G.scout ? '#0b0d1a' : '#e3e8f2', null);
     if (G.scout) {
       const ks = (E.town(i).dep || []).map(k => E.D.deposits[k]), wsum = ks.reduce((a, D2) => a + textWidth(D2.n.toUpperCase()) + 12, -4);
       let lx = Math.round(W / 2 - wsum / 2); const ly = 21;
       ks.forEach(D2 => { const nm = D2.n.toUpperCase(); px(c, '#0b0d1a', lx, ly, 6, 6); px(c, D2.c, lx + 1, ly + 1, 4, 4); drawText(c, nm, lx + 8, ly + 1, '#e3e8f2'); lx += textWidth(nm) + 12; });
     }
   }
-  let padNow = 0; const scoutBox = pad => { padNow = pad; return { x: Math.min(W + pad - 36, W + 22), y: 1, w: 34, h: 11 }; };
   function focus(i) { if (G.p !== i) { G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
   function unfocus() { G.p = null; G.pick = null; G.drag = null; }
   // touch on the globe: press, drag to turn, lift; a lift that barely moved is a tap
@@ -386,7 +383,6 @@ const Galaxy = (() => {
     const d = G.drag; G.drag = null; if (!d) return null;
     G.idle = Scene.time();
     if (d.moved >= 3) { if (performance.now() - d.t > 120) G.vel = 0; return null; }
-    const sb = scoutBox(padNow); if (x >= sb.x - 3 && x < sb.x + sb.w + 3 && y < sb.y + sb.h + 4) { G.scout = !G.scout; return 'scout'; }
     const g = lastGeo; if (!g) return null;
     const nx = (x - g.x) / g.R, ny = (y - g.y) / g.R, r2 = nx * nx + ny * ny; if (r2 > 1.15) return 'back'; if (r2 > 1) return null; // a tap in space beside the globe goes back to the galaxy map
     const v = unproject(nx, ny, Math.sqrt(1 - r2)); G.vel = 0;
@@ -395,5 +391,5 @@ const Galaxy = (() => {
   }
   // keys and the mouse wheel on desktop: turn it a step
   function nudge(dr, dt) { if (G.p === null) return; G.rot += dr; G.tilt = Math.max(-1.2, Math.min(1.2, G.tilt + dt)); G.vel = 0; G.idle = Scene.time(); }
-  return { draw, hit, icon, spots: () => pos, nudge, dragging: () => !!G.drag, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, down, move, up };
+  return { draw, hit, icon, spots: () => pos, nudge, dragging: () => !!G.drag, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, toggleScout: () => { G.scout = !G.scout; }, down, move, up };
 })();
