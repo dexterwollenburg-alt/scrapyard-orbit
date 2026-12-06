@@ -331,6 +331,8 @@ label.snd input { flex: 1; }
 .pcard.fit p { font-size: 1.08em; margin: .3em 0; }
 .pcard.fit dl { font-size: 1em; gap: .2em .7em; margin: .3em 0 .45em; }
 .pcard.fit .btns { flex-wrap: nowrap; gap: .4em; } .pcard.fit .btns button { flex: 1 1 auto; font-size: 1em; padding: .45em .5em; }
+.pcard .btns button.pview { flex: 1 1 100%; display: flex; align-items: center; justify-content: center; gap: .5em; font-size: 1.1em; padding: .4em .6em; }
+.pcard .btns button.pview img.ico { width: 2em; height: 2em; flex: none; }
 .pcard.tight .xtra { display: none; } .pcard.tighter > p { display: none; }
 .pcard dt { color: var(--orange); } .pcard dt.warn { color: var(--red); } .pcard dd { margin: 0; color: var(--text); }
 /* goods price board (Trade, Market) */
