@@ -225,7 +225,7 @@ function drawGuide() {
   ]) + D.defense.fighters.map(f => it('ftr:' + f.id, f.n, esc(f.d))).join('')) +
   sec('shipwright', 'spr:wrench', 'The Shipyard', null, `<p>Once expeditions are open and you have scrapped a Freighter, <b>Fleet, Shipyard</b> lets you build your own ships.</p>` + li([
     'Every section you cut leaves a <b>spare</b> of its type (boss sections leave 3).',
-    `Lay a keel on the frame of any ship class you have scrapped (bigger frames have more slots), then fill each slot with spares: ${D.wright.spareBase} + the frame's size per slot. You start with ${D.wright.berths} berths; Hangar rooms, Spare Hull and Armada research and the Standing Fleet perk add more.`,
+    `Lay a keel on the frame of any ship class you have scrapped (bigger frames have more slots), then fill each slot with spares: ${D.wright.spareBase} + the frame's size per slot. You start with ${D.wright.berths} berths; Hangar rooms, Spare Hull and Armada research and the Standing Fleet perk add more, up to ${D.wright.maxBerths} in all.`,
     'A finished ship is an <b>extra expedition ship</b>. Your best free ship always flies first, and its sections change the trip:',
     'Pick its paint and shape from any ship type in your Codex, unique wrecks included. Swap sections any time it is home.',
   ]) + Object.entries(D.wright.stats).map(([t, st]) => it('spr:scrap', D.sections[t].n, esc(st.t))).join('')) +

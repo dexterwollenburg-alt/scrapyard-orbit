@@ -290,8 +290,8 @@
       ['Graveyard Charts', 'Every ship you finish adds +1% to all drones per level (up to +100% per level).', 3], ['Wreck Magnet', 'Boss wrecks come 50% more often and pay 50% more per level.', 3], ['Ghost Fleet', 'Bigger ships one more class early; finishing a ship pays x2.', 1]]],
     ['r', 'Crew', [['Bunk Stacking', '+1 crew bed per level.', 3], ['Field Training', 'Crew level up 30% faster per level.', 5], ['Specialists', 'Crew bonuses +10% per level.', 5],
       ['Veterans', 'Crew can reach 5 more levels per level.', 2], ['Academy', 'New recruits start 2 levels higher per level.', 3], ['Legends', 'Crew bonuses x1.5; +2 crew beds.', 1]]],
-    ['e', 'Expeditions', [['Long-range Tanks', 'Expeditions 8% faster per level.', 5], ['Spare Hull', '+1 Shipyard berth per level.', 3], ['Deep Survey', 'Expedition loot +40% per level.', 5],
-      ['Relic Hunters', 'Relics on expeditions 50% more likely per level.', 3], ['Warp Sails', 'Expeditions 15% faster per level.', 3], ['Armada', '+2 Shipyard berths; expedition loot x2.', 1]]],
+    ['e', 'Expeditions', [['Long-range Tanks', 'Expeditions 8% faster per level.', 5], ['Spare Hull', '+1 Shipyard berth per level (6 berths at most).', 3], ['Deep Survey', 'Expedition loot +40% per level.', 5],
+      ['Relic Hunters', 'Relics on expeditions 50% more likely per level.', 3], ['Warp Sails', 'Expeditions 15% faster per level.', 3], ['Armada', '+2 Shipyard berths (6 at most); expedition loot x2.', 1]]],
     ['s', 'Shielding', [['Deflector Plating', 'Debris that hits a station does 25% less damage per level.', 3], ['Point Defense', 'A station turret shoots down 25% of incoming debris by itself per level.', 3],
       ['Scrap Nets', 'Debris you shoot down pays x2 per level.', 3]]],
   ].flatMap(([p, br, list]) => list.map(([n, d, max, o], i) => ({ id: p + (i + 1), br, n, d, max, cost: (o && o.cost) || rc[i], grow: o && o.grow })));
@@ -340,7 +340,7 @@
     { id: 'cargo',  n: 'Parts Broker',  cost: 30, d: 'Rare parts x2.' },
     { id: 'charts', n: 'Star Cartographer', cost: 40, d: 'Star charts give +8% each instead of +5%.' },
     { id: 'decks',  n: 'Prefab Decks',  cost: 50, d: 'Every new station starts with 2 decks open inside.' },
-    { id: 'fleet',  n: 'Standing Fleet',cost: 60, d: '+2 Shipyard berths.' },
+    { id: 'fleet',  n: 'Standing Fleet',cost: 60, d: '+2 Shipyard berths (6 at most).' },
   ];
 
   // ---- inside the station: rooms you place in the deck slots ----
@@ -352,7 +352,7 @@
     { id: 'storage',  n: 'Cold Storage',   d: 'Racks of frozen crates.',                   fx: 'Offline salvage lasts +1 hour per level.', need: 'interior' },
     { id: 'mess',     n: 'Mess Hall',      d: 'Hot food, loud stories.',                   fx: 'Crew at this station level up 25% faster per level.', need: 'crew' },
     { id: 'workbay',  n: 'Work Bay',       d: 'Benches, vices and a big welding arm.',     fx: '+1 workshop bench; crafting 10% faster per level.', need: 'workshop' },
-    { id: 'hangar',   n: 'Hangar',         d: 'Room for one more ship in your Shipyard.', fx: '+1 Shipyard berth; expedition loot +10% per level.', need: 'expeditions' },
+    { id: 'hangar',   n: 'Hangar',         d: 'Room for one more ship in your Shipyard.', fx: '+1 Shipyard berth (6 at most); expedition loot +10% per level.', need: 'expeditions' },
     { id: 'science',  n: 'Science Lab',    d: 'Scopes, samples and blinking screens.',     fx: 'Rare parts +5% per level.', need: 'lab' },
     { id: 'trade',    n: 'Trade Office',   d: 'Screens full of buyers and sellers.',        fx: '+1 contract slot; contract rewards +15% per level.', need: 'contracts' },
     { id: 'gallery',  n: 'Relic Gallery',  d: 'Glass cases for the strange things you find.', fx: 'Relic bonuses +5% per level.', need: 'museum' },
@@ -703,7 +703,8 @@
 
   // ---- shipwright: build your own ships from the sections you cut. Every section cut leaves a spare of its type. ----
   // A finished ship flies expeditions as an extra ship; each fitted section adds its strength to that ship's trips.
-  const wright = { berths: 3, spareBase: 2, keelSec: 300, keelMin: 400,
+  const wright = { berths: 3, maxBerths: 6, // the Shipyard keeps 6 ships at most: berths past that from upgrades count for nothing
+    spareBase: 2, keelSec: 300, keelMin: 400,
     stats: {
       hull:    { all: 0.05,    t: 'loot +5%' },
       cargo:   { credits: 0.25, t: 'credits +25%' },

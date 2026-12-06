@@ -146,8 +146,10 @@
 
   // ---- expeditions ----
   const expShips = s => 0; // no free ships: every expedition ship is one from Rusk at the Breaker's Yard or one built in the Shipyard (shipwright.js, fleet.js)
-  // Shipyard berths: how many ships you can keep. Hangar rooms (up to 3), Spare Hull, Armada and Standing Fleet each add room, never a ship.
-  const berths = s => D.wright.berths + Math.min(3, E.roomCount(s, 'hangar')) + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0);
+  // Shipyard berths: how many ships you can keep. Hangar rooms, Spare Hull, Armada and Standing Fleet each add room, never a ship,
+  // up to 6 berths in all (more upgrades past that add nothing here)
+  const berthsRaw = s => D.wright.berths + Math.min(3, E.roomCount(s, 'hangar')) + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0);
+  const berths = s => Math.min(D.wright.maxBerths, berthsRaw(s));
   const destOpen = (s, d) => d.tier <= s.reached - 1 + Math.min(2, s.galaxy);
   const pilotSpeed = s => Math.min(0.5, 0.005 * E.crewHere(s).reduce((t, c) => t + (c.role === 'pilot' ? c.lvl : 0), 0));
   const expTime = (s, d) => d.time * Math.max(0.4, (1 - 0.08 * E.rl(s, 'e1')) * 0.85 ** E.rl(s, 'e5') * (1 - pilotSpeed(s))); // at most 2.5x faster

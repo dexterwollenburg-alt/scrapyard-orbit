@@ -177,7 +177,7 @@ const ROOM_TAGS = {
   storage: l => [l ? `Offline salvage +${l} h` : 'Offline salvage +1 hour / level'],
   mess: l => [l ? `Crew here level up +${25 * l}% faster` : 'Crew here level up +25% faster / level'],
   workbay: l => ['+1 workshop bench', l ? `Crafting +${10 * l}% faster` : 'Crafting +10% faster / level'],
-  hangar: l => ['+1 Shipyard berth', l ? `Expedition loot +${10 * l}%` : 'Expedition loot +10% / level'],
+  hangar: l => [E.berths(S) >= E.D.wright.maxBerths ? 'Shipyard berths maxed (6)' : '+1 Shipyard berth', l ? `Expedition loot +${10 * l}%` : 'Expedition loot +10% / level'],
   science: l => [l ? `Rare parts +${5 * l}%` : 'Rare parts +5% / level'],
   trade: l => ['+1 contract slot', l ? `Contract rewards +${15 * l}%` : 'Contract rewards +15% / level'],
   gallery: l => [l ? `Relic bonuses +${5 * l}%` : 'Relic bonuses +5% / level'],
@@ -884,7 +884,7 @@ function drawYard() {
   }
   let html = '';
   if (yard.length) html += `<h3>Your ships · ${yard.length} / ${E.berths(S)} berths</h3>` + yard.map(x => `<button class="row yardrow" data-ysel="${x.id}">${yardImg(x)}<span><b>${esc(x.n)}</b><small>${esc(E.frameName(x.cls))} frame${x.gift ? ' (a gift from Rusk)' : ''}. ${statText(x)}.</small><small>${shipState(x)}</small></span></button>`).join('');
-  if (yard.length >= E.berths(S)) html += `<p class="note">Every berth is full. Hangar rooms, Spare Hull and Armada research and the Standing Fleet perk add berths.</p>`;
+  if (yard.length >= E.berths(S)) html += `<p class="note">Every berth is full. ${E.berths(S) >= E.D.wright.maxBerths ? `${E.D.wright.maxBerths} berths is the most a Shipyard can have: scrap a ship to make room for a new one.` : `Hangar rooms, Spare Hull and Armada research and the Standing Fleet perk add berths, up to ${E.D.wright.maxBerths}.`}</p>`;
   else html += `<h3>Lay a new keel</h3>` + spares + E.frames(S).map(f => f.open
     ? rowHtml(`data-keel="${f.cls}"`, 'ship:' + f.id, f.n + ' frame', `${f.slots} section slots.${f.small ? ' Cheap, but it only reaches nearby places.' : ''}`, '', `<small class="cost mcost" data-cost="keel${f.cls}"></small>`)
     : card('spr:lock', f.n + ' frame', `Scrap a ${esc(f.n)} to learn its frame.`, '', '', 'myst')).join('');

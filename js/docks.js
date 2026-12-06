@@ -111,7 +111,7 @@ const DockView = (() => {
     const L = -pad, R = W + pad, n = E.berths(S), ships = S.yard || [], sel = typeof yardSel !== 'undefined' ? yardSel : null;
     hits = []; T = t;
     c.drawImage(background(pad, cw), -pad, 0); lights(c, t);
-    const rows = Math.ceil(Math.max(n, ships.length) / 2); ROW = Math.max(20, Math.min(40, Math.floor((FLOOR - Y0) / rows))); const bottom = Y0 + rows * ROW + 6;
+    const rows = Math.ceil(Math.max(n, ships.length) / 2); ROW = Math.max(20, Math.min(40, Math.floor((FLOOR - Y0) / rows))); const bottom = Y0 + rows * ROW + 20; // past the lowest arm's braces
     mast(c, bottom); lift(c, t, bottom);
     const spots = []; // where the worker drones fly to: cradles with a ship in them (any cradle if none)
     for (let i = 0; i < Math.max(n, ships.length); i++) {
