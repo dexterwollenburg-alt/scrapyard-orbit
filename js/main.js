@@ -467,7 +467,7 @@ function opTap(x, y) {
 function wkTap(wx, wy) {
   if (!wkRun) return;
   if (wkRun.end) { if (wkBtn && wx >= wkBtn[0] && wx <= wkBtn[0] + wkBtn[2] && wy >= wkBtn[1] && wy <= wkBtn[1] + wkBtn[3]) { Sfx.play('tap'); wkRun = E.newRun(S); wkFx.sparks.length = 0; wkFx.floats.length = 0; dirty = true; } return; }
-  const o = wkOff(wkArt(E.weekWreck(wkRun.wk))), x = wx - o.x, y = wy - o.y;
+  const o = wkOff(wkArt(E.weekWreck(wkRun.wk))), x = (wx - o.x) / o.z, y = (wy - o.y) / o.z;
   const i = wkHit(x, y); if (i < 0) return;
   const h = E.hitRun(wkRun, i); if (!h) return;
   S.tapsEver++; wkFx.flash[i] = 0.06; wkBurst(x, y, 4, ['y', 'o', 'W'], 30);

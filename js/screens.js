@@ -1093,13 +1093,17 @@ function wkArt(w) {
     const x0 = ox + a.total / 2 + sc.dx, y0 = oy + a.hmax / 2 + sc.dy;
     return { x0, y0, w: sc.w, h: sc.h, pix: sc.pix.map(p => ({ x: x0 + p.x, y: y0 + p.y, c: PAL[p.c] || p.c, h: r() })) };
   });
-  return (WKA[w.id] = { secs, top: oy, bot: oy + a.hmax, W, H });
+  // the wreck is drawn bigger than its own pixels (up to twice) so its sections are easy to hit against the clock
+  const all = secs.flatMap(s => s.pix), x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x)) + 1;
+  const z = Math.min(2, 150 / (x1 - x0)), cx = (x0 + x1) / 2, cy = oy + a.hmax / 2;
+  return (WKA[w.id] = { secs, top: oy, bot: oy + a.hmax, W, H, z, cx, cy });
 }
 let wkRun = null;
 const wkFx = { sparks: [], floats: [], flash: {}, t: 0, shake: 0 };
 const MEDAL_C = ['#8a93a8', '#d08a4a', '#c9d1e0', '#ffd34d'];
 // where the wreck's own canvas sits in the big picture (world coordinates)
-const wkOff = A => ({ x: Math.round(80 - A.W / 2), y: Math.round(98 - A.H / 2) });
+const wkOff = A => ({ x: Math.round(80 - A.cx * A.z), y: Math.round(98 - A.cy * A.z), z: A.z });
+const wkZ = (z, v) => Math.floor(v * z); // a wreck pixel's edge in the big picture
 let wkBtn = null; // the TRY AGAIN button in the picture, once a run is over
 // the sparks, numbers, flashes and shake move with the game clock (only while the Weekly screen is open)
 function wkFrame(dt) {
@@ -1114,7 +1118,7 @@ function wkFrame(dt) {
 function wkPaint(c, pad, cw) {
   const st = E.weekState(S), w = E.weekWreck(st.wk), A = wkArt(w), t = wkFx.t, K = E.D.weekly;
   if (!wkRun || wkRun.wk !== st.wk) wkRun = E.newRun(S);
-  const run = wkRun, o = wkOff(A), sk = wkFx.shake > 0 ? Math.round((Math.random() - 0.5) * wkFx.shake * 4) : 0;
+  const run = wkRun, o = wkOff(A), z = A.z, sk = wkFx.shake > 0 ? Math.round((Math.random() - 0.5) * wkFx.shake * 4) : 0;
   c.save(); c.translate(o.x, o.y);
   A.secs.forEach((sc, i) => {
     if (run.hp[i] <= 0) return;
@@ -1122,12 +1126,12 @@ function wkPaint(c, pad, cw) {
     for (const p of sc.pix) {
       if (p.h < dmg * 0.45) continue;                       // holes cut through
       c.fillStyle = fl ? '#ffffff' : p.h < dmg * 0.85 ? '#1b2033' : p.c;
-      c.fillRect(p.x + sk, p.y, 1, 1);
+      const X = wkZ(z, p.x), Y = wkZ(z, p.y); c.fillRect(X + sk, Y, wkZ(z, p.x + 1) - X, wkZ(z, p.y + 1) - Y);
     }
-    if (run.start && !run.end) { px(c, 'k', sc.x0, sc.y0 - 4, sc.w, 2); px(c, 'o', sc.x0, sc.y0 - 4, Math.max(1, Math.round(sc.w * run.hp[i] / run.max[i])), 1); }
+    if (run.start && !run.end) { const bx = wkZ(z, sc.x0), bw = wkZ(z, sc.x0 + sc.w) - bx - 1, by = wkZ(z, sc.y0) - 6; px(c, 'k', bx, by, bw, 3); px(c, 'o', bx, by, Math.max(1, Math.round(bw * run.hp[i] / run.max[i])), 2); }
   });
-  for (const s of wkFx.sparks) { c.fillStyle = s.c; c.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
-  for (const f of wkFx.floats) drawText(c, f.s, Math.round(f.x - textWidth(f.s) / 2), Math.round(f.y), f.col);
+  for (const s of wkFx.sparks) { c.fillStyle = s.c; c.fillRect(Math.round(s.x * z), Math.round(s.y * z), 1, 1); }
+  for (const f of wkFx.floats) drawText(c, f.s, Math.round(f.x * z - textWidth(f.s) / 2), Math.round(f.y * z), f.col);
   c.restore();
   // up top: the wreck's name, the clock, the three medal times
   const name = w.n.toUpperCase(); drawText(c, name, Math.round(80 - textWidth(name) / 2), 20, '#ffd34d', '#0b0d1a');
