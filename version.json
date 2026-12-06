@@ -1,5 +1,5 @@
 {
-  "build": 230,
-  "date": "2026-12-06 22:28",
-  "note": "Operations: a salvage fleet works the derelict: cutter ships burning into it, crew in suits with torches, tugs hauling chunks to a barge, debris drifting off. They work the part the stage is about and fly to the next area when a stage clears"
+  "build": 231,
+  "date": "2026-12-06 22:30",
+  "note": "Operations: the salvage barge is now one of our freighters (engine, three cargo sections, bridge) with scrap piling up on its cargo as you go; the cutter ships and suited crew have proper sprites; the whole fleet moves and changes spots much more slowly"
 }

@@ -940,7 +940,7 @@ function opBand(A, st) {
 // where unit i wants to be: the spot it cuts (hulk pixel) and where it hovers to do it
 function opAim(i, kind, A, ox, oy, st, t, done) {
   if (done) return { x: OPBARGE.x - 40 + i * 8, y: OPBARGE.y - 12 - (i % 2) * 5, tx: null };
-  const slot = Math.floor((t + i * 2.3) / 6.5), l = opBand(A, st), p = l[opHash(i * 97 + st * 13 + slot * 7 + 1) % l.length];
+  const slot = Math.floor((t + i * 3.7) / 15), l = opBand(A, st), p = l[opHash(i * 97 + st * 13 + slot * 7 + 1) % l.length];
   const tx = ox + p.x, ty = oy + p.y, side = p.y < A.h / 2 ? -1 : 1, dx = (opHash(i * 31 + slot) % 9) - 4;
   return kind === 'cut' ? { x: tx + dx, y: ty + side * (10 + (opHash(i + slot * 3) % 5)), tx, ty } : { x: tx + Math.sign(dx || 1) * 2, y: ty + side * 3, tx, ty };
 }
@@ -953,9 +953,9 @@ function opFrame(dt) {
     opFx.stage = S.op.stage;
     if (!opFx.u || opFx.u.hulk !== h.id) { opFx.u = OPU.map((k, i) => ({ k, x: OPBARGE.x - 20 + i * 6, y: OPBARGE.y - 6 })); opFx.u.hulk = h.id; }
     opFx.u.forEach((u, i) => {
-      const a = opAim(i, u.k, A, ox, oy, st, opFx.t, done || !live), sp = u.k === 'cut' ? 1.3 : 2;
+      const a = opAim(i, u.k, A, ox, oy, st, opFx.t, done || !live), sp = u.k === 'cut' ? 0.45 : 0.6;
       u.x += (a.x - u.x) * Math.min(1, dt * sp); u.y += (a.y - u.y) * Math.min(1, dt * sp); u.tx = a.tx; u.ty = a.ty;
-      u.on = a.tx !== null && Math.hypot(a.x - u.x, a.y - u.y) < 1.5 && Math.sin(opFx.t * 2 + i * 1.9) > -0.5;
+      u.on = a.tx !== null && Math.hypot(a.x - u.x, a.y - u.y) < 1 && Math.sin(opFx.t * 2 + i * 1.9) > -0.5;
       if (u.on && Math.random() < dt * (u.k === 'cut' ? 9 : 5)) opFx.sparks.push({ x: u.tx, y: u.ty, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.7) * 25, l: 0.25 + Math.random() * 0.3, c: Math.random() < 0.5 ? 'y' : 'W' });
       if (u.on && u.k === 'cut' && Math.random() < dt * 0.8) (opFx.debris = opFx.debris || []).push({ x: u.tx, y: u.ty, vx: (u.tx - OPC.x) * 0.08 + (Math.random() - 0.5) * 4, vy: (u.ty - OPC.y) * 0.15 + (Math.random() - 0.5) * 3, l: 3 + Math.random() * 2, c: Math.random() < 0.5 ? '#5a6070' : '#3b4252' });
     });
@@ -965,18 +965,50 @@ function opFrame(dt) {
   for (let i = opFx.sparks.length - 1; i >= 0; i--) { const s = opFx.sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 40 * dt; s.l -= dt; if (s.l <= 0) opFx.sparks.splice(i, 1); }
   for (let i = opFx.floats.length - 1; i >= 0; i--) { const f = opFx.floats[i]; f.y -= 12 * dt; f.l -= dt; if (f.l <= 0) opFx.floats.splice(i, 1); }
 }
+// little sprites drawn facing right (f > 0) or flipped; the anchor is near their middle
+const OPCUT = { ox: 6, oy: 3, rows: [
+  '...kkkkkk....',
+  '..kyyyyyyk...',
+  '.kgoooooccWk.',
+  'kgoooooooccGGG',
+  'kggooooooook..',
+  '.kkggggggkk...',
+  '...k....k.....'] };
+const OPEVA = { ox: 1, oy: 2, rows: ['.kkk.', 'kGWck', 'kGook', '.kook', '..g.g'] };
+const OPSC = { k: '#0b0d1a', y: '#ffd34d', o: '#f08a24', g: '#8a4a1a', c: '#4fd6e8', W: '#ffffff', G: '#8a93a8' };
+function opSprite(c, sp, x, y, f) {
+  sp.rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const ch = r[i]; if (ch === '.') continue; c.fillStyle = OPSC[ch]; c.fillRect(f > 0 ? x - sp.ox + i : x + sp.ox - i, y - sp.oy + j, 1, 1); } });
+}
+let OPBP = null;
+function opBargePic() {
+  if (OPBP) return OPBP;
+  const secs = ['engine', 'cargo', 'cargo', 'cargo', 'bridge'];
+  OPBP = Scene.yardPic({ id: 3, cls: 2, model: 'freight.bulk', secs });
+  // where the cargo sections' tops are: spread evenly over the middle three
+  // where each cargo section's top edge is (the first solid pixel down from the top), so the scrap sits on the hull
+  const w = OPBP.width, img = OPBP.getContext('2d').getImageData(0, 0, w, OPBP.height).data;
+  const topAt = x => { for (let y = 0; y < OPBP.height; y++) if (img[(y * w + x) * 4 + 3] > 0) return y; return 0; };
+  OPBP.bays = [0.32, 0.5, 0.68].map(f => { const x = Math.round(w * f) - 4; return [x, Math.min(topAt(x + 1), topAt(x + 4), topAt(x + 7))]; });
+  return OPBP;
+}
 function opFleet(c, A, ox, oy, t, idle) {
-  // the salvage barge parked below, its hold open, lights along its side
-  const bx = OPBARGE.x, by = OPBARGE.y + Math.round(Math.sin(t * 0.6));
-  px(c, 'k', bx - 23, by - 6, 46, 13); px(c, 'g', bx - 22, by - 5, 44, 11); px(c, 'G', bx - 22, by - 5, 44, 1); px(c, '#070816', bx - 14, by - 4, 28, 5);
-  for (let i = 0; i < 4; i++) px(c, '#5a6070', bx - 12 + i * 7, by - 2 + (i % 2), 4, 2); // scrap in the hold
-  px(c, 'k', bx + 22, by - 3, 5, 7); px(c, 'c', bx + 23, by - 2, 3, 2); px(c, 'k', bx - 27, by - 4, 5, 9); px(c, blink(t, 0.2) ? 'y' : 'o', bx - 28, by - 2, 2, 5);
-  for (let i = 0; i < 6; i++) px(c, blink(t, 1, i * 0.3) ? 'y' : 'o', bx - 20 + i * 8, by + 4);
+  // the salvage barge parked below: a freighter built like your own ships (engine, three cargo sections, bridge), its
+  // cargo bays open on top and filling with scrap as the operation goes on, a work light blinking on each bay
+  const bp = opBargePic(), bx = OPBARGE.x, by = OPBARGE.y + Math.round(Math.sin(t * 0.6)), bl = Math.round(bx - bp.width / 2), bt = Math.round(by - bp.height / 2);
+  c.drawImage(bp, bl, bt);
+  const fill = S.op ? Math.min(1, E.opProgress(S.op) / 4) : 0;
+  for (const [b, ty] of bp.bays) {
+    const x0 = bl + b, top = bt + ty; // a heap of scrap on each cargo section, growing as the operation goes on
+    const hgt = 1 + Math.round(fill * 4);
+    for (let r = 0; r < hgt; r++) { const wd = 9 - r * 2; if (wd < 2) break; for (let k = 0; k < wd; k++) px(c, ['#5a6070', '#3b4252', '#8a93a8', '#6b4a2a'][(k * 3 + r + b) % 4], x0 + r + k, top - 1 - r); }
+    px(c, 'k', x0 + 8, top - 5, 1, 5); px(c, blink(t, 0.9, b * 0.1) ? 'y' : 'o', x0 + 8, top - 6); // a work light on a little post
+  }
+  px(c, blink(t, 0.5) ? 'L' : 'l', bl + bp.width - 2, bt + Math.round(bp.height / 2)); // the bridge's nav light
   // chunks drifting off the hulk
   for (const d of opFx.debris || []) { c.globalAlpha = Math.min(1, d.l); px(c, d.c, d.x, d.y, 2, 2); c.globalAlpha = 1; }
   // two tugs: fly in, latch a chunk off the hull, haul it to the barge, drop it, go again
   for (let j = 0; j < 2; j++) {
-    const per = 11, q = ((t + j * 5.5) % per) / per, cyc = Math.floor((t + j * 5.5) / per), l = opBand(A, Math.min(3, (S.op && S.op.stage) || 0)), p = l[opHash(j * 53 + cyc * 11) % l.length];
+    const per = 22, q = ((t + j * 11) % per) / per, cyc = Math.floor((t + j * 11) / per), l = opBand(A, Math.min(3, (S.op && S.op.stage) || 0)), p = l[opHash(j * 53 + cyc * 11) % l.length];
     const hx = ox + p.x, hy = oy + p.y + (p.y < A.h / 2 ? -5 : 5), dx = bx - 14 + j * 28, dy = by - 9, sm = v => v * v * (3 - 2 * v);
     let x, y, carry = false;
     if (idle) { x = dx; y = dy - 4; }
@@ -994,16 +1026,18 @@ function opFleet(c, A, ox, oy, t, idle) {
   (opFx.u || []).forEach((u, i) => {
     const x = Math.round(u.x), y = Math.round(u.y), f = u.tx === null || u.tx === undefined ? 1 : u.tx >= x ? 1 : -1;
     if (u.on) { // the beam
-      const n = Math.max(1, Math.round(Math.hypot(u.tx - x, u.ty - y))), sx = u.k === 'cut' ? x + f * 4 : x + f * 2, sy = u.k === 'cut' ? y : y + 1;
+      const n = Math.max(1, Math.round(Math.hypot(u.tx - x, u.ty - y))), sx = u.k === 'cut' ? (f > 0 ? x + 6 : x - 7) : x + f * 2, sy = u.k === 'cut' ? y + 1 : y + 1;
       for (let k = 0; k <= n; k++) { const a = k / n; px(c, (k + Math.floor(t * 20)) % 3 ? 'y' : 'W', Math.round(sx + (u.tx - sx) * a), Math.round(sy + (u.ty - sy) * a)); }
       c.globalAlpha = 0.35 + 0.25 * Math.sin(t * 30 + i); px(c, 'y', u.tx - 2, u.ty - 2, 5, 5); c.globalAlpha = 1; px(c, 'W', u.tx, u.ty);
     }
-    if (u.k === 'cut') { // a stubby orange cutter ship, nose towards the hull
-      px(c, 'k', x - 4, y - 2, 9, 5); px(c, 'o', x - 3, y - 1, 7, 3); px(c, 'y', x - 3, y - 1, 7, 1); px(c, 'c', f > 0 ? x + 1 : x - 2, y - 1, 2, 1);
-      px(c, 'k', f > 0 ? x + 4 : x - 5, y, 2, 1); px(c, blink(t, 0.1, i) ? 'y' : 'o', f > 0 ? x - 5 : x + 5, y, 1, 1);
-    } else { // someone in a suit with a jetpack and a torch
-      px(c, 'W', x, y - 2, 2, 2); px(c, 'c', f > 0 ? x + 1 : x, y - 1); px(c, 'o', x, y, 2, 2); px(c, 'g', f > 0 ? x - 1 : x + 2, y - 1, 1, 3);
-      if (blink(t, 0.12, i)) px(c, 'y', f > 0 ? x - 1 : x + 2, y + 2);
+    const bob = Math.round(Math.sin(t * 0.8 + i * 1.3) * 0.6);
+    if (u.k === 'cut') { // a salvage cutter: outlined hull in hazard orange, cockpit glass, a darker belly, an engine, a cutting arm on the nose
+      opSprite(c, OPCUT, x, y + bob, f);
+      if (blink(t, 0.08, i)) { px(c, 'y', f > 0 ? x - 7 : x + 6, y + bob, 1, 2); px(c, 'W', f > 0 ? x - 7 : x + 6, y + bob); }
+      px(c, u.on ? 'W' : 'r', f > 0 ? x + 6 : x - 7, y + 1 + bob); // the arm's tip glows while it cuts
+    } else { // someone in a suit: helmet and visor, orange suit, air pack, a torch in hand
+      opSprite(c, OPEVA, x, y + bob, f);
+      if (blink(t, 0.12, i)) px(c, 'y', f > 0 ? x - 2 : x + 2, y + 3 + bob);
     }
   });
 }
