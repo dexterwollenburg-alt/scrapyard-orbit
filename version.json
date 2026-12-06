@@ -1,5 +1,5 @@
 {
-  "build": 156,
-  "date": "2026-12-06 01:49",
-  "note": "Galaxy: the planet card sizes itself to fit, no scrolling"
+  "build": 157,
+  "date": "2026-12-06 01:57",
+  "note": "Galaxy: card refits as the space changes; stat line grows up, not down"
 }

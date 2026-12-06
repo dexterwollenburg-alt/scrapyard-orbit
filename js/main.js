@@ -562,12 +562,20 @@ function structure() {
 // the planet card on the Galaxy screen sizes its text to fill the menu exactly, so it never needs scrolling
 function fitCard() {
   const c = document.querySelector('#view .pcard.fit'), pn = $('panel'); if (!c) return;
-  const fits = f => { c.style.fontSize = f + 'px'; return pn.scrollHeight <= pn.clientHeight; };
-  let lo = 8, hi = 16; if (fits(hi)) return;
-  while (hi - lo > 0.2) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
-  fits(lo);
+  pn.scrollTop = 0;
+  const fits = f => { c.style.fontSize = f + 'px'; return pn.scrollHeight <= pn.clientHeight + 1; };
+  const fill = lo => { let hi = 16; if (fits(hi)) return true; if (!fits(lo)) return false; while (hi - lo > 0.2) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; } fits(lo); return true; };
+  c.classList.remove('tight', 'tighter');
+  if (fill(9)) return;
+  c.classList.add('tight'); if (fill(8)) return;     // a very small screen: drop the extra clauses
+  c.classList.add('tighter'); fill(7);                // and the description
 }
-addEventListener('resize', () => requestAnimationFrame(fitCard));
+// fit again whenever the menu's space changes: the picture above settling, the line over the tabs wrapping, the
+// browser bar sliding away, the font arriving
+let fitQ = 0; const refit = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; fitCard(); }); };
+addEventListener('resize', refit);
+if (window.ResizeObserver) new ResizeObserver(refit).observe($('panel'));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
 // explanations fold into a one-line "Info" that opens on a tap, so the menus stay short. Short status notes stay out;
 // notes next to each other share one Info. Each one remembers whether you left it open.
 const infoOpen = (() => { try { return JSON.parse(localStorage.getItem('scrapyardOrbit.info')) || {}; } catch (e) { return {}; } })();
@@ -601,11 +609,15 @@ function refresh() {
   $('rParts').hidden = !S.partsEver && !S.parts; topNum('rParts', S.parts);
   const other = E.totalPerSec(S) - f.sps, sh = pl.ship;
   const gp = tab === 'colony' && sub.colony === 'galaxy' && Scene.view() === 'galaxy' ? (Galaxy.focused() !== null ? Galaxy.focused() : galSel === null ? S.at : galSel) : null;
+  let rh;
   if (gp !== null) { // the Galaxy screen: what the picked planet makes
     const col = E.colony(S, gp), g = gp < S.planets.length ? E.flows(S, gp) : null, own = E.G[E.ownGood(gp)];
-    $('rate').innerHTML = `<span class="where">${esc(planetName(gp))}</span>` + (g ? `<span><b>${fmt(g.sps)}</b> scrap/s</span><span><b>${fmt(g.credits)}</b> cr/s</span>${g.alloy > 0 ? `<span><b>${fmt(g.alloy)}</b> alloy/s</span>` : ''}` : '<span>not reached yet</span>') + (col ? `<span><b>${fmt(E.minePerHour(col))}</b> ${esc(own.n)}/h</span>` : '');
+    rh = `<span class="where">${esc(planetName(gp))}</span>` + (g ? `<span><b>${fmt(g.sps)}</b> scrap/s</span><span><b>${fmt(g.credits)}</b> cr/s</span>${g.alloy > 0 ? `<span><b>${fmt(g.alloy)}</b> alloy/s</span>` : ''}` : '<span>not reached yet</span>') + (col ? `<span><b>${fmt(E.minePerHour(col))}</b> ${esc(own.n)}/h</span>` : '');
   } else
-  $('rate').innerHTML = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
+  rh = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
+  // the line keeps one line's height: a second line grows up over the picture, so the menu below never moves
+  if ($('rate').dataset.h !== rh) { $('rate').dataset.h = rh; $('rate').innerHTML = `<div class="rin">${rh}</div>`; }
+  { const r = $('rate'), i = r.firstChild, up = i ? Math.max(0, Math.round(r.getBoundingClientRect().top - i.getBoundingClientRect().top - (i.offsetHeight - i.clientHeight) - parseFloat(getComputedStyle(i).paddingTop))) : 0, tb = up + 'px'; if ($('toasts').style.bottom !== tb) $('toasts').style.bottom = tb; } // the ticker rides up with it
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';
   const bh = (sh && sh.boss !== undefined ? `<span class="buff boss">${esc(E.D.bosses[sh.boss].n)} <i>${secs(sh.until)}</i></span>` : '') + S.buffs.map(b => `<span class="buff">${esc(b.n)} <i>${secs(b.until)}</i></span>`).join('');

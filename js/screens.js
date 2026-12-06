@@ -403,9 +403,9 @@ function planetCard(i, fit) {
   const pl = E.D.planets[i], T = E.town(i), col = E.colony(S, i), seen = i < S.reached, here = i === S.at, F = !!S.feat.freight, now = Date.now(), TR = E.D.trade;
   const status = here ? 'you are here' : seen ? 'reached' : col ? 'your town' : 'not reached yet';
   let h = `<div class="pcard${fit ? ' fit' : ''}"><div class="pchead">${iconImg('planet:' + i)}<span><b>${esc(pl.n)}</b><small>${status}${pl.bt ? ' · ' + esc(pl.bt) : ''}</small></span></div><p>${esc(pl.d)}</p><dl>`;
-  h += `<dt>Harvest</dt><dd>${goodName(E.ownGood(i))}, dug up by Extractors in ${esc(T.town)}${col ? ` (${fmt(E.minePerHour(col))} an hour now)` : ''}. Each Extractor level there also gives ${BONUS_N[T.key]} +${pct(T.per)} everywhere.</dd>`;
-  h += `<dt>Pays well for</dt><dd>${E.wantsAt(i).map(goodName).join(', ')} (about x${TR.want}).</dd>`;
-  h += `<dt>Cheap here</dt><dd>${goodName(E.ownGood(i))}: they dig it up themselves (x${TR.own}).</dd>`;
+  h += `<dt>Harvest</dt><dd>${goodName(E.ownGood(i))}, dug up by Extractors in ${esc(T.town)}${col ? `<span class="xtra"> (${fmt(E.minePerHour(col))} an hour now)</span>` : ''}.<span class="xtra"> Each Extractor level there also gives ${BONUS_N[T.key]} +${pct(T.per)} everywhere.</span></dd>`;
+  h += `<dt>Pays well for</dt><dd>${E.wantsAt(i).map(goodName).join(', ')}<span class="xtra"> (about x${TR.want})</span>.</dd>`;
+  h += `<dt>Cheap here</dt><dd>${goodName(E.ownGood(i))}<span class="xtra">: they dig it up themselves (x${TR.own})</span>.</dd>`;
   if (F) {
     const top = E.D.goods.map(g => ({ g: g.id, idx: E.goodIdx(S, i, g.id, now) })).sort((a, b) => b.idx - a.idx).slice(0, 3);
     h += `<dt>Best now</dt><dd>${top.map(x => `${goodName(x.g)} <b class="${x.idx >= 1 ? 'up' : 'down'}">${pct(x.idx)}</b>`).join(', ')}</dd>`;
