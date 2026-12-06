@@ -115,12 +115,13 @@ const DockView = (() => {
   // ---- a ship still being built: scaffold towers at both ends with a plank walkway over the top and a ladder, a hoist
   // lowering the next part over an empty slot, and two welders (one up on the planks, one on the deck) working in bursts:
   // each burst lights the hull with a glow and throws sparks that fall away; between bursts they move to the next seam ----
-  function welder(c, t, x, fy, face, on, crouch) {
+  function welder(c, t, x, fy, face, on, crouch, walking) {
     const top = fy - (crouch ? 5 : 6);
     px(c, 'k', x - 1, top - 1, 5, fy - top + 1);
     px(c, '#e3e8f2', x, top, 3, 2); px(c, '#1b2133', x + (face > 0 ? 1 : 0), top + 1, 2, 1); // helmet with a dark welding visor
     px(c, '#f08a24', x, top + 2, 3, crouch ? 2 : 3); px(c, '#c96a14', x, top + 2, 1, crouch ? 2 : 3); // overalls
-    px(c, '#3b4252', x, fy - 1, 1, 1); px(c, '#3b4252', x + 2, fy - 1, 1, 1); // boots
+    const stride = walking && Math.floor(t * 6) % 2; // boots: one lifts, then the other, while walking
+    px(c, '#3b4252', x, fy - 1 - (stride ? 1 : 0), 1, 1); px(c, '#3b4252', x + 2, fy - 1 - (walking && !stride ? 1 : 0), 1, 1);
     const hx = face > 0 ? x + 3 : x - 1; px(c, '#f08a24', hx, top + 3); px(c, '#8a93a8', hx + face, top + 3 + (crouch ? 1 : 0)); // arm and torch
     if (on) px(c, '#4fd6e8', hx + face * 2, top + 3 + (crouch ? 1 : 0)); // the torch's flame
     return [hx + face * 2, top + 3 + (crouch ? 1 : 0)];
@@ -160,10 +161,14 @@ const DockView = (() => {
       { fy, crouch: false, base: x + 2, span: w - 6, ph: 1.7, wy: null }, // on the deck, welding the hull's side
     ];
     crew.forEach((m, n) => {
-      const per = 3.2 + n * 0.7, cyc = Math.floor((t + m.ph + i) / per), u = ((t + m.ph + i) % per) / per;
-      const spot = m.base + Math.round(((cyc * 0.618 + n * 0.37 + i * 0.21) % 1) * m.span), on = u > 0.12 && u < 0.78 && blink(t, 14, n);
-      const face = n ? (cyc % 2 ? 1 : -1) : 1, wx0 = spot - (face > 0 ? 3 : -1);
-      const [tx, ty] = welder(c, t, wx0, m.fy, face, on, m.crouch);
+      // each turn: walk from the last seam to the next one (a random spot along the hull), then weld there in bursts
+      const per = 4.6 + n * 0.9, tt = t + m.ph + i * 1.3, cyc = Math.floor(tt / per), u = (tt % per) / per;
+      const spotOf = q => m.base + Math.round((((q * 0.618 + n * 0.37 + i * 0.21) % 1) + 1) % 1 * m.span);
+      const from = spotOf(cyc - 1), to = spotOf(cyc), WALK = Math.min(0.45, 0.08 + Math.abs(to - from) * 0.012), walking = u < WALK && from !== to;
+      const e = walking ? (u / WALK) * (u / WALK) * (3 - 2 * (u / WALK)) : 1, spot = Math.round(from + (to - from) * e);
+      const face = walking ? Math.sign(to - from) : n ? (cyc % 2 ? 1 : -1) : (to >= from ? 1 : -1), wx0 = spot - (face > 0 ? 3 : -1);
+      const on = !walking && u > WALK + 0.06 && u < 0.92 && ((tt * 1.7) % 1 < 0.7) && blink(t, 14, n);
+      const [tx, ty] = welder(c, t, wx0, m.fy, face, on, m.crouch && !walking, walking);
       const wx = tx + face, wy = m.wy ? m.wy() : ty;
       if (on) sparks(c, t, n ? wx : tx, n ? wy : wy, i * 3 + n);
     });
