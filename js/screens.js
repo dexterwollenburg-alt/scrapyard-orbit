@@ -922,12 +922,19 @@ function opArt(h) {
   return (OPA[h.id] = { pix, w: a.total, h: a.hmax });
 }
 const opFx = { sparks: [], floats: [], t: 0 };
+const OPC = { x: 80, y: 104 }; // where the derelict sits in the big picture (world coordinates)
+// the sparks and numbers move with the game clock (only while the Operation screen is open)
 function opFrame(dt) {
-  const cv = document.getElementById('opcv'); if (!cv || !S.op) return;
-  const c = cv.getContext('2d'), h = E.hulkOf(S.op), A = opArt(h), P = E.opProgress(S.op), t = (opFx.t += dt), W = 160, H = 100;
-  c.fillStyle = '#070816'; c.fillRect(0, 0, W, H);
-  for (let i = 0; i < 60; i++) px(c, (i * 13 + Math.floor(t)) % 17 ? 'g' : 'w', (i * 67 + 5) % W, (i * 41 + 3) % H);
-  const ox = Math.round(W / 2 - A.w / 2), oy = Math.round(H / 2 - A.h / 2) - 2;
+  opFx.t += dt;
+  for (let i = opFx.sparks.length - 1; i >= 0; i--) { const s = opFx.sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 40 * dt; s.l -= dt; if (s.l <= 0) opFx.sparks.splice(i, 1); }
+  for (let i = opFx.floats.length - 1; i >= 0; i--) { const f = opFx.floats[i]; f.y -= 12 * dt; f.l -= dt; if (f.l <= 0) opFx.floats.splice(i, 1); }
+}
+// the derelict out in space, drawn in the big picture by the operations room once the operation is on (the scene's own
+// stars and dust are behind it): the hulk coming apart stage by stage, the crew's welders crawling over it, what you are on
+function opPaint(c, pad, cw) {
+  if (!S.op) return;
+  const h = E.hulkOf(S.op), A = opArt(h), P = E.opProgress(S.op), t = opFx.t, O = E.D.ops, live = E.opLive(S.op);
+  const ox = Math.round(OPC.x - A.w / 2), oy = Math.round(OPC.y - A.h / 2);
   const strip = Math.min(1, P) * 0.8, hole = Math.max(0, Math.min(3, P - 1)) * 0.3, core = P >= 2, vault = P >= 3, gone = E.opDone(S.op);
   for (const p of A.pix) {
     let col = p.c;
@@ -939,11 +946,16 @@ function opFrame(dt) {
     }
     c.fillStyle = col; c.fillRect(ox + p.x, oy + p.y, 1, 1);
   }
-  // the crew: little welders crawling over it
-  if (!gone && E.opLive(S.op)) for (let k = 0; k < 4; k++) { const x = ox + ((t * (3 + k) + k * 31) % A.w), y = oy + A.h / 2 + Math.sin(t * 0.7 + k * 2) * A.h * 0.35; px(c, 'o', x, y); if (Math.floor(t * 10 + k * 3) % 7 === 0) { px(c, 'W', x + 1, y - 1); px(c, 'y', x - 1, y + 1); } }
-  for (let i = opFx.sparks.length - 1; i >= 0; i--) { const s = opFx.sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 40 * dt; s.l -= dt; if (s.l <= 0) { opFx.sparks.splice(i, 1); continue; } px(c, s.c, s.x, s.y); }
-  for (let i = opFx.floats.length - 1; i >= 0; i--) { const f = opFx.floats[i]; f.y -= 12 * dt; f.l -= dt; if (f.l <= 0) { opFx.floats.splice(i, 1); continue; } drawText(c, f.s, Math.round(f.x - textWidth(f.s) / 2), Math.round(f.y), f.col); }
-  if (gone) drawText(c, 'CLEARED', 80 - textWidth('CLEARED') / 2, 4, '#a6f06a');
+  if (!gone && live) for (let k = 0; k < 4; k++) { const x = ox + ((t * (3 + k) + k * 31) % A.w), y = oy + A.h / 2 + Math.sin(t * 0.7 + k * 2) * A.h * 0.35; px(c, 'o', x, y); if (Math.floor(t * 10 + k * 3) % 7 === 0) { px(c, 'W', x + 1, y - 1); px(c, 'y', x - 1, y + 1); } }
+  for (const s of opFx.sparks) px(c, s.c, s.x, s.y);
+  for (const f of opFx.floats) drawText(c, f.s, Math.round(f.x - textWidth(f.s) / 2), Math.round(f.y), f.col);
+  // the name, the stage you are on and its bar, up top
+  const name = h.n.toUpperCase(); drawText(c, name, Math.round(80 - textWidth(name) / 2), 22, '#ffd34d', '#0b0d1a');
+  if (gone) { drawText(c, 'CLEARED', 80 - textWidth('CLEARED') / 2, 31, '#a6f06a', '#0b0d1a'); return; }
+  const st = Math.min(O.stages.length - 1, S.op.stage), line = 'STAGE ' + (st + 1) + ' OF ' + O.stages.length + ': ' + O.stages[st].toUpperCase();
+  drawText(c, line, Math.round(80 - textWidth(line) / 2), 31, '#c9d1e0', '#0b0d1a');
+  px(c, '#0b0d1a', 29, 39, 102, 4); px(c, '#2a3044', 30, 40, 100, 2); px(c, '#ffd34d', 30, 40, Math.round(100 * Math.min(1, S.op.work / O.work[st])), 2);
+  if (live && Math.floor(t * 1.6) % 2) drawText(c, 'TAP TO CUT', 80 - textWidth('TAP TO CUT') / 2, 168, '#ffd34d', '#0b0d1a');
 }
 function opBurst(x, y, n, cols) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 15 + Math.random() * 40; opFx.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 15, l: 0.3 + Math.random() * 0.5, c: cols[i % cols.length] }); } }
 // ================= WEEKLY WRECK =================
@@ -1019,15 +1031,15 @@ function payText(p) {
 }
 function drawOp() {
   const now = Date.now(), op = S.op, O = E.D.ops;
-  const head = `<p class="note">Once a day a giant derelict parks nearby for a day. Tap it to cut it apart; a salvage crew keeps working while you are away (1 unit every ${O.crewSec} s). Every stage pays, and the vault pays the most.</p>`;
+  const head = '';
   if (E.opReady(S, now)) {
     const h = E.todaysHulk(now);
     return head + `<h3>Today: ${esc(h.n)}</h3><p class="note">${esc(h.d)}</p><button class="big" data-opgo="1">${iconImg('spr:skull')} Start the operation</button>`;
   }
   if (!op) return head;
   const h = E.hulkOf(op), live = E.opLive(op, now), done = E.opDone(op);
-  return head + `<h3>${esc(h.n)}${done ? ' · cleared!' : ''}</h3><canvas id="opcv" width="160" height="100"></canvas>
-    <p class="note">${done ? 'Taken apart. A new hulk arrives tomorrow.' : live ? `Tap the hulk to cut. Each tap does <b>${E.tapWork(S)}</b> work (more with Cutter research). <span id="opLeft"></span>` : 'It drifted away before you finished. You kept what each stage paid. A new hulk arrives tomorrow.'}</p>` +
+  return head + `<h3>${esc(h.n)}${done ? ' · cleared!' : ''}</h3>
+    <p class="note">${done ? 'Taken apart. A new one arrives tomorrow.' : live ? `Each tap does <b>${E.tapWork(S)}</b> work. <span id="opLeft"></span>` : 'It drifted away. You kept what each stage paid.'}</p>` +
     O.stages.map((n, i) => {
       const st = i < op.stage ? 'done' : i === op.stage && !done ? 'now' : 'later';
       return `<div class="row ${st === 'later' ? 'myst' : ''}">${iconImg(i === 3 ? 'spr:star' : i === 2 ? 'spr:parts' : 'spr:scrap')}<span><b>${i + 1}. ${n}${st === 'done' ? ' ✓' : ''}</b><small>Pays ${payText(E.stagePay(S, i))}.</small>${st === 'now' ? `<small>${bar(op.work / O.work[i])} <span id="opWork">${Math.floor(op.work)} / ${O.work[i]}</span></small>` : ''}</span></div>`;

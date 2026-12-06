@@ -276,6 +276,7 @@ Scene.init($('scene'), {
     if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
   },
   baySel: () => baySel,
+  onOps: h => opTap(h.x, h.y),
   onDocks: h => { // a ship tapped in the Shipyard docks opens it below; tapping it again (or empty space) goes back to the list
     const id = h && h.ship !== undefined ? h.ship : null; yardSel = id === yardSel ? null : id; yardSlot = null; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = '';
   },
@@ -448,18 +449,18 @@ function opStages(list) {
     toast(`<b>${last ? 'The vault is open!' : E.D.ops.stages[stage] + ' cleared!'}</b> +${payText(pay)}.`, last ? 'spr:star' : 'spr:skull', 6000);
     (pay.relicList || []).forEach(r => relicToast(r, 'In the vault'));
     for (let i = 0; i < (pay.crates || 0); i++) openCrate();
-    opBurst(80, 50, last ? 80 : 40, ['y', 'o', 'W', 'G']);
+    opBurst(OPC.x, OPC.y, last ? 80 : 40, ['y', 'o', 'W', 'G']);
   });
   if (list.length) dirty = true;
 }
-// tapping the hulk
-$('view').addEventListener('pointerdown', e => {
-  if (e.target.id !== 'opcv' || !press(e) || !E.opLive(S.op)) return;
-  const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 160, y = (e.clientY - r.top) / r.height * 100, n = E.tapWork(S);
+// tapping the derelict in the big picture
+function opTap(x, y) {
+  if (!E.opLive(S.op)) return;
+  const n = E.tapWork(S);
   Sfx.play('tap'); opBurst(x, y, 6, ['y', 'o', 'W']); opFx.floats.push({ x, y: y - 4, s: '+' + n, col: '#ffd34d', l: 0.7 }); S.tapsEver++;
   opStages(E.opWork(S, n));
   liveOp();
-});
+}
 
 // tapping the weekly wreck
 $('view').addEventListener('pointerdown', e => {

@@ -74,13 +74,13 @@ const OpsRoom = (() => {
 
   // ---- the hologram: the derelict's own pixels, tinted blue; cut-away sections only as a broken outline ----
   const HOLO = new Map();
-  function holo(h, cut) {
-    const key = h.id + ':' + cut; let c = HOLO.get(key); if (c) return c;
+  function holo(h, cut, red) {
+    const key = h.id + ':' + cut + (red ? 'r' : ''); let c = HOLO.get(key); if (c) return c;
     const a = Scene.hulkArt(h); c = document.createElement('canvas'); c.width = a.total + 2; c.height = a.hmax + 2; const g = c.getContext('2d');
     a.secs.forEach((s, i) => s.pix.forEach(p => {
       const x = 1 + a.total / 2 + s.dx + p.x, y = 1 + a.hmax / 2 + s.dy + p.y, gone = i < cut;
       if (gone && (p.c !== 'k' || (x + y) % 2)) return;
-      g.fillStyle = gone ? '#2b6f80' : p.c === 'k' ? '#9ff4ff' : (y % 3 ? '#4fd6e8' : '#2fa6c0'); g.fillRect(x, y, 1, 1);
+      g.fillStyle = red ? (gone ? '#7a2a2a' : p.c === 'k' ? '#ffc0b0' : (y % 3 ? '#ff5a4a' : '#c8302a')) : gone ? '#2b6f80' : p.c === 'k' ? '#9ff4ff' : (y % 3 ? '#4fd6e8' : '#2fa6c0'); g.fillRect(x, y, 1, 1);
     }));
     HOLO.set(key, c); return c;
   }
@@ -128,7 +128,30 @@ const OpsRoom = (() => {
     for (let xx = x; xx < x + w; xx += 6) px(c, '#f0c020', xx, y + h - 1, 3, 1);
   }
 
+  // once an operation starts: RED seconds of red alert in the room, a fade to black, then the derelict out in space (where
+  // you tap it) for the rest of the day; a cleared one stays out there until tomorrow
+  const RED = 1.6, DARK = 0.6, BACK = 0.7;
+  const onToday = S => !!S.op && (E.opLive(S.op) || (E.opDone(S.op) && S.opDay === E.dayKey(Date.now())));
+  const phase = S => (onToday(S) ? (Date.now() - S.op.start) / 1000 : -1);
+  const inSpace = S => { const p = phase(S); return p < 0 ? false : p >= RED + DARK; };
+  const hit = (S, x, y) => (inSpace(S) && phase(S) >= RED + DARK + BACK * 0.5 ? { x, y } : null);
+
   function draw(c, S, t, pad = 0, cw = W) {
+    const ph = phase(S);
+    if (ph >= RED + DARK) { // out in space: the derelict, fading in from black
+      opPaint(c, pad, cw);
+      const k = 1 - Math.min(1, (ph - RED - DARK) / BACK); if (k > 0) { c.globalAlpha = k; px(c, '#000', -pad, 0, cw, H); c.globalAlpha = 1; }
+      return;
+    }
+    const alert = ph >= 0; // red alert while it starts
+    drawRoom(c, S, t, pad, cw, alert);
+    if (alert) {
+      c.globalAlpha = 0.1 + 0.08 * Math.sin(t * 12); px(c, '#ff2a1a', -pad, 0, cw, H); c.globalAlpha = 1;
+      for (const x of [20, 140]) px(c, blink(t, 0.25) ? '#ff3b2a' : '#5a1010', x - 2, CEIL - 4, 5, 3);
+      const k = Math.max(0, (ph - RED) / DARK); if (k > 0) { c.globalAlpha = Math.min(1, k); px(c, '#000', -pad, 0, cw, H); c.globalAlpha = 1; }
+    }
+  }
+  function drawRoom(c, S, t, pad, cw, alert) {
     c.drawImage(room(pad, cw), -pad, 0);
     const now = Date.now(), op = S.op, live = E.opLive(op, now), done = op && E.opDone(op) && S.opDay === E.dayKey(now);
     const h = live || done ? E.hulkOf(op) : E.todaysHulk(now), prog = live ? E.opProgress(op) : done ? 4 : 0;
@@ -197,14 +220,14 @@ const OpsRoom = (() => {
 
     // the light up from the projector and the hologram turning (squashing side to side) above the table
     const fl = 0.85 + 0.15 * Math.sin(t * 13) * (Math.sin(t * 0.7) > 0.9 ? 1 : 0.2);
-    c.globalAlpha = 0.07 * fl; c.fillStyle = '#4fd6e8';
+    c.globalAlpha = 0.07 * fl; c.fillStyle = alert ? '#ff5a4a' : '#4fd6e8';
     c.beginPath(); c.moveTo(TX - 8, TY); c.lineTo(TX + 8, TY); c.lineTo(TX + 44, TY - 36); c.lineTo(TX - 44, TY - 36); c.closePath(); c.fill(); c.globalAlpha = 1;
-    px(c, blink(t, 0.4) ? '#9ff4ff' : '#4fd6e8', TX - 6, TY, 12, 1);
-    const hp = holo(h, cut), turn = Math.cos(t * 0.6), sc = Math.min(1.5, 92 / hp.width, 26 / hp.height), hw = Math.max(2, Math.round(hp.width * sc * Math.abs(turn))), hh = Math.round(hp.height * sc);
+    px(c, alert ? '#ff5a4a' : blink(t, 0.4) ? '#9ff4ff' : '#4fd6e8', TX - 6, TY, 12, 1);
+    const hp = holo(h, cut, alert), turn = Math.cos(t * 0.6), sc = Math.min(1.5, 92 / hp.width, 26 / hp.height), hw = Math.max(2, Math.round(hp.width * sc * Math.abs(turn))), hh = Math.round(hp.height * sc);
     const hy = TY - 22 - Math.round(hh / 2) + Math.round(Math.sin(t * 1.3)), hxl = TX - Math.round(hw / 2);
     c.globalAlpha = 0.8 * fl;
     if (turn < 0) { c.save(); c.translate(hxl + hw, hy); c.scale(-1, 1); c.drawImage(hp, 0, 0, hw, hh); c.restore(); } else c.drawImage(hp, hxl, hy, hw, hh);
-    c.globalAlpha = 0.35; const sy = hy + Math.floor((t * 14) % (hh + 4)) - 2; px(c, '#9ff4ff', hxl - 2, sy, hw + 4, 1); c.globalAlpha = 1;
+    c.globalAlpha = 0.35; const sy = hy + Math.floor((t * 14) % (hh + 4)) - 2; px(c, alert ? '#ffc0b0' : '#9ff4ff', hxl - 2, sy, hw + 4, 1); c.globalAlpha = 1;
 
     // everyone in front, back to front: the console operators, the two at the table's near corners, people hurrying past
     const front = [...spots.filter(([sp]) => sp[4] === 2).map(([sp, cm]) => [sp[1], () => Interior.hangout(c, sp[0], sp[1], cm, sp[2], sp[3], t, cm.id)]),
@@ -217,5 +240,5 @@ const OpsRoom = (() => {
     const talk = spots.filter(([sp]) => sp[3] === 'chat');
     if (talk.length) { const [sp] = talk[Math.floor(t / 3) % talk.length], bx = sp[0] - 2, by = sp[1] - 21; px(c, 'W', bx, by, 9, 6); px(c, 'W', bx + (sp[2] > 0 ? 6 : 2), by + 6); for (let i = 0; i < 3; i++) if (Math.floor(t * 3) % 4 > i) px(c, 'k', bx + 2 + i * 2, by + 3); }
   }
-  return { draw };
+  return { draw, inSpace, hit };
 })();
