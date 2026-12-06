@@ -415,7 +415,7 @@ function planetCard(i, fit) {
   h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
   h += fit && seen ? '</dl>' : `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`; // on the Galaxy screen the line above the menu shows what it makes
   const zoomed = Galaxy.focused() !== null; // looking at the planet up close: just Fly here
-  const btns = !zoomed ? `<button class="pview" data-globe="${i}">${iconImg('planet:' + i)}<span>View planet${E.canFound(S, i) && !col ? ' · colonize' : ''}</span></button>` : seen && !here ? `<button data-go="${i}">Fly here</button>` : ''; // galaxy map: just View planet; up close: Fly here
+  const btns = !zoomed ? `<button class="pview" data-globe="${i}">${iconImg('planet:' + i)}<span>View planet${E.canFound(S, i) && !col ? ' · colonize' : ''}</span></button>` : ''; // galaxy map: just View planet; up close: no buttons (fly from Travel)
   return h + (btns ? `<div class="btns">${btns}</div>` : '') + '</div>';
 }
 function drawMap() {
