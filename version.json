@@ -1,5 +1,5 @@
 {
-  "build": 220,
-  "date": "2026-12-06 19:57",
-  "note": "Every ship has its engines at the rear and its bridge at the nose: Shipyard slot 1 only takes an engine, the last slot of a 3+ slot frame only a bridge, extra engines only behind other engines; the slot pickers show only what fits. Rusk's Rattler and the Solar Barge now follow the rule, and old saves put their ships in order"
+  "build": 221,
+  "date": "2026-12-06 19:59",
+  "note": "Shipyard ship page tidied: Rename and the paint arrows sit on one row with the paint's name between them; the paint note and the spares Info are gone"
 }

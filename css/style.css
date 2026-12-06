@@ -475,3 +475,6 @@ body[data-tab=home] #scene { height: min(140vw, 56dvh); }
 
 /* Station, Crew: the pet's next-find line sits as far below its bar as the bar sits below the line above */
 .row.petrow [data-pfind] { display: block; margin-top: 7px; }
+
+.btns.yardedit { align-items: center; margin-bottom: 8px; }
+.btns.yardedit .paint { flex: 1; text-align: center; font-size: 12px; }
