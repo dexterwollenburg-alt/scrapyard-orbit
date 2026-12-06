@@ -1,5 +1,5 @@
 {
-  "build": 223,
-  "date": "2026-12-06 20:04",
-  "note": "Shipyard ship page: All ships, Rename and Scrap ship sit together at the top (scrapping still asks first), and the paint picker has its own row"
+  "build": 224,
+  "date": "2026-12-06 20:06",
+  "note": "Shipyard ship page: the ship's name and frame sit above its picture, and the paint picker has its own Paint title"
 }

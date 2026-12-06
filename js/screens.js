@@ -870,9 +870,9 @@ function drawYard() {
   if (sh) {
     const busy = E.shipBusy(S, sh), m = sh.model ? E.MODEL[sh.model] : null;
     let html = `<div class="btns"><button data-ysel="">◀ All ships</button><button data-yname="1">Rename</button>${busy ? '' : '<button data-yscrap="1" class="warn">Scrap ship</button>'}</div>
-      <div class="shipview">${yardImg(sh, 3)}</div>
       <h3>${esc(sh.n)} · ${esc(E.frameName(sh.cls))} frame</h3>
-      <div class="btns yardedit"><button data-ypaint="-1">◀</button><span class="paint">Paint: <b>${m ? esc(m.n) : 'Bare metal'}</b></span><button data-ypaint="1">▶</button></div>`;
+      <div class="shipview">${yardImg(sh, 3)}</div>
+      <h3>Paint</h3><div class="btns yardedit"><button data-ypaint="-1">◀</button><span class="paint"><b>${m ? esc(m.n) : 'Bare metal'}</b></span><button data-ypaint="1">▶</button></div>`;
     if (busy) return html + '<p class="note">It is out on an expedition. Refit it when it is home.</p>';
     html += `<h3>Sections · ${sh.secs.filter(Boolean).length} of ${sh.secs.length} fitted</h3><p class="note">Engines go at the rear, the bridge at the nose.</p>` + sh.secs.map((t, k) => {
       const on = yardSlot === k;
