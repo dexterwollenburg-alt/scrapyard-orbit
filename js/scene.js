@@ -418,7 +418,7 @@ const Scene = (() => {
   // ---- the station ----
   function drawStation(S) {
     // grown station stays inside the picture and below the ship
-    const bx_ = stationBox(S); let sx = HX + Math.round(26 * WIDE), sy = HY + Math.round(4 * WIDE) + Math.round((H - H0) * 0.6); // a taller picture: the station sits lower, with room above it for the drones
+    const bx_ = stationBox(S); let sx = HX + Math.round(26 * WIDE), sy = HY + 8 + Math.round(4 * WIDE) + Math.round((H - H0) * 0.6); // a taller picture: the station sits lower, with room above it for the drones
     const zt = Math.min(Z.station * (1 + 0.35 * WIDE), (viewR() - viewL() - 2) / (bx_.r - bx_.l)); // a bigger size grows it only as far as the screen is wide, so the solar wings never go off the edge
     if (sx + bx_.r * zt > viewR() - 1) sx = viewR() - 1 - bx_.r * zt; if (sx + bx_.l * zt < viewL() + 1) sx = viewL() + 1 - bx_.l * zt;
     if (sy + bx_.b * zt > viewB() - 2) sy = viewB() - 2 - bx_.b * zt;
