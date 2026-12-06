@@ -140,7 +140,7 @@ const Scene = (() => {
     const { L, sun, img, u32, sunPts, rim, night, day, px_, r45, r7, r4, r5, r3, r9, rings } = world; u32.fill(0);
     // sun: slowly breathes bigger and smaller, its glow ring shimmering
     const pulse = 1 + (0.07 + 0.06 * WIDE) * Math.sin(T * 0.9) + (0.025 + 0.02 * WIDE) * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2, sc = sun.map(P);
-    for (let i = 0; i < sunPts.length; i += 3) {
+    for (let i = 0; i < (sunShown ? sunPts.length : 0); i += 3) {
       const q = sunPts[i + 1] / pulse;
       if (q > 26 || (q > 18 && (sunPts[i + 2] + shim) % 2)) continue;
       u32[sunPts[i]] = q > 18 ? sc[0] : q > 10 ? sc[1] : q > 5 ? sc[2] : sc[3];
@@ -795,7 +795,7 @@ const Scene = (() => {
     fk = Math.min(4, dt * 60); t += dt; if (shake > 0) shake -= dt; if (enter < 1) enter = Math.min(1, enter + dt * 1.1);
     const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); } // a new planet or galaxy brings a new ship; a resize only redraws the sky
     ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
-    const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
+    const st = Math.floor(t * 8); if (st !== bgStep || !sunShown) { bgStep = st; sunShown = true; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
     ctx.save(); ctx.translate(PAD, 0);
     drawShip(S); drawStation(S); drawPlatform(S); drawDrones(S); drawCutter(S); drawPod(); drawThings(fk); drawZaps(fk); drawFx();
@@ -806,10 +806,11 @@ const Scene = (() => {
   // Only here do the empty module slots blink, to show where the next part can go.
   // the moving sky of this planet: space dust, the sun, the turning planet and its ring, drifting stars
   // planet = false: deep space only (the expedition chart), dust and stars without the sun and planet
-  function sky(S, planet = true) {
+  let sunShown = true; // the Shipyard docks look down at the planet, with the sun out of sight
+  function sky(S, planet = true, sun = true) {
     const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); } // the sky and planet for this picture size (a resize clears it)
     ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
-    const st = Math.floor(t * 8); if (planet) { if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0); }
+    const st = Math.floor(t * 8); if (planet) { if (st !== bgStep || sun !== sunShown) { bgStep = st; sunShown = sun; paintBg(st / 8); } ctx.drawImage(bg, 0, 0); }
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
   }
   function soloFrame(S) {
@@ -826,7 +827,7 @@ const Scene = (() => {
   function showFrame(S) {
     const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); }
     ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); drawDust();
-    const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
+    const st = Math.floor(t * 8); if (st !== bgStep || !sunShown) { bgStep = st; sunShown = true; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
     ctx.save(); ctx.translate(PAD, 0);
     const b = stationBox(S), z = Math.max(0.6, Math.min(2.2, (CW - 10) / (b.r - b.l), H * 0.42 / (b.b - b.t))), bob = Math.round(Math.sin(t * 0.8) * 1.5);
@@ -910,7 +911,7 @@ const Scene = (() => {
     if (inKind === 'galaxy') { ctx.save(); ctx.translate(PAD, 0); Galaxy.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (inKind === 'exps') { fk = 1; sky(S, false); ctx.save(); ctx.translate(PAD, 0); ExpMap.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (inKind === 'refit') { ctx.save(); ctx.translate(PAD, 0); RefitView.draw(ctx, S, t, PAD, CW, cb.refitSel ? cb.refitSel() : null); ctx.restore(); return; }
-    if (inKind === 'docks') { fk = 1; sky(S); ctx.save(); ctx.translate(PAD, 0); DockView.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'docks') { fk = 1; sky(S, true, false); ctx.save(); ctx.translate(PAD, 0); DockView.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (inKind === 'bays') { ctx.save(); ctx.translate(PAD, 0); BaysView.draw(ctx, S, t, PAD, CW, cb.baySel ? cb.baySel() : null); ctx.restore(); return; }
     if (inKind === 'shop') { ctx.save(); ctx.translate(PAD, 0); ShopView.draw(ctx, S, t, PAD, CW, cb.shopSel ? cb.shopSel() : null); ctx.restore(); return; }
     if (inKind === 'lab') { ctx.save(); ctx.translate(PAD, 0); LabTree.draw(ctx, S, t, PAD, CW, cb.labSel ? cb.labSel() : null); ctx.restore(); return; }
@@ -1096,7 +1097,7 @@ const Scene = (() => {
     planetPic(S, t) {
       if (!S || !wcv) return null;
       const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); }
-      const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); }
+      const st = Math.floor(t * 8); if (st !== bgStep || !sunShown) { bgStep = st; sunShown = true; paintBg(st / 8); }
       return { c: bg, x: 80 + PAD, y: PY, r: 112, ring: !!(world && world.rings) };
     },
     leave() {
