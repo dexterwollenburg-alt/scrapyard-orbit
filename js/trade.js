@@ -15,10 +15,10 @@
   const ownGood = q => 'g' + (q % N);
   const wantsAt = q => D.wants[q % N];
   const demand = (q, g) => (wantsAt(q).includes(g) ? T.want : g === ownGood(q) ? T.own : 1);
-  // a rush: every few minutes one planet you have reached suddenly wants one good badly
+  // a rush: every few minutes the planet you are at suddenly wants one good badly
   function rushAt(s, now = Date.now()) {
-    const k = Math.floor(now / (T.rushMin * 60e3)), n = Math.max(1, s.reached);
-    return { q: Math.floor(hash(k, 7) * n), g: D.goods[Math.floor(hash(k, 11) * D.goods.length)].id, end: (k + 1) * T.rushMin * 60e3 };
+    const k = Math.floor(now / (T.rushMin * 60e3));
+    return { q: s.at || 0, g: D.goods[Math.floor(hash(k, 11) * D.goods.length)].id, end: (k + 1) * T.rushMin * 60e3 };
   }
   // slow waves, different on every planet for every good
   function wave(q, g, now) {

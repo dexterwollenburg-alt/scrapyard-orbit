@@ -729,30 +729,28 @@ function routePicker() {
   return h + `<div class="btns"><button data-rcancel="1">Cancel</button></div>`;
 }
 function drawTrade() {
-  const now = Date.now(), TR = E.D.trade, r = E.rushAt(S, now);
-  let h = `<div class="btns"><button data-galaxy="1">${iconImg('planet:4')} Galaxy view</button></div>`;
-  if (routePick) return h + routePicker();
-  h += card('spr:graph', `Rush at ${planetName(r.q)}`, `${goodName(r.g)} sells for x${TR.rush} more there for <b id="rushT">${dur((r.end - now) / 1000)}</b>.`);
-  h += `<p class="note">Each town's Extractors dig up its good into its <b>Warehouse</b>. Lost cargo from wrecks goes down to the warehouse on that planet, or waits in the station hold. Sell where a good is wanted: a <b>Freight Port</b> runs trade routes that sell on their own, even while you are away. Selling a lot in one place makes the price there sag for a while.</p>`;
+  const now = Date.now(), TR = E.D.trade, r = E.rushAt(S, now), here = esc(planetName());
+  let h = '';
+  if (r.q === S.at) h += card('spr:graph', `Rush at ${here}`, `${goodName(r.g)} sells for x${TR.rush} more here for <b id="rushT">${dur((r.end - now) / 1000)}</b>.`);
   const hold = Object.entries(S.hold || {});
-  h += `<h3>Station hold · ${E.holdN(S)}/${TR.hold}</h3>` + (hold.length ? hold.map(([g, n]) => goodLine('hold', g, n)).join('') + `<p class="note">Sold here at ${esc(planetName())} (${pct(TR.localFee)} fee). The cargo lift sends it down to a Warehouse on the planet you are at when there is room.</p>`
-    : `<p class="note">Empty. Lost cargo waits here when the planet you are at has no Warehouse with room.</p>`);
-  E.colonyList(S).forEach(p => {
-    const c = E.colony(S, p), slots = E.routeSlots(S, p), rs = E.routes(S).filter(x => x.p === p), small = E.storeCap(c) <= TR.shed;
-    h += `<h3>${esc(E.town(p).town)} · ${esc(planetName(p))}</h3>` +
-      card('col:store', `Warehouse ${E.stock(c)}/${E.storeCap(c)}`, `${small ? 'Just a small shed: build a <b>Warehouse</b> to store more. ' : ''}Extractors dig up <b>${fmt(E.minePerHour(c))}</b> ${goodName(E.ownGood(p))} an hour.`) +
-      Object.entries(c.goods || {}).map(([g, n]) => goodLine(p, g, n)).join('');
-    h += slots ? `<p class="note">Freight Port: ${rs.length} of ${slots} route${slots > 1 ? 's' : ''}, a crate every ${dur(E.routeGap(c) / 1000)} on each.</p>` + rs.map(x => card('col:hub', `${E.G[x.g].n} to ${planetName(x.q)}`, `<span data-rt="${x.id}"></span>`, `<button data-rstop="${x.id}" class="warn">Stop</button>`)).join('') +
-      (rs.length < slots ? `<button class="big" data-rnew="${p}">+ New trade route</button>` : '') : `<p class="note">Build a <b>Freight Port</b> here to run trade routes.</p>`;
-  });
+  h += `<h3>Space station hold · ${E.holdN(S)}/${TR.hold}</h3>` + (hold.length ? hold.map(([g, n]) => goodLine('hold', g, n)).join('') + '<p class="note">Check the Trade tab, Market, for prices on other planets.</p>'
+    : '<p class="note">Empty. Lost cargo from wrecks waits here when there is no room below.</p>');
+  const c = E.colony(S, S.at);
+  if (c) h += `<h3>${esc(E.town(S.at).town)} warehouse · ${E.stock(c)}/${E.storeCap(c)}</h3>` + (E.stock(c) ? Object.entries(c.goods || {}).map(([g, n]) => goodLine(S.at, g, n)).join('') : '<p class="note">Empty. Its Extractors fill it.</p>');
+  const far = E.colonyList(S).filter(p => p !== S.at);
+  if (far.length) h += '<h3>Your other towns</h3>' + far.map(p => { const g = E.ownGood(p), n = (E.colony(S, p).goods || {})[g] || 0;
+    return card('planet:' + p, `${esc(planetName(p))} makes ${goodName(g)}`, `<span data-gp="far:${g}"></span> <span class="mute">${n} in its warehouse.</span>`); }).join('') +
+    (E.colonyList(S).some(p => E.routeSlots(S, p)) ? '' : '<p class="note">Build a Freight Port in a town to unlock trade routes (Trade, Routes).</p>');
   return h;
+}
+// what a good is worth at the planet you are at, next to its base price
+function hereTxt(g, now) {
+  const d = E.goodIdx(S, S.at, g, now) - 1, at = esc(planetName());
+  return `Base price <b>${fmt(E.unitBase(S, g))}</b>. ${Math.abs(d) < 0.005 ? `Sells at base price at ${at}.` : `Sells for <span class="${d > 0 ? 'up' : 'down'}">${pct(Math.abs(d))} ${d > 0 ? 'more' : 'less'}</span> at ${at}.`}`;
 }
 function liveTrade() {
   const now = Date.now(), r = E.rushAt(S, now), TR = E.D.trade, rt = document.getElementById('rushT'); if (rt) rt.textContent = dur((r.end - now) / 1000);
-  document.querySelectorAll('#view [data-gp]').forEach(el => {
-    const [w, g] = el.dataset.gp.split(':'), q = w === 'hold' ? S.at : +w, idx = E.goodIdx(S, q, g, now), b = E.bestAt(S, g, now)[0];
-    el.innerHTML = `here ${fmt(E.goodPrice(S, q, g, now) * (1 - TR.localFee))} each <span class="${idx >= 1 ? 'up' : 'down'}">${pct(idx)}</span>${b && b.q !== q ? ` · best at ${esc(planetName(b.q))} <span class="up">${pct(b.idx)}</span>` : ''}`;
-  });
+  document.querySelectorAll('#view [data-gp]').forEach(el => { el.innerHTML = hereTxt(el.dataset.gp.split(':')[1], now); });
   document.querySelectorAll('#view [data-rt]').forEach(el => {
     const x = E.routes(S).find(y => y.id === +el.dataset.rt); if (!x) return;
     const st = E.routeState(S, x), each = E.goodPrice(S, x.q, x.g, now) * (1 - E.tradeFee(x.p, x.q));
