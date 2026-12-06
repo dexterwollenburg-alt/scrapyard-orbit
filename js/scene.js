@@ -194,9 +194,12 @@ const Scene = (() => {
   function makeStars() { stars.length = 0; const r = rng(3); for (let i = 0; i < Math.round(90 * CW / W); i++) stars.push({ x: r() * CW, y: r() * (H - 40), z: 1 + Math.floor(r() * 3), ph: r() * 6 }); }
 
   // ---- ships: each section is its own little pixel picture, laid out back (left) to front (right) ----
-  const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 13], bridge: [14, 12], armor: [14, 14], tank: [12, 12], sensor: [12, 15], solar: [14, 16], habitat: [14, 13], hangar: [16, 13] };
+  // Every height is even so all the sections share one middle line, and each is built on the same hull band (BAND rows through
+  // its middle, in the ship's paint) so a ship reads as one hull from engine to bridge, its sections butted together at riveted seams.
+  const SEC_SIZE = { hull: [14, 12], cargo: [14, 14], engine: [12, 12], reactor: [12, 14], turret: [12, 14], bridge: [14, 12], armor: [14, 14], tank: [12, 12], sensor: [12, 16], solar: [14, 16], habitat: [14, 14], hangar: [16, 14] };
+  const BAND = 8;
   // paint = { c: [hull, shadow, highlight], gold, clean }
-  function sectionPixels(type, seed, paint, fins) {
+  function sectionPixels(type, seed, paint, fins, joint) {
     const gold = paint.gold;
     const r = rng(seed), [w, h0] = SEC_SIZE[type], FT = fins ? 4 : 0, h = h0 + FT * 2, g = [];
     for (let y = 0; y < h; y++) g.push(new Array(w).fill(null));
@@ -207,8 +210,13 @@ const Scene = (() => {
     const cy = Math.floor(h / 2);
     // tail fins (on the back section of a 'fins' ship): the section's own picture is drawn FT rows lower
     if (fins) for (let j = 0; j < FT; j++) for (let x = 0; x <= j * 2 + 1 && x < w; x++) { set(x, j, j === 0 ? hullC[2] : hullC[1]); set(x, h - 1 - j, hullC[1]); }
+    // the hull band through the middle (the bridge makes its own, tapering to the nose)
+    const b0 = h0 / 2 - BAND / 2 + FT;
+    if (type !== 'bridge') { box(0, b0, w, BAND, hullC[0]); box(0, b0, w, 1, hullC[2]); box(0, b0 + BAND - 1, w, 1, hullC[1]); }
     // the section's own picture, FT rows down when there are fins
     drawSec(type, w, h0, hullC, gold, r, (x, y, c) => set(x, y + FT, c), (x0, y0, bw, bh, c) => box(x0, y0 + FT, bw, bh, c));
+    // the seam where it joins the section behind: a darker ring round the band with two rivets
+    if (joint) { for (let y = b0 - 1; y <= b0 + BAND; y++) if (g[y] && g[y][0]) set(0, y, hullC[1]); set(0, b0 + 2, 'w'); set(0, b0 + BAND - 3, 'w'); }
     return finish();
     function finish() {
     rust();
@@ -278,12 +286,20 @@ const Scene = (() => {
     const m = E.MODEL[ship.model], paint = ship.gold ? { c: ['y', 'o', 'N'], gold: true, clean: true } : { c: ship.paint || (m && m.paint) || ['G', 'g', 'w'], clean: !!(m && m.d) };
     const shape = ship.shape || (m && m.shape) || '';
     if (ship.cls === 0) secs = [shuttlePixels(ship.seed, paint, shape)];
-    else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, paint, i === 0 && shape.includes('fins')));
+    else secs = ship.secs.map((sc, i) => sectionPixels(sc.t, ship.seed * 31 + i * 7, paint, i === 0 && shape.includes('fins'), i > 0));
     // the ship's shape: sections stepped up and down, arched, or sagging in the middle
-    const n = secs.length, lift = i => shape.includes('stagger') ? (i % 2 ? 2 : -2) : shape.includes('arch') ? -Math.round(Math.sin(Math.PI * (i + .5) / n) * 4) : shape.includes('sag') ? Math.round(Math.sin(Math.PI * (i + .5) / n) * 3) : 0;
-    const gap = 1, total = secs.reduce((a, s) => a + s.w, 0) + gap * (n - 1);
+    const n = secs.length, lift = i => shape.includes('stagger') ? (i % 2 ? 1 : -1) : shape.includes('arch') ? -Math.round(Math.sin(Math.PI * (i + .5) / n) * 2) : shape.includes('sag') ? Math.round(Math.sin(Math.PI * (i + .5) / n) * 2) : 0;
+    const gap = 0, total = secs.reduce((a, s) => a + s.w, 0) + gap * (n - 1);
     let x = -Math.round(total / 2);
     secs.forEach((s, i) => { s.dx = x; s.dy = -Math.round(s.h / 2) + (n > 1 ? lift(i) : 0); x += s.w + gap; });
+    if (n > 1) { // where one section's outline falls on its neighbour's hull, leave it out (kept in seam, drawn if that neighbour is cut off)
+      const body = new Map(); secs.forEach((s, i) => s.pix.forEach(p => { if (!p.o) body.set((s.dx + p.x) + ',' + (s.dy + p.y), i); }));
+      secs.forEach((s, i) => {
+        const keep = [], seam = [];
+        s.pix.forEach(p => { const j = p.o ? body.get((s.dx + p.x) + ',' + (s.dy + p.y)) : undefined; if (j !== undefined && j !== i) seam.push({ x: p.x, y: p.y, nb: j }); else keep.push(p); });
+        const rr = rng(ship.seed * 131 + i * 17); s.pix = keep; s.seam = seam; s.order = keep.map((_, k) => k).filter(k => !keep[k].o).sort(() => rr() - .5);
+      });
+    }
     const hmax = Math.max(...secs.map(s => Math.max(-s.dy, s.h + s.dy) * 2));
     return { seed: ship.seed, secs, total, hmax, cls: ship.cls };
   }
@@ -314,6 +330,7 @@ const Scene = (() => {
       const sec = ship.secs[i]; if (sec.hp <= 0) return;
       const sh = (i === picked && shake > 0) ? Math.round((Math.random() - .5) * 2) : 0;
       const gone = new Set(s.order.slice(0, Math.floor((1 - sec.hp / sec.max) * .5 * s.order.length)));
+      if (s.seam) s.seam.forEach(p => { const nb = ship.secs[p.nb]; if (!nb || nb.hp <= 0) px(ctx, 'k', ox + s.dx + p.x + sh, oy + s.dy + p.y); });
       s.pix.forEach((p, j) => { if (gone.has(j)) return; let c = p.c; if (p.o && boss && blink(t, 2)) c = 'R'; if (p.o && (frenzy && blink(t, 6) || (i === picked && blink(t, 3)))) c = i === picked ? 'y' : 'o'; if (c === 'L' && blink(t, 2)) c = 'l'; px(ctx, c, ox + s.dx + p.x + sh, oy + s.dy + p.y); });
       // health bar under each section
       const bw = s.w - 2, f = sec.hp / sec.max, by = oy + Math.round(art.hmax / 2) + 3;
