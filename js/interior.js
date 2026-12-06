@@ -571,7 +571,7 @@ const Interior = (() => {
     // the planet itself: the very one from the outside picture, its top scaled to fill the bottom of the window
     const pic = typeof Scene !== 'undefined' && Scene.planetPic ? Scene.planetPic(S, t) : null;
     if (pic && pic.c) {
-      const sy = pic.y - pic.r - 6, avail = pic.c.height - sy, k = Math.min(1, 34 / avail), sw = ww / k; // as much of it as the outside picture shows, filling the bottom of the window
+      const sy = pic.y - pic.r - (pic.ring ? 22 : 6), avail = pic.c.height - sy, k = Math.min(1, (pic.ring ? 44 : 34) / avail), sw = ww / k; // as much of it as the outside picture shows, filling the bottom of the window
       c.imageSmoothingEnabled = false; c.drawImage(pic.c, pic.x - sw / 2, sy, sw, avail, x0, y1 - Math.round(avail * k), ww, Math.round(avail * k));
       return;
     }

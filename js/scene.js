@@ -899,7 +899,7 @@ const Scene = (() => {
       if (!S || !wcv) return null;
       const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); }
       const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); }
-      return { c: bg, x: 80 + PAD, y: PY, r: 112 };
+      return { c: bg, x: 80 + PAD, y: PY, r: 112, ring: !!(world && world.rings) };
     },
     leave() {
       if (mode === 'in') { mode = 'zoomOut'; mt = 0; }
