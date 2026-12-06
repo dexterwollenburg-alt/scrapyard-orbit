@@ -252,6 +252,7 @@ Scene.init($('scene'), {
   onColony: h => {
     if (h === 'back') { goOutside(); return; }
     if (h === 'found') { foundColony(); return; }
+    if (h === 'miss') { if (Scene.selected() !== null) { Scene.select(null); dirty = true; } return; } // a tap on the dirt outside the plots lets go of the building
     const c = E.colony(S, Colony.view(S));
     if (c && c.dmg === h) { colAction('cfix'); return; } // tapping a broken building fixes it
     Scene.select(h === Scene.selected() ? null : h); dirty = true;

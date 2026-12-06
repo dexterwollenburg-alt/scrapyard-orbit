@@ -197,7 +197,7 @@ const Colony = (() => {
       drawText(c, T.good.toUpperCase(), Math.round(80 - textWidth(T.good) / 2), 64, '#c9d1e0');
       return header(c, E.D.planets[p % E.D.planets.length].n.toUpperCase(), 'NO TOWN YET');
     }
-    // levels as dots in front of each plot; a broken building smokes and blinks TAP
+    // levels as dots in front of each plot; a broken building smokes and blinks a red light
     col.b.forEach((b, i) => {
       if (!b || b.t === 'pad') return;
       const [qx, qz] = Colony3D.plotAt(i), [x, y] = Colony3D.screen(qx + 0.3, 0.03, qz + 0.5, pad, cw);
@@ -206,7 +206,7 @@ const Colony = (() => {
     if (col.dmg >= 0 && col.b[col.dmg]) {
       const [qx, qz] = Colony3D.plotAt(col.dmg), [x, y] = Colony3D.screen(qx, 0.6, qz, pad, cw);
       for (let k = 0; k < 6; k++) { const a = (t * 0.6 + k / 6) % 1, sx = x + Math.sin(k * 2.3 + t) * 3 + a * 4, sy = y - a * 26; px(c, a < 0.4 ? 'G' : 'g', sx, sy, a < 0.5 ? 3 : 2, a < 0.5 ? 3 : 2); }
-      if (blink(t, 3)) { px(c, 'r', x - 1, y + 2, 2, 2); drawText(c, 'TAP', Math.round(x) - 5, Math.round(y) - 34, '#ffd34d'); }
+      if (blink(t, 3)) px(c, 'r', x - 1, y + 2, 2, 2);
     }
     header(c, T.town.toUpperCase(), `POP ${col.pop}/${E.homes(col)}`);
   }
@@ -243,7 +243,7 @@ const Colony = (() => {
     if (col.dmg >= 0 && col.b[col.dmg]) {
       const x = plotX(col.dmg) + 1;
       for (let k = 0; k < 6; k++) { const a = (t * 0.6 + k / 6) % 1, sx = x + 6 + Math.sin(k * 2.3 + t) * 3 + a * 4, sy = GY - 12 - a * 26; px(c, a < 0.4 ? 'G' : 'g', sx, sy, a < 0.5 ? 3 : 2, a < 0.5 ? 3 : 2); }
-      if (blink(t, 3)) { px(c, 'r', x + 7, GY - 6, 2, 2); drawText(c, 'TAP', x + 2, GY - 34, '#ffd34d'); }
+      if (blink(t, 3)) px(c, 'r', x + 7, GY - 6, 2, 2);
     }
     // plots: empty ones blink a +, levels show as dots on the street, the chosen one gets a yellow frame
     col.b.forEach((b, i) => {
