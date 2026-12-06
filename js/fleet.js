@@ -42,7 +42,7 @@
 
   // ---- signals: random sites on the star chart for a few hours ----
   const sigs = s => (s.sigs = s.sigs || []);
-  const sigMax = s => C.sigMax + (s.reached >= 4 ? 1 : 0) + (s.reached >= 7 ? 1 : 0);
+  const sigMax = s => C.sigMax + (s.reached >= 4 ? 1 : 0);
   const maxTier = s => Math.min(9, s.reached - 1 + Math.min(2, s.galaxy));
   function makeSig(s, now, rnd) {
     const K = D.sigKinds, tot = K.reduce((t, k) => t + k.w, 0); let x = rnd() * tot, k = K[0];

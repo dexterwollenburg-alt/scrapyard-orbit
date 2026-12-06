@@ -4,7 +4,7 @@
 // that is home, LAUNCH to send them. With nothing picked the bottom lists the fleets that are out (tap one that is home to
 // collect it). Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const ExpMap = (() => {
-  const W = 160, H = 200, TOP = 17, MAPB = 122, STRIP = H - 31;
+  const W = 160, H = 200, TOP = 17, MAPB = 152, OUTROWS = 3, STRIP = H - 31;
   let L = 4, R = W - 4, hits = [];
   const ROLE_COL = { hauler: '#f08a24', science: '#4fd6e8', gunship: '#e2453c', scout: '#a6f06a' };
   const at = (x, y) => [Math.round(L + 4 + (x / 160) * (R - L - 8)), Math.round(TOP + 4 + (y / 110) * (MAPB - TOP - 8))];
@@ -92,7 +92,7 @@ const ExpMap = (() => {
     const title = 'EXPEDITIONS', sub = pick ? 'PICK THE FLEET BELOW' : 'TAP A PLACE OR A SIGNAL';
     drawText(c, title, Math.round(W / 2 - textWidth(title) / 2), 2, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 9, '#8a93a8');
     // the bottom panel
-    const py = pick ? STRIP : H - 13 - 10 * Math.min(6, Math.max(1, S.exps.length)); // the fleets list grows a row per fleet out px(c, '#0b0d1a', -pad, py - 2, cw, H - py + 2); px(c, '#3b4252', -pad, py - 2, cw, 1);
+    const py = pick ? STRIP : H - 13 - 10 * Math.min(OUTROWS, Math.max(1, S.exps.length)); // the fleets list grows a row per fleet out px(c, '#0b0d1a', -pad, py - 2, cw, H - py + 2); px(c, '#3b4252', -pad, py - 2, cw, 1);
     if (pick) fleetPanel(c, S, pick); else outPanel(c, S, now, t, py);
   }
 
@@ -123,10 +123,11 @@ const ExpMap = (() => {
     if (P && P.short.length) drawText(c, 'ONLY ' + Math.round(P.f * 100) + '% OF LOOT', bx + bw + 4, y + 5, '#e2453c');
   }
   function outPanel(c, S, now, t, y0) {
-    drawText(c, S.exps.length ? 'OUT THERE' : 'NO FLEETS OUT', L, y0 + 1, '#ffd34d');
+    drawText(c, S.exps.length ? 'OUT THERE' + (S.exps.length > OUTROWS ? ' ' + S.exps.length : '') : 'NO FLEETS OUT', L, y0 + 1, '#ffd34d');
     const free = E.freeShips(S).length; drawText(c, free + ' SHIP' + (free === 1 ? '' : 'S') + ' HOME', R - textWidth(free + ' SHIPS HOME'), y0 + 1, '#8a93a8');
-    S.exps.slice(0, 6).forEach((e, i) => {
-      const y = y0 + 10 + i * 10, home = now >= e.end, f = Math.min(1, (now - e.start) / (e.end - e.start)), nm = short(E.expName(S, e).toUpperCase(), 20);
+    // the ones home soonest first (any more are in the list under the map)
+    S.exps.map((e, i) => [e, i]).sort((p, q) => p[0].end - q[0].end).slice(0, OUTROWS).forEach(([e, i], row) => {
+      const y = y0 + 10 + row * 10, home = now >= e.end, f = Math.min(1, (now - e.start) / (e.end - e.start)), nm = short(E.expName(S, e).toUpperCase(), 20);
       drawText(c, nm, L, y + 1, '#e3e8f2');
       const bx = L + 84, bw = Math.max(10, R - bx - 28); px(c, 'k', bx, y + 1, bw, 4); px(c, home ? '#a6f06a' : '#4fd6e8', bx + 1, y + 2, Math.round((bw - 2) * f), 2);
       if (home) { button(c, R - 26, y - 1, 26, 9, 'GET', blink(t, 1.5) || true); hits.push({ box: [L, y - 1, R - L, 10], h: { collect: i } }); }

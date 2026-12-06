@@ -396,24 +396,20 @@
   const craft = { alloySec: 240, alloyMin: 50, parts: 4, partsPerTier: 3, time: 90, tierBonus: 0.3, salvage: 0.4 };
 
   // ---- expeditions: send ships out to far wrecks; they come back with loot ----
-  // x, y = place on the star chart (160 x 110). time in seconds. loot = how much of each thing.
+  // x, y = place on the star chart (160 x 110). time in seconds. loot = how much of each thing. Only a few known places:
+  // most of the chart is signals that come and go.
   const dests = [
     { id: 'ringfield', n: 'Ring Field',       x: 26,  y: 82, time: 300,   tier: 0, loot: { credits: 1, alloy: .5 },            relic: .04, d: 'Loose hulls tumbling in the home ring.' },
-    { id: 'yard',      n: 'Old Shipyard',     x: 52,  y: 62, time: 900,   tier: 0, loot: { credits: 1.2, parts: .6 },          relic: .08, d: 'An abandoned yard with half-built frames.' },
     { id: 'convoy',    n: 'Lost Convoy',      x: 30,  y: 36, time: 1800,  tier: 1, loot: { credits: 1.5, alloy: 1 },           relic: .12, recruit: .3, d: 'A freight convoy that never arrived.' },
-    { id: 'relay',     n: 'Dead Relay',       x: 70,  y: 22, time: 3600,  tier: 2, loot: { credits: 1, parts: 1.2 },           relic: .2,  need: { sci: 2 }, d: 'A silent relay station. Its parts still work.' },
     { id: 'grave',     n: 'Fleet Graveyard',  x: 96,  y: 48, time: 7200,  tier: 3, loot: { credits: 1.4, alloy: 1.5, parts: 1 }, relic: .3, need: { guns: 4 }, d: 'Hundreds of warships, frozen mid-battle.' },
-    { id: 'nebula',    n: 'Ion Nebula',       x: 120, y: 80, time: 10800, tier: 4, loot: { alloy: 2.5, parts: 1 },             relic: .3,  need: { sci: 3 }, d: 'The gas eats paint. And sensors. And patience.' },
     { id: 'ark',       n: 'Drifting Ark',     x: 132, y: 30, time: 14400, tier: 5, loot: { credits: 2, parts: 1.5 },           relic: .45, recruit: .6, d: 'A colony ship still full of sleepers.' },
-    { id: 'ruins',     n: 'Alien Ruins',      x: 104, y: 12, time: 21600, tier: 6, loot: { parts: 2.5 },                       relic: .8,  need: { sci: 5 }, d: 'Not built by anyone we know.' },
-    { id: 'rift',      n: 'The Rift',         x: 146, y: 62, time: 28800, tier: 7, loot: { credits: 3, alloy: 2, parts: 2 },   relic: .6,  need: { guns: 4, sci: 3 }, d: 'A tear in space. Things fall through it.' },
     { id: 'void',      n: 'Edge of the Void', x: 150, y: 96, time: 43200, tier: 9, loot: { credits: 4, alloy: 3, parts: 3 },   relic: 1,   need: { guns: 6, sci: 6 }, d: 'Where the map ends. Bring snacks.' },
   ];
   const expCfg = { credSec: 0.12, alloySec: 0.3, partsPer600: 0.5,
     short: 0.5,        // a fleet short on guns or science brings home at least this share of the loot
-    sigLife: [2, 5],   // hours a signal stays on the chart
-    sigGap: [8, 20],   // minutes between new signals
-    sigMax: 3,         // signals at once (+1 at the 4th and 7th planet)
+    sigLife: [1.5, 4], // hours a signal stays on the chart
+    sigGap: [6, 15],   // minutes between new signals
+    sigMax: 3,         // signals at once (+1 at the 4th planet)
   };
   // ship roles for the fleet: set when a ship is bought (Rusk's ships) or built (Shipyard ships get theirs from their sections).
   // guns keep raiders off the haul, sci cracks anomalies; st are loot bonuses like the Shipyard's section stats
