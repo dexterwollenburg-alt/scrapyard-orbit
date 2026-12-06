@@ -842,7 +842,7 @@
       { id: 'loose', n: 'Loose engines', d: 'Engines and tanks break off in half the taps.' },
     ],
     pay: { first: { credits: 600, parts: 3 }, pb: { credits: 90 }, medal: [null, { crates: 1 }, { crates: 2 }, { crates: 2, relics: 1 }] },
-    medals: ['', 'Bronze', 'Silver', 'Gold'], log: 8,
+    medals: ['', 'Bronze', 'Silver', 'Gold'], log: 26,
   };
 
   // ---- galactic trade: goods dug up by town Extractors and lost cargo found in wrecks. Store them in town Warehouses,

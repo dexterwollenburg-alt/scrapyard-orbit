@@ -1098,13 +1098,24 @@ function wkArt(w) {
 let wkRun = null;
 const wkFx = { sparks: [], floats: [], flash: {}, t: 0, shake: 0 };
 const MEDAL_C = ['#8a93a8', '#d08a4a', '#c9d1e0', '#ffd34d'];
+// where the wreck's own canvas sits in the big picture (world coordinates)
+const wkOff = A => ({ x: Math.round(80 - A.W / 2), y: Math.round(98 - A.H / 2) });
+let wkBtn = null; // the TRY AGAIN button in the picture, once a run is over
+// the sparks, numbers, flashes and shake move with the game clock (only while the Weekly screen is open)
 function wkFrame(dt) {
-  const cv = document.getElementById('wkcv'); if (!cv) return;
-  const st = E.weekState(S), w = E.weekWreck(st.wk), A = wkArt(w), c = cv.getContext('2d'), t = (wkFx.t += dt), W = A.W, H = A.H;
+  const st = E.weekState(S); if (!wkRun || wkRun.wk !== st.wk) wkRun = E.newRun(S);
+  wkFx.t += dt; wkFx.shake = Math.max(0, wkFx.shake - dt * 3);
+  for (const k in wkFx.flash) if (wkFx.flash[k] > 0) wkFx.flash[k] -= dt;
+  for (let i = wkFx.sparks.length - 1; i >= 0; i--) { const s = wkFx.sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 30 * dt; s.l -= dt; if (s.l <= 0) wkFx.sparks.splice(i, 1); }
+  for (let i = wkFx.floats.length - 1; i >= 0; i--) { const f = wkFx.floats[i]; f.y -= 12 * dt; f.l -= dt; if (f.l <= 0) wkFx.floats.splice(i, 1); }
+}
+// the weekly wreck in the big picture, over the scene's own moving stars and dust: the clock and the medal times up top,
+// the wreck in the middle (tap its sections off), and when the run is over, the medal and a TRY AGAIN button
+function wkPaint(c, pad, cw) {
+  const st = E.weekState(S), w = E.weekWreck(st.wk), A = wkArt(w), t = wkFx.t, K = E.D.weekly;
   if (!wkRun || wkRun.wk !== st.wk) wkRun = E.newRun(S);
-  const run = wkRun, sk = wkFx.shake > 0 ? Math.round((Math.random() - 0.5) * wkFx.shake * 4) : 0; wkFx.shake = Math.max(0, wkFx.shake - dt * 3);
-  c.fillStyle = '#070816'; c.fillRect(0, 0, W, H);
-  for (let i = 0; i < 50; i++) px(c, (i * 13 + Math.floor(t)) % 17 ? 'g' : 'w', (i * 67 + 5 - Math.floor(t * (1 + i % 3))) % W + (i * 67 + 5 - Math.floor(t * (1 + i % 3)) < 0 ? W : 0), (i * 41 + 3) % H);
+  const run = wkRun, o = wkOff(A), sk = wkFx.shake > 0 ? Math.round((Math.random() - 0.5) * wkFx.shake * 4) : 0;
+  c.save(); c.translate(o.x, o.y);
   A.secs.forEach((sc, i) => {
     if (run.hp[i] <= 0) return;
     const dmg = 1 - run.hp[i] / run.max[i], fl = (wkFx.flash[i] || 0) > 0;
@@ -1113,18 +1124,25 @@ function wkFrame(dt) {
       c.fillStyle = fl ? '#ffffff' : p.h < dmg * 0.85 ? '#1b2033' : p.c;
       c.fillRect(p.x + sk, p.y, 1, 1);
     }
-    if (fl) wkFx.flash[i] -= dt;
-    // a little bar over each section: what is left of it
     if (run.start && !run.end) { px(c, 'k', sc.x0, sc.y0 - 4, sc.w, 2); px(c, 'o', sc.x0, sc.y0 - 4, Math.max(1, Math.round(sc.w * run.hp[i] / run.max[i])), 1); }
   });
-  for (let i = wkFx.sparks.length - 1; i >= 0; i--) { const s = wkFx.sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 30 * dt; s.l -= dt; if (s.l <= 0) { wkFx.sparks.splice(i, 1); continue; } c.fillStyle = s.c; c.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
-  for (let i = wkFx.floats.length - 1; i >= 0; i--) { const f = wkFx.floats[i]; f.y -= 12 * dt; f.l -= dt; if (f.l <= 0) { wkFx.floats.splice(i, 1); continue; } drawText(c, f.s, Math.round(f.x - textWidth(f.s) / 2), Math.round(f.y), f.col); }
-  // the clock, and the par times along the bottom
+  for (const s of wkFx.sparks) { c.fillStyle = s.c; c.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
+  for (const f of wkFx.floats) drawText(c, f.s, Math.round(f.x - textWidth(f.s) / 2), Math.round(f.y), f.col);
+  c.restore();
+  // up top: the wreck's name, the clock, the three medal times
+  const name = w.n.toUpperCase(); drawText(c, name, Math.round(80 - textWidth(name) / 2), 20, '#ffd34d', '#0b0d1a');
   const sec = E.runTime(run), m = run.end ? E.medalFor(w, sec) : 0, tt = sec.toFixed(2) + 's';
-  if (!run.start) { if (Math.floor(t * 2) % 2) drawText(c, 'TAP TO START', W / 2 - textWidth('TAP TO START') / 2, 6, '#ffd34d'); }
-  else drawText(c, tt, W - 4 - textWidth(tt), 4, run.end ? MEDAL_C[m] : '#ffffff');
-  [3, 2, 1].forEach((k, j) => { const s = E.D.weekly.medals[k][0] + ' ' + w.par[k] + 's', x = 3 + j * Math.floor((W - 4) / 3); drawText(c, s, x, H - 9, sec > w.par[k] && run.start ? '#3b4252' : MEDAL_C[k]); });
-  if (run.end) { const s = m ? E.D.weekly.medals[m].toUpperCase() + '!' : 'TOO SLOW'; drawText(c, s, W / 2 - textWidth(s) / 2, 16, MEDAL_C[m]); }
+  drawText(c, tt, Math.round(80 - textWidth(tt) / 2), 30, run.end ? MEDAL_C[m] : run.start ? '#ffffff' : '#8a93a8', '#0b0d1a');
+  [3, 2, 1].forEach((k, j) => { const s = K.medals[k][0] + ' ' + w.par[k] + 's', x = [30, 80, 130][j]; drawText(c, s, Math.round(x - textWidth(s) / 2), 40, sec > w.par[k] && run.start ? '#3b4252' : MEDAL_C[k], '#0b0d1a'); });
+  wkBtn = null;
+  if (!run.start) { if (Math.floor(t * 2) % 2) drawText(c, 'TAP TO START', 80 - textWidth('TAP TO START') / 2, 160, '#ffd34d', '#0b0d1a'); }
+  else if (run.end) {
+    const s = m ? K.medals[m].toUpperCase() + '!' : 'TOO SLOW'; drawText(c, s, Math.round(80 - textWidth(s) / 2), 150, MEDAL_C[m], '#0b0d1a');
+    const bw = 52, bx = 80 - bw / 2, by = 160, lbl = 'TRY AGAIN';
+    px(c, '#0b0d1a', bx - 1, by - 1, bw + 2, 15); px(c, '#f08a24', bx, by, bw, 13); px(c, '#ffd34d', bx, by, bw, 1); px(c, '#8a4a1a', bx, by + 12, bw, 1);
+    drawText(c, lbl, Math.round(80 - textWidth(lbl) / 2), by + 4, '#0b0d1a', null);
+    wkBtn = [bx - 2, by - 2, bw + 4, 17];
+  }
 }
 function wkBurst(x, y, n, cols, sp = 40) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 10 + Math.random() * sp; wkFx.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 10, l: 0.4 + Math.random() * 0.6, c: cols[i % cols.length] }); } }
 // a section breaks off: its pixels fly apart
@@ -1136,20 +1154,34 @@ function wkHit(x, y) {
   A.secs.forEach((sc, i) => { if (wkRun.hp[i] <= 0) return; const d = x < sc.x0 ? sc.x0 - x : x > sc.x0 + sc.w ? x - sc.x0 - sc.w : 0; if (d < bd) { bd = d; best = i; } });
   return best;
 }
+let wkTab = 'week'; // the Weekly panel: this week's wreck and its medals, or your records
 function drawWeekly() {
-  const st = E.weekState(S), w = E.weekWreck(st.wk), mod = E.WMOD[w.mod], K = E.D.weekly, P = K.pay;
-  const medalRow = k => `<div class="row ${st.medal >= k ? '' : 'myst'}">${iconImg('spr:medal')}<span><b style="color:${MEDAL_C[k]}">${K.medals[k]}: ${w.par[k]} s or faster${st.medal >= k ? ' ✓' : ''}</b><small>${st.medal >= k ? 'Won this week.' : 'Pays ' + payText(P.medal[k]) + ', once a week.'}</small></span></div>`;
-  return `<p class="note">One rare wreck a week, the same for every salvager. Tap its sections off as fast as you can; the clock starts on your first tap. Only your taps count, not research. <span data-wkleft></span></p>
-    <h3>${esc(w.n)}</h3><p class="note"><b>${esc(mod.n)}.</b> ${esc(mod.d)}</p>
-    <canvas id="wkcv" width="${wkArt(w).W}" height="${wkArt(w).H}"></canvas>
-    <div class="btns"><button data-wkagain="1" ${wkRun && wkRun.start ? '' : 'disabled'}>Try again</button></div>
-    <p class="note">${st.best ? `Your best this week: <b style="color:${MEDAL_C[st.medal]}">${st.best.toFixed(2)} s</b>${st.medal ? ' (' + K.medals[st.medal] + ')' : ''} · ${st.runs} run${st.runs === 1 ? '' : 's'}. Beating it pays a little.` : `First clear this week pays ${payText({ credits: Math.max(100, E.incomes(S).credits * P.first.credits), parts: Math.max(1, Math.round(P.first.parts * (1 + S.reached) * E.partsMult(S))) })}.`}${S.bestWeek ? ` Best ever: ${S.bestWeek.sec.toFixed(2)} s.` : ''}</p>` +
-    [3, 2, 1].map(medalRow).join('') +
-    ((S.weekLog || []).length ? '<h3>Past weeks</h3>' + S.weekLog.map(x => `<p class="note tale"><b>${new Date(E.weekStart(x.wk)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</b>: ${esc(x.n)} · ${x.best.toFixed(2)} s${x.medal ? ` · <b style="color:${MEDAL_C[x.medal]}">${K.medals[x.medal]}</b>` : ''}</p>`).join('') : '');
+  const st = E.weekState(S), w = E.weekWreck(st.wk), mod = E.WMOD[w.mod], K = E.D.weekly, P = K.pay, inc = E.incomes(S);
+  const tabs = `<div class="btns wktabs"><button data-wktab="week" class="${wkTab === 'week' ? 'on' : ''}">This week</button><button data-wktab="rec" class="${wkTab === 'rec' ? 'on' : ''}">Records</button></div>`;
+  const date = wk => new Date(E.weekStart(wk)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const medalTag = m => (m ? ` · <b style="color:${MEDAL_C[m]}">${K.medals[m]}</b>` : '');
+  if (wkTab === 'rec') {
+    const past = S.weekLog || [], best = S.bestWeek;
+    return tabs + '<h3>Best ever</h3>' + (best ? `<div class="row">${iconImg('spr:medal')}<span><b>${best.sec.toFixed(2)} s</b><small>${esc(E.weekWreck(best.wk).n)}, the week of ${date(best.wk)}</small></span></div>` : '<p class="note">No clears yet.</p>') +
+      '<h3>This week</h3>' + `<div class="row">${iconImg('spr:medal')}<span><b>${st.best ? st.best.toFixed(2) + ' s' : 'Not cleared yet'}${medalTag(st.medal)}</b><small>${esc(w.n)} · ${st.runs} run${st.runs === 1 ? '' : 's'}</small></span></div>` +
+      '<h3>Past weeks</h3>' + (past.length ? past.map(x => `<div class="row">${iconImg('spr:medal')}<span><b>${x.best.toFixed(2)} s${medalTag(x.medal)}</b><small>${esc(x.n)}, the week of ${date(x.wk)}</small></span></div>`).join('') : '<p class="note">Your best time each week shows up here.</p>');
+  }
+  const first = payText({ credits: Math.max(100, inc.credits * P.first.credits), parts: Math.max(1, Math.round(P.first.parts * (1 + S.reached) * E.partsMult(S))) });
+  const pb = payText({ credits: Math.max(100, inc.credits * P.pb.credits) });
+  const how = (ico, n, d) => `<div class="row">${iconImg(ico)}<span><b>${n}</b><small>${d}</small></span></div>`;
+  const medalRow = k => `<div class="row ${st.medal >= k ? '' : 'myst'}">${iconImg('spr:medal')}<span><b style="color:${MEDAL_C[k]}">${K.medals[k]}: ${w.par[k]} s or faster${st.medal >= k ? ' ✓' : ''}</b><small>Pays ${payText(P.medal[k])}, once a week.${st.medal >= k ? ' Won this week.' : ''}</small></span></div>`;
+  return tabs + `<h3>${esc(w.n)}</h3><p class="note"><b>${esc(mod.n)}.</b> ${esc(mod.d)}</p><p class="note" data-wkleft></p>` +
+    '<h3>How it works</h3>' +
+    how('spr:glove', 'Tap it apart', 'Tap a section again and again until it breaks off. The clock starts on your first tap and stops when the last section falls. Only your own taps count: research, drones and gear do not help.') +
+    how('spr:medal', 'Beat the times', 'Finish under a medal time to win it. Each medal pays once a week; winning a better medal also pays any lower one you had not won yet.') +
+    how('spr:star', 'First clear', `Your first clear each week pays ${first}, whatever your time.`) +
+    how('spr:graph', 'Beat your best', `Beating your own best time this week pays ${pb} each time. Try as often as you like.`) +
+    how('spr:chart', 'Same for everyone', 'Every salvager gets the same wreck each week. A new one arrives every week.') +
+    '<h3>Medals</h3>' + [3, 2, 1].map(medalRow).join('') +
+    `<p class="note">${st.best ? `Your best this week: <b style="color:${MEDAL_C[st.medal]}">${st.best.toFixed(2)} s</b> · ${st.runs} run${st.runs === 1 ? '' : 's'}.` : 'Not cleared yet this week.'}</p>`;
 }
 function liveWeekly() {
   const l = document.querySelector('#view [data-wkleft]'); if (l) l.textContent = `A new wreck in ${dur((E.weekEnds() - Date.now()) / 1000)}.`;
-  const b = document.querySelector('#view [data-wkagain]'); if (b) b.disabled = !(wkRun && wkRun.start);
 }
 function payText(p) {
   return [p.credits ? fmt(p.credits) + ' credits' : '', p.alloy ? fmt(p.alloy) + ' alloy' : '', p.parts ? fmt(p.parts) + ' rare parts' : '', p.relics ? (p.relics === 1 ? 'a relic' : p.relics + ' relics') : '', p.crates ? (p.crates === 1 ? 'a salvage crate' : p.crates + ' salvage crates') : ''].filter(Boolean).join(' + ');

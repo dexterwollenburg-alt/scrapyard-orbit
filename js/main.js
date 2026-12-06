@@ -277,6 +277,7 @@ Scene.init($('scene'), {
   },
   baySel: () => baySel,
   onOps: h => opTap(h.x, h.y),
+  onWeekly: h => wkTap(h.x, h.y),
   onDocks: h => { // a ship tapped in the Shipyard docks opens it below; tapping it again (or empty space) goes back to the list
     const id = h && h.ship !== undefined ? h.ship : null; yardSel = id === yardSel ? null : id; yardSlot = null; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = '';
   },
@@ -462,17 +463,18 @@ function opTap(x, y) {
   liveOp();
 }
 
-// tapping the weekly wreck
-$('view').addEventListener('pointerdown', e => {
-  if (e.target.id !== 'wkcv' || !press(e) || !wkRun || wkRun.end) return;
-  const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * e.target.width, y = (e.clientY - r.top) / r.height * e.target.height;
+// tapping the weekly wreck in the big picture (world coordinates); TRY AGAIN once a run is over
+function wkTap(wx, wy) {
+  if (!wkRun) return;
+  if (wkRun.end) { if (wkBtn && wx >= wkBtn[0] && wx <= wkBtn[0] + wkBtn[2] && wy >= wkBtn[1] && wy <= wkBtn[1] + wkBtn[3]) { Sfx.play('tap'); wkRun = E.newRun(S); wkFx.sparks.length = 0; wkFx.floats.length = 0; dirty = true; } return; }
+  const o = wkOff(wkArt(E.weekWreck(wkRun.wk))), x = wx - o.x, y = wy - o.y;
   const i = wkHit(x, y); if (i < 0) return;
   const h = E.hitRun(wkRun, i); if (!h) return;
   S.tapsEver++; wkFx.flash[i] = 0.06; wkBurst(x, y, 4, ['y', 'o', 'W'], 30);
-  if (h.broke.length) { Sfx.play('crack'); h.broke.forEach(wkBreak); if (h.chain) { Sfx.play('zap'); wkFx.floats.push({ x: e.target.width / 2, y: 26, s: 'CHAIN!', col: '#4fd6e8', l: 1 }); } } else Sfx.play('tap');
+  if (h.broke.length) { Sfx.play('crack'); h.broke.forEach(wkBreak); if (h.chain) { Sfx.play('zap'); wkFx.floats.push({ x: wkArt(E.weekWreck(wkRun.wk)).W / 2, y: 26, s: 'CHAIN!', col: '#4fd6e8', l: 1 }); } } else Sfx.play('tap');
   if (h.done) weeklyDone();
   liveWeekly();
-});
+}
 function weeklyDone() {
   const r = E.finishRun(S, wkRun); if (!r) return;
   const K = E.D.weekly, pay = payText(r);
@@ -519,7 +521,7 @@ function show(t, s, keep) {
 // the picture follows the menu: each screen has a place it shows (none: the picture stays where it is)
 const PLACE = {
   home: 'out',
-  yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'ops', weekly: 'out' },
+  yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'ops', weekly: 'weekly' },
   station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'rec', pet: 'rec', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
@@ -755,6 +757,7 @@ $('view').addEventListener('click', e => {
   else if (d.story !== undefined) storyAnswer(+d.story);
   else if (d.ctitle) { const id = +d.ctitle; titleOpen.has(id) ? titleOpen.delete(id) : titleOpen.add(id); dirty = true; structKey = ''; }
   else if (d.storyOk) { storyDone = null; dirty = true; structKey = ''; }
+  else if (d.wktab) { wkTab = d.wktab; dirty = true; }
   else if (d.wkagain) { wkRun = E.newRun(S); wkFx.sparks.length = 0; dirty = true; }
   else if (d.adopt) { const p = E.adopt(S, d.adopt); if (p) { Sfx.play('fanfare'); toast(`Welcome aboard, <b>${esc(p.n)}</b> the ${esc(E.PT[p.sp].n)}! Find it wandering inside the station.`, 'pet:' + p.sp, 6000); dirty = true; } }
   else if (d.pcollect) petTap();
