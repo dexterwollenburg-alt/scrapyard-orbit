@@ -406,8 +406,16 @@ function hazard(ctx, x, y, w, h = 2) { for (let i = 0; i < w; i++) px(ctx, ((i >
 const panelSeam = (ctx, x, y, h) => px(ctx, 'g', x, y, 1, h);
 
 // the central hub: an eight-sided drum with a hangar mouth facing the wreck
-function drawHub(ctx, cx, cy, t, boosted) {
-  const widths = [12, 16, 18, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 18, 16, 12];
+// shape: 'drum' (eight-sided), 'ball' (round), 'spool' (pinched at the waist), 'hex' (sharp-cornered); the cap, the hangar
+// mouth, the docking port and the bands stay in the same places on every shape, so the modules fit them all
+const HUB_W = {
+  drum: [12, 16, 18, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 18, 16, 12],
+  ball: Array.from({ length: 24 }, (_, r) => 2 * Math.round(Math.sqrt(Math.max(0, 1 - ((r - 11.5) / 12.2) ** 2)) * 11)),
+  spool: [14, 18, 20, 22, 22, 22, 22, 22, 20, 18, 16, 16, 16, 16, 18, 20, 22, 22, 22, 22, 22, 20, 18, 14],
+  hex: [8, 10, 12, 14, 16, 18, 20, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 20, 18, 16, 14, 12, 10],
+};
+function drawHub(ctx, cx, cy, t, boosted, shape = 'drum') {
+  const widths = HUB_W[shape] || HUB_W.drum;
   // top cap and bottom thruster skirt
   hull(ctx, cx - 5, cy - 15, 10, 4);
   px(ctx, 'k', cx - 6, cy + 11, 12, 4); px(ctx, 'g', cx - 5, cy + 11, 10, 2); px(ctx, 's', cx - 5, cy + 13, 10, 1);

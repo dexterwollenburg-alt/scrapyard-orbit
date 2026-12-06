@@ -11,6 +11,28 @@ const Scene = (() => {
     hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 0]],
     gate: [[-35, -46]], core: [[0, -50]], vault: [[-68, -6]], anchor: [[68, -3]] }; // the Rift parts (end game): the gate on a mast on the truss where the Fab Lab used to be, the core above the hub, vault and anchor on the ends of the main beam (moved out as the solar wings grow) // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Beacon and the Rift Gate mast on top of the truss; the Fab Lab hangs below it sitting on the Drive, and the Foundry hangs below on the right
   const TRUSS = 55;
+  // ---- every station is built to its own plan: the same modules, upgrades, paint and decorations, but the beams are laid
+  // out differently and the modules sit in different places on them. The hub with its scanner, hab ring, hangar, dock and
+  // shield stays in the middle (the drones and the shuttle use it). Every plan stays inside the first station's outline, so
+  // none of them reaches further towards the ship than before.
+  // beams: [x0, x1, y] trusses (the first runs through the hub); struts: [x, y0, y1] upright trusses joining them;
+  // at: where the movable modules go (a module hung under a beam sits 12 to 19 below it, one standing on it 4 above);
+  // hub: the hub's outline; extra: a frame part behind it all.
+  const LAYOUTS = [
+    { id: 'spar', n: 'Spar' }, // the first station: one long beam
+    { id: 'lefty', n: 'Crossover', hub: 'hex', extra: 'wheel', beams: [[-55, 55, 0]],
+      at: { foundry: [[-46, 12]], drive: [[39, 19]], fab: [[32, 5]], beacon: [[-28, -4]], gate: [[35, -46]] } },
+    { id: 'high', n: 'High Wings', hub: 'ball', beams: [[-50, 50, 0], [-60, -46, -20], [46, 60, -20]], struts: [[-48, -20, 0], [48, -20, 0]],
+      at: { solar: [[-57, -20], [57, -20]], turret: [[-38, -4], [38, -4]], beacon: [[24, -4]], vault: [[-71, -26]], anchor: [[71, -23]], gate: [[-30, -46]] } },
+    { id: 'low', n: 'Low Wings', hub: 'spool', extra: 'wheel', beams: [[-52, 52, 0], [-62, -48, 22], [48, 62, 22]], struts: [[-50, 0, 22], [50, 0, 22]],
+      at: { solar: [[-58, 22], [58, 22]], vault: [[-72, 16]], anchor: [[72, 19]] } },
+    { id: 'zig', n: 'Zigzag', hub: 'hex', extra: 'rail', beams: [[-52, 52, 0], [-62, -48, -20], [48, 62, 22]], struts: [[-50, -20, 0], [50, 0, 22]],
+      at: { solar: [[-58, -20], [58, 22]], vault: [[-72, -26]], anchor: [[72, 19]] } },
+    { id: 'hammer', n: 'Hammerhead', hub: 'ball', extra: 'wheel', beams: [[-52, 48, 0], [-62, -48, -21], [-62, -48, 21]], struts: [[-50, -21, 21]],
+      at: { solar: [[-58, -21], [-58, 21]], turret: [[-40, -4], [24, -4]], beacon: [[40, -4]], vault: [[-72, -27]], anchor: [[61, -3]], gate: [[-26, -46]] }, top: [[-16, -4], [10, -4]] },
+  ];
+  const layoutOf = S => LAYOUTS[(((S && S.at) || 0) + ((S && S.galaxy) || 0) * 2) % LAYOUTS.length];
+  const slotsOf = (S, id) => (layoutOf(S).at || {})[id] || SLOT[id];
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
@@ -358,18 +380,19 @@ const Scene = (() => {
   function stationBox(S) {
     const b = baseBox(S), w = solarReach(E.lv(S, 'solar'));
     const e = S && E.riftOpen(S) ? w : 0; // the beam-end Rift parts move out with them
-    return w ? { ...b, l: Math.min(b.l - e, -46 - w), r: Math.max(b.r + e, 46 + w) } : b; // solar wings grow outwards
+    const xs = slotsOf(S, 'solar').map(([x]) => x), sl = Math.min(0, ...xs), sr = Math.max(0, ...xs); // the wings grow outwards from wherever this station's plan puts them
+    return w ? { ...b, l: Math.min(b.l - e, sl + 8 - w), r: Math.max(b.r + e, sr - 8 + w) } : b; // solar wings grow outwards
   }
   // only the parts that can show count: the defense parts once raids begin, the Rift parts once they open
   const BEAM_END = new Set(['vault', 'anchor']); // these sit on the ends of the main beam, which reach further out as the solar wings grow
   const GPART = new Set(['hangar', 'turret', 'shield', 'shuttle']), RPART = new Set(['gate', 'core', 'vault', 'anchor']);
   let staBoxKey = '';
   function baseBox(S) {
-    const g = !!(S && S.feat && S.feat.defense), rf = !!(S && E.riftOpen(S)), key = g + ':' + rf;
+    const g = !!(S && S.feat && S.feat.defense), rf = !!(S && E.riftOpen(S)), key = g + ':' + rf + ':' + layoutOf(S).id;
     if (staBox && key === staBoxKey) return staBox;
     staBoxKey = key;
     let l = -14, r = 14, tp = -18, b = 18;
-    for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box || (GPART.has(id) && !g) || (RPART.has(id) && !rf)) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of SLOT[id]) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
+    for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box || (GPART.has(id) && !g) || (RPART.has(id) && !rf)) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of slotsOf(S, id)) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
     l = Math.min(l, -41); r = Math.max(r, 41);
     return (staBox = { l, r, t: tp, b });
   }
@@ -412,11 +435,11 @@ const Scene = (() => {
     // decorations, in front
     // each one that is up takes the next free spot of its kind
     // with the beacon up on the right of the truss, the top decorations keep clear of it
-    const { out } = E.decorSlots(S), TOP = [[-16, -4], [16, -4], [-54, -solarTop(S)], [54, -solarTop(S)]]; // on the truss either side of the scanner, then on top of the solar wing masts
+    const lay = layoutOf(S), mb = (lay.beams || [[-TRUSS, TRUSS, 0]])[0], { out } = E.decorSlots(S), TOP = [...(lay.top || [[-16, -4], [16, -4]]), ...slotsOf(S, 'solar').map(([x, y]) => [x, y - solarTop(S)])]; // on the truss either side of the scanner, then on top of the solar wing masts
     for (const d of E.D.style.decor) {
       const k = out[d.id]; if (k === undefined) continue;
       const at = d.at || 'top';
-      if (at === 'line') drawDecor(ctx, d.id, HX, HY - 5, t, TRUSS - 2);
+      if (at === 'line') drawDecor(ctx, d.id, HX, HY - 5, t, Math.min(-mb[0], mb[1]) - 2);
       else if (at === 'hang') { if (!k) drawDecor(ctx, d.id, HX, HY + 2, t); } // on the front of the hub
       else if (at === 'cap') drawDecor(ctx, d.id, HX, HY - 17, t);
       else if (TOP[k]) drawDecor(ctx, d.id, HX + TOP[k][0], HY + TOP[k][1], t);
@@ -453,20 +476,47 @@ const Scene = (() => {
     px(ctx, 'k', x - 5, y1 - 2, 11, 3); px(ctx, 'G', x - 4, y1 - 2, 9, 2); px(ctx, 'w', x - 4, y1 - 2, 9, 1); // the clamp on the truss
     px(ctx, 'k', x - 4, y0, 9, 2); px(ctx, 'G', x - 3, y0, 7, 1); // the collar under the gate
   }
+  // a truss from x0 to x1 at height y (like the first station's beam), and an upright one from y0 to y1
+  function hBeam(x0, x1, y) {
+    const w = x1 - x0; px(ctx, 'k', x0, y - 4, w, 8); px(ctx, 's', x0 + 1, y - 2, w - 2, 4); px(ctx, 'w', x0 + 1, y - 3, w - 2, 1); px(ctx, 'g', x0 + 1, y + 2, w - 2, 1);
+    for (let x = x0 + 1; x < x1 - 1; x++) { const k = (x - HX + 64) % 6; if (k < 4) { px(ctx, 'g', x, y - 2 + k); px(ctx, 'g', x, y + 1 - k); } }
+    const nodes = [x0 + 1, x1 - 4]; for (let x = x0 + 13; x < x1 - 10; x += 12) if (Math.abs(x - HX) > 12) nodes.push(x);
+    for (const x of nodes) { px(ctx, 'k', x - 1, y - 5, 5, 10); px(ctx, 'G', x, y - 4, 3, 8); px(ctx, 'w', x, y - 4, 3, 1); }
+  }
+  function vBeam(x, y0, y1) {
+    const a = Math.min(y0, y1), h = Math.abs(y1 - y0); px(ctx, 'k', x - 4, a, 8, h); px(ctx, 's', x - 2, a + 1, 4, h - 2); px(ctx, 'w', x - 3, a + 1, 1, h - 2); px(ctx, 'g', x + 2, a + 1, 1, h - 2);
+    for (let y = a + 1; y < a + h - 1; y++) { const k = (y - HY + 64) % 6; if (k < 4) { px(ctx, 'g', x - 2 + k, y); px(ctx, 'g', x + 1 - k, y); } }
+  }
+  // frame parts some plans have, behind everything: a big wheel round the hub on spokes, or a thin rail above the beam
+  function frameExtra(kind) {
+    if (kind === 'wheel') {
+      const RX = 34, RY = 22, N = 150;
+      for (const a of [0.75, 2.39, 3.89, 5.53]) { for (let q = 0.3; q < 1; q += 0.03) px(ctx, 'k', Math.round(HX + Math.cos(a) * RX * q) - 1, Math.round(HY + Math.sin(a) * RY * q) - 1, 3, 3); for (let q = 0.3; q < 1; q += 0.03) px(ctx, 'g', Math.round(HX + Math.cos(a) * RX * q), Math.round(HY + Math.sin(a) * RY * q)); } // spokes
+      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; px(ctx, 'k', Math.round(HX + Math.cos(a) * RX) - 1, Math.round(HY + Math.sin(a) * RY) - 1, 3, 4); }
+      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, x = Math.round(HX + Math.cos(a) * RX), y = Math.round(HY + Math.sin(a) * RY); px(ctx, Math.sin(a) < 0 ? 'w' : 'G', x, y); px(ctx, 'g', x, y + 1); if (i % 10 === 0) px(ctx, blink(t, 0.7, i * 0.13) ? 'y' : 'o', x, y); }
+    }
+    if (kind === 'rail') {
+      const y = HY - 13, half = 36;
+      px(ctx, 'k', HX - half, y - 1, half * 2 + 1, 3); for (let x = HX - half; x <= HX + half; x++) px(ctx, (x - HX) % 4 ? 'G' : 'g', x, y);
+      for (const dx of [-half, -24, 24, half]) { px(ctx, 'k', HX + dx - 1, y, 3, 9); px(ctx, 'g', HX + dx, y + 1, 1, 8); px(ctx, blink(t, 1.2, dx * 0.05) ? 'r' : 'R', HX + dx, y - 2); }
+    }
+  }
   function stationBody(S) {
     const L = id => E.lv(S, id), unlocked = m => E.moduleUnlocked(S, m.id);
     const ghost = (id, x, y) => { const [bx, by, bw, bh] = MOD_ART[id].box; if (!blink(t, 1)) return; for (let i = 0; i < bw; i += 2) { px(ctx, 'G', x + bx + i, y + by); px(ctx, 'G', x + bx + i, y + by + bh - 1); } for (let j = 0; j < bh; j += 2) { px(ctx, 'G', x + bx, y + by + j); px(ctx, 'G', x + bx + bw - 1, y + by + j); } };
     const gOn = S.feat && S.feat.defense, GL = id => E.gLv(S, id);
-    const each = (fn) => E.D.modules.forEach(m => SLOT[m.id].forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
+    const lay = layoutOf(S), solarSide = new Set(slotsOf(S, 'solar').map(([dx]) => Math.sign(dx)));
+    const each = (fn) => E.D.modules.forEach(m => slotsOf(S, m.id).forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     const rOn = E.riftOpen(S);
     const rEnd = solarReach(E.lv(S, 'solar'));
-    const rmod = () => E.D.rift.mods.forEach(g => SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = E.riftLv(S, g.id); if (l && g.id === 'gate') riftMast(x, y + 16, HY - 4); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
-    const gmod = () => E.D.defense.mods.forEach(g => g.id !== 'shuttle' && SLOT[g.id].forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
+    const rmod = () => E.D.rift.mods.forEach(g => slotsOf(S, g.id).forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) && solarSide.has(Math.sign(dx)) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = S.at === E.LAST ? E.riftLv(S, g.id) : 0; if (l && g.id === 'gate') riftMast(x, y + 16, HY - 4); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
+    const gmod = () => E.D.defense.mods.forEach(g => g.id !== 'shuttle' && slotsOf(S, g.id).forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
+    frameExtra(lay.extra);
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
-    drawTruss(ctx, HX, HY, TRUSS);
+    if (lay.beams) { (lay.struts || []).forEach(([x, y0, y1]) => vBeam(HX + x, HY + y0, HY + y1)); lay.beams.forEach(([x0, x1, y]) => hBeam(HX + x0, HX + x1, HY + y)); } else drawTruss(ctx, HX, HY, TRUSS);
     const mod = (front, only) => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front || (m.id === 'fab') !== !!only) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
     mod(false); mod(false, true); gmod(); rmod(); // the Fab Lab after the Drive, so the Drive's mast runs behind it
-    drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1);
+    drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1, lay.hub);
     if (GL('shuttle')) MOD_ART.shuttle.draw(ctx, HX, HY, GL('shuttle'), t); else if (solo && gOn) ghost('shuttle', HX, HY); // the Shuttle Port is a band on the hub's face
     mod(true);
     if (L('hab')) MOD_ART.hab.draw(ctx, HX, HY + 9, L('hab'), t);
@@ -932,7 +982,7 @@ const Scene = (() => {
     shootMeteor(S) {
       let best = -1; things.forEach((o, i) => { if (o.kind === 'meteor' && o.y > CY0 + 4 && o.x > viewL() && o.x < viewR() && (best < 0 || o.y > things[best].y)) best = i; });
       if (best < 0) return false;
-      const o = things.splice(best, 1)[0], L = E.gLv(S, 'turret'), tx = L >= 2 && o.x > staM.bx ? 43 : -43, [gx, gy] = mapPt(staM, HX + tx, HY - 10);
+      const o = things.splice(best, 1)[0], L = E.gLv(S, 'turret'), ts = slotsOf(S, 'turret'), [tx, ty] = L >= 2 && o.x > staM.bx ? ts[1] : ts[0], [gx, gy] = mapPt(staM, HX + tx, HY + ty - 6);
       zaps.push({ x0: gx, y0: gy, x1: o.x, y1: o.y, life: 0.18 }); burst(o.x, o.y, 16, ['n', 'N', 'o', 'G'], 1.5, ID); cb.onThing && cb.onThing('meteor', o.x, o.y, true);
       return true;
     },
