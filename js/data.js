@@ -70,7 +70,7 @@
     { id: 'glass', n: 'Glasshollow', d: 'A cracked crystal moon full of old shrines.', bonus: { relic: 2 }, bt: 'Relics twice as likely here' },
     { id: 'gale',  n: 'Galeheart',   d: 'A storm giant. Its winds fling wrecks into orbit.', bonus: { xp: 2 }, bt: 'Crew here level up twice as fast' },
     { id: 'bone',  n: 'Bonefield',   d: 'A pale dead world circled by a graveyard of fleets.', bonus: { boss: 2 }, bt: 'Boss wrecks twice as often here' },
-    { id: 'last',  n: 'Lastlight',   d: 'The last planet before the dark. Its sun is going out.', bonus: { drones: 3 }, bt: 'Drones x3 here' },
+    { id: 'last',  n: 'Lastlight',   d: 'The last planet before the dark. Out here the sun is just a bright star.', bonus: { drones: 3 }, bt: 'Drones x3 here' },
   ];
   // from the third planet on, drone prices grow only as fast as what drones make (before, each planet was 70x harder than the
   // last and the game stalled around the sixth)
@@ -675,7 +675,7 @@
     { town: 'Prism Rest',   good: 'Shrine shards', key: 'relic',   per: 0.05, storm: 'A crystal quake', dep: ['crystal', 'gold', 'helium'] },
     { town: 'Windward',     good: 'Storm cells',   key: 'exp',     per: 0.05, storm: 'A lightning storm', dep: ['helium', 'uranium', 'copper'] },
     { town: 'Ossuary Rise', good: 'Bone ash',      key: 'tap',     per: 0.05, storm: 'A bone dust storm', dep: ['iron', 'crystal', 'titanium'] },
-    { town: 'Final Ember',  good: 'Last embers',   key: 'drones',  per: 0.05, storm: 'A solar flicker', dep: ['uranium', 'gold', 'crystal'] },
+    { town: 'Final Ember',  good: 'Nightstone',    key: 'drones',  per: 0.05, storm: 'A comet swarm', dep: ['uranium', 'gold', 'crystal'] },
   ];
   // jobs: colonists needed per level. Short of colonists, every building in the town works at (colonists / jobs).
   const colBuildings = [

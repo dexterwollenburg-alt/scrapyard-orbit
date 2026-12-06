@@ -18,7 +18,7 @@ const Galaxy = (() => {
     { r: 5, kind: 'crystal' },                                                                    // Glasshollow: a faceted crystal moon
     { r: 9, kind: 'storm' },                                                                      // Galeheart: storm giant with a great eye
     { r: 5, kind: 'dead', lump: 0.08, debris: 1 },                                                // Bonefield: cratered, a scatter of wrecks round it
-    { r: 3, kind: 'dying' },                                                                      // Lastlight: tiny and dim
+    { r: 3, kind: 'dying' },                                                                      // Lastlight: tiny and dim, far from the sun
   ];
   const hash = (a, b) => { let h = Math.imul(a + 0x9e37, 374761393) ^ Math.imul(b + 0x7f4a, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   // smooth value noise, for continents, lava and craters
