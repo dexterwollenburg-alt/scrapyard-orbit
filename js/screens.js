@@ -740,7 +740,7 @@ function drawTrade() {
   const far = E.colonyList(S).filter(p => p !== S.at);
   if (far.length) h += '<h3>Your other towns</h3>' + far.map(p => { const g = E.ownGood(p), n = (E.colony(S, p).goods || {})[g] || 0;
     return card('planet:' + p, `${esc(planetName(p))} makes ${goodName(g)}`, `<span data-gp="far:${g}"></span> <span class="mute">${n} in its warehouse.</span>`); }).join('') +
-    (E.colonyList(S).some(p => E.routeSlots(S, p)) ? '' : '<p class="note">Build a Freight Port in a town to unlock trade routes (Trade, Routes).</p>');
+    (E.colonyList(S).some(p => E.routeSlots(S, p)) ? '' : '<p class="note">Build a Freight Port in a town to unlock Routes in the Trade menu.</p>');
   return h;
 }
 // what a good is worth at the planet you are at, next to its base price
