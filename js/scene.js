@@ -894,6 +894,13 @@ const Scene = (() => {
     // what the picture shows: 'out' (space), 'station' (inside it), 'colony' (a town on the ground), 'galaxy' (the whole galaxy), 'exps' (the expedition map), 'lab' (the research tree), 'shop' (the workshop), 'bays' (the drone bays), 'refit' (the refit bay)
     view: () => (mode === 'out' || mode === 'zoomOut' ? 'out' : inKind),
     look: p => PLANET_LOOK[p % PLANET_LOOK.length],
+    // the planet as the outside picture paints it (kept turning), for the rec room's window: the canvas, its centre and radius
+    planetPic(S, t) {
+      if (!S || !wcv) return null;
+      const want = S.at + ':' + S.galaxy; if (want !== look) { if (look) art = null; look = want; makeBg(S.at, S.galaxy); }
+      const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); }
+      return { c: bg, x: 80 + PAD, y: PY, r: 112 };
+    },
     leave() {
       if (mode === 'in') { mode = 'zoomOut'; mt = 0; }
       else if (mode === 'zoomIn') { mt = mt < ZOOM_IN ? FADE + BLACK + ZOOM_IN * (1 - mt / ZOOM_IN) : FADE; mode = 'zoomOut'; } // turned round on the way in
