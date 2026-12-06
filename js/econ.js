@@ -25,8 +25,24 @@
       exps: [], contracts: [], contractAt: 0, eventAt: 0, hazAt: 0, style: { paint: 'steel', own: { steel: 1 }, decor: {} }, daily: { day: '', goals: [], streak: 0, lastFull: '' }, bossAt: 0,
     };
     s.planets.push(newPlanet(s));
+    perStationUps(s);
     return s;
   }
+  // The Yard upgrades (drone, tap and sell upgrades) belong to each station: s.ups is the station you are at's own list
+  // (planet.ups), so it is saved with that station. An old save's one shared list goes to every station it had.
+  function perStationUps(s) {
+    delete s.ups;
+    Object.defineProperty(s, 'ups', {
+      enumerable: false, configurable: true,
+      get() {
+        const old = this._oldUps; if (old) { delete this._oldUps; (this.planets || []).forEach(pl => { if (!pl.ups) pl.ups = { ...old }; }); }
+        const pl = this.planets && this.planets[this.at]; if (!pl) return {};
+        return pl.ups || (pl.ups = {});
+      },
+      set(v) { if (v && Object.keys(v).length) Object.defineProperty(this, '_oldUps', { value: v, enumerable: false, configurable: true, writable: true }); },
+    });
+  }
+  const upsOf = (s, p = s.at) => { const cur = s.ups, pl = s.planets[p]; return p === s.at ? cur : (pl && pl.ups) || {}; };
 
   const P = (s, p = s.at) => s.planets[p];
   const own = (s, id, p = s.at) => P(s, p).own[id] || 0;
@@ -137,7 +153,7 @@
     const c = H[id].cost * costMult(s, p) * GROW ** owned;
     return Math.max(0, Math.floor(Math.log(credits * (GROW - 1) / c + 1) / Math.log(GROW)));
   }
-  const helperMult = (s, id) => 2 ** D.upgrades.filter(u => u.kind === 'helper' && u.target === id && s.ups[u.id]).length;
+  const helperMult = (s, id, p = s.at) => { const u_ = upsOf(s, p); return 2 ** D.upgrades.filter(u => u.kind === 'helper' && u.target === id && u_[u.id]).length; };
   const chartBonus = s => (s.perks.charts ? 0.08 : D.jump.chartBonus);
   function prodMult(s, p = s.at) {
     return pRate(p) * pb(p, 'drones') * (1 + 0.25 * lv(s, 'solar', p)) * (1 + 0.1 * lv(s, 'scanner', p)) * 1.5 ** lv(s, 'beacon', p) * (1 + 0.1 * lv(s, 'drive', p))
@@ -145,10 +161,10 @@
       * (1 + 0.25 * rl(s, 'd1')) * 1.25 ** rl(s, 'd3') * 1.3 ** rl(s, 'd4') * 1.5 ** rl(s, 'd5') * (1 + rl(s, 'f4') * Math.min(1, 0.01 * s.shipsEver))
       * 1.12 ** s.deep * (1 + 0.15 * roomLv(s, 'reactor', p)) * (1 + engineers(s, p)) * (1 + bonus(s, 'drones'));
   }
-  const helperRate = (s, id, p = s.at) => H[id].rate * helperMult(s, id) * prodMult(s, p);
-  const scrapPerSec = (s, p = s.at) => { const m = prodMult(s, p); return D.helpers.reduce((t, h) => t + own(s, h.id, p) * H[h.id].rate * helperMult(s, h.id) * m, 0); };
+  const helperRate = (s, id, p = s.at) => H[id].rate * helperMult(s, id, p) * prodMult(s, p);
+  const scrapPerSec = (s, p = s.at) => { const m = prodMult(s, p); return D.helpers.reduce((t, h) => t + own(s, h.id, p) * H[h.id].rate * helperMult(s, h.id, p) * m, 0); };
   const totalPerSec = s => s.planets.reduce((t, _, p) => t + scrapPerSec(s, p), 0);
-  const creditsPerScrap = (s, p = s.at) => D.start.creditsPerScrap * 1.5 ** D.upgrades.filter(u => u.kind === 'sell' && s.ups[u.id]).length
+  const creditsPerScrap = (s, p = s.at) => D.start.creditsPerScrap * 1.5 ** D.upgrades.filter(u => u.kind === 'sell' && upsOf(s, p)[u.id]).length
     * (1 + 0.3 * lv(s, 'fab', p)) * (1 + 0.25 * rl(s, 't1')) * 1.3 ** rl(s, 't4') * 1.5 ** rl(s, 't6') * pb(p, 'credits') * (1 + bonus(s, 'credits'));
   const foundryShare = (s, p = s.at) => Math.min(0.5, 0.04 * lv(s, 'foundry', p));
   const alloyMult = (s, p = s.at) => D.start.alloyPerScrap * pb(p, 'alloy') * 1.5 ** rl(s, 't2') * (1 + 0.3 * roomLv(s, 'refinery', p)) * (1 + bonus(s, 'alloy'));
