@@ -363,7 +363,7 @@ function pickRouteTo(q) {
   routePick = null; dirty = true;
 }
 function goPlanets(sb) { show('colony', sb); }
-function goColony() { show('colony', 'town'); }
+function goColony(keep) { show('colony', 'town', keep); }
 
 // colonies
 // founding starts on the globe: you pick where the town goes (near ore deposits for a bonus), then found it there
@@ -377,7 +377,7 @@ function foundAt(p) {
   const T = E.town(p), site = Galaxy.pick();
   if (!E.canFound(S, p) || !site) return;
   if (!E.canPay(S, E.foundCost(S))) { toast(`Founding ${esc(T.town)} costs ${fmt(E.foundCost(S).credits)} credits.`, 'col:pad'); return; }
-  if (E.found(S, p, Date.now(), site)) { Galaxy.unfocus(); S.colView = p; Sfx.play('fanfare'); toast(`<b>${esc(T.town)}</b> is founded! Two colonists step off the shuttle. Tap an empty plot to build.`, 'col:dome', 6000); if (Scene.view() !== 'colony') goColony(); Save.store(S); }
+  if (E.found(S, p, Date.now(), site)) { Galaxy.unfocus(); S.colView = p; Sfx.play('fanfare'); toast(`<b>${esc(T.town)}</b> is founded! Two colonists step off the shuttle. Tap an empty plot to build.`, 'col:dome', 6000); if (Scene.view() !== 'colony') goColony(true); Save.store(S); }
   dirty = true;
 }
 function colAction(kind, id) {
@@ -501,9 +501,10 @@ function roomAction(kind, id) {
 }
 
 // ---------- menus ----------
-function show(t, s) {
-  const wasHome = tab === 'home';
+function show(t, s, keep) {
+  const wasHome = tab === 'home', wasTown = tab === 'colony' && sub.colony === 'town';
   tab = t; if (s) sub[t] = s; document.body.dataset.tab = t; // the sell slider shows only where you spend: Home, Yard and Station
+  if (t === 'colony' && sub.colony === 'town' && !wasTown && !keep && S.colView !== S.at) { S.colView = S.at; Scene.select(null); } // Town opens on the planet you are at
   if (wasHome !== (t === 'home')) fitScene(); // Home has the taller picture
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === (t === 'log' ? 'home' : t))); // the Log opens from a button on Home
   $('panel').scrollTop = 0; dirty = true; structKey = '';
@@ -779,7 +780,7 @@ $('view').addEventListener('click', e => {
   else if (d.gclaim !== undefined) { const p = +d.gclaim; if (E.claimSite(S, p, Galaxy.pick())) { Galaxy.clearPick(); Sfx.play('build'); toast(`${esc(E.town(p).town)} stakes its claim.`, 'col:mine'); Save.store(S); } dirty = true; }
   else if (d.globe !== undefined) { const p = +d.globe; galSel = p; goGalaxy(); Galaxy.focus(p); dirty = true; }
   else if (d.galaxy) goGalaxy();
-  else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(); }
+  else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(true); }
   else if (d.tradego) goPlanets('trade');
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
   else if (b.id === 'warpBtn') doWarp();

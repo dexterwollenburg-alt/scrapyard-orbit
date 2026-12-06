@@ -621,8 +621,9 @@ const colFx = (id, p) => { const T = E.town(p); return id === 'mine' ? `Digs up 
 const colJobs = id => (E.CB[id].jobs ? ` Needs ${E.CB[id].jobs} colonist${E.CB[id].jobs > 1 ? 's' : ''} per level.` : '');
 function drawColony() {
   const p = Colony.view(S), c = E.colony(S, p), T = E.town(p), here = Scene.view() === 'colony', sel = here ? Scene.selected() : null, C = E.D.colony;
-  let html = `<div class="bulk colp">${E.colonySites(S).map(q => `<button data-colp="${q}" class="${q === p ? 'on' : ''} ${E.colony(S, q) ? 'has' : ''}" aria-label="${esc(planetName(q))}">${iconImg('planet:' + q)}</button>`).join('')}</div>`;
-  html += here ? `<div class="btns"><button data-leave="1">◀ Back to orbit</button></div>` : `<button class="big" data-col-go="1">${iconImg('col:dome')} ${c ? 'Land at ' + esc(T.town) : 'Fly down to ' + esc(planetName(p))}</button>`;
+  const sites = E.colonySites(S); // every planet gets a button; ones not reached yet show dark and do nothing
+  let html = `<div class="bulk colp">${E.D.planets.map((_, q) => sites.includes(q) ? `<button data-colp="${q}" class="${q === p ? 'on' : ''} ${E.colony(S, q) ? 'has' : ''}" aria-label="${esc(planetName(q))}">${iconImg('planet:' + q)}</button>` : `<button class="lock" disabled aria-label="Not reached yet">${iconImg('planet:' + q)}</button>`).join('')}</div>`;
+  html += here ? '' : `<button class="big" data-col-go="1">${iconImg('col:dome')} ${c ? 'Land at ' + esc(T.town) : 'Fly down to ' + esc(planetName(p))}</button>`;
   if (!c) {
     const storm = T.storm && p >= E.D.hazard.from ? ` <b class="warn">Storms:</b> ${esc(T.storm.toLowerCase())} sometimes knocks a building out until you tap it.` : '';
     html += `<h3>${esc(planetName(p))} · no town yet</h3><p class="note">Found <b>${esc(T.town)}</b> here. Its Extractors dig up <b>${esc(T.good.toLowerCase())}</b>: ${BONUS_N[T.key]} +${pct(T.per)} per level, everywhere. Towns stay when you warp.${storm}</p>`;
