@@ -518,7 +518,7 @@ function show(t, s, keep) {
 // the picture follows the menu: each screen has a place it shows (none: the picture stays where it is)
 const PLACE = {
   home: 'out',
-  yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'out', weekly: 'out' },
+  yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'ops', weekly: 'out' },
   station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'rec', pet: 'rec', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
@@ -622,6 +622,7 @@ function refresh() {
     rh = `<span class="where">${esc(planetName(gp))}</span>` + (g ? `<span><b>${fmt(g.sps)}</b> scrap/s</span><span><b>${fmt(g.credits)}</b> cr/s</span>${g.alloy > 0 ? `<span><b>${fmt(g.alloy)}</b> alloy/s</span>` : ''}` : '<span>not reached yet</span>') + (col ? `<span><b>${fmt(E.minePerHour(col))}</b> ${esc(own.n)}/h</span>` : '');
   } else
   rh = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
+  $('rate').hidden = tab === 'fleet'; // the Fleet screens have no use for the station's scrap line
   if ($('rate').dataset.h !== rh) { $('rate').dataset.h = rh; $('rate').innerHTML = `<div class="rin">${rh}</div>`; }
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';

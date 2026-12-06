@@ -637,6 +637,7 @@ const Interior = (() => {
     else if (kind === 'pool') { const pull = Math.max(0, Math.sin(t * 1.6 + k)) * 3; px(c, skin, hx, top + 6); for (let i = 0; i < 14; i++) px(c, i < 3 ? 'n' : 'N', f > 0 ? hx - 2 + i - pull : hx + 2 - i + pull, top + 6 + Math.round(i * 0.15)); }
     else if (kind === 'chat') { const wave = Math.floor(t * 2 + k) % 3; px(c, skin, hx, top + 4 + wave); }
     else if (kind === 'arcade') { px(c, skin, hx, top + 6 + (Math.floor(t * 8 + k) % 2)); }
+    else if (kind === 'point') { const up = Math.sin(t * 0.8 + k * 1.7) > -0.2; if (up) { px(c, suit, hx, top + 5); px(c, suit, f > 0 ? hx + 1 : hx - 1, top + 4); px(c, skin, f > 0 ? hx + 2 : hx - 2, top + 3); } else px(c, skin, hx, top + 7); } // an arm out, pointing up at something
     else if (kind === 'cards') { px(c, skin, hx, top + 6); px(c, 'W', f > 0 ? hx : hx - 1, top + 4, 2, 2); px(c, 'r', f > 0 ? hx : hx - 1, top + 4); }
   }
   function drawRec(c, S, t, pad = 0, cw = W, h = H) {
@@ -724,5 +725,5 @@ const Interior = (() => {
   }
   function hitRec(S, x, y) { return recPet && Math.abs(x - (recPet.x + 4)) <= 8 && y >= recPet.y - 9 && y <= recPet.y + 7 ? 'pet' : null; }
 
-  return { draw, hit, roomIcon, drawRoom, love, petIcon, drawRec, hitRec };
+  return { draw, hit, roomIcon, drawRoom, love, petIcon, drawRec, hitRec, hangout, neon };
 })();
