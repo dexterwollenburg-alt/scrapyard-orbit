@@ -551,16 +551,11 @@ function drawContracts() {
     return h;
   }
   // nothing picked: what is on the board, the slots, your standing, how it all works
-  let h = `<p class="note">Tap a paper on the board to see it in full.</p><h3>On the board · ${S.contracts.length} of ${slots}</h3>`;
-  h += S.contracts.length ? S.contracts.map(c => {
-    const deliver = conDeliver(c), ready = E.contractReady(S, c);
-    return `<div class="row">${iconImg(conIcon(c))}<span><b>${esc(E.contractText(c))}</b><small>Pays ${conPay(c)}${c.f ? ` · ${facTag(c.f)}` : ''}</small><small>${bar(0)} <span data-con="${c.id}"></span></small></span><span class="r">${ready ? `<button data-claim="${c.id}">${deliver ? 'Deliver' : 'Claim'}</button>` : `<button data-consel="${c.id}">View</button>`}</span></div>`;
-  }).join('') : '<p class="note">No jobs posted right now.</p>';
-  h += `<div class="row">${iconImg('spr:calendar')}<span><b>Slots · ${slots}</b><small><span data-next-contract></span> Up to ${E.D.contractCfg.slots} to start, +1 for each Trade Office room inside (up to 3), and +1 for each faction you make a Legend.</small></span></div>`;
+  let h = `<p class="note">Tap a paper on the board to see it in full.</p>`;
   h += '<h3>Your standing</h3>' + E.D.factions.map(f => { const L = facLine(f);
     return `<div class="row fac" style="border-left:6px solid ${f.col}">${iconImg('spr:paper')}<span><b>${esc(f.n)} · ${F.names[L.k]}</b><small>${L.bar} ${L.r} standing${L.nx !== null ? ` · ${F.names[L.k + 1]} at ${L.nx}` : ''}</small><small>Now: ${L.k ? `${BONUS_N[f.key] || f.key} <b>+${pct(f.per * L.k)}</b>` : 'no bonus yet'}. ${f.rival ? `Rival: ${facTag(f.rival)}.` : 'No rival.'}</small></span></div>`; }).join('');
   h += `<h3>How contracts work</h3>
-    <div class="row">${iconImg('spr:paper')}<span><b>Jobs get posted</b><small>A new one every ${Math.round(E.D.contractCfg.every / 60)} minutes while a slot is open. Each stays up for ${Math.round(E.D.contractCfg.life[0] / 60)} to ${Math.round(E.D.contractCfg.life[1] / 60)} minutes.</small></span></div>
+    <div class="row">${iconImg('spr:paper')}<span><b>Jobs get posted</b><small>A new one every ${Math.round(E.D.contractCfg.every / 60)} minutes while a slot is open. Each stays up for ${Math.round(E.D.contractCfg.life[0] / 60)} to ${Math.round(E.D.contractCfg.life[1] / 60)} minutes. More slots: a Trade Office room inside (up to 3), and one for each faction you make a Legend.</small></span></div>
     <div class="row">${iconImg('spr:glove')}<span><b>Two kinds</b><small>Counting jobs (cut, scrap, catch) count what you do after they're posted, and wait for you once done. Deliveries (alloy, kept scrap) need the goods in stock before time runs out.</small></span></div>
     <div class="row">${iconImg('spr:medal')}<span><b>Factions</b><small>Every job helps whoever posted it (+${F.gain}) and annoys their rival (-${F.rivalLoss}). Ranks give gifts and a bonus for good: see Factions.</small></span></div>`;
   return h;
