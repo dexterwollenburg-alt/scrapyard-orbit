@@ -1,5 +1,5 @@
 {
-  "build": 222,
-  "date": "2026-12-06 20:03",
-  "note": "Shipyard ship page: the grey status line under the ship's name is gone, the Sections title shows how many are fitted (0 of 7 fitted), and each section choice shows its cost"
+  "build": 223,
+  "date": "2026-12-06 20:04",
+  "note": "Shipyard ship page: All ships, Rename and Scrap ship sit together at the top (scrapping still asks first), and the paint picker has its own row"
 }
