@@ -26,7 +26,7 @@
     }
     const sh = E.yardShip(s, +key.slice(1)); if (!sh || !E.shipReady(sh)) return null;
     let guns = 0, sci = 0; sh.secs.forEach(t => { guns += D.secGuns[t] || 0; sci += D.secSci[t] || 0; });
-    return { key, n: sh.n, kind: 'yard', role: yardRole(sh), st: { ...blank(), ...E.shipStats(sh) }, guns, sci, sh };
+    return { key, n: sh.n, kind: 'yard', role: yardRole(sh), st: { ...blank(), ...E.shipStats(sh) }, guns, sci, sh, range: sh.range };
   }
   // ships out on a trip. Trips from before fleets: e.ship is a Shipyard ship, and one with neither took a runabout (the last free ones).
   function busyKeys(s) {
@@ -127,8 +127,9 @@
 
   function meetDealer(s) {
     if (s.dealer) return false;
-    s.dealer = { met: Date.now() }; s.dships = s.dships || []; s.dshipId = (s.dshipId || 0) + 1;
-    s.dships.push({ id: s.dshipId, m: 'rattler' }); E.touch(s); return true;
+    // his gift is a Skiff (two sections: cargo and an engine, so a hauler), kept in your Shipyard with the ships you build
+    s.dealer = { met: Date.now() }; s.yardId = (s.yardId || 0) + 1;
+    (s.yard = s.yard || []).push({ id: s.yardId, n: 'Rattler', cls: 0, secs: ['cargo', 'engine'], model: null, range: E.SKIFF.range, gift: 1 }); E.touch(s); return true;
   }
 
   Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });

@@ -5,15 +5,18 @@
   const D = E.D, W = D.wright;
   const nice = v => { if (v < 100) return Math.ceil(v); const m = 10 ** (Math.floor(Math.log10(v)) - 1); return Math.ceil(v / m) * m; };
 
-  E.OPEN.shipwright = s => !!s.feat.expeditions && (s.classDone.freight || 0) > 0;
+  E.OPEN.shipwright = s => !!s.feat.expeditions; // the Shipyard builds and keeps all your expedition ships
 
   const yard = s => (s.yard = s.yard || []);
   const yardShip = (s, id) => yard(s).find(x => x.id === id) || null;
-  // a frame for every class you have scrapped at least once (the shuttle is too small to fit anything)
-  const frames = s => D.ships.map((c, cls) => ({ cls, id: c.id, n: c.n, slots: c.secs.length, open: (s.classDone[c.id] || 0) > 0 })).filter(f => f.cls > 0);
+  // the frames: the Skiff (class 0, two slots, cheap, always open; it only reaches nearby places) and one for every class you
+  // have scrapped at least once
+  const SKIFF = { n: 'Skiff', slots: 2, price: 0.3, range: 1 };
+  const frameName = cls => (cls ? D.ships[cls].n : SKIFF.n);
+  const frames = s => D.ships.map((c, cls) => cls ? { cls, id: c.id, n: c.n, slots: c.secs.length, open: (s.classDone[c.id] || 0) > 0 } : { cls, id: c.id, n: SKIFF.n, slots: SKIFF.slots, open: true, small: true });
   const spare = (s, t) => (s.spares || {})[t] || 0;
   const fitCost = sh => W.spareBase + sh.cls;
-  const keelCost = (s, cls) => ({ credits: nice(Math.max(W.keelMin, E.incomes(s).credits * W.keelSec) * cls) });
+  const keelCost = (s, cls) => ({ credits: nice(Math.max(W.keelMin, E.incomes(s).credits * W.keelSec) * (cls || SKIFF.price)) });
   const shipReady = sh => sh.secs.every(Boolean);
   const shipBusy = (s, sh) => s.exps.some(e => e.ship === sh.id || (e.ships && e.ships.includes('y' + sh.id)));
   function shipStats(sh) {
@@ -28,7 +31,7 @@
     const f = frames(s).find(x => x.cls === cls); if (!f || !f.open) return null;
     const c = keelCost(s, cls); if (!E.canPay(s, c)) return null;
     E.pay(s, c); s.yardId = (s.yardId || 0) + 1;
-    const sh = { id: s.yardId, n: W.names[(s.yardId * 7) % W.names.length], cls, secs: new Array(f.slots).fill(null), model: null };
+    const sh = { id: s.yardId, n: W.names[(s.yardId * 7) % W.names.length], cls, secs: new Array(f.slots).fill(null), model: null, ...(cls ? {} : { range: SKIFF.range }) };
     yard(s).push(sh); return sh;
   }
   // fit (or swap) one slot; uses spares of that type. Returns 'done' when it was the last empty slot.
@@ -67,7 +70,7 @@
     return sh || true;
   }
 
-  Object.assign(E, { yardShip, frames, spare, fitCost, keelCost, shipReady, shipBusy, shipStats, layKeel, fitSection, renameShip, paintChoices, repaintShip, scrapShip,
+  Object.assign(E, { SKIFF, frameName, yardShip, frames, spare, fitCost, keelCost, shipReady, shipBusy, shipStats, layKeel, fitSection, renameShip, paintChoices, repaintShip, scrapShip,
     nextShip, canLaunch, expShips, expTime, expPreview, launch, baseShips });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

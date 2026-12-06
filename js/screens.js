@@ -453,12 +453,12 @@ function drawExps() {
   if (site && E.siteOpen(S, site)) return drawFleetPlan(site);
   expPick = null;
   const all = E.fleetShips(S), free = all.filter(x => !x.busy).length, now = Date.now();
-  if (!all.length) return `<h3>Your ships · none yet</h3><p>${iconImg('site:yard')} Rusk at the <b>Breaker's Yard</b> sells ships, and gives your first one away. Find his station in the bottom corner of the galaxy map.</p><button class="big" data-gstation="1">${iconImg('site:yard')} Visit the Breaker's Yard</button>`;
+  if (!all.length) return `<h3>Your ships · none yet</h3><p>${iconImg('site:yard')} You have no expedition ships yet. Go and visit Rusk at the <b>Breaker's Yard</b>, a shipbreaking station nearby: he has a ship for you. Find him in the bottom corner of the galaxy map (look for the <b>!</b>).</p><button class="big" data-gstation="1">${iconImg('site:yard')} Visit the Breaker's Yard</button>`;
   // your ships first: a compact grid, home or out with a timer. Each ship's role was set when it was bought or built.
   let h = `<h3>Your ships · ${free} of ${all.length} home</h3><div class="fships">` + all.map(x => {
     const R = E.D.shipRoles[x.role];
     const st = x.busy ? `<small data-fst="${x.key}"></small>` : '<small class="home">home</small>';
-    return `<div class="fship ${x.role}${x.busy ? ' busy' : ''}">${iconImg(ROLE_ICO[x.role])}<b>${esc(x.n)}</b><small>${R.n}</small>${st}</div>`;
+    return `<div class="fship ${x.role}${x.busy ? ' busy' : ''}">${x.sh ? yardImg(x.sh, 2) : iconImg(ROLE_ICO[x.role])}<b>${esc(x.n)}</b><small>${R.n}</small>${st}</div>`;
   }).join('') + '</div>';
   if (S.exps.length) h += `<h3>Out there</h3>` + S.exps.map((e, i) => { const names = (e.ships || []).map(k => (E.shipOf(S, k) || { n: '?' }).n); const ys = e.ship && E.yardShip(S, e.ship); if (ys) names.push(ys.n);
     return `<div class="row">${iconImg(siteIco(e))}<span><b>${esc(E.expName(S, e))}</b><small>${names.length ? esc(names.join(', ')) + ' · ' : ''}${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('');
@@ -485,7 +485,7 @@ function drawFleetPlan(d) {
   } else h += `<p class="note">Pick at least one ship.</p>`;
   h += `<button class="big" data-fgo="1" ${P ? '' : 'disabled'}>Launch the fleet</button>`;
   h += `<h3>Ships at home · ${expFleet.length} picked</h3><div class="btns"><button data-fsug="1">Suggested</button><button data-fall="1">All</button><button data-fclr="1">None</button></div>`;
-  h += free.length ? free.map(x => E.tooFar(x, d) ? card(ROLE_ICO[x.role], `${x.n} · ${E.D.shipRoles[x.role].n}`, 'Too far for it: it only reaches nearby places.', '', '', 'slim myst') : `<button class="row ${expFleet.includes(x.key) ? 'ok' : ''}" data-fsel="${x.key}">${iconImg(ROLE_ICO[x.role])}<span><b>${esc(x.n)} · ${E.D.shipRoles[x.role].n}</b><small>${shipLine(x)}${x.range !== undefined ? ' · nearby places only' : ''}</small></span><span class="r">${expFleet.includes(x.key) ? '✓' : ''}</span></button>`).join('')
+  h += free.length ? free.map(x => E.tooFar(x, d) ? card(ROLE_ICO[x.role], `${x.n} · ${E.D.shipRoles[x.role].n}`, 'Too far for it: it only reaches nearby places.', '', '', 'slim myst') : `<button class="row ${expFleet.includes(x.key) ? 'ok' : ''}" data-fsel="${x.key}">${(x.sh ? yardImg(x.sh, 1) : iconImg(ROLE_ICO[x.role]))}<span><b>${esc(x.n)} · ${E.D.shipRoles[x.role].n}</b><small>${shipLine(x)}${x.range !== undefined ? ' · nearby places only' : ''}</small></span><span class="r">${expFleet.includes(x.key) ? '✓' : ''}</span></button>`).join('')
     : '<p class="note">Every ship is out. Wait for one to come home.</p>';
   return h;
 }
@@ -796,20 +796,20 @@ function stationCard() {
   const DL = E.D.dealer;
   return `<div class="btns gbar"><button data-gback="1">${iconImg('planet:4')} Back to galaxy</button><button data-gtrade="1" class="on">${iconImg('site:yard')} Trade</button></div>` +
     `<div class="pcard"><div class="pchead">${iconImg('site:yard')}<span><b>${esc(DL.station)}</b><small>shipbreaking station · run by ${esc(DL.owner)}</small></span></div><p>${esc(DL.d)}</p>` +
-    `<h3>What ${esc(DL.owner)} sells</h3><dl class="sells">${(DL.sells || []).map(it => `<dt><b>${esc(it.n)}</b>${it.soon ? ' <small>(coming soon)</small>' : ''}</dt><dd>${esc(it.d)}<br><small>Pay with</small> ${it.pay.map(c => `${iconImg('spr:' + c)} ${CUR_NAME[c]}`).join(' and ')}</dd>`).join('')}</dl></div>`;
+    ((S.cnt.exps || 0) ? '' : `<p class="note">${esc(DL.owner)} starts selling once you have been on your first expedition.</p>`) + `<h3>What ${esc(DL.owner)} sells</h3><dl class="sells">${(DL.sells || []).map(it => `<dt><b>${esc(it.n)}</b>${it.soon ? ' <small>(coming soon)</small>' : ''}</dt><dd>${esc(it.d)}<br><small>Pay with</small> ${it.pay.map(c => `${iconImg('spr:' + c)} ${CUR_NAME[c]}`).join(' and ')}</dd>`).join('')}</dl></div>`;
 }
 const CUR_NAME = { credits: 'credits', alloy: 'alloy', parts: 'rare parts' };
 // inside, at Rusk's counter. The first visit he introduces himself and hands you the Rattler.
 function dealerCard() {
-  const DL = E.D.dealer, R = DL.ships.rattler, mine = (S.dships || []).map(x => ({ ...x, M: DL.ships[x.m] })).filter(x => x.M);
+  const DL = E.D.dealer, R = DL.ships.rattler;
   let h = `<div class="btns gbar"><button data-gback="1">◀ Leave the station</button></div>`;
   if (!S.dealer) {
     h += `<div class="say"><b>${esc(DL.owner)}:</b> Didn't hear you dock. Name's ${esc(DL.owner)}. I cut up old ships and sell whatever still flies. You look like you need a ride. Take the <b>${esc(R.n)}</b>, on the house. She only makes it to nearby places, but she'll get you started.</div>`;
     h += `<button class="big" data-dmeet="1">${iconImg(ROLE_ICO[R.role])} Take the ${esc(R.n)}</button>`;
     return h;
   }
-  h += `<div class="say"><b>${esc(DL.owner)}:</b> Back again? Still sorting through the new wrecks. Come by later and I'll have better ships and parts for you.</div>`;
-  if (mine.length) h += `<h3>Your ships from ${esc(DL.owner)}</h3>` + mine.map(x => card(ROLE_ICO[x.M.role], x.n || x.M.n, esc(x.M.d), '', '', 'slim')).join('');
+  h += (S.cnt.exps || 0) ? `<div class="say"><b>${esc(DL.owner)}:</b> Back again? Still sorting through the new wrecks. Come by later and I'll have better ships and parts for you.</div>`
+    : `<div class="say"><b>${esc(DL.owner)}:</b> Take the ${esc(R.n)} out on an expedition first (Fleet, Expeditions). Bring her back in one piece and I'll start selling to you.</div>`;
   return h;
 }
 // the Galaxy tab's menu: the planet you tapped
@@ -864,7 +864,7 @@ function drawYard() {
     const busy = E.shipBusy(S, sh), m = sh.model ? E.MODEL[sh.model] : null;
     let html = `<div class="btns"><button data-ysel="">◀ All ships</button></div>
       <div class="shipview">${yardImg(sh, 3)}</div>
-      <h3>${esc(sh.n)} · ${esc(E.D.ships[sh.cls].n)} frame</h3><p class="note">${statText(sh)}. ${(f => f ? `Fleet role: <b>${E.D.shipRoles[f.role].n}</b>, guns ${+f.guns.toFixed(1)}, science ${+f.sci.toFixed(1)}. ` : '')(E.shipOf(S, 'y' + sh.id))}${shipState(sh)}</p>
+      <h3>${esc(sh.n)} · ${esc(E.frameName(sh.cls))} frame</h3><p class="note">${statText(sh)}. ${(f => f ? `Fleet role: <b>${E.D.shipRoles[f.role].n}</b>, guns ${+f.guns.toFixed(1)}, science ${+f.sci.toFixed(1)}. ` : '')(E.shipOf(S, 'y' + sh.id))}${shipState(sh)}</p>
       <div class="btns"><button data-yname="1">Rename</button><button data-ypaint="-1">◀ Paint</button><button data-ypaint="1">Paint ▶</button></div>
       <p class="note">Paint and shape: <b>${m ? esc(m.n) : 'bare metal'}</b> (any ship type in your Codex).</p>${spares}`;
     if (busy) return html + '<p class="note">It is out on an expedition. Refit it when it is home.</p>';
@@ -875,10 +875,10 @@ function drawYard() {
     }).join('') + `<div class="btns"><button data-yscrap="1" class="warn">Scrap this ship</button></div>`;
     return html;
   }
-  let html = `<p class="note">Build your own ships from the sections you cut. Lay a keel, fill every slot with spare sections, then it flies expeditions as an extra ship. Its sections make the trips faster or richer.</p>` + spares;
-  if (yard.length) html += `<h3>Your ships · ${yard.length} / ${W.berths} berths</h3>` + yard.map(x => `<button class="row yardrow" data-ysel="${x.id}">${yardImg(x)}<span><b>${esc(x.n)}</b><small>${esc(E.D.ships[x.cls].n)} frame. ${statText(x)}.</small><small>${shipState(x)}</small></span></button>`).join('');
+  let html = `<p class="note">Your expedition ships live here. Build more from the sections you cut: lay a keel, fill every slot with spare sections, then it flies expeditions. Its sections make the trips faster or richer.</p>` + spares;
+  if (yard.length) html += `<h3>Your ships · ${yard.length} / ${W.berths} berths</h3>` + yard.map(x => `<button class="row yardrow" data-ysel="${x.id}">${yardImg(x)}<span><b>${esc(x.n)}</b><small>${esc(E.frameName(x.cls))} frame${x.gift ? ' (a gift from Rusk)' : ''}. ${statText(x)}.</small><small>${shipState(x)}</small></span></button>`).join('');
   if (yard.length < W.berths) html += `<h3>Lay a new keel</h3>` + E.frames(S).map(f => f.open
-    ? rowHtml(`data-keel="${f.cls}"`, 'ship:' + f.id, f.n + ' frame', `${f.slots} section slots.`, '', `<small class="cost mcost" data-cost="keel${f.cls}"></small>`)
+    ? rowHtml(`data-keel="${f.cls}"`, 'ship:' + f.id, f.n + ' frame', `${f.slots} section slots.${f.small ? ' Cheap, but it only reaches nearby places.' : ''}`, '', `<small class="cost mcost" data-cost="keel${f.cls}"></small>`)
     : card('spr:lock', f.n + ' frame', `Scrap a ${esc(f.n)} to learn its frame.`, '', '', 'myst')).join('');
   return html;
 }

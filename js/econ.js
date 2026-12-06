@@ -17,7 +17,7 @@
   }
   function fresh() {
     const s = {
-      v: 4, credits: 0, alloy: 0, parts: 0, credAll: 0, scrapEver: 0, galaxyScrap: 0,
+      v: 5, credits: 0, alloy: 0, parts: 0, credAll: 0, scrapEver: 0, galaxyScrap: 0,
       tapsEver: 0, ups: {}, research: {}, deep: 0, perks: {}, ach: {}, classDone: {},
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
       codex: {}, shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},

@@ -779,7 +779,7 @@ $('view').addEventListener('click', e => {
   else if (d.gback) { Galaxy.unfocus(); Sfx.play('whoosh'); dirty = true; }
   else if (d.gtrade) { Galaxy.enterStation(); Sfx.play('whoosh'); dirty = true; } // through the doors to Rusk's counter
   else if (d.gstation) { goGalaxy(); Galaxy.focusStation(); Sfx.play('whoosh'); dirty = true; }
-  else if (d.dmeet) { if (E.meetDealer(S)) { Sfx.play('fanfare'); toast(`Rusk hands you the keys to the <b>Rattler</b>. It flies expeditions to nearby places (Fleet, Expeditions).`, 'site:yard', 6000); Save.store(S); } dirty = true; }
+  else if (d.dmeet) { if (E.meetDealer(S)) { Sfx.play('fanfare'); toast(`Rusk hands you the keys to the <b>Rattler</b>. It is in your Shipyard and flies expeditions to nearby places (Fleet, Expeditions).`, 'site:yard', 6000); Save.store(S); } dirty = true; }
   else if (d.gscout) { Galaxy.toggleScout(); Sfx.play('blip'); dirty = true; }
   else if (d.gfound !== undefined) foundAt(+d.gfound);
   else if (d.gclaim !== undefined) { const p = +d.gclaim; if (E.claimSite(S, p, Galaxy.pick())) { Galaxy.clearPick(); Sfx.play('build'); toast(`${esc(E.town(p).town)} stakes its claim.`, 'col:mine'); Save.store(S); } dirty = true; }

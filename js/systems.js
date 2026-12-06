@@ -12,7 +12,7 @@
     crew: s => !!s.feat.interior && s.planets.some(pl => pl.rooms.some(Boolean)),
     daily: s => s.shipsEver >= 3,
     contracts: s => s.shipsEver >= 10,
-    expeditions: s => s.scrapEver >= 2e4,
+    expeditions: s => s.reached >= 2, // the Fleet tab and Rusk's Breaker's Yard open with them
     lab: s => s.partsEver > 0,
     workshop: s => s.partsEver >= 5,
     market: s => s.alloy > 0 || s.planets.some((_, p) => E.lv(s, 'foundry', p) > 0),

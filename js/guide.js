@@ -6,7 +6,7 @@ const OPENS = {
   crew: 'Opens when you build your first room inside the station.',
   daily: 'Opens when you have scrapped 3 ships.',
   contracts: 'Opens when you have scrapped 10 ships.',
-  expeditions: 'Opens when you have salvaged 20K scrap in all.',
+  expeditions: 'Opens when you reach your second planet.',
   lab: 'Opens when you find your first rare parts.',
   workshop: 'Opens when you have found 5 rare parts.',
   market: 'Opens when you first make alloy (build a Foundry).',

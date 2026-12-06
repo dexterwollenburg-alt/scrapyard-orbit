@@ -305,7 +305,7 @@ span.mute { color: var(--mute); }
 /* Fleet, Expeditions: your ships as tiles, the role picker, a place's needs as bars, the loot as chips */
 .fships { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
 .fship { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; background: var(--panel); border: 2px solid var(--line); border-bottom-width: 4px; text-align: center; min-width: 0; }
-.fship img.ico { width: 28px; height: 28px; }
+.fship img.ico { width: 28px; height: 28px; } .fship img.shippic { max-width: 100%; height: auto !important; min-height: 20px; object-fit: contain; }
 .fship b { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .fship small { font-size: 10px; color: var(--mute); font-weight: 500; }
 .fship small.home { color: var(--green); }

@@ -278,13 +278,13 @@ const Galaxy = (() => {
     // header: the galaxy's name
     const name = E.galaxyName(S.galaxy).toUpperCase(), sub = pick ? 'TAP WHERE TO SELL' : 'TAP A PLANET';
     drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
-    lastPad = pad; if (!pick) drawStationMap(c, S, t, pad);
+    lastPad = pad; stShown = !pick && !!S.feat.expeditions; if (stShown) drawStationMap(c, S, t, pad);
   }
   // what a tap means: 'station', a planet number, or null
   let lastPad = 0;
   function hit(x, y) {
     if (ST.on || ST.inside) return null;
-    const [sx, sy] = stAt(lastPad); if (!routePick && Math.hypot(x - sx, y - sy) < 14) return 'station';
+    const [sx, sy] = stAt(lastPad); if (!routePick && stShown && Math.hypot(x - sx, y - sy) < 14) return 'station';
     let best = null, bd = 1e9; pos.forEach(([px_, py], i) => { const d = Math.hypot(x - px_, y - py), reach = Math.max(14, room(i) + 4); if (d < reach && d - room(i) * 0.3 < bd) { bd = d - room(i) * 0.3; best = i; } });
     return best;
   }
@@ -432,6 +432,7 @@ const Galaxy = (() => {
   // The station is a cloud of little surface points (each with a normal) turned in 3D, drawn with a depth buffer and lit
   // like the globes. On the map the same model is drawn tiny, so the zoom grows the very same picture.
   const ST = { on: false, t0: 0, leave: 0, inside: false, in0: 0, out0: 0, img: null, key: '' };
+  let stShown = false; // Rusk's station is on the map (expeditions are open)
   const stAt = pad => [Math.round(-pad + 22), H - 26]; // the bottom-left corner, outside every orbit
   let MODEL = null; const CRANE = [], LOAD = [], SHIPA = [], SHIPB = [];
   function model() {
@@ -629,7 +630,11 @@ const Galaxy = (() => {
     c.drawImage(mapStation, Math.round(x - mapStation.width / 2), Math.round(y - mapStation.height / 2));
     if (blink(t, 1.2)) px(c, '#e2453c', x - 7, y); else px(c, '#a6f06a', x + 6, y);
     const nm = "BREAKER'S YARD"; drawText(c, nm, Math.max(-pad + 2, Math.round(x - textWidth(nm) / 2)), y + 11, S.dealer ? '#8a93a8' : '#ffd34d');
-    if (!S.dealer && blink(t, 1.5)) drawText(c, '!', x + 9, y - 10, '#ffd34d'); // you haven't met Rusk yet
+    if (!S.dealer) { // you haven't met Rusk yet: a yellow "!" badge bobbing over his station
+      const bx = x - 3, by = y - 20 + (Math.sin(t * 4) > 0 ? 0 : 1);
+      px(c, '#1a1420', bx - 1, by - 1, 8, 11); px(c, '#ffd34d', bx, by, 6, 9); px(c, '#1a1420', bx + 2, by + 1, 2, 5); px(c, '#1a1420', bx + 2, by + 7, 2, 1);
+      px(c, '#1a1420', bx + 2, by + 9, 2, 2); px(c, '#ffd34d', bx + 2, by + 9, 2, 1); // a little point underneath
+    }
   }
   // zoomed in on the station: q runs 0 to 1 over the zoom; drag turns it, as with the globes
   function drawStation(c, S, t, pad, cw, q) {
