@@ -4,7 +4,7 @@
 // that is home, LAUNCH to send them. With nothing picked the bottom lists the fleets that are out (tap one that is home to
 // collect it). Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const ExpMap = (() => {
-  const W = 160, H = 200, TOP = 17, MAPB = 152, OUTROWS = 3, STRIP = H - 31;
+  const W = 160, H = 200, TOP = 17, MAPB = 142, OUTROWS = 3, LIFT = 10, STRIP = H - 31 - LIFT;
   let L = 4, R = W - 4, hits = [];
   const ROLE_COL = { hauler: '#f08a24', science: '#4fd6e8', gunship: '#e2453c', scout: '#a6f06a' };
   const at = (x, y) => [Math.round(L + 4 + (x / 160) * (R - L - 8)), Math.round(TOP + 4 + (y / 110) * (MAPB - TOP - 8))];
@@ -92,7 +92,7 @@ const ExpMap = (() => {
     const title = 'EXPEDITIONS', sub = pick ? 'PICK THE FLEET BELOW' : 'TAP A PLACE OR A SIGNAL';
     drawText(c, title, Math.round(W / 2 - textWidth(title) / 2), 2, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 9, '#8a93a8');
     // the bottom panel
-    const py = pick ? STRIP : H - 13 - 10 * Math.min(OUTROWS, Math.max(1, S.exps.length)); // the fleets list grows a row per fleet out px(c, '#0b0d1a', -pad, py - 2, cw, H - py + 2); px(c, '#3b4252', -pad, py - 2, cw, 1);
+    const py = pick ? STRIP : H - 13 - LIFT - 10 * Math.min(OUTROWS, Math.max(1, S.exps.length)); // the fleets list grows a row per fleet out px(c, '#0b0d1a', -pad, py - 2, cw, H - py + 2); px(c, '#3b4252', -pad, py - 2, cw, 1);
     if (pick) fleetPanel(c, S, pick); else outPanel(c, S, now, t, py);
   }
 

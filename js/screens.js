@@ -882,10 +882,10 @@ function drawYard() {
     }).join('') + `<div class="btns"><button data-yscrap="1" class="warn">Scrap this ship</button></div>`;
     return html;
   }
-  let html = `<p class="note">Your expedition ships live here. Build more from the sections you cut: lay a keel, fill every slot with spare sections, then it flies expeditions. Its sections make the trips faster or richer.</p>` + spares;
+  let html = '';
   if (yard.length) html += `<h3>Your ships · ${yard.length} / ${E.berths(S)} berths</h3>` + yard.map(x => `<button class="row yardrow" data-ysel="${x.id}">${yardImg(x)}<span><b>${esc(x.n)}</b><small>${esc(E.frameName(x.cls))} frame${x.gift ? ' (a gift from Rusk)' : ''}. ${statText(x)}.</small><small>${shipState(x)}</small></span></button>`).join('');
   if (yard.length >= E.berths(S)) html += `<p class="note">Every berth is full. Hangar rooms, Spare Hull and Armada research and the Standing Fleet perk add berths.</p>`;
-  else html += `<h3>Lay a new keel</h3>` + E.frames(S).map(f => f.open
+  else html += `<h3>Lay a new keel</h3>` + spares + E.frames(S).map(f => f.open
     ? rowHtml(`data-keel="${f.cls}"`, 'ship:' + f.id, f.n + ' frame', `${f.slots} section slots.${f.small ? ' Cheap, but it only reaches nearby places.' : ''}`, '', `<small class="cost mcost" data-cost="keel${f.cls}"></small>`)
     : card('spr:lock', f.n + ' frame', `Scrap a ${esc(f.n)} to learn its frame.`, '', '', 'myst')).join('');
   return html;

@@ -1,0 +1,95 @@
+// Scrapyard Orbit - the shipyard docks (Fleet, Shipyard): fills the big picture. A close look at the underside of the station,
+// high over the planet: a lattice mast hangs down from the hull with a docking arm out to each side for every berth you have
+// (more berths, more arms). Each arm ends in a cradle with clamps. A ship you own sits in its cradle; one still being built has
+// scaffolding round it and a welder's spark; a ship out on an expedition leaves its cradle empty with an AWAY light. An empty
+// berth is an unlit cradle. Tap a ship to open it in the list below. No wrecks to cut here: just your ships.
+// Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
+const DockView = (() => {
+  const W = 160, H = 200, TOP = 16, HULL = 24, Y0 = 30, FLOOR = 162, MX0 = 77, MX1 = 83;
+  let hits = [], ROW = 20; // rows share the room down to the planet: few berths, big docks
+  const dock = (i, L, R) => { const left = i % 2 === 0, y = Y0 + Math.floor(i / 2) * ROW; return { left, y, x0: left ? L + 2 : MX1 + 3, x1: left ? MX0 - 3 : R - 2 }; };
+
+  // ---- stars, the planet far below and the station's hull overhead: drawn once per width and planet ----
+  let bg = null, bgKey = '';
+  function background(pad, cw, planet) {
+    const key = pad + ':' + cw + ':' + planet; if (bg && bgKey === key) return bg;
+    bg = document.createElement('canvas'); bg.width = cw; bg.height = H; bgKey = key;
+    const g = bg.getContext('2d'), P = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x + pad, y, w, h); };
+    let r = 4242; const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    P('#070816', -pad, 0, cw, H);
+    for (let i = 0; i < cw * 0.9; i++) { const k = rnd(); P(k > .93 ? '#c9d1e0' : k > .7 ? '#3b4252' : '#1d2135', -pad + Math.floor(rnd() * cw), Math.floor(rnd() * H)); }
+    // the planet: a wide curve of its bands, lit from the left, with a bright rim
+    const Lk = Scene.look(planet), cx = 80, cy = H + 150, rad = 178;
+    for (let y = H - 40; y < H; y++) for (let x = -pad; x < W + pad; x++) {
+      const d = Math.hypot(x - cx, y - cy); if (d > rad) continue;
+      const band = Math.sin(y * 0.55 + Math.sin(x * 0.07) * 1.6);
+      let col = band > .5 ? Lk.bands[0] : band > -.3 ? Lk.bands[1] : Lk.bands[2];
+      if (x - cx > 40 + (y - (H - 40)) * 0.6) col = Lk.night; if (d > rad - 1.5) col = Lk.limb;
+      P(col, x, y);
+    }
+    // the station's hull overhead: plating with a row of lit windows, a hazard stripe along its lower edge
+    P('#0b0d1a', -pad, TOP, cw, HULL - TOP + 3); P('#2a2f3d', -pad, TOP, cw, HULL - TOP); P('#3b4252', -pad, TOP, cw, 1); P('#1b2133', -pad, HULL - 2, cw, 2);
+    for (let x = -pad - ((pad % 18) + 18) % 18; x < W + pad; x += 18) { P('#1b2133', x, TOP + 1, 1, HULL - TOP - 3); P('#0b0d1a', x + 5, TOP + 3, 7, 3); P(rnd() < 0.75 ? '#ffd34d' : '#4fd6e8', x + 6, TOP + 4, 5, 1); }
+    for (let x = -pad; x < W + pad; x += 6) { P('#f0c020', x, HULL, 3, 2); P('#0b0d1a', x + 3, HULL, 3, 2); }
+    return bg;
+  }
+
+  // the mast and one arm with its cradle (lights and ships are drawn on top each frame)
+  function mast(c, bottom) {
+    px(c, 'k', MX0 - 1, HULL + 2, MX1 - MX0 + 3, bottom - HULL);
+    for (let y = HULL + 2; y < bottom; y++) { px(c, '#6b7387', MX0, y); px(c, '#6b7387', MX1, y); px(c, ((y >> 1) % 2) ? '#3b4252' : '#1b2133', MX0 + 1, y, MX1 - MX0 - 1, 1); if ((y - HULL) % 4 === 0) px(c, '#4a5266', MX0 + 1, y, MX1 - MX0 - 1, 1); }
+    px(c, 'k', MX0 - 3, HULL + 1, MX1 - MX0 + 7, 3); px(c, '#4a5266', MX0 - 2, HULL + 2, MX1 - MX0 + 5, 1); // collar under the hull
+    px(c, 'k', MX0 - 2, bottom - 1, MX1 - MX0 + 5, 3); px(c, '#ff5a4a', MX0 + 2, bottom, 3, 1); // the mast's foot, with a beacon
+  }
+  function cradle(c, d, lit) {
+    const by = d.y + ROW - 5, root = d.left ? MX0 - 1 : MX1 + 1;
+    // the arm: a girder from the mast out to the far end, a brace back up to the mast
+    const ax0 = Math.min(d.x0, root), ax1 = Math.max(d.x1, root);
+    px(c, 'k', ax0, by, ax1 - ax0 + 1, 4); px(c, '#6b7387', ax0, by, ax1 - ax0 + 1, 1); px(c, '#3b4252', ax0, by + 1, ax1 - ax0 + 1, 2);
+    for (let x = ax0 + 1; x < ax1; x += 4) px(c, '#1b2133', x, by + 1, 2, 2);
+    for (let i = 0; i < 10; i++) { const bx = d.left ? root - 1 - i : root + 1 + i; px(c, 'k', bx, by + 3 + (9 - i) - 1, 1, 3); px(c, '#4a5266', bx, by + 3 + (9 - i), 1, 1); } // a knee brace up from the mast
+    // clamps at each end of the cradle
+    for (const cx of [d.x0 + 1, d.x1 - 2]) { px(c, 'k', cx - 1, by - 6, 4, 6); px(c, '#8a93a8', cx, by - 5, 2, 5); px(c, '#c9d1e0', cx, by - 5, 2, 1); }
+    // a light at the outer end
+    const lx = d.left ? d.x0 + 1 : d.x1 - 2; px(c, 'k', lx - 1, by + 3, 4, 3); px(c, lit || '#2a2f3d', lx, by + 4, 2, 1);
+  }
+  // a ship's picture in its cradle, as big as fits (whole pixels when it can)
+  function shipIn(c, im, d, bob) {
+    const w = d.x1 - d.x0 - 8, h = ROW - 7; let k = Math.min(w / im.width, h / im.height); k = k >= 1 ? Math.min(3, Math.floor(k)) : k;
+    const iw = Math.max(1, Math.round(im.width * k)), ih = Math.max(1, Math.round(im.height * k)), x = Math.round((d.x0 + d.x1) / 2 - iw / 2), y = d.y + ROW - 6 - ih + bob;
+    c.imageSmoothingEnabled = false; c.drawImage(im, x, y, iw, ih); return [x, y, iw, ih];
+  }
+  const PICS = new Map();
+  const pic = sh => { const key = sh.secs.join('.') + '|' + sh.model + '|' + sh.id + '|' + sh.cls; let p = PICS.get(key); if (!p) { p = Scene.yardPic(sh); PICS.set(key, p); } return p; };
+
+  function draw(c, S, t, pad, cw) {
+    const L = -pad, R = W + pad, n = E.berths(S), ships = S.yard || [], sel = typeof yardSel !== 'undefined' ? yardSel : null;
+    hits = [];
+    c.drawImage(background(pad, cw, S.at || 0), -pad, 0);
+    const rows = Math.ceil(Math.max(n, ships.length) / 2); ROW = Math.max(20, Math.min(40, Math.floor((FLOOR - Y0) / rows))); const bottom = Y0 + rows * ROW + 6;
+    mast(c, bottom);
+    for (let i = 0; i < Math.max(n, ships.length); i++) {
+      const d = dock(i, L, R), sh = ships[i], away = sh && E.shipBusy(S, sh), ready = sh && E.shipReady(sh);
+      const lit = !sh ? null : away ? (blink(t, 1, i * 0.3) ? '#4fd6e8' : '#1d3a52') : ready ? '#a6f06a' : (blink(t, 2, i * 0.5) ? '#f08a24' : '#6a3a1a');
+      cradle(c, d, lit);
+      const mid = Math.round((d.x0 + d.x1) / 2);
+      if (!sh) { const s = 'BERTH ' + (i + 1); drawText(c, s, mid - Math.round(textWidth(s) / 2), d.y + Math.round(ROW / 2) - 2, '#3b4252', null); continue; }
+      if (away) { drawText(c, 'AWAY', mid - Math.round(textWidth('AWAY') / 2), d.y + Math.round(ROW / 2) - 2, '#4fd6e8', null); hits.push({ box: [d.x0, d.y, d.x1 - d.x0, ROW], h: { ship: sh.id } }); continue; }
+      const [x, y, w, h] = shipIn(c, pic(sh), d, ready ? Math.round(Math.sin(t * 1.4 + i) * 0.6) : 0);
+      if (!ready) { // scaffolding: poles either side and a rail over the top, and a welding spark somewhere along the hull
+        for (const sx of [x - 2, x + w + 1]) px(c, '#8a6a3a', sx, y - 3, 1, d.y + ROW - 5 - (y - 3));
+        px(c, '#8a6a3a', x - 2, y - 3, w + 4, 1);
+        if (blink(t, 5, i)) { const sx = x + Math.floor(((t * 0.7 + i * 0.37) % 1) * w); px(c, '#ffffff', sx, y + Math.floor(h / 2)); px(c, '#ffd34d', sx - 1, y + Math.floor(h / 2) - 1); px(c, '#ffd34d', sx + 1, y + Math.floor(h / 2) + 1); }
+      }
+      if (sel === sh.id) { const bx = d.x0 + 3, bw = d.x1 - d.x0 - 6, c1 = '#ffd34d'; for (const [cx, cy, dx, dy] of [[bx, d.y, 1, 1], [bx + bw - 1, d.y, -1, 1], [bx, d.y + ROW - 6, 1, -1], [bx + bw - 1, d.y + ROW - 6, -1, -1]]) { px(c, c1, cx, cy, 1, 1); px(c, c1, cx + dx, cy, 1, 1); px(c, c1, cx, cy + dy, 1, 1); } }
+      hits.push({ box: [d.x0, d.y, d.x1 - d.x0, ROW], h: { ship: sh.id } });
+    }
+    // header
+    px(c, '#070816', -pad, 0, cw, TOP);
+    const title = 'SHIPYARD DOCKS', sub = ships.length + ' / ' + n + ' BERTHS' + (ships.length ? '  TAP A SHIP' : '');
+    drawText(c, title, Math.round(W / 2 - textWidth(title) / 2), 2, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 9, '#8a93a8');
+  }
+  // what a tap means: { ship: id } or 'none'
+  function hit(x, y) { for (const o of hits) if (x >= o.box[0] && x < o.box[0] + o.box[2] && y >= o.box[1] && y < o.box[1] + o.box[3]) return o.h; return 'none'; }
+  return { draw, hit };
+})();

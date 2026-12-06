@@ -276,6 +276,9 @@ Scene.init($('scene'), {
     if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
   },
   baySel: () => baySel,
+  onDocks: h => { // a ship tapped in the Shipyard docks opens it below; tapping it again (or empty space) goes back to the list
+    const id = h && h.ship !== undefined ? h.ship : null; yardSel = id === yardSel ? null : id; yardSlot = null; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = '';
+  },
   onRefit: h => {
     if (h === 'back') { goOutside(); return; }
     refitSel = h === 'none' || h.u === refitSel ? null : h.u; Sfx.play('blip');
@@ -515,7 +518,7 @@ function show(t, s, keep) {
 // the picture follows the menu: each screen has a place it shows (none: the picture stays where it is)
 const PLACE = {
   home: 'out',
-  yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'out', op: 'out', weekly: 'out' },
+  yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'out', weekly: 'out' },
   station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'rec', pet: 'rec', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
