@@ -617,8 +617,42 @@ function drawStats() {
 // ---- colonies: a town on each planet ----
 const BONUS_N = { drones: 'drones', alloy: 'alloy', pods: 'pods come', section: 'ship sections pay', parts: 'rare parts', credits: 'credits', relic: 'relic finds', exp: 'expedition loot', tap: 'taps' };
 const bonusTxt = b => Object.entries(b).filter(([, v]) => v > 0).map(([k, v]) => `${BONUS_N[k] || k} <b>+${pct(v)}</b>`).join(', ') || 'nothing yet';
-const colFx = (id, p) => { const T = E.town(p); return id === 'mine' ? `Digs up ${T.good.toLowerCase()}: ${BONUS_N[T.key]} +${pct(T.per)} per level, everywhere.` : E.CB[id].fx; };
-const colJobs = id => (E.CB[id].jobs ? ` Needs ${E.CB[id].jobs} colonist${E.CB[id].jobs > 1 ? 's' : ''} per level.` : '');
+// short, plain words for each building: what it does, and how that reaches the station
+const colDoes = (id, p) => { const T = E.town(p), TR = E.D.trade; return ({
+  pad: 'Shuttles land new colonists here. Homes for 2.',
+  dome: `Homes for ${E.CB.dome.homes} colonists per level.`,
+  farm: `New colonists arrive ${pct(E.CB.farm.grow)} faster per level.`,
+  mine: `Digs up ${T.good.toLowerCase()}. Each level: ${BONUS_N[T.key]} +${pct(T.per)} at every station.`,
+  post: `Credits +${pct(E.CB.post.per)} at every station, per level.`,
+  cantina: `Every building in this town works ${pct(E.CB.cantina.boost)} better per level.`,
+  sun: `Buildings right beside it work ${pct(E.D.colony.power - 1)} better.`,
+  store: `Holds ${TR.store} goods per level, dug up or sent down from the station.`,
+  hub: 'One trade route per level: ships goods to planets that pay more.',
+})[id] || ''; };
+const colHelps = { pad: 'Brings the colonists who staff everything.', dome: 'More colonists, so more buildings are staffed.', farm: 'Homes fill sooner, so buildings get staffed sooner.',
+  mine: 'Its bonus counts at every station you own.', post: 'Its bonus counts at every station you own.', cantina: "Raises this town's Extractor and Trading Post bonus.",
+  sun: "Raises its neighbours' output, bonus included.", store: 'Goods wait here to be sold for credits.', hub: 'Sells goods on other planets for credits.' };
+const colNeeds = (id, l) => { const j = E.CB[id] && E.CB[id].jobs; return j ? `Needs ${j * l} colonist${j * l > 1 ? 's' : ''} to work.` : ''; };
+// one built plot: its line in the list (status) and its drop-down (pluses, minuses, what it does for the station)
+function colEntry(c, i, p) {
+  const b = c.b[i], T = E.town(p), broke = c.dmg === i;
+  if (b.t === 'pad') return { n: 'Landing Pad', lv: '', now: '2 homes', plus: ['Homes for 2 colonists.'], minus: [] };
+  const cb = E.CB[b.t], o = E.colOutput(c, i), pw = E.colPowered(c, i), st = E.staffed(c), bo = E.colBoost(c), plus = [], minus = [];
+  let now = '';
+  if (b.t === 'dome') { now = `+${cb.homes * b.l} homes`; plus.push(`Homes for ${cb.homes * b.l} colonists.`); }
+  else if (b.t === 'farm') { now = `colonists +${pct(cb.grow * o)} faster`; plus.push(`Colonists arrive ${pct(cb.grow * o)} faster.`); }
+  else if (b.t === 'mine') { now = `${BONUS_N[T.key]} +${pct(T.per * o)}`; plus.push(`${BONUS_N[T.key][0].toUpperCase() + BONUS_N[T.key].slice(1)} +${pct(T.per * o)} at every station.`); if (E.D.trade && E.minePerHour) plus.push(`Digs about ${fmt(o * 3600 / E.D.trade.mineSec)} ${T.good.toLowerCase()} an hour.`); }
+  else if (b.t === 'post') { now = `credits +${pct(cb.per * o)}`; plus.push(`Credits +${pct(cb.per * o)} at every station.`); }
+  else if (b.t === 'cantina') { now = `town +${pct(broke ? 0 : cb.boost * b.l)}`; plus.push(`Every building here works ${pct(broke ? 0 : cb.boost * b.l)} better.`); }
+  else if (b.t === 'sun') { const n = [i - 1, i + 1].filter(k => c.b[k] && c.b[k].t !== 'sun' && c.b[k].t !== 'pad').length; now = n ? `powers ${n}` : 'powers nothing'; if (n) plus.push(`Powers ${n} building${n > 1 ? 's' : ''} beside it (+${pct(E.D.colony.power - 1)}).`); else minus.push('Nothing beside it to power: build next to it.'); }
+  else if (b.t === 'store') { now = `holds ${E.D.trade.store * b.l}`; plus.push(`Room for ${E.D.trade.store * b.l} goods.`); }
+  else if (b.t === 'hub') { now = `${b.l} route${b.l > 1 ? 's' : ''}`; plus.push(`${b.l} trade route${b.l > 1 ? 's' : ''}.`); }
+  if (cb.jobs && !broke && b.t !== 'sun') { if (pw) plus.push(`Powered by a Sun Field: +${pct(E.D.colony.power - 1)}.`); if (bo > 1 && b.t !== 'cantina') plus.push(`Cantina: +${pct(bo - 1)}.`); }
+  if (broke) { plus.length = 0; now = 'knocked out'; minus.push('Knocked out by the storm: gives nothing until you tap it or Repair.'); }
+  if (cb.jobs) { minus.push(colNeeds(b.t, b.l)); if (st < 1 && !broke) minus.push(`Short of colonists: working at ${pct(st)}.`); if (!pw && b.t !== 'sun' && !broke) minus.push('No Sun Field beside it.'); }
+  return { n: cb.n, lv: b.l, now, plus, minus };
+}
+const tbOpen = new Set();
 function drawColony() {
   const p = Colony.view(S), c = E.colony(S, p), T = E.town(p), here = Scene.view() === 'colony', sel = here ? Scene.selected() : null, C = E.D.colony;
   const sites = E.colonySites(S); // every planet gets a button; ones not reached yet show dark and do nothing
@@ -633,14 +667,14 @@ function drawColony() {
   if (typeof sel === 'number') {
     const b = c.b[sel];
     if (!b) {
-      html += `<h3>Build on plot ${sel + 1}</h3><p class="note">Buildings need colonists to work them: build Habitat Domes for homes. A Sun Field powers the buildings either side.</p>` +
-        E.D.colBuildings.filter(cb => !cb.need || S.feat[cb.need]).map(cb => rowHtml(`data-cb="${cb.id}"`, 'col:' + cb.id, cb.n, esc(cb.d) + ' ' + esc(colFx(cb.id, p)) + esc(colJobs(cb.id)), '', '<small class="cost mcost" data-cost="cb"></small>')).join('');
+      html += `<h3>Build on plot ${sel + 1}</h3>` +
+        E.D.colBuildings.filter(cb => !cb.need || S.feat[cb.need]).map(cb => rowHtml(`data-cb="${cb.id}"`, 'col:' + cb.id, cb.n, esc(colDoes(cb.id, p)) + (cb.jobs ? ` <span class="mute">Needs ${cb.jobs} colonist${cb.jobs > 1 ? 's' : ''} per level.</span>` : ''), '', '<small class="cost mcost" data-cost="cb"></small>')).join('');
     } else if (b.t === 'pad') {
       html += `<h3>Landing Pad</h3>` + card('col:pad', 'Landing Pad', 'Shuttles bring new colonists here. Homes for 2.');
     } else {
       const cb = E.CB[b.t], o = E.colOutput(c, sel), broke = c.dmg === sel;
       const state = broke ? '<b class="warn">Knocked out by the storm.</b> Tap it in the picture, or Repair.' : (cb.jobs || cb.id === 'sun' ? `Output <b>${pct(o / b.l)}</b>${E.colPowered(c, sel) ? ' (powered)' : ''}.` : '');
-      html += `<h3>${esc(cb.n)} · plot ${sel + 1}</h3>` + card('col:' + b.t, cb.n + ' · level ' + b.l, esc(colFx(b.t, p)) + esc(colJobs(b.t)) + ' ' + state, '', `<span class="lvl">${Array.from({ length: C.maxLevel }, (_, i) => `<i class="${i < b.l ? 'on' : ''}"></i>`).join('')}</span>`) +
+      html += `<h3>${esc(cb.n)} · plot ${sel + 1}</h3>` + card('col:' + b.t, cb.n + ' · level ' + b.l, esc(colDoes(b.t, p)) + ' ' + esc(colNeeds(b.t, b.l)) + ' ' + state, '', `<span class="lvl">${Array.from({ length: C.maxLevel }, (_, i) => `<i class="${i < b.l ? 'on' : ''}"></i>`).join('')}</span>`) +
         (broke ? `<div class="btns"><button data-cfix="1" class="ok">Repair</button></div>` : '') +
         (b.l < C.maxLevel ? rowHtml('data-cup="1"', 'spr:wrench', 'Upgrade to level ' + (b.l + 1), 'More of the same.', '', '<small class="cost mcost" data-cost="cup"></small>') : '<p class="note">This building is at its highest level.</p>') +
         `<div class="btns"><button data-cclr="1" class="warn">Knock it down</button></div>`;
@@ -652,7 +686,12 @@ function drawColony() {
     card('col:dome', `${c.pop} colonists · ${E.homes(c)} homes`, `${j} jobs · buildings working at <b>${pct(E.staffed(c))}</b>. <span id="colNext">${full ? 'Every home is taken: build domes for more.' : ''}</span>`) +
     card('col:mine', 'This town gives', bonusTxt(E.townBonus(p, c)) + '. It helps every station.') +
     (E.colonyList(S).length > 1 ? card('planet:' + p, 'All your towns give', bonusTxt(E.colonyBonus(S)) + '.') : '') +
-    `<p class="note">${here ? 'Tap an empty plot (the blinking +) to build, or a building to upgrade it.' : 'Land to build.'} New colonists move in while there are free homes; survivors from <b>habitat</b> sections settle in your towns too.</p>`;
+    `<h3>Town buildings</h3>` + c.b.map((b, i) => {
+      if (!b) return '';
+      const e = colEntry(c, i, p), k = p + ':' + i;
+      return `<details class="tb" data-tb="${k}"${tbOpen.has(k) ? ' open' : ''}><summary>${iconImg('col:' + b.t)}<span><b>${esc(e.n)}${e.lv ? ` <small>lv ${e.lv}</small>` : ''}</b><small class="${c.dmg === i ? 'warn' : ''}">${esc(e.now)}</small></span></summary>` +
+        `<p>${esc(colDoes(b.t, p))}</p>${e.plus.map(x => `<p class="tp">+ ${esc(x)}</p>`).join('')}${e.minus.filter(Boolean).map(x => `<p class="tm">− ${esc(x)}</p>`).join('')}<p class="ts">Station: ${esc(colHelps[b.t] || '')}</p></details>`;
+    }).join('') + (c.b.some((b, i) => !b) ? `<p class="note">${c.b.filter(b => !b).length} empty plot${c.b.filter(b => !b).length > 1 ? 's' : ''}: tap a blinking + in the picture to build.</p>` : '');
   return html;
 }
 function liveColony() {

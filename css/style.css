@@ -296,6 +296,16 @@ label.snd input { flex: 1; }
 .colp button img { width: 22px; height: 22px; }
 .colp { gap: 3px; } .colp button { min-width: 0; }
 .colp button:not(.has) img { opacity: .45; }
+span.mute { color: var(--mute); }
+details.tb { background: var(--panel); border: 2px solid var(--line); margin-bottom: 4px; }
+details.tb summary { display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer; list-style: none; }
+details.tb summary::-webkit-details-marker { display: none; }
+details.tb summary::after { content: '+'; margin-left: auto; color: var(--orange); font-weight: bold; } details.tb[open] summary::after { content: '−'; }
+details.tb summary img.ico { width: 24px; height: 24px; flex: none; }
+details.tb summary span { display: flex; flex-direction: column; min-width: 0; } details.tb summary b small { color: var(--mute); font-weight: normal; }
+details.tb summary span > small { color: var(--mute); font-size: 12px; } details.tb summary small.warn { color: var(--red); }
+details.tb p { margin: 0; padding: 2px 10px; font-size: 12px; color: var(--text); } details.tb p:last-child { padding-bottom: 7px; }
+details.tb p.tp { color: var(--green, #7ee07e); } details.tb p.tm { color: var(--red); } details.tb p.ts { color: var(--mute); }
 .colp button.lock { cursor: default; } .colp button.lock img { filter: brightness(0) invert(.25); opacity: .6; }
 /* shipyard */
 .shippic { image-rendering: pixelated; display: block; }

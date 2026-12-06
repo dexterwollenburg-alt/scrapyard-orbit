@@ -1026,7 +1026,7 @@ requestAnimationFrame(loop);
 setTimeout(() => Colony.preload(), 4000);
 if (!S.tapsEver) setTimeout(() => toast('Tap the ship to cut it up for scrap!', 'spr:scrap'), 600);
 // guide topics stay open or shut while the list redraws
-$('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.g) d.open ? guideOpen.add(d.dataset.g) : guideOpen.delete(d.dataset.g); }, true);
+$('view').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.g) d.open ? guideOpen.add(d.dataset.g) : guideOpen.delete(d.dataset.g); if (d.dataset && d.dataset.tb) d.open ? tbOpen.add(d.dataset.tb) : tbOpen.delete(d.dataset.tb); }, true);
 // fill the screen from side to side; S.sizes grows the ships, station, pods and drones (the sky stays the same)
 function fitScene() {
   const c = $('scene'), st = $('stage'); c.style.width = c.style.height = '';
