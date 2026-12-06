@@ -218,11 +218,19 @@ const Galaxy = (() => {
       const [x0, y0] = pos[r.p % N], [x1, y1] = pos[r.q % N], on = E.routeState(S, r) === 'ok', R = SHAPE[r.p % N].r;
       if (r.p === r.q) { if (on && blink(t, 1.5, r.id)) for (let a = 0; a < 24; a++) px(c, '#5dff6a', x0 + Math.cos(a / 3.82) * (R + 5), y0 + Math.sin(a / 3.82) * (R + 5)); return; }
       const [r0, a0] = polar(x0, y0), [r1, a1p] = polar(x1, y1); let da = a1p - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
-      // which way round: once picked, a route keeps its side until that way gets clearly long, so it never flips as the
-      // planets drift; planets nearly opposite each other go round the right-hand side
+      // which way round: the side that passes the fewest other planets (planets nearly opposite each other with both sides
+      // clear go round the right). Once picked, a route keeps its side, so it never flips as the planets drift; it only
+      // changes when that way gets clearly long, or a planet drifts onto it while the other side is clear.
       const alt = da - Math.sign(da || 1) * 2 * Math.PI, keep = routeDir[r.id];
-      if (keep) { const d = Math.sign(da) === keep ? da : alt; da = Math.abs(d) < Math.PI + 0.7 ? d : (d === da ? alt : da); }
-      else if (Math.abs(da) > Math.PI - 0.7 && Math.cos(a0 + alt / 2) > Math.cos(a0 + da / 2)) da = alt;
+      const crowd = (d, m) => { let hits = 0; for (let j = 0; j < N; j++) { if (j === r.p % N || j === r.q % N) continue; const [px_, py_] = pos[j], lim = SHAPE[j % SHAPE.length].r + m;
+        for (let k = 1; k < 24; k++) { const q = k / 24, rr = r0 + (r1 - r0) * q + Math.sin(Math.PI * q) * 5, a = a0 + d * q; if (Math.hypot(cx + Math.cos(a) * rr - px_, cy + Math.sin(a) * rr * e - py_) < lim) { hits++; break; } } } return hits; };
+      if (keep) {
+        const d = Math.sign(da) === keep ? da : alt, o = d === da ? alt : da;
+        da = Math.abs(d) >= Math.PI + 0.7 ? o : Math.abs(o) < Math.PI + 0.7 && crowd(d, 3) > 0 && crowd(o, 9) === 0 ? o : d;
+      } else if (Math.abs(da) > Math.PI - 1.2) {
+        const cd = crowd(da, 6), ca = crowd(alt, 6);
+        if (ca < cd || (ca === cd && Math.abs(da) > Math.PI - 0.7 && Math.cos(a0 + alt / 2) > Math.cos(a0 + da / 2))) da = alt;
+      }
       routeDir[r.id] = Math.sign(da) || 1;
       const at = q => { const rr = r0 + (r1 - r0) * q + Math.sin(Math.PI * q) * 5, a = a0 + da * q; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * e]; };
       const n = Math.ceil((Math.abs(da) * Math.max(r0, r1) + Math.abs(r1 - r0)) / 1.1) + 2;
