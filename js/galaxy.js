@@ -436,42 +436,93 @@ const Galaxy = (() => {
   let MODEL = null;
   function model() {
     if (MODEL) return MODEL;
-    const P = [], add = (x, y, z, nx, ny, nz, c, glow) => P.push([x, y, z, nx, ny, nz, c, glow ? 1 : 0]), st = 1 / 95;
-    // a box of panels (outward normals on each face)
-    const box = (x0, x1, y0, y1, z0, z1, c, fn) => {
-      for (let a = x0; a <= x1; a += st) for (let b = y0; b <= y1; b += st) { add(a, b, z0, 0, 0, -1, fn ? fn(a, b, z0) : c); add(a, b, z1, 0, 0, 1, fn ? fn(a, b, z1) : c); }
-      for (let a = x0; a <= x1; a += st) for (let b = z0; b <= z1; b += st) { add(a, y0, b, 0, -1, 0, c); add(a, y1, b, 0, 1, 0, c); }
-      for (let a = y0; a <= y1; a += st) for (let b = z0; b <= z1; b += st) { add(x0, a, b, -1, 0, 0, fn ? fn(x0, a, b) : c); add(x1, a, b, 1, 0, 0, fn ? fn(x1, a, b) : c); }
+    const P = [], st = 1 / 95, TAU = Math.PI * 2;
+    const add = (x, y, z, nx, ny, nz, c, glow) => Array.isArray(c) ? P.push([x, y, z, nx, ny, nz, c[0], c[1] ? 1 : 0]) : P.push([x, y, z, nx, ny, nz, c, glow ? 1 : 0]);
+    // a box of panels; col is a colour or fn(x, y, z) giving [colour, glow]
+    const box = (x0, x1, y0, y1, z0, z1, col) => {
+      const put = (x, y, z, nx, ny, nz) => { const r = typeof col === 'function' ? col(x, y, z) : col; Array.isArray(r) ? add(x, y, z, nx, ny, nz, r[0], r[1]) : add(x, y, z, nx, ny, nz, r); };
+      for (let a = x0; a <= x1 + 1e-9; a += st) for (let b = y0; b <= y1 + 1e-9; b += st) { put(a, b, z0, 0, 0, -1); put(a, b, z1, 0, 0, 1); }
+      for (let a = x0; a <= x1 + 1e-9; a += st) for (let b = z0; b <= z1 + 1e-9; b += st) { put(a, y0, b, 0, -1, 0); put(a, y1, b, 0, 1, 0); }
+      for (let a = y0; a <= y1 + 1e-9; a += st) for (let b = z0; b <= z1 + 1e-9; b += st) { put(x0, a, b, -1, 0, 0); put(x1, a, b, 1, 0, 0); }
     };
-    // the hub: an upright drum with window bands and a dish on top
+    // a cylinder along x, y or z
+    const cyl = (ax, a0, a1, r, c1, c2, col) => {
+      for (let a = a0; a <= a1 + 1e-9; a += st) for (let th = 0; th < TAU; th += st / Math.max(r, st)) {
+        const u = Math.cos(th), v = Math.sin(th), cc = typeof col === 'function' ? col(a, th) : col;
+        if (ax === 'x') add(a, c1 + u * r, c2 + v * r, 0, u, v, cc); else if (ax === 'y') add(c1 + u * r, a, c2 + v * r, u, 0, v, cc); else add(c1 + u * r, c2 + v * r, a, u, v, 0, cc);
+      }
+      for (let rr = 0; rr < r; rr += st) for (let th = 0; th < TAU; th += st / Math.max(rr, st)) { // end caps
+        const u = Math.cos(th) * rr, v = Math.sin(th) * rr, cc = typeof col === 'function' ? col(a0, th) : col;
+        if (ax === 'x') { add(a0, c1 + u, c2 + v, -1, 0, 0, cc); add(a1, c1 + u, c2 + v, 1, 0, 0, cc); }
+        else if (ax === 'y') { add(c1 + u, a0, c2 + v, 0, -1, 0, cc); add(c1 + u, a1, c2 + v, 0, 1, 0, cc); }
+        else { add(c1 + u, c2 + v, a0, 0, 0, -1, cc); add(c1 + u, c2 + v, a1, 0, 0, 1, cc); }
+      }
+    };
+    const stripe = (k, a, b) => (Math.floor(k / 0.05) % 2 ? a : b); // hazard stripes and truss bands
+    // ---- the hub: an upright drum of panels with window bands, a tapered base and docking ports ----
     const HR = 0.22;
-    for (let a = 0; a < 6.283; a += st / HR) for (let y = -0.5; y <= 0.5; y += st) {
-      const band = Math.abs(((y + 0.5) * 10) % 2.5 - 1.2) < 0.18, win = band && Math.floor(a * 9) % 3 === 0;
-      add(Math.cos(a) * HR, y, Math.sin(a) * HR, Math.cos(a), 0, Math.sin(a), win ? '#ffd34d' : band ? '#4a5262' : '#8a93a8', win);
+    for (let a = 0; a < TAU; a += st / HR) for (let y = -0.5; y <= 0.5; y += st) {
+      const band = Math.abs(((y + 0.5) * 10) % 2.5 - 1.2) < 0.18, win = band && Math.floor(a * 9) % 3 === 0, seam = Math.floor(a / TAU * 24 + 0.5) !== Math.floor(a / TAU * 24 + 0.5 + st / HR * 3.8);
+      add(Math.cos(a) * HR, y, Math.sin(a) * HR, Math.cos(a), 0, Math.sin(a), win ? '#ffd34d' : band ? '#4a5262' : seam ? '#5e6678' : Math.floor(y * 6 + 9) % 2 ? '#8a93a8' : '#7d869a', win);
     }
-    for (let r = 0; r <= HR; r += st) for (let a = 0; a < 6.283; a += st / Math.max(r, st)) { add(Math.cos(a) * r, 0.5, Math.sin(a) * r, 0, 1, 0, '#6b7387'); add(Math.cos(a) * r, -0.5, Math.sin(a) * r, 0, -1, 0, '#4a5262'); }
-    box(-0.015, 0.015, 0.5, 0.78, -0.015, 0.015, '#c9d1e0'); // mast
-    for (let r = 0; r <= 0.12; r += st) for (let a = 0; a < 6.283; a += st / Math.max(r, st)) add(Math.cos(a) * r, 0.72 + r * r * 3, Math.sin(a) * r, 0, 1, 0, '#c9d1e0'); // dish
-    // the ring: a fat tube round the hub, with lit windows on the outside and docking lights
+    for (let r = 0; r <= HR; r += st) for (let a = 0; a < TAU; a += st / Math.max(r, st)) add(Math.cos(a) * r, 0.5, Math.sin(a) * r, 0, 1, 0, r > HR - 0.03 ? '#4a5262' : '#6b7387');
+    for (let y = -0.5; y >= -0.62; y -= st) { const r = HR * (1 - (-0.5 - y) * 4.5); for (let a = 0; a < TAU; a += st / Math.max(r, st)) add(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a) * 0.7, -0.7, Math.sin(a) * 0.7, Math.floor(a * 4) % 2 ? '#5e6678' : '#4a5262'); } // tapered base
+    for (const a of [0.785, 2.356, 3.927, 5.498]) { const cx = Math.cos(a), cz = Math.sin(a); for (let r = HR; r <= HR + 0.08; r += st) for (let th = 0; th < TAU; th += st / 0.045) { const u = Math.cos(th) * 0.045, v = Math.sin(th) * 0.045; add(cx * r - cz * u, 0.2 + v, cz * r + cx * u, -cz * Math.cos(th), Math.sin(th), cx * Math.cos(th), r > HR + 0.07 ? '#ffd34d' : '#c9d1e0'); } } // docking ports
+    for (const s of [1, -1]) box(-0.006, 0.006, -0.42, -0.08, s > 0 ? HR : -HR - 0.12, s > 0 ? HR + 0.12 : -HR, (x, y) => stripe(y, '#e3e8f2', '#c9d1e0')); // radiator fins
+    // ---- on top: the mast with a dish, a solar array either side, and the crane ----
+    box(-0.015, 0.015, 0.5, 0.82, -0.015, 0.015, '#c9d1e0');
+    for (let r = 0; r <= 0.12; r += st) for (let a = 0; a < TAU; a += st / Math.max(r, st)) add(Math.cos(a) * r, 0.76 + r * r * 3, Math.sin(a) * r, 0, 1, 0, '#c9d1e0');
+    box(-0.012, 0.012, 0.62, 0.64, -0.62, 0.62, '#4a5262'); // the solar boom
+    for (const s of [1, -1]) box(-0.13, 0.13, 0.625, 0.635, s > 0 ? 0.1 : -0.6, s > 0 ? 0.6 : -0.1, (x, y, z) => (Math.abs(x) < 0.006 || Math.abs((Math.abs(z) - 0.1) % 0.1) < 0.008 ? '#c9d1e0' : Math.floor((x + 1) / 0.04) % 2 ? '#2a5aa0' : '#3a7ab0'));
+    box(-0.25, 0.62, 0.42, 0.46, -0.02, 0.02, (x) => stripe(x, '#ffd34d', '#c08a20')); box(-0.3, -0.18, 0.37, 0.47, -0.05, 0.05, '#4a5262'); // crane jib and counterweight
+    box(0.6, 0.605, 0.1, 0.42, -0.003, 0.003, '#c9d1e0'); box(0.5, 0.7, 0.04, 0.1, -0.07, 0.07, (x, y, z) => (Math.abs(z) < 0.01 ? '#5e3a26' : '#a06a44')); // cable and a cut-off plate
+    // ---- the ring: a fat tube round the hub, with segment collars, lit windows and four little habitat pods ----
     const RR = 0.86, TR = 0.085;
-    for (let a = 0; a < 6.283; a += st / RR) for (let b = 0; b < 6.283; b += st / TR) {
-      const nx = Math.cos(a) * Math.cos(b), ny = Math.sin(b), nz = Math.sin(a) * Math.cos(b), win = Math.cos(b) > 0.6 && Math.abs(ny) < 0.35 && Math.floor(a * 40) % 3 === 0;
-      add(Math.cos(a) * (RR + TR * Math.cos(b)), TR * ny, Math.sin(a) * (RR + TR * Math.cos(b)), nx, ny, nz, win ? '#ffd34d' : Math.floor(a * 8) % 2 ? '#6b7387' : '#7a8296', win);
+    for (let a = 0; a < TAU; a += st / RR) {
+      const collar = Math.abs(((a / TAU * 16) % 1) - 0.5) > 0.44, tr = collar ? TR * 1.25 : TR;
+      for (let b = 0; b < TAU; b += st / tr) {
+        const nx = Math.cos(a) * Math.cos(b), ny = Math.sin(b), nz = Math.sin(a) * Math.cos(b), win = !collar && Math.cos(b) > 0.6 && Math.abs(ny) < 0.35 && Math.floor(a * 40) % 3 === 0;
+        add(Math.cos(a) * (RR + tr * Math.cos(b)), tr * ny, Math.sin(a) * (RR + tr * Math.cos(b)), nx, ny, nz, win ? '#ffd34d' : collar ? '#4a5262' : Math.sin(b) > 0.7 ? '#8a93a8' : Math.floor(a * 8) % 2 ? '#6b7387' : '#7a8296', win);
+      }
     }
-    // four spokes
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) box(dx ? Math.min(dx * HR, dx * RR) : -0.03, dx ? Math.max(dx * HR, dx * RR) : 0.03, -0.03, 0.03, dz ? Math.min(dz * HR, dz * RR) : -0.03, dz ? Math.max(dz * HR, dz * RR) : 0.03, '#4a5262');
-    // the breaking dock under the hub: two girders hold a freighter that is half cut away (only its ribs are left at the back)
-    box(-0.42, -0.38, -0.86, -0.5, -0.02, 0.02, '#ffd34d'); box(0.38, 0.42, -0.86, -0.5, -0.02, 0.02, '#ffd34d');
-    const HX = 0.62, HY = 0.13, HZ = 0.15, HC = -0.98;
-    for (let u = -1; u <= 1; u += st / HX) for (let b = 0; b < 6.283; b += st / HY) {
-      const k = Math.sqrt(Math.max(0, 1 - u * u * u * u)), nx = u * u * u * 0.6, ny = Math.sin(b) * k, nz = Math.cos(b) * k;
-      const ribs = u > 0.05, rib = Math.floor((u + 1) * 14) % 3 === 0 || Math.abs(Math.sin(b)) > 0.97;
-      if (ribs && !rib) continue;
-      const plate = Math.floor((u + 1) * 7) % 2 ? '#8a5a3a' : '#a06a44';
-      add(u * HX, HC + ny * HY, nz * HZ, nx, ny, nz, ribs ? '#4a5262' : Math.abs(u - 0.04) < 0.03 ? '#f08a24' : plate, !ribs && Math.abs(u - 0.04) < 0.03);
+    for (const a of [0.785, 2.356, 3.927, 5.498]) { const cx = Math.cos(a) * RR, cz = Math.sin(a) * RR; box(cx - 0.07, cx + 0.07, 0.07, 0.16, cz - 0.07, cz + 0.07, (x, y, z) => (Math.abs(y - 0.12) < 0.012 && Math.floor((x + z) * 60) % 2 ? ['#a6f06a', 1] : y > 0.155 ? '#8a93a8' : '#6b7387')); } // greenhouse pods
+    // ---- four spokes, built as trusses: two rails and cross bands ----
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const o of [-0.035, 0.035]) {
+      const lo = HR, hi = RR - TR;
+      if (dx) box(Math.min(dx * lo, dx * hi), Math.max(dx * lo, dx * hi), o - 0.012, o + 0.012, -0.02, 0.02, (x) => stripe(Math.abs(x), '#4a5262', '#6b7387'));
+      else box(-0.02, 0.02, o - 0.012, o + 0.012, Math.min(dz * lo, dz * hi), Math.max(dz * lo, dz * hi), (x, y, z) => stripe(Math.abs(z), '#4a5262', '#6b7387'));
     }
-    // a crane on top of the hub, swinging a cut-off plate
-    box(-0.02, 0.62, 0.42, 0.46, -0.02, 0.02, '#ffd34d'); box(0.6, 0.61, 0.08, 0.42, -0.005, 0.005, '#c9d1e0'); box(0.5, 0.7, 0.02, 0.08, -0.06, 0.06, '#a06a44');
+    // ---- the breaking dock: a pylon down from the hub's base to a long gantry, with three clamps holding the freighter ----
+    box(-0.04, 0.04, -0.8, -0.6, -0.04, 0.04, (x, y) => stripe(y, '#ffd34d', '#2a2f40')); // pylon
+    for (const z of [-0.09, 0.09]) box(-0.62, 0.78, -0.84, -0.8, z - 0.02, z + 0.02, (x) => stripe(x, '#ffd34d', '#c08a20')); // the two gantry rails
+    for (let x = -0.6; x <= 0.78; x += 0.14) box(x - 0.012, x + 0.012, -0.84, -0.8, -0.09, 0.09, '#8a6a20'); // cross ties
+    for (const s of [-1, 1]) for (let k = 0; k <= 1; k += st * 1.4) { const x = s * k * 0.45, y = -0.62 - k * 0.2; box(x - 0.012, x + 0.012, y - 0.012, y + 0.012, -0.012, 0.012, '#4a5262'); } // diagonal braces up to the hub
+    for (const x of [-0.44, 0.12, 0.58]) { box(x - 0.025, x + 0.025, -0.97, -0.84, -0.05, 0.05, (a, y) => stripe(y, '#2a2f40', '#4a5262')); box(x - 0.04, x + 0.04, -0.99, -0.97, -0.15, 0.15, (a, b, z) => stripe(Math.abs(z), '#ffd34d', '#1a1420')); } // clamps
+    // ---- the freighter being cut up: cockpit nose, plated hull with cargo pods, cut back to bare ribs, then its engine block ----
+    const SY = -1.1;
+    const prof = x => x < -0.5 ? [0.02 + (x + 0.72) / 0.22 * 0.09, 0.03 + (x + 0.72) / 0.22 * 0.08] : x < 0.5 ? [0.11, 0.11] : [0.13, 0.12]; // half width, half height
+    const sup = t => Math.sign(t) * Math.pow(Math.abs(t), 0.55); // boxy, rounded cross-section
+    for (let x = -0.72; x <= 0.74; x += st) {
+      const [w, h] = prof(x), cut = x > -0.02 && x < 0.5, rib = Math.abs(((x + 0.02) % 0.07)) < 0.012, edge = Math.abs(x + 0.02) < 0.012;
+      for (let th = 0; th < TAU; th += st / Math.max(w, h)) {
+        const c = Math.cos(th), s = Math.sin(th), y = SY + sup(s) * h, z = sup(c) * w;
+        if (cut && !rib && !(Math.abs(s) > 0.93 && (Math.floor(x / 0.09) % 3 !== 1))) continue; // bare ribs, a keel and a spine, a few plates left on top
+        let col;
+        if (edge) col = ['#f08a24', 1];
+        else if (cut) col = rib ? '#4a5262' : '#5e3a26';
+        else if (x < -0.56) col = s > 0.2 && Math.abs(c) < 0.75 && x > -0.68 ? ['#4fd6e8', 1] : '#c9d1e0'; // the cockpit and its windows
+        else if (x >= 0.5) col = Math.abs(x - 0.62) < 0.01 ? '#2a2f40' : stripe(x, '#6b7387', '#5e6678');
+        else col = Math.abs(s) < 0.2 && Math.floor(x / 0.06) % 2 ? '#ffd34d' : Math.floor((x + 1) / 0.09) % 2 ? '#8a5a3a' : '#a06a44'; // rusty plates, a running stripe
+        if (!cut && !edge && Math.floor((x + 1) * 47) % 7 === 0 && Math.floor(th * 5) % 3 === 0) col = '#5e3a26'; // rust patches
+        Array.isArray(col) ? add(x, y, z, 0, s, c, col[0], col[1]) : add(x, y, z, 0, s, c, col);
+      }
+    }
+    for (let y = SY - 0.11; y <= SY + 0.11; y += st) for (let z = -0.11; z <= 0.11; z += st) add(-0.02, y, z, -1, 0, 0, Math.hypot(y - SY, z) < 0.06 ? '#2a1a12' : '#5e3a26'); // the open cut face
+    box(-0.36, -0.08, SY + 0.1, SY + 0.17, -0.08, 0.08, (x, y, z) => (Math.abs(((x + 1) % 0.09) - 0.045) < 0.008 ? '#2a2f40' : Math.floor((x + 1) / 0.09) % 2 ? '#4fd6e8' : '#e2453c')); // cargo pods on its back
+    for (const [y, z] of [[SY, 0], [SY + 0.06, 0.07], [SY + 0.06, -0.07], [SY - 0.06, 0.07], [SY - 0.06, -0.07]]) cyl('x', 0.74, 0.82, 0.035, y, z, (a, th) => (a > 0.81 ? ['#f08a24', 1] : '#4a5262')); // engine bells, still warm
+    for (const s of [1, -1]) box(0.52, 0.7, SY - 0.006, SY + 0.006, s > 0 ? 0.13 : -0.24, s > 0 ? 0.24 : -0.13, '#8a5a3a'); // fins
+    // ---- loose plates drifting off the cut ----
+    for (const [x, y, z, w] of [[0.24, -1.3, 0.1, 0.05], [0.4, -1.26, -0.12, 0.04], [0.06, -1.33, -0.04, 0.035]]) box(x - w, x + w, y - 0.008, y + 0.008, z - w * 0.7, z + w * 0.7, '#a06a44');
     MODEL = P; return P;
   }
   const LIT = [-0.45, -0.55, 0.75].map((v, _, a) => v / Math.hypot(...a));
@@ -480,7 +531,7 @@ const Galaxy = (() => {
   function stationImg(R, rot, tilt, cache) {
     const key = R + ':' + Math.round(rot * R / 0.8) + ':' + Math.round(tilt * R / 0.8);
     if (cache && ST.img && ST.key === key) return ST.img;
-    const S2 = Math.ceil(R * 2.3) + 2, o = S2 / 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+    const S2 = Math.ceil(R * 2.9) + 2, o = S2 / 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
     const g = cv.getContext('2d'), id = g.createImageData(S2, S2), d = id.data, zb = new Float32Array(S2 * S2).fill(-9);
     const cr = Math.cos(rot), sr = Math.sin(rot), ct = Math.cos(tilt), stl = Math.sin(tilt);
     for (const [x, y, z, nx, ny, nz, c, glow] of model()) {
@@ -513,13 +564,17 @@ const Galaxy = (() => {
     else { c.globalAlpha = e; c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); c.globalAlpha = 1; }
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4) G.rot += 0.1 * dt; } }
-    const img = stationImg(R, G.rot, G.tilt, q >= 1); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2));
+    const RS = Math.max(6, Math.round(R * 0.82)), img = stationImg(RS, G.rot, G.tilt, q >= 1); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2)); // drawn a bit smaller than a globe: the dock hangs well below
     lastGeo = { x: X, y: Y, R };
     if (q < 1) return;
-    // blinking docking lights at the ring's ends, and sparks where the freighter is being cut
-    const pr = (x, y, z) => { const cr = Math.cos(G.rot), sr = Math.sin(G.rot), x1 = x * cr - z * sr, z1 = x * sr + z * cr; return [Math.round(X + x1 * R), Math.round(Y - (y * Math.cos(G.tilt) - z1 * Math.sin(G.tilt)) * R)]; };
-    [[0.96, 0, 0, '#e2453c'], [-0.96, 0, 0, '#a6f06a'], [0, 0, 0.96, '#ffd34d'], [0, 0, -0.96, '#ffd34d']].forEach(([x, y, z, col], k) => { if (blink(t, 1.1, k * 0.7)) { const [a, b] = pr(x, y, z); px(c, col, a, b); } });
-    for (let k = 0; k < 5; k++) { const f = (t * 2.2 + k * 0.37) % 1, [a, b] = pr(0.025, -0.98 + 0.08 * Math.sin(k * 7), 0.12); px(c, f < 0.5 ? '#ffffff' : '#ffd34d', a + Math.round(Math.cos(k * 2.1) * f * 6), b + Math.round(f * f * 7 - f * 3)); }
+    // blinking lights (only the ones on the near side), and sparks flying off the cut in the freighter
+    const ct = Math.cos(G.tilt), stl = Math.sin(G.tilt), cr = Math.cos(G.rot), sr = Math.sin(G.rot);
+    const pr = (x, y, z) => { const x1 = x * cr - z * sr, z1 = x * sr + z * cr; return [Math.round(X + x1 * RS), Math.round(Y - (y * ct - z1 * stl) * RS), y * stl + z1 * ct]; };
+    const LIGHTS = [[0.97, 0, 0, '#e2453c'], [-0.97, 0, 0, '#a6f06a'], [0, 0, 0.97, '#ffd34d'], [0, 0, -0.97, '#ffd34d'], [0, 0.63, 0.62, '#e2453c'], [0, 0.63, -0.62, '#a6f06a'], [0, 0.83, 0, '#ffffff'], [0.62, 0.47, 0, '#ffd34d'], [-0.62, -0.82, 0.09, '#e2453c'], [0.78, -0.82, 0.09, '#e2453c'], [-0.62, -0.82, -0.09, '#e2453c'], [0.78, -0.82, -0.09, '#e2453c']];
+    LIGHTS.forEach(([x, y, z, col], k) => { if (!blink(t, 1.1 + (k % 3) * 0.3, k * 0.7)) return; const [a, b, d] = pr(x, y, z); if (d > -0.15) { px(c, col, a, b); if (k === 6) { px(c, '#5a6478', a - 1, b); px(c, '#5a6478', a + 1, b); } } });
+    const front = pr(-0.02, -1.1, 0.11)[2] > pr(-0.02, -1.1, -0.11)[2] ? 0.11 : -0.11; // the side of the cut facing you
+    for (let k = 0; k < 7; k++) { const f = (t * 2.2 + k * 0.29) % 1, [a, b] = pr(-0.02, -1.1 + 0.09 * Math.sin(k * 7), front * Math.cos(k)); px(c, f < 0.35 ? '#ffffff' : f < 0.7 ? '#ffd34d' : '#f08a24', a + Math.round(Math.cos(k * 2.1) * f * 7), b + Math.round(f * f * 8 - f * 3)); }
+    if (blink(t, 0.35)) { const [a, b] = pr(-0.02, -1.04, front); px(c, '#ffffff', a, b, 2, 2); } // the cutting torch
     const name = "BREAKER'S YARD", sub = 'DRAG TO TURN';
     drawText(c, name, Math.round(W / 2 - textWidth(name) / 2), 4, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 12, '#8a93a8');
   }
@@ -595,7 +650,7 @@ const Galaxy = (() => {
     const blinkNow = (t % 4) < 0.15, nod = Math.round(Math.sin(t * 1.3) * 0.6);
     RUSK.forEach((row, j) => { for (let i = 0; i < row.length; i++) { let ch = row[i]; if (ch === '.') continue; if (blinkNow && j === 8 && ch === 'w') ch = 't'; c.fillStyle = RUSK_PAL[ch]; c.fillRect(x + i * 2, y + j * 2 + (j < 16 ? nod : 0), 2, 2); } });
   }
-  function focusStation() { G.leave = null; G.p = null; ST.on = true; ST.inside = false; ST.t0 = performance.now(); G.rot = 0.5; G.tilt = 0.4; G.vel = 0; G.idle = -10; ST.img = null; }
+  function focusStation() { G.leave = null; G.p = null; ST.on = true; ST.inside = false; ST.t0 = performance.now(); G.rot = 0.5; G.tilt = 0.22; G.vel = 0; G.idle = -10; ST.img = null; }
   function enterStation() { if (ST.on) { ST.inside = true; ST.in0 = performance.now(); } }
   function focus(i) { ST.on = false; ST.inside = false; if (G.p !== i) { G.leave = null; G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
   function unfocus() {
