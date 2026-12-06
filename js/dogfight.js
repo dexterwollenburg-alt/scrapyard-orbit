@@ -322,6 +322,13 @@ const Dogfight = (() => {
 
   // ---- the hangar: the inside of the defense platform ----
   const BAY = i => ({ x: 5 + (i % 3) * 51, y: 22 + Math.floor(i / 3) * 64, w: 48, h: 58 }); // up to 5 bays, one per Attack Hangar level
+  // a little person, 4 wide and 8 tall, feet at y: a hat or hair, a face (or a visor), a body with a belt, two legs (step: mid-stride)
+  const SKIN = '#e0a878';
+  function guy(c, x, y, suit, top, face = SKIN, step = 0) {
+    px(c, 'k', x - 1, y - 9, 6, 10); px(c, top, x, y - 8, 4, 1); px(c, top, x, y - 7, 1, 1); px(c, top, x + 3, y - 7, 1, 1); px(c, face, x + 1, y - 7, 2, 2); px(c, face, x, y - 6, 4, 1);
+    px(c, suit, x, y - 5, 4, 3); px(c, 'k', x, y - 3, 4, 1);
+    if (step) { px(c, suit, x, y - 2, 1, 2); px(c, suit, x + 2, y - 2, 1, 1); px(c, suit, x + 3, y - 1, 1, 1); } else { px(c, suit, x, y - 2, 1, 2); px(c, suit, x + 3, y - 2, 1, 2); }
+  }
   function drawHangar(c, S, t, sel, pad, cw) {
     const d = E.def(S) || {}, L = -pad, now = Date.now(), tech = d.tech || null;
     c.fillStyle = '#0c0f1c'; c.fillRect(L, 0, cw, H);
@@ -378,12 +385,48 @@ const Dogfight = (() => {
         // the fighter, twice the size, nose up
         const h = spr.length, w = spr[0].length, q = w * 3 <= 36 && h * 3 <= 40 ? 3 : 2, X0 = b.x + Math.round(b.w / 2) - Math.round(h * q / 2), Y0 = b.y + 25 - Math.round(w * q / 2);
         for (let sy = 0; sy < h; sy++) for (let sx = 0; sx < w; sx++) { const ch = spr[sy][sx]; if (ch === '.') continue; px(c, down ? (ch === 'k' ? 'k' : 'g') : ch === 'y' ? (blink(t, 6) ? 'o' : 'y') : ch, X0 + sy * q, Y0 + (w - 1 - sx) * q, q, q); }
+        const XR = X0 + h * q, YB = Y0 + w * q, gx0 = XR + 1, gx1 = b.x + b.w - 5, py = Y0 + Math.round((YB - Y0) * 0.3) + 6;
+        if (gx1 - gx0 >= 4) {
+          px(c, 'k', gx1 - 3, py, 4, b.y + b.h - 4 - py); px(c, 'G', gx1 - 3, py, 1, b.y + b.h - 4 - py); px(c, 'G', gx1, py, 1, b.y + b.h - 4 - py);
+          for (let y = py + 3; y < b.y + b.h - 4; y += 3) px(c, 'g', gx1 - 2, y, 2, 1); // the ladder
+          px(c, 'k', gx0, py, gx1 - gx0 + 1, 2); px(c, 'y', gx0, py, gx1 - gx0 + 1, 1); // the platform up to the cockpit
+          if (!down && gx1 - gx0 >= 5) { const tx = gx1 - 4; guy(c, tx, py - 1, 'b', 'y'); if (blink(t, 1.6, i * 0.4)) { px(c, 'W', tx - 1, py - 6); px(c, 'y', tx - 2, py - 6); } } // checking it over with a torch
+        }
         drawText(c, f.n.toUpperCase(), b.x + 3, b.y + 44, d.lead === f.id ? '#ffd34d' : '#c9d1e0');
         for (let k = 0; k < f.lv; k++) px(c, 'y', b.x + 3 + k * 3, b.y + 51, 2, 1);
         if (f.home) drawText(c, 'HOME', b.x + b.w - 3 - textWidth('HOME'), b.y + 4, '#6b7387');
         if (down) { const s = Math.ceil((f.down - now) / 1000), m = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; drawText(c, m, b.x + 4, b.y + 6, '#e2453c'); if (blink(t + i, 5)) px(c, 'y', b.x + 30 + (Math.floor(t * 7) % 12), b.y + 14 + (Math.floor(t * 5) % 9)); }
       }
       if (sel && sel.bay === i && blink(t, 3)) { for (let a = 0; a < b.w; a++) { px(c, 'y', b.x + a, b.y); px(c, 'y', b.x + a, b.y + b.h - 1); } for (let a = 0; a < b.h; a++) { px(c, 'y', b.x, b.y + a); px(c, 'y', b.x + b.w - 1, b.y + a); } }
+    }
+    // the flight line: a catwalk between the two rows of bays with a ladder down to the deck, and the crews at work in
+    // front of each fighter (pilots putting their helmets on, deck crew with clipboards, mechanics on the ones being fixed)
+    if (d.on) {
+      px(c, 'k', L, 83, cw, 3); px(c, 'g', L, 84, cw, 1); px(c, 'G', L, 83, cw, 1); // the catwalk floor
+      px(c, 'g', L, 78, cw, 1); for (let x = Math.floor(L / 6) * 6; x < L + cw; x += 6) px(c, 'g', x, 78, 1, 5); // its rail
+      px(c, 'G', 106, 84, 1, 62); px(c, 'G', 109, 84, 1, 62); for (let y = 87; y < 146; y += 3) px(c, 'g', 107, y, 2, 1); // the ladder down
+      for (let i = 0; i < d.bays; i++) {
+        const f = d.fighters[i]; if (!f) continue;
+        const b = BAY(i), fy = i < 3 ? 83 : 154, down = !E.fighterReady(f, now), ph = (t * 0.09 + i * 0.37) % 1;
+        if (down) { // a mechanic with a hard hat, sparks off the welder
+          guy(c, b.x + 8, fy, 'o', 'y'); px(c, 'G', b.x + 12, fy - 5, 3, 1);
+          if (blink(t + i, 7)) { px(c, 'W', b.x + 15, fy - 6); px(c, 'y', b.x + 16, fy - 7); px(c, 'o', b.x + 16, fy - 5); }
+        } else if (ph < 0.35) { // the pilot, helmet under one arm
+          guy(c, b.x + 8, fy, 'r', 'n'); px(c, 'k', b.x + 12, fy - 6, 4, 4); px(c, 'w', b.x + 12, fy - 5, 3, 3); px(c, 'c', b.x + 13, fy - 4, 2, 1);
+        } else if (ph < 0.45) { // lifting it on
+          guy(c, b.x + 8, fy, 'r', 'n'); const hy = fy - 12 + Math.round((ph - 0.35) * 30); px(c, 'k', b.x + 7, hy - 1, 6, 4); px(c, 'w', b.x + 8, hy, 4, 2); px(c, 'c', b.x + 9, hy + 1, 2, 1);
+        } else { // helmet on, then a thumbs up now and then
+          guy(c, b.x + 8, fy, 'r', 'w', 'c'); px(c, 'w', b.x + 8, fy - 7, 4, 1); px(c, 'c', b.x + 8, fy - 6, 4, 1);
+          if (ph > 0.7 && blink(t, 1.2, i * 0.2)) { px(c, 'k', b.x + 12, fy - 9, 3, 4); px(c, SKIN, b.x + 12, fy - 8, 2, 3); } // thumbs up
+        }
+        // the deck crew with a clipboard, ticking things off and looking up at the fighter
+        const cx = b.x + 36; guy(c, cx, fy, 'B', i % 2 ? 'y' : 'n');
+        px(c, 'k', cx - 4, fy - 7, 5, 6); px(c, 'n', cx - 3, fy - 6, 3, 4); px(c, 'w', cx - 3, fy - 5, 3, 3); if (blink(t, 2.5, i * 0.3)) px(c, 'k', cx - 3 + (Math.floor(t * 5) % 3), fy - 4 + (Math.floor(t * 3) % 2), 1, 1); // the clipboard
+      }
+      // a deckhand pushing a cart of parts back and forth along the deck
+      const run = (t * 7) % 220, gx = Math.round(run < 110 ? 2 + run : 222 - run), rt = run < 110, step = Math.floor(t * 6) % 2;
+      const cxr = rt ? gx + 4 : gx - 8; px(c, 'k', cxr, 156, 7, 3); px(c, 'n', cxr + 1, 155, 5, 2); px(c, 'N', cxr + 1, 155, 5, 1); px(c, 'k', cxr + 1, 159, 1, 1); px(c, 'k', cxr + 5, 159, 1, 1);
+      guy(c, gx, 159, 'G', 'o', SKIN, step);
     }
     // the launch door along the floor: guide lights run towards it, red and flashing when a raid waits
     if (d.on) {
