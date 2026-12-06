@@ -1,5 +1,5 @@
 {
-  "build": 224,
-  "date": "2026-12-06 20:06",
-  "note": "Shipyard ship page: the ship's name and frame sit above its picture, and the paint picker has its own Paint title"
+  "build": 225,
+  "date": "2026-12-06 20:08",
+  "note": "Shipyard: an engine can only go in the rear slot and a bridge only in the nose; the middle slots never offer either"
 }

@@ -34,16 +34,15 @@
     const sh = { id: s.yardId, n: W.names[(s.yardId * 7) % W.names.length], cls, secs: new Array(f.slots).fill(null), model: null, ...(cls ? {} : { range: SKIFF.range }) };
     yard(s).push(sh); return sh;
   }
-  // The rule for every ship: engines at the rear, the bridge at the front. Slot 0 is the rear and always an engine; more
-  // engines may only follow other engines; on frames of 3+ slots the last slot (the nose) is always the bridge, and a bridge
-  // never goes anywhere but the nose.
+  // The rule for every ship: the engine at the rear, the bridge at the front. Slot 0 (the rear) only ever takes an engine,
+  // and an engine goes nowhere else; on frames of 3+ slots the last slot (the nose) only takes a bridge, and a bridge goes
+  // nowhere but the nose (a Skiff's nose may hold a bridge or anything else but an engine).
   function slotFits(sh, k, t) {
     const n = sh.secs.length, nose = k === n - 1;
     if (k === 0) return t === 'engine';
+    if (t === 'engine') return false;
     if (nose && n >= 3) return t === 'bridge';
-    if (t === 'bridge') return nose;
-    if (t === 'engine') return sh.secs.slice(0, k).every(x => x === 'engine');
-    return sh.secs[k + 1] !== 'engine' || nose; // an engine behind this slot would end up in front of a non-engine
+    return t !== 'bridge' || nose;
   }
   const slotName = (sh, k) => (k === 0 ? 'rear' : k === sh.secs.length - 1 ? 'nose' : '');
   // put an old ship's sections in order: engines to the rear, bridges to the nose, the rest kept as they were
