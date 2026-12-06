@@ -63,7 +63,7 @@
   const planets = [
     { id: 'rust',  n: 'Rustbelt',    d: 'The home yard. A rusty gas giant ringed with junk.', bonus: {}, bt: '' },
     { id: 'frost', n: 'Frostline',   d: 'An ice world. Cold metal cracks clean.', bonus: { alloy: 2 }, bt: 'Alloy x2 here' },
-    { id: 'verd',  n: 'Verdance',    d: 'A jungle moon. Smugglers lose cargo here.', bonus: { pods: 2 }, bt: 'Pods twice as often here' },
+    { id: 'verd',  n: 'Verdance',    d: 'A jungle world with a small red moon. Smugglers lose cargo here.', bonus: { pods: 2 }, bt: 'Pods twice as often here' },
     { id: 'cind',  n: 'Cinder',      d: 'A lava world. Old warships drift in its heat.', bonus: { section: 2 }, bt: 'Ship sections pay x2 here' },
     { id: 'umbra', n: 'Umbral',      d: 'A violet giant. Capital ships come here to die.', bonus: { parts: 2 }, bt: 'Rare parts x2 here' },
     { id: 'salt',  n: 'Saltmere',    d: 'A grey ocean world under the busiest trade lanes.', bonus: { credits: 2 }, bt: 'Credits per scrap x2 here' },

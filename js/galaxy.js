@@ -11,7 +11,7 @@ const Galaxy = (() => {
   const SHAPE = [
     { r: 8, kind: 'bands', ring: { tilt: -0.3, flat: 0.32, in: 10, out: 13, junk: 1 } },          // Rustbelt: gas giant ringed with junk
     { r: 5, kind: 'ice' },                                                                        // Frostline: small cracked ice ball
-    { r: 4, kind: 'jungle', moonOf: 1 },                                                          // Verdance: a jungle moon with its parent
+    { r: 6, kind: 'jungle', redMoon: [9.5, -2.45, 2.6] },                                        // Verdance: jungle world with a small red moon
     { r: 5, kind: 'lava', lump: 0.12 },                                                           // Cinder: lumpy, glowing cracks
     { r: 10, kind: 'bands', ring: { tilt: 0.55, flat: 0.22, in: 13, out: 16, thin: 1 } },        // Umbral: the biggest, a steep thin ring
     { r: 6, kind: 'ocean', moons: [[9, 0.8, 1]] },                                                // Saltmere: ocean world with a small moon
@@ -33,7 +33,7 @@ const Galaxy = (() => {
   // one planet's picture, lit from direction (lx, ly) (towards the sun); k scales it down to fit an icon
   function paint(i, lx, ly, k = 1) {
     const N = E.D.planets.length, P = SHAPE[i % SHAPE.length], L = Scene.look(i % N), R = P.r * k;
-    const ext = Math.ceil(Math.max(R + 1, P.ring ? P.ring.out * k + 1 : 0, P.moons ? (P.moons[0][0] + 2) * k : 0, P.moonOf ? 9 * k : 0, P.debris ? R + 5 : 0));
+    const ext = Math.ceil(Math.max(R + 1, P.ring ? P.ring.out * k + 1 : 0, P.moons ? (P.moons[0][0] + 2) * k : 0, P.redMoon ? (P.redMoon[0] + P.redMoon[2] + 1) * k : 0, P.debris ? R + 5 : 0));
     const S = ext * 2 + 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), o = S / 2;
     const ln = Math.hypot(lx, ly, 0.5), Lx = lx / ln, Ly = ly / ln, Lz = 0.5 / ln;
     const dot = (x, y, col) => { g.fillStyle = col; g.fillRect(Math.floor(o + x), Math.floor(o + y), 1, 1); };
@@ -75,7 +75,12 @@ const Galaxy = (() => {
           col = Math.abs(sy) > P.r * 0.65 ? '#ffffff' : noise(sx * 0.6, sy * 0.6, 3) > 0.55 ? L.bands[0] : L.bands[1];
           if (Math.abs(Math.sin(sx * 1.1 + sy * 0.5) + Math.sin(sx * 0.3 - sy * 1.3)) < 0.14) col = L.cracks; break;
         }
-        case 'jungle': { const n = noise(sx * 0.7 + 3, sy * 0.7, 5); col = n > 0.62 ? L.bands[0] : n > 0.4 ? L.bands[1] : '#2a5a8a'; if (Math.sin(sx * 0.8 + sy * 2.2) > 0.85) col = L.clouds; break; }
+        case 'jungle': { // green continents with lighter coasts, deep and shallow seas, small ice caps, drifting clouds
+          const n = noise(sx * 0.55 + 3, sy * 0.55, 5) * 0.7 + noise(sx * 1.3, sy * 1.3, 6) * 0.3;
+          col = n > 0.62 ? L.bands[2] : n > 0.52 ? L.bands[1] : n > 0.47 ? L.bands[0] : n > 0.4 ? '#3a7ab0' : '#24507e';
+          if (Math.abs(sy) > P.r * 0.9) col = '#e8f4f0';
+          if (noise(sx * 0.9 + 11, sy * 2.2, 7) > 0.76) col = L.clouds; break;
+        }
         case 'ocean': { const n = noise(sx * 0.8, sy * 0.8, 9); col = n > 0.68 ? '#c8b890' : n > 0.6 ? L.bands[0] : n > 0.35 ? '#3a5a7a' : '#2a4060'; if (Math.sin(sx * 0.6 - sy * 1.9 + 1) > 0.9) col = L.clouds; break; }
         case 'lava': { const n = noise(sx * 0.9, sy * 0.9, 13); col = L.bands[n > 0.5 ? 0 : 1]; if (Math.abs(n - 0.48) < 0.05) { col = L.lava[0]; glow = true; } if (Math.abs(n - 0.48) < 0.02) col = L.lava[1]; break; }
         case 'crystal': { const sh = [0.9, 0.55, 0.2, 0.1, 0.35, 0.7][fi]; col = sh > 0.6 ? L.bands[0] : sh > 0.3 ? L.bands[1] : L.bands[2]; lit = 0.2 + sh; if (d > 0.88) col = L.limb; if (Math.abs(Math.sin(sx * 1.7 - sy * 0.9)) < 0.12) col = '#ffffff'; break; }
@@ -98,7 +103,16 @@ const Galaxy = (() => {
     // moons and debris
     const disc = (mx, my, r, col, night) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.hypot(x, y) <= r + 0.2) dot(mx + x, my + y, (x * Lx + y * Ly) < -0.3 * r ? night : col); };
     if (P.moons) P.moons.forEach(([dist, a, r]) => disc(Math.cos(a) * dist * k, Math.sin(a) * dist * k - 2 * k, Math.max(1, Math.round(r * k)), '#b0b8c8', '#4a5262'));
-    if (P.moonOf) disc(-7 * k, -5 * k, Math.max(2, Math.round(3 * k)), '#c88a5a', '#5a3a2a'); // the gas giant it circles, peeking out behind
+    if (P.redMoon) { // a little red moon: a lit, dithered ball with a few dark craters
+      const [dist, a, mr0] = P.redMoon, mr = mr0 * k, mx = Math.cos(a) * dist * k, my = Math.sin(a) * dist * k;
+      for (let y = -Math.ceil(mr); y <= Math.ceil(mr); y++) for (let x = -Math.ceil(mr); x <= Math.ceil(mr); x++) {
+        const qx = (x + 0.5) / mr, qy = (y + 0.5) / mr, q2 = qx * qx + qy * qy; if (q2 > 1) continue;
+        const lt = qx * Lx + qy * Ly + Math.sqrt(1 - q2) * Lz, cr = noise((x + 9) * 0.9 / k, (y + 9) * 0.9 / k, 41) > 0.66;
+        let col = lt > 0.75 ? '#f08a5a' : lt > 0.4 ? '#c85a3a' : '#8a3a28'; if (cr) col = mix(col, '#4a1a18', 0.5);
+        if ((lt + 0.12) * 4 < BAYER[(y + 8) & 3][(x + 8) & 3]) col = '#2a1218';
+        dot(Math.floor(mx) + x, Math.floor(my) + y, col);
+      }
+    }
     if (P.debris) for (let n = 0; n < 9; n++) { const a = n * 0.7 + hash(n, 3), dd = R + 2 + hash(n, 4) * 3; dot(Math.cos(a) * dd, Math.sin(a) * dd * 0.6, n % 3 ? '#a09888' : '#e8e8e8'); }
     return c;
   }
@@ -113,7 +127,7 @@ const Galaxy = (() => {
   const iconCache = {};
   function icon(i) {
     if (iconCache[i]) return iconCache[i];
-    const P = SHAPE[i % SHAPE.length], ext = Math.max(P.r + 1, P.ring ? P.ring.out + 1 : 0, P.moons ? P.moons[0][0] + 2 : 0, P.moonOf ? 9 : 0, P.debris ? P.r + 5 : 0);
+    const P = SHAPE[i % SHAPE.length], ext = Math.max(P.r + 1, P.ring ? P.ring.out + 1 : 0, P.moons ? P.moons[0][0] + 2 : 0, P.redMoon ? P.redMoon[0] + P.redMoon[2] + 1 : 0, P.debris ? P.r + 5 : 0);
     const k = Math.min(10 / ext, 1.5), src = paint(i, -0.7, -0.7, k), c = document.createElement('canvas'); c.width = c.height = 22;
     c.getContext('2d').drawImage(src, Math.round(11 - src.width / 2), Math.round(11 - src.height / 2));
     return (iconCache[i] = c);
@@ -123,7 +137,7 @@ const Galaxy = (() => {
   let pos = [], sun = [0, 0], orbit = [];
   const seen = (S, i) => i < S.reached || !!E.colony(S, i);
   // how much room each planet needs round its middle (rings, moons and debris included)
-  const room = i => { const P = SHAPE[i % SHAPE.length]; return Math.max(P.r, P.ring ? P.ring.out : 0, P.moons ? P.moons[0][0] + 1 : 0, P.moonOf ? 9 : 0, P.debris ? P.r + 4 : 0); };
+  const room = i => { const P = SHAPE[i % SHAPE.length]; return Math.max(P.r, P.ring ? P.ring.out : 0, P.moons ? P.moons[0][0] + 1 : 0, P.redMoon ? P.redMoon[0] + P.redMoon[2] : 0, P.debris ? P.r + 4 : 0); };
   // where on its orbit each planet starts: picked once per screen size so every planet stays as far from the others (and
   // the sun) as it can. They all turn together, slowly, so the gaps between them never close up.
   let spread = null, spreadKey = '';
