@@ -397,7 +397,7 @@ function liveWorkshop() {
 // ---- the galaxy map: every planet in this galaxy, the jump lanes between them and your trade routes ----
 // ---- the galaxy (Galaxy tab; the picture is drawn by galaxy.js) ----
 let galSel = null, routePick = null; // the planet looked at; a trade route being set up: { p: from town, g: good }
-const goodIcon = g => (E.G[g].wreck ? 'spr:crate' : 'planet:' + E.G[g].from);
+const goodIcon = g => 'good:' + g;
 const goodName = g => esc(E.G[g].n);
 function planetCard(i, fit) {
   const pl = E.D.planets[i], T = E.town(i), col = E.colony(S, i), seen = i < S.reached, here = i === S.at, F = !!S.feat.freight, now = Date.now(), TR = E.D.trade;

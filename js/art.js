@@ -756,6 +756,26 @@ function ring3(ctx, x, y, L, t, back) {
   }
 }
 
+// pictures for the galactic goods (see the icon kind 'good'): one character per pixel, '.' is empty
+const GOOD_PAL = {"k":"#1a1420","w":"#ffffff","W":"#c9d1e0","g":"#8a93a8","G":"#4a5262","r":"#e2453c","o":"#f08a24","y":"#ffd34d","b":"#4fd6e8","B":"#3a7ab0","i":"#d8f4ff","I":"#7ac0e0","l":"#6cff7a","L":"#2a9a3a","p":"#c08aff","P":"#6a3ab0","n":"#8a5a3a","N":"#5e3a26","t":"#c8955a","s":"#ff9ad0","S":"#a04a80","u":"#262640","U":"#4a4a72","v":"#6a1830","V":"#c0405a"};
+const GOOD_SPR = {
+  contra: ["............",".kkkkkkkkkk.",".knnnnnnnnk.",".knrttttrnk.",".kntrttrtnk.",".knttrrttnk.",".knttrrttnk.",".kntrttrtnk.",".knrttttrnk.",".knnnnnnnnk.",".kkkkkkkkkk.","............"],
+  mach: [".....kk.....","..k.kWWk.k..",".kWkkWWkkWk.","..kWWWWWWk..",".kkWWggWWkk.","kWWWgkkgWWWk","kWWWgkkgWWWk",".kkWWggWWkk.","..kWWWWWWk..",".kWkkWWkkWk.","..k.kWWk.k..",".....kk....."],
+  med: ["............","....kkkk....","....k..k....",".kkkkkkkkkk.",".kwwwwwwwwk.",".kwwwrrwwwk.",".kwwrrrrwwk.",".kwwrrrrwwk.",".kwwwrrwwwk.",".kWWWWWWWWk.",".kkkkkkkkkk.","............"],
+  data: ["............","..y.y..y.y..",".kkkkkkkkkk.","ykLLLLLLLLky",".kLkkkkkkLk.","ykLkbbbbkLky",".kLkbiibkLk.","ykLkbbbbkLky",".kLkkkkkkLk.",".kkkkkkkkkk.","..y.y..y.y..","............"],
+  silk: ["............","............","..kkkkkkkk..",".kswwsssssk.",".kSSSSSSSSk.",".kkkkkkkkkk.",".kpwwpppppk.",".kPPPPPPPPk.",".kkkkkkkkkk.",".kbwwbbbbbk.",".kBBBBBBBBk.",".kkkkkkkkkk."],
+  wine: [".....kk.....","....knnk....","....kvvk....","....kvvk....","...kvvvvk...","..kvVvvvvk..","..kvVwwwvk..","..kvVwywvk..","..kvVwwwvk..","..kvvvvvvk..","..kkkkkkkk..","............"],
+  g0: ["............","............","...kkkkkk...","..knoonnok..",".knoGnnonnk.",".knnnnGnnok.","knonnnnnnGk.","knnGnonnnk..",".knnnnnonk..","..kkknnnk...",".....kkk....","............"],
+  g1: [".....kk.....","...kkiikk...",".kkiiwiiikk.","kIIiiiiiiBBk","kIIIIiiBBBBk","kIIIIIBBBBBk","kIwIIIBBBBBk","kIIIIIBBBbBk","kIIIIIBBBBBk",".kkIIIBBBkk.","...kkIBkk...",".....kk....."],
+  g2: ["............","...kkkkkk...",".kklllylllk.","kllylllllllk","kLLLLLLLLLLk",".kkkWWWWkkk.","....kWWk....","....kWWk....",".l..kWWk..l.","...kWWWWk...","..l.kkkk....","........l..."],
+  g3: [".....k......","....kUk.....","....kuUk....","...kuuoUk...","...kuouuUk..","..kuuuouuk..","..kuouuyuUk.",".kuuuouuuUk.",".kuuuuouuuk.","kuouuuuouuk.","kkkkkkkkkkk.","............"],
+  g4: [".....kk.....","....kppk....","....kpPk....",".k..kpPk..k.","kpk.kpPk.kpk","kpPkkpPkkpPk","kpPkpwpPkpPk","kpPkppPPkpPk",".kpkppPPkPk.",".kkkpPPPkkk.","..kkkkkkkk..","............"],
+  g5: ["............","............",".....kk.....","....kwwk....","...kwwWwk...","..kwWwwwWk..","..kwwwWwwk..",".kwWwwwwWwk.",".kwwwWwwwwk.","kWwwwwwWwwwk","kkkkkkkkkkkk","............"],
+  g6: ["............","..k......k..",".kyk....kbk.",".kyyk..kbbk.","..kyyk.kbk..","...kyk..k...","......k.....",".k...kbk....","kbk.kbwbk...",".kbkbbbk.kk.","..kkkkk.kyyk","..........k."],
+  g7: ["....kkkk....","....kWWk....","..kkkkkkkk..","..kBBBBBBk..","..kBBByBBk..","..kBByyBBk..","..kByyyyBk..","..kBBByBBk..","..kBByBBBk..","..kBBBBBBk..","..kkkkkkkk..","............"],
+  g8: ["............","...kkkkkk...","...kWWWWk...","....kggk....","...kggggk...","..kgWggggk..","..kgWggggk..","..kgggggGk..","..kgggggGk..","...kggggk...","....kkkk....","............"],
+  g9: ["............","....kkkk....","..kkuUUukk..",".kuuUwUuuuk.",".kuUUUuuuuk.","kuuuuuuuwuuk","kuuuUuuuuuuk","kuwuuuuuUuuk",".kuuuuuuuuk.","..kkuuuukk..","....kkkk....","............"],
+};
 // ---- list icons: sprites drawn onto little canvases, cached as data URLs ----
 const ICONS = {};
 function icon(key) {
@@ -765,6 +785,10 @@ function icon(key) {
   const [kind, id, tier] = key.split(':');
   const center = name => { const [w, h] = sprSize(name), sc = Math.max(1, Math.min(3, Math.floor(20 / Math.max(w, h)))); ctx.save(); ctx.translate(12 - w * sc / 2, 12 - h * sc / 2); ctx.scale(sc, sc); drawSprite(ctx, name, 0, 0); ctx.restore(); };
   if (kind === 'ship' || kind === 'planet') { const src = kind === 'ship' ? Scene.shipIcon(id) : Scene.planetIcon(+id), sc = Math.max(1, Math.floor(22 / Math.max(src.width, src.height))), w = src.width * Math.min(sc, 22 / src.width), h = src.height * Math.min(sc, 22 / src.width); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, Math.round(12 - w / 2), Math.round(12 - h / 2), Math.round(w), Math.round(h)); }
+  else if (kind === 'good') { // galactic goods: 12 x 12 pixel pictures drawn at double size
+    const rows = GOOD_SPR[id] || GOOD_SPR.contra;
+    rows.forEach((r, y) => { for (let x = 0; x < 12; x++) { const ch = r[x]; if (ch !== '.') { ctx.fillStyle = GOOD_PAL[ch]; ctx.fillRect(x * 2, y * 2, 2, 2); } } });
+  }
   else if (kind === 'claim') { // founding a town: a flag planted on a rounded dirt patch beside a little dome
     const P = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
     [[3, 17, 18], [2, 18, 20], [1, 19, 22], [1, 20, 22], [2, 21, 20], [3, 22, 18]].forEach(([x, y, w]) => P('#1a1420', x, y, w)); // outline, rounded at both ends
