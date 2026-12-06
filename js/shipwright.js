@@ -27,7 +27,7 @@
   const shipScore = sh => Object.values(shipStats(sh)).reduce((a, b) => a + b, 0);
 
   function layKeel(s, cls) {
-    if (yard(s).length >= W.berths) return null;
+    if (yard(s).length >= E.berths(s)) return null;
     const f = frames(s).find(x => x.cls === cls); if (!f || !f.open) return null;
     const c = keelCost(s, cls); if (!E.canPay(s, c)) return null;
     E.pay(s, c); s.yardId = (s.yardId || 0) + 1;
