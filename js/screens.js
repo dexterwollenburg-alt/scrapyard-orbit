@@ -140,7 +140,7 @@ const GM_LEVELS = {
 function drawGmods() {
   if (!E.gOpen(S)) return '';
   const K = E.D.defense;
-  return `<h3>Defense and colony parts</h3><p class="note">Raiders are about. These parts are paid in credits, stay when you warp, and show on every station.${E.gLv(S, 'hangar') ? ' Manage your fighters on the Hangar tab.' : ''}</p>` + K.mods.map(g => {
+  return `<h3>Defense and colony parts</h3><p class="note">Raiders are about. These parts are paid in credits and belong to this station only: each station builds its own. When you warp, your best level of each goes with you.${E.gLv(S, 'hangar') ? ' Manage your fighters on the Hangar tab.' : ''}</p>` + K.mods.map(g => {
     const l = E.gLv(S, g.id), max = K[g.id].max, lv = `<span class="lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
     if (l >= max) return card('mod:' + g.id, g.n, esc(g.fx), 'MAX', lv, 'done');
     return rowHtml(`data-gm="${g.id}"`, 'mod:' + g.id, g.n + (l ? '' : ' (new!)'), esc((l ? '' : g.d + ' ') + g.fx + ' ' + GM_LEVELS[g.id](l)), '', lv + '<small class="cost mcost"></small>');
@@ -154,7 +154,7 @@ const RIFT_NEXT = {
   vault: l => `Next: keeps ${Math.round((l + 1) * E.D.rift.vault.keep * 100)}% of research levels.`,
 };
 function drawRift() {
-  if (!E.riftOpen(S)) return '';
+  if (!E.riftOpen(S)) return S.reached > E.LAST ? `<h3>Rift parts · for the warp</h3><p class="note">The Rift Gate and the other Rift parts can only be built on the ${esc(planetName(E.LAST))} station, where the warp leaves from.</p>` : '';
   const K = E.D.rift;
   return `<h3>Rift parts · for the warp</h3><p class="note">The end of this galaxy is in sight. These parts are for the warp into the next universe: the <b>Rift Gate</b> must be finished before you can warp, and the others make the next galaxy start stronger. They are paid in credits and are used up by the warp, so you build them again each time.</p>` + K.mods.map(g => {
     const l = E.riftLv(S, g.id), max = K[g.id].max, lv = `<span class="lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -428,7 +428,7 @@ function drawMap() {
     return '';
   }).join('');
   const g = E.chartsPotential(S), can = E.canWarp(S);
-  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : E.canWarpBase(S) ? `Finish the Rift Gate (Station, Outside): ${E.riftLv(S, 'gate')} of 5` : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
+  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : E.canWarpBase(S) ? `Finish the Rift Gate at ${esc(planetName(E.LAST))} (Station, Outside): ${E.riftLv(S, 'gate')} of 5` : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
   return `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>${rows}
     <h3>Warp</h3>
     <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. Stations and research start over; crew, gear, relics and perks come with you. You earn star charts from the scrap salvaged this galaxy. Each chart gives every drone +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% for good.</p>
@@ -1043,7 +1043,7 @@ function drawDefense() {
   if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go into the Attack Hangar</button>
     <p class="note">Tap this button to go into the hangar.</p>`;
   if (view === 'fight') return `<p class="note">Drag anywhere to move your squad; they fire on their own. LEAVE pulls back.</p>`;
-  if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on Station, Outside: it holds fighters you fly yourself. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. The hangar and its fighters stay when you warp.</p>` +
+  if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on this station's Station, Outside: it holds fighters you fly yourself. Each station needs its own hangar; your fighters are one squad that flies from any of them. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. Your fighters stay when you warp.</p>` +
     `<button class="big" data-hgo="station:outside">${iconImg('mod:hangar')} Station, Outside</button>`;
   const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, sq = squadOf();
   // the status box: a raid to fight, or practice
@@ -1109,7 +1109,7 @@ function liveDefense() {
 function homeGoal() {
   const fr = Math.min(S.reached - 1, E.LAST), tgt = S.reached > E.LAST ? 'a warp to a new galaxy' : E.D.planets[S.reached].n;
   if (E.canTravel(S)) { const nx = E.D.planets[S.reached]; return { ico: 'planet:' + S.reached, t: `Fly to ${nx.n}`, d: `The Jump Drive is ready. ${esc(nx.d)}`, f: 1, b: [['data-hgo="colony:map"', 'Planets, Travel']] }; }
-  if (E.canWarpBase(S) && !E.gateReady(S)) return { ico: 'mod:gate', t: 'Finish the Rift Gate', d: `Every planet of ${esc(E.galaxyName(S.galaxy))} is reached. The Rift Gate opens the way into the next universe: ${E.riftLv(S, 'gate')} of 5 stages built.`, f: E.riftLv(S, 'gate') / 5, b: [['data-hgo="station:outside"', 'Station, Outside']] };
+  if (E.canWarpBase(S) && !E.gateReady(S)) return { ico: 'mod:gate', t: 'Finish the Rift Gate', d: `Every planet of ${esc(E.galaxyName(S.galaxy))} is reached. The Rift Gate on the ${esc(planetName(E.LAST))} station opens the way into the next universe: ${E.riftLv(S, 'gate')} of 5 stages built.`, f: E.riftLv(S, 'gate') / 5, b: [['data-hgo="station:outside"', 'Station, Outside']] };
   if (E.canWarp(S)) return { ico: 'spr:chart', t: 'Warp to a new galaxy', d: `Every planet of ${esc(E.galaxyName(S.galaxy))} is reached. A warp now gives ${fmt(E.chartsPotential(S))} star charts; staying longer earns more.`, f: 1, b: [['data-hgo="colony:map"', 'Planets, Travel']] };
   if (S.at !== fr) return { ico: 'planet:' + fr, t: `Build the Jump Drive at ${E.D.planets[fr].n}`, d: `It opens the way to ${esc(tgt)}. You are at ${esc(planetName())} now.`, f: 0, b: [[`data-go="${fr}"`, 'Fly back there']] };
   if (!E.moduleUnlocked(S, 'drive')) {

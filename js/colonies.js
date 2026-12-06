@@ -28,7 +28,7 @@
   const output = (c, i) => (working(c, i) ? c.b[i].l * (powered(c, i) ? C.power : 1) * staffed(c) * boost(c) : 0);
   const growGap = c => C.growSec * 1000 / (1 + (c.port || 0) * D.defense.shuttle.grow2 + c.b.reduce((t, b, i) => t + (b && b.t === 'farm' ? CB.farm.grow * output(c, i) : 0), 0));
   // the Shuttle Port (a station part, kept when you warp): its level is copied onto every town
-  const portSync = s => { const lv = (s.def && s.def.shuttle) || 0; colonyList(s).forEach(p => { colony(s, p).port = lv; }); };
+  const portSync = s => { colonyList(s).forEach(p => { colony(s, p).port = E.gLv ? E.gLv(s, 'shuttle', p) : 0; }); }; // each town is served by the Shuttle Port on its own planet's station
 
   // ---- deposits: fixed ore fields on each planet (the same in every galaxy, so kept towns keep theirs) ----
   // A spot on the globe is { lon, lat } in radians; lat runs from -pi/2 (top) to pi/2 (bottom).

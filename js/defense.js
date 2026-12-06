@@ -12,24 +12,36 @@
 
   E.OPEN.defense = s => s.reached >= K.unlock;
 
-  // the old moored platform became the Attack Hangar: its bays carry over as hangar levels
-  function migrate(d) { if (d && d.hangar === undefined) { d.hangar = d.on ? Math.min(K.hangar.max, d.bays || 1) : 0; d.shuttle = d.shuttle || 0; } if (d) { d.bays = d.hangar; d.on = d.hangar > 0 ? 1 : 0; } return d; }
-  const def = s => migrate(s.def || null);
-  const built = s => !!(def(s) && s.def.hangar > 0);
-  function ensure(s) { return migrate(s.def = s.def || { on: 0, hangar: 0, shuttle: 0, bays: 0, turret: 0, shield: 0, fighters: [], fid: 1, wins: 0, fights: 0, raid: null, raidAt: 0, practiceAt: 0 }); }
+  // ---- each station has its own defense and colony parts (planet.g: Attack Hangar, Point Defense, Shield Generator, Shuttle Port) ----
+  // The fighters, raids and fight records stay in s.def, shared; s.def's part levels are a copy of the station you are at.
+  const PARTS = ['hangar', 'turret', 'shield', 'shuttle'];
+  // old saves kept one set of parts for every station (and older still, a moored platform with bays): it moves to the most built-up station
+  function moveOld(s) {
+    const d = s.def; if (!d || d.perSt) return;
+    d.perSt = 1; if (d.hangar === undefined) d.hangar = d.on ? Math.min(K.hangar.max, d.bays || 1) : 0;
+    if (!PARTS.some(k => d[k] > 0) || !s.planets || !s.planets.length) return;
+    let best = 0, top = -1;
+    s.planets.forEach((pl, p) => { const n = Object.values(pl.mods || {}).reduce((a, b) => a + b, 0) + (pl.rooms || []).filter(Boolean).length; if (n > top) { top = n; best = p; } });
+    const g = s.planets[best].g = s.planets[best].g || {}; PARTS.forEach(k => { if (d[k] > 0) g[k] = Math.max(g[k] || 0, d[k]); });
+  }
+  const gLv = (s, id, p = s.at) => { moveOld(s); const pl = s.planets && s.planets[p]; return (pl && pl.g && pl.g[id]) || 0; };
+  function sync(s, d) { if (!d) return d; moveOld(s); PARTS.forEach(k => { d[k] = gLv(s, k); }); d.bays = d.hangar; d.on = d.hangar > 0 ? 1 : 0; return d; }
+  const def = s => sync(s, s.def || null);
+  const built = s => gLv(s, 'hangar') > 0;
+  function ensure(s) { return sync(s, s.def = s.def || { on: 0, hangar: 0, shuttle: 0, bays: 0, turret: 0, shield: 0, fighters: [], fid: 1, wins: 0, fights: 0, raid: null, raidAt: 0, practiceAt: 0, perSt: 1 }); }
 
   // ---- the defense station parts (Station, Outside): Attack Hangar, Point Defense, Shield Generator, Shuttle Port ----
-  // They open with raids (the defense feature), cost minutes of credit income, and are kept when you warp.
+  // They open with raids (the defense feature) and cost minutes of credit income. Each station builds its own; a warp
+  // carries your best level of each over to the new galaxy's first station.
   const GM = Object.fromEntries(K.mods.map(m => [m.id, m]));
-  const gLv = (s, id) => { const d = def(s); return d ? d[id] || 0 : 0; };
   const gOpen = s => !!(s.feat && s.feat.defense);
   const gCost = (s, id) => ({ credits: mins(s, K[id].sec * K[id].grow ** gLv(s, id)) });
   function gBuild(s, id) {
     if (!GM[id] || !gOpen(s)) return false;
-    const d = ensure(s); if ((d[id] || 0) >= K[id].max) return false;
+    const d = ensure(s), pl = E.P(s, s.at); if (gLv(s, id) >= K[id].max) return false;
     const c = gCost(s, id); if (!E.canPay(s, c)) return false;
-    E.pay(s, c); d[id] = (d[id] || 0) + 1;
-    if (id === 'hangar') { if (d.hangar === 1) d.raidAt = Date.now() + 8 * 60e3; migrate(d); }
+    E.pay(s, c); pl.g = pl.g || {}; pl.g[id] = (pl.g[id] || 0) + 1; sync(s, d); // built on this station only
+    if (id === 'hangar' && d.hangar === 1) d.raidAt = Date.now() + 8 * 60e3;
     if (id === 'shuttle' && E.portSync) E.portSync(s);
     E.touch(s); return true;
   }
@@ -115,6 +127,9 @@
     const h = hazardTick0(s, now, rnd);
     return h === 'debris' && gLv(s, 'turret') && rnd() < K.turret.autoChance * gLv(s, 'turret') ? 'auto' : h;
   };
+
+  const warpDef0 = E.warp;
+  E.warp = s => { const best = {}; (s.planets || []).forEach(pl => PARTS.forEach(k => { const v = (pl.g && pl.g[k]) || 0; if (v > (best[k] || 0)) best[k] = v; })); const keep = warpDef0(s); if (Object.keys(best).length) keep.planets[0].g = best; return keep; };
 
   Object.assign(E, { FT, RAID, def, defBuilt: built, defEnsure: ensure, GM, gLv, gOpen, gCost, gBuild, fighterOpen, fighterCap, turretMeteorRate, shieldBlock, fighterCost, buildFighter, upCost, upgradeFighter, scrapFighter,
     fighter, fighterReady: ready, TECH, techLv, techCost, buyTech, repairSec, readyList, fighterStats: stats, stationHp, raidTier: tier, raidTick, fightDone });

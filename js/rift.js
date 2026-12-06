@@ -1,5 +1,5 @@
 // Scrapyard Orbit - the Rift parts: end-game station parts for the warp to a new galaxy (a parallel universe).
-// They open from the 3rd-to-last planet, cost minutes of credit income and are lost when you warp.
+// They are built only on the last planet's station (the warp leaves from there), cost minutes of credit income and are lost when you warp.
 // The Rift Gate is required to warp; the Singularity Core, Rift Anchor and Echo Vault make the next galaxy better.
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./defense.js') : root.E;
@@ -9,7 +9,7 @@
   const mins = (s, sec) => nice(Math.max(500, E.incomes(s).credits * sec));
 
   const riftLv = (s, id) => (s.rift && s.rift[id]) || 0;
-  const riftOpen = s => s.reached >= K.unlock;
+  const riftOpen = s => s.reached > E.LAST && s.at === E.LAST; // only on the last planet's station, the one you warp from
   const riftCost = (s, id) => ({ credits: mins(s, K[id].sec * K[id].grow ** riftLv(s, id)) });
   function riftBuild(s, id) {
     if (!RM[id] || !riftOpen(s) || riftLv(s, id) >= K[id].max) return false;
