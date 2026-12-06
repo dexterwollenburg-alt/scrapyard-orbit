@@ -765,14 +765,14 @@ function icon(key) {
   const [kind, id, tier] = key.split(':');
   const center = name => { const [w, h] = sprSize(name), sc = Math.max(1, Math.min(3, Math.floor(20 / Math.max(w, h)))); ctx.save(); ctx.translate(12 - w * sc / 2, 12 - h * sc / 2); ctx.scale(sc, sc); drawSprite(ctx, name, 0, 0); ctx.restore(); };
   if (kind === 'ship' || kind === 'planet') { const src = kind === 'ship' ? Scene.shipIcon(id) : Scene.planetIcon(+id), sc = Math.max(1, Math.floor(22 / Math.max(src.width, src.height))), w = src.width * Math.min(sc, 22 / src.width), h = src.height * Math.min(sc, 22 / src.width); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, Math.round(12 - w / 2), Math.round(12 - h / 2), Math.round(w), Math.round(h)); }
-  else if (kind === 'claim') { // founding a town: a flag planted on a hill beside a little dome
+  else if (kind === 'claim') { // founding a town: a flag planted on a rounded dirt patch beside a little dome
     const P = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-    [[2, 17, 20], [0, 18, 24], [0, 19, 24], [0, 20, 24], [0, 21, 24], [0, 22, 24], [0, 23, 24]].forEach(([x, y, w]) => P('#1a1420', x, y, w)); // outline: a wide patch the whole dome sits on
-    [[3, 18, 18], [1, 19, 22], [0, 20, 24], [0, 21, 24], [0, 22, 24]].forEach(([x, y, w]) => P('#8a5a3a', x, y, w)); P('#b07a4a', 3, 18, 8); P('#b07a4a', 1, 19, 6); P('#5e3a26', 0, 23, 24); P('#5e3a26', 14, 21, 3); P('#b07a4a', 19, 20, 2);
-    [[4, 12, 7], [3, 13, 9], [2, 14, 11], [2, 15, 11], [2, 16, 11], [2, 17, 11], [2, 18, 11]].forEach(([x, y, w]) => P('#1a1420', x - 1, y - 1, w + 2)); // dome
-    [[5, 12, 5], [4, 13, 7], [3, 14, 9], [3, 15, 9], [3, 16, 9], [3, 17, 9]].forEach(([x, y, w]) => P('#a8e8ff', x, y, w)); P('#ffffff', 5, 13, 2); P('#ffffff', 4, 14, 1, 2); P('#4f9ab8', 3, 17, 9); P('#1a1420', 7, 15, 2, 3); P('#ffd34d', 7, 15, 2, 1);
-    P('#1a1420', 15, 2, 3, 18); P('#e3e8f2', 16, 2, 1, 17); P('#ffd34d', 16, 1, 1, 1); // pole
-    P('#1a1420', 17, 2, 7, 7); P('#4fd6e8', 17, 3, 6, 5); P('#e3e8f2', 17, 5, 6, 1); P('#2a8aa0', 22, 3, 1, 5); // flag
+    [[3, 17, 18], [2, 18, 20], [1, 19, 22], [1, 20, 22], [2, 21, 20], [3, 22, 18]].forEach(([x, y, w]) => P('#1a1420', x, y, w)); // outline, rounded at both ends
+    [[4, 18, 16], [3, 19, 18], [2, 20, 20], [3, 21, 18]].forEach(([x, y, w]) => P('#8a5a3a', x, y, w)); P('#b07a4a', 4, 18, 8); P('#b07a4a', 3, 19, 4); P('#5e3a26', 3, 21, 18); P('#5e3a26', 15, 20, 3); P('#b07a4a', 19, 19, 2);
+    [[6, 12, 7], [5, 13, 9], [4, 14, 11], [4, 15, 11], [4, 16, 11], [4, 17, 11]].forEach(([x, y, w]) => P('#1a1420', x - 1, y - 1, w + 2)); // dome
+    [[7, 12, 5], [6, 13, 7], [5, 14, 9], [5, 15, 9], [5, 16, 9], [5, 17, 9]].forEach(([x, y, w]) => P('#a8e8ff', x, y, w)); P('#ffffff', 7, 13, 2); P('#ffffff', 6, 14, 1, 2); P('#4f9ab8', 5, 17, 9); P('#1a1420', 9, 15, 2, 3); P('#ffd34d', 9, 15, 2, 1);
+    P('#1a1420', 16, 2, 3, 17); P('#e3e8f2', 17, 2, 1, 16); P('#ffd34d', 17, 1, 1, 1); // pole
+    P('#1a1420', 18, 2, 5, 7); P('#4fd6e8', 18, 3, 4, 5); P('#e3e8f2', 18, 5, 4, 1); P('#2a8aa0', 21, 3, 1, 5); // flag
   }
   else if (kind === 'col') { ctx.imageSmoothingEnabled = false; ctx.drawImage(Colony.buildIcon(id), 0, 0); }
   else if (kind === 'pet') { ctx.imageSmoothingEnabled = false; ctx.drawImage(Interior.petIcon(id), 0, 0); }
