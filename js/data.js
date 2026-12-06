@@ -428,10 +428,10 @@
   const dealer = {
     station: "Breaker's Yard", owner: 'Rusk',
     d: 'A shipbreaking station parked out in open space. Rusk cuts up old hulls and sells whatever still flies.',
-    // what Rusk sells (shown on the station's card on the galaxy map) and what he takes for it. soon: not in his shop yet
+    // what Rusk sells (shown on the station's card on the galaxy map) and what he takes for it (soon: 1 would mark one as coming soon)
     sells: [
-      { n: 'Ships', d: 'Whole ships that still fly: haulers, gunships, science ships and scouts. Your first one is free.', pay: ['credits', 'alloy'], soon: 1 },
-      { n: 'Ship parts', d: 'Engines, guns, scanners and plating pulled from the wrecks, to fit on your ships.', pay: ['alloy', 'parts'], soon: 1 },
+      { n: 'Ships', d: 'Whole ships that still fly: haulers, gunships, science ships and scouts.', pay: ['credits', 'alloy'] },
+      { n: 'Ship parts', d: 'Engines, guns, scanners and plating pulled from the wrecks, to fit on your ships.', pay: ['alloy', 'parts'] },
     ],
     ships: {
       rattler: { n: 'Rattler', role: 'hauler', guns: 0.5, sci: 0.5, st: {}, range: 1, d: 'A patched-up starter. Only reaches nearby places.' },
