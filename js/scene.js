@@ -353,7 +353,7 @@ const Scene = (() => {
       const n = 14; for (let i = 0; i <= n; i++) { const q = i / n; px(ctx, i % 2 ? 'W' : 'r', cutter.x + 2 + (cutter.tx - cutter.x - 2) * q, cutter.y + 2 + (cutter.ty - cutter.y - 2) * q); }
       px(ctx, 'W', cutter.tx - 1, cutter.ty - 1, 3, 3);
     }
-    { const st = lastS && lastS.style || {}, p = (E.D.style.dpaints.find(q => q.id === st.drone) || {}).c, keep = p && [PAL.G, PAL.g, PAL.w]; if (p) [PAL.G, PAL.g, PAL.w] = p; drawSprite(ctx, 'cutbot', cutter.x - 2, cutter.y - 1, Math.cos(a) < 0); if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
+    { const st = lastS ? E.styleOf(lastS) : {}, p = (E.D.style.dpaints.find(q => q.id === st.drone) || {}).c, keep = p && [PAL.G, PAL.g, PAL.w]; if (p) [PAL.G, PAL.g, PAL.w] = p; drawSprite(ctx, 'cutbot', cutter.x - 2, cutter.y - 1, Math.cos(a) < 0); if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     px(ctx, blink(t, 4) ? 'r' : 'R', cutter.x + 2, cutter.y);
   }
 
@@ -440,7 +440,7 @@ const Scene = (() => {
   const solarTop = S => { const n = 1 + Math.max(1, E.lv(S, 'solar')); return Math.min(rowsOf(S), n) * 7 + 2; }; // how high the main solar mast reaches
   function drawStationArt(S) {
     // paint job: the station's metal (G, g, w) in other colours while it is drawn
-    const st = S.style || {}, paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
+    const st = E.styleOf(S), paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
     if (paint) [PAL.G, PAL.g, PAL.w] = paint;
     try { stationBody(S); recruitShuttle(S); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     // decorations, in front
@@ -590,7 +590,7 @@ const Scene = (() => {
   const blendM = (x, y, w) => { const [a, b] = mapPt(staM, x, y), [c, d] = mapPt(shipM, x, y); return { ax: x, ay: y, bx: a + (c - a) * w, by: b + (d - b) * w, z: Z.drone }; };
   // drone paint (Station, Style): the drones' metal in other colours while they are drawn
   function drawDrones(S) {
-    const st = S.style || {}, paint = (E.D.style.dpaints.find(p => p.id === st.drone) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
+    const st = E.styleOf(S), paint = (E.D.style.dpaints.find(p => p.id === st.drone) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
     if (paint) [PAL.G, PAL.g, PAL.w] = paint;
     try { droneBody(S, E.D.style.trails.find(x => x.id === st.trail) || E.D.style.trails[0]); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
   }
@@ -751,7 +751,7 @@ const Scene = (() => {
     ctx.restore();
   }
   function showDrones(S, zd, staTop) {
-    const st = S.style || {}, paint = (E.D.style.dpaints.find(p => p.id === st.drone) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
+    const st = E.styleOf(S), paint = (E.D.style.dpaints.find(p => p.id === st.drone) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
     const trail = E.D.style.trails.find(x => x.id === st.trail) || E.D.style.trails[0];
     let kinds = SHOW_KINDS.filter(id => E.own(S, id)); if (kinds.length < 3) kinds = ['claw', 'drone', 'tug'];
     kinds = kinds.concat(kinds).slice(0, 8);

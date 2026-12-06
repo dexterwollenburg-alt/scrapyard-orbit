@@ -353,7 +353,18 @@
   // ---- station and drone style ----
   const STYLE_LIST = { paint: D.style.paints, decor: D.style.decor, dpaint: D.style.dpaints, trail: D.style.trails };
   const ownKey = (kind, id) => (kind === 'paint' ? id : kind + ':' + id);
-  const styleOf = s => { const st = (s.style = s.style || { paint: 'steel', own: { steel: 1 }, decor: {} }); st.drone = st.drone || 'factory'; st.trail = st.trail || 'flame'; return st; };
+  // What you own is shared (s.style.own, bought once, kept forever); what is put on belongs to each station (planet.look:
+  // paint, drone paint, trail and decorations), so every station can look different. The first time, the stations you
+  // already have take on the look you had; stations reached after that start plain.
+  function styleOf(s) {
+    const g = (s.style = s.style || { paint: 'steel', own: { steel: 1 }, decor: {} }); g.own = g.own || { steel: 1 };
+    const pls = s.planets || [];
+    if (!g.perSt) { g.perSt = 1; pls.forEach(pl => { if (!pl.look) pl.look = { paint: g.paint || 'steel', drone: g.drone || 'factory', trail: g.trail || 'flame', decor: { ...(g.decor || {}) } }; }); }
+    const pl = pls[s.at]; if (!pl) return g;
+    const st = (pl.look = pl.look || { paint: 'steel', drone: 'factory', trail: 'flame', decor: {} }); st.decor = st.decor || {}; st.drone = st.drone || 'factory'; st.trail = st.trail || 'flame';
+    Object.defineProperty(st, 'own', { value: g.own, enumerable: false, configurable: true, writable: true }); // shared, and not saved twice
+    return st;
+  }
   const styleItem = (kind, id) => STYLE_LIST[kind].find(x => x.id === id);
   // the first item of each list is free and owned from the start
   const styleOwned = (s, kind, id) => STYLE_LIST[kind][0].id === id || !!styleOf(s).own[ownKey(kind, id)];
