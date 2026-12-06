@@ -13,7 +13,7 @@
   E.OPEN.defense = s => s.reached >= K.unlock;
 
   // ---- each station has its own defense and colony parts (planet.g: Attack Hangar, Point Defense, Shield Generator, Shuttle Port) ----
-  // The fighters, raids and fight records stay in s.def, shared; s.def's part levels are a copy of the station you are at.
+  // The raids and fight records stay in s.def, shared; its part levels and fighters are those of the station you are at.
   const PARTS = ['hangar', 'turret', 'shield', 'shuttle'];
   // old saves kept one set of parts for every station (and older still, a moored platform with bays): it moves to the most built-up station
   function moveOld(s) {
@@ -25,7 +25,21 @@
     const g = s.planets[best].g = s.planets[best].g || {}; PARTS.forEach(k => { if (d[k] > 0) g[k] = Math.max(g[k] || 0, d[k]); });
   }
   const gLv = (s, id, p = s.at) => { moveOld(s); const pl = s.planets && s.planets[p]; return (pl && pl.g && pl.g[id]) || 0; };
-  function sync(s, d) { if (!d) return d; moveOld(s); PARTS.forEach(k => { d[k] = gLv(s, k); }); d.bays = d.hangar; d.on = d.hangar > 0 ? 1 : 0; return d; }
+  // the fighters (which one leads, and the squad upgrades) are kept on the station they were built at (planet.g.fighters / .lead); s.def.fighters
+  // and s.def.lead read the station you are at. Old saves had one squad for all: it docks at the station with the best hangar.
+  function dockFighters(s, d) {
+    const own = Object.getOwnPropertyDescriptor(d, 'fighters');
+    if (own && own.enumerable) {
+      const old = d.fighters || [], lead = d.lead, tech = d.tech; delete d.fighters; delete d.lead; delete d.tech;
+      let best = s.at, top = -1; (s.planets || []).forEach((pl, p) => { const h = (pl.g && pl.g.hangar) || 0; if (h > top) { top = h; best = p; } });
+      const pl = s.planets && s.planets[best]; if (pl) { pl.g = pl.g || {}; pl.g.fighters = (pl.g.fighters || []).concat(old); if (lead) pl.g.lead = lead; if (tech) pl.g.tech = tech; }
+    }
+    const here = () => { const pl = s.planets && s.planets[s.at]; if (!pl) return {}; return pl.g || (pl.g = {}); };
+    Object.defineProperty(d, 'fighters', { enumerable: false, configurable: true, get: () => { const g = here(); return g.fighters || (g.fighters = []); }, set: v => { here().fighters = v; } });
+    Object.defineProperty(d, 'tech', { enumerable: false, configurable: true, get: () => here().tech, set: v => { here().tech = v; } }); // the squad upgrades of this station's hangar
+    Object.defineProperty(d, 'lead', { enumerable: false, configurable: true, get: () => here().lead || 0, set: v => { here().lead = v; } });
+  }
+  function sync(s, d) { if (!d) return d; moveOld(s); dockFighters(s, d); PARTS.forEach(k => { d[k] = gLv(s, k); }); d.bays = d.hangar; d.on = d.hangar > 0 ? 1 : 0; return d; }
   const def = s => sync(s, s.def || null);
   const built = s => gLv(s, 'hangar') > 0;
   function ensure(s) { return sync(s, s.def = s.def || { on: 0, hangar: 0, shuttle: 0, bays: 0, turret: 0, shield: 0, fighters: [], fid: 1, wins: 0, fights: 0, raid: null, raidAt: 0, practiceAt: 0, perSt: 1 }); }
@@ -129,7 +143,7 @@
   };
 
   const warpDef0 = E.warp;
-  E.warp = s => { const best = {}; (s.planets || []).forEach(pl => PARTS.forEach(k => { const v = (pl.g && pl.g[k]) || 0; if (v > (best[k] || 0)) best[k] = v; })); const keep = warpDef0(s); if (Object.keys(best).length) keep.planets[0].g = best; return keep; };
+  E.warp = s => { const best = {}; let sq = null; (s.planets || []).forEach(pl => { PARTS.forEach(k => { const v = (pl.g && pl.g[k]) || 0; if (v > (best[k] || 0)) best[k] = v; }); if (pl.g && pl.g.fighters && pl.g.fighters.length && (!sq || (pl.g.hangar || 0) > (sq.hangar || 0))) sq = pl.g; }); const keep = warpDef0(s); if (Object.keys(best).length || sq) keep.planets[0].g = { ...best, ...(sq ? { fighters: sq.fighters, lead: sq.lead || 0, tech: sq.tech } : {}) }; return keep; }; // the best levels and the squad of the best hangar go with you
 
   Object.assign(E, { FT, RAID, def, defBuilt: built, defEnsure: ensure, GM, gLv, gOpen, gCost, gBuild, fighterOpen, fighterCap, turretMeteorRate, shieldBlock, fighterCost, buildFighter, upCost, upgradeFighter, scrapFighter,
     fighter, fighterReady: ready, TECH, techLv, techCost, buyTech, repairSec, readyList, fighterStats: stats, stationHp, raidTier: tier, raidTick, fightDone });

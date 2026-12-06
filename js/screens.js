@@ -1043,7 +1043,7 @@ function drawDefense() {
   if (view !== 'defense' && view !== 'fight') return `<button class="big" data-go-def="1">${iconImg('ftr:dart')} Go into the Attack Hangar</button>
     <p class="note">Tap this button to go into the hangar.</p>`;
   if (view === 'fight') return `<p class="note">Drag anywhere to move your squad; they fire on their own. LEAVE pulls back.</p>`;
-  if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on this station's Station, Outside: it holds fighters you fly yourself. Each station needs its own hangar; your fighters are one squad that flies from any of them. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. Your fighters stay when you warp.</p>` +
+  if (!E.defBuilt(S)) return `<p class="note">Raiders have found your stations. Build the <b>Attack Hangar</b> on this station's Station, Outside: it holds fighters you fly yourself. Each station has its own hangar, and the fighters built there are docked there: every station keeps its own squad. Raids come every so often while you play, and beating one pays well. You can also fly practice sorties any time. When you warp, the squad from your best hangar comes along.</p>` +
     `<button class="big" data-hgo="station:outside">${iconImg('mod:hangar')} Station, Outside</button>`;
   const sel = Scene.selected(), bay = sel && sel.bay !== undefined ? sel.bay : null, sq = squadOf();
   // the status box: a raid to fight, or practice
@@ -1053,11 +1053,11 @@ function drawDefense() {
   // the switch: squad or upgrades
   html += `<div class="hseg"><button class="${hTab.v === 'squad' ? 'on' : ''}" data-htab="squad">Squad</button><button class="${hTab.v === 'up' ? 'on' : ''}" data-htab="up">Upgrades</button></div>`;
   if (hTab.v === 'up') {
-    html += `<h3>Squad upgrades · every fighter</h3>` + E.D.defense.tech.map(T => {
+    html += `<h3>Squad upgrades · every fighter at this station</h3>` + E.D.defense.tech.map(T => {
       const lv = E.techLv(S, T.id), top = lv >= T.max;
       return rowHtml(top ? 'disabled' : `data-tech="${T.id}"`, T.ico, `${T.n} · ${lv}/${T.max}`, esc(T.d), top ? '<span class="cost">Top</span>' : `<span class="cost">${costHtml(E.techCost(S, T.id))}</span>`);
     }).join('');
-    return html + `<p class="note">Upgrades are kept when you warp, like the hangar and its fighters.</p>`;
+    return html + `<p class="note">These upgrades belong to this station's hangar. When you warp, your best hangar's squad and its upgrades come along.</p>`;
   }
   // an empty bay picked: the fighters to build, as tiles (tap one to see it, tap it again to build it)
   if (bay !== null && !d.fighters[bay]) {

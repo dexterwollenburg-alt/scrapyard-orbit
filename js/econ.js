@@ -26,7 +26,19 @@
     };
     s.planets.push(newPlanet(s));
     perStationUps(s);
+    ['recruits', 'recruitAt', 'shuttle'].forEach(k => stationKey(s, k));
     return s;
+  }
+  // the recruit shuttle (s.shuttle), who is on board (s.recruits) and when it can go again (s.recruitAt) belong to each
+  // station, saved with it. An old save's values (set while it loads, after its stations are in) go to the station you were at.
+  const KEY_BLANK = { recruits: () => [], recruitAt: () => 0, shuttle: () => null };
+  function stationKey(s, key) {
+    delete s[key];
+    Object.defineProperty(s, key, {
+      enumerable: false, configurable: true,
+      get() { const pl = this.planets && this.planets[this.at]; if (!pl) return KEY_BLANK[key](); if (!(key in pl)) pl[key] = KEY_BLANK[key](); return pl[key]; },
+      set(v) { const pl = this.planets && this.planets[this.at]; if (pl) pl[key] = v; },
+    });
   }
   // The Yard upgrades (drone, tap and sell upgrades) belong to each station: s.ups is the station you are at's own list
   // (planet.ups), so it is saved with that station. An old save's one shared list goes to every station it had.
@@ -451,7 +463,7 @@
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
     for (const k of ['perks', 'ach', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'classDone',
-      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'recruits', 'recruitAt', 'shuttle', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pets', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned', 'def', 'runRoles', 'dealer', 'dships', 'dshipId']) keep[k] = s[k];
+      'feat', 'cnt', 'relics', 'relicBits', 'crew', 'crewId', 'gear', 'gearId', 'exps', 'daily', 'zoom', 'sizes', 'codex', 'style', 'colonies', 'colView', 'colHazAt', 'yard', 'yardId', 'spares', 'rep', 'repGift', 'op', 'opDay', 'story', 'storyAt', 'storyLast', 'storyLog', 'pets', 'week', 'weekLog', 'bestWeek', 'hold', 'sat', 'routes', 'routeId', 'tradeEarned', 'def', 'runRoles', 'dealer', 'dships', 'dshipId']) keep[k] = s[k];
     keep.crew.forEach(c => { c.at = 0; });
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
