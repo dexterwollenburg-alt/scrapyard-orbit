@@ -9,12 +9,15 @@ const OpsRoom = (() => {
   const hash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
   // stand-ins so the room is always busy (the station's own crew come first)
   const ROLES = ['pilot', 'cutter', 'scav', 'engineer', 'scientist', 'trader'];
-  const STAND = Array.from({ length: 14 }, (_, i) => ({ id: 900 + i, role: ROLES[i % 6], skin: ['#f2c29b', '#c98e5f', '#8d5a3b', '#f7d7b5', '#a86b45'][i % 5], hair: ['#3a2a20', '#c8a050', '#1b1b1b', '#8a4a2a', '#d8d0c0', '#5a3a6a'][(i * 5) % 6] }));
+  const STAND = Array.from({ length: 34 }, (_, i) => ({ id: 900 + i, role: ROLES[i % 6], skin: ['#f2c29b', '#c98e5f', '#8d5a3b', '#f7d7b5', '#a86b45'][i % 5], hair: ['#3a2a20', '#c8a050', '#1b1b1b', '#8a4a2a', '#d8d0c0', '#5a3a6a'][(i * 5) % 6] }));
   // where people are: [x, feet y, facing, what they do, layer] - layer 1 at the table's far side, 2 in front of everything
   const SEATS = [[50, 97], [78, 97], [106, 97]]; // sitting at the monitor bank, seen from behind
-  const SPOTS = [[66, 147, 1, 'point', 1], [90, 147, -1, 'chat', 1], [21, 118, -1, 'arcade', 2], [134, 118, 1, 'arcade', 2], [46, 166, 1, 'chat', 2], [111, 166, -1, 'point', 2]];
+  const SPOTS = [[66, 147, 1, 'point', 1], [90, 147, -1, 'chat', 1], [21, 118, -1, 'arcade', 2], [134, 118, 1, 'arcade', 2], [50, 164, 1, 'chat', 2], [107, 164, -1, 'point', 2]];
+  // the work trenches sunk in the floor beside and in front of the table: consoles along their far wall, people seated at
+  // them, and a technician at an open electronics rack (sparks, loose wires). [x, y, w, h, seats, rack x]
+  const TRENCH = [[3, 127, 46, 22, [9, 25], 38], [111, 127, 46, 22, [128, 145], 114], [16, 176, 128, 22, [23, 41, 59, 96, 114, 132], 74]];
   // people crossing the floor: [feet y, speed, start, what they carry]
-  const LANES = [[127, 13, 0, 'clip'], [178, -17, 60, 'papers'], [192, 11, 120, 'clip'], [184, 15, 150, 'mug']];
+  const LANES = [[121, 13, 0, 'clip'], [124, -16, 70, 'papers'], [122, 9, 200, 'crate'], [169, -17, 40, 'papers'], [171, 12, 130, 'mug'], [170, 20, 260, 'clip']];
 
   // ---- the room itself: drawn once per width ----
   let bg = null, bgKey = '';
@@ -48,9 +51,17 @@ const OpsRoom = (() => {
     for (let x = 32; x < 130; x += 9) P('#1b2133', x, 90, 5, 4);
     // the side consoles: a tall cabinet of lights on each side
     for (const x0 of [2, 140]) { P('#0b0d1a', x0, 98, 18, 22); P('#3b4252', x0 + 1, 99, 16, 3); P('#4a5266', x0 + 1, 99, 16, 1); P('#2a3044', x0 + 1, 102, 16, 17); P('#070816', x0 + 3, 104, 12, 6); }
-    // a printer on a stand (left) and a coffee machine on a cabinet (right)
-    P('#0b0d1a', 3, 136, 15, 18); P('#2a3044', 4, 144, 13, 9); P('#0b0d1a', 3, 134, 15, 9); P('#c8ccd8', 4, 135, 13, 7); P('#8a93a8', 4, 140, 13, 2); P('#0b0d1a', 6, 141, 9, 1);
-    P('#0b0d1a', 142, 130, 15, 24); P('#3b4252', 143, 131, 13, 12); P('#6b7387', 143, 131, 13, 1); P('#0b0d1a', 147, 136, 5, 4); P('#2a3044', 143, 144, 13, 9); P('#4a5266', 146, 146, 7, 1);
+    // a printer on a stand (left) and a coffee machine on a cabinet (right), in the back aisle
+    P('#0b0d1a', 23, 106, 13, 14); P('#2a3044', 24, 112, 11, 7); P('#0b0d1a', 23, 104, 13, 8); P('#c8ccd8', 24, 105, 11, 6); P('#8a93a8', 24, 109, 11, 1); P('#0b0d1a', 26, 110, 7, 1);
+    P('#0b0d1a', 125, 100, 13, 20); P('#3b4252', 126, 101, 11, 10); P('#6b7387', 126, 101, 11, 1); P('#0b0d1a', 129, 105, 5, 4); P('#2a3044', 126, 112, 11, 7); P('#4a5266', 128, 114, 7, 1);
+    // the trenches: a dark rim, the far wall lined with console housings, a deep floor, a lit step on the near edge
+    for (const [x, y, w, h, , rk] of TRENCH) {
+      P('#0b0d1a', x - 1, y - 1, w + 2, h + 2); P('#6b7387', x, y - 1, w, 1); P('#141a2b', x, y, w, 11); P('#0c0f1a', x, y + 11, w, h - 11);
+      for (let cx = x + 2; cx < x + w - 7; cx += 9) if (Math.abs(cx + 3 - rk - 3) > 6) { P('#2a3044', cx, y + 1, 8, 8); P('#3b4252', cx, y + 1, 8, 1); P('#070816', cx + 1, y + 2, 6, 4); }
+      P('#0b0d1a', rk - 1, y + 1, 10, h - 4); P('#2a3044', rk, y + 1, 8, h - 5); P('#163a24', rk + 1, y + 3, 6, h - 9); for (let yy = y + 4; yy < y + h - 7; yy += 3) { P('#5fd35f', rk + 2, yy, 2, 1); P('#ffd34d', rk + 5, yy + 1); } // the open rack, a circuit board inside
+      P('#0b0d1a', x - 1, y + h - 4, w + 2, 1); P('#3b4252', x - 1, y + h - 3, w + 2, 2); P('#6b7387', x - 1, y + h - 3, w + 2, 1); for (let xx = x; xx < x + w; xx += 6) P('#f0c020', xx, y + h - 1, 3, 1);
+      for (const px_ of [x - 1, x + w]) P('#4a5266', px_, y - 4, 1, 4); P('#4a5266', x - 1, y - 4, w + 2, 1); // a rail along the far edge
+    }
     return bg;
   }
   // the holo-table: a low, wide table at waist height, with a glowing projector set in its top
@@ -92,7 +103,29 @@ const OpsRoom = (() => {
     const hx = f > 0 ? x + 5 : x - 2;
     if (carry === 'clip') { px(c, 'n', hx, top + 4 + bob, 3, 5); px(c, 'W', hx, top + 5 + bob, 3, 3); px(c, 'k', hx + 1, top + 4 + bob); px(c, skin, f > 0 ? hx - 1 : hx + 3, top + 7 + bob); }
     else if (carry === 'papers') { px(c, 'W', hx - (f > 0 ? 1 : 0), top + 5 + bob, 4, 3); px(c, '#c8ccd8', hx - (f > 0 ? 1 : 0), top + 6 + bob, 4, 1); px(c, skin, hx + (f > 0 ? 2 : 0), top + 8 + bob); }
+    else if (carry === 'crate') { px(c, 'k', hx - (f > 0 ? 1 : 1), top + 4 + bob, 5, 5); px(c, 'n', hx - (f > 0 ? 0 : 0), top + 5 + bob, 3, 3); px(c, 'N', hx, top + 6 + bob, 3, 1); }
     else if (carry === 'mug') { px(c, 'W', hx, top + 6 + bob, 2, 2); px(c, 'n', hx, top + 6 + bob, 2, 1); if (blink(t, 0.5, k)) px(c, '#8a93a8', hx, top + 4 + bob); }
+  }
+
+  // a trench's live parts: its console screens, the people down in it, the technician's sparks, then the near step over them
+  function trench(c, [x, y, w, h, seats, rk], t, who, n) {
+    for (let cx = x + 2; cx < x + w - 7; cx += 9) if (Math.abs(cx + 3 - rk - 3) > 6) {
+      const q = hash(cx * 7 + Math.floor(t * 2.5)), col = ['#4fd6e8', '#5fd35f', '#ffd34d', '#4fd6e8'][q % 4];
+      px(c, col, cx + 1, y + 2 + (q >> 3) % 3, 2 + (q >> 5) % 5, 1); px(c, col, cx + 1, y + 4 + (q >> 7) % 2, 1 + (q >> 9) % 6, 1);
+      px(c, blink(t, 0.5 + (cx % 5) * 0.1, cx) ? 'L' : 'r', cx + 6, y + 7);
+    }
+    seats.forEach((sx, i) => { const cm = who[n + i]; Interior.hangout(c, sx, y + h - 2, cm, 0, 'sit', t, cm.id); });
+    // the technician, facing the open rack and reaching in; now and then the board sparks
+    const tc = who[n + seats.length], f = rk > x + w / 2 ? 1 : -1, tx = f > 0 ? rk - 6 : rk + 9;
+    Interior.hangout(c, tx, y + h - 1, tc, f, 'arcade', t, tc.id);
+    const burst = (t * 0.9 + rk * 0.13) % 2.2; if (burst < 0.5) {
+      const sx = rk + 4, sy = y + 6; c.globalAlpha = 0.3; px(c, '#ffd34d', sx - 3, sy - 3, 7, 7); c.globalAlpha = 1;
+      for (let i = 0; i < 5; i++) { const a = hash(i * 31 + Math.floor(t * 20)) % 628 / 100, r = 1 + burst * 8; px(c, i % 2 ? 'W' : 'y', Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.abs(Math.sin(a)) * r * 0.8)); }
+    }
+    px(c, 'r', rk + 7, y + h - 6, 1, 3); px(c, 'y', rk + 1, y + h - 5, 1, 2); // loose wires hanging out
+    // the near step hides everyone from the waist down
+    px(c, '#0b0d1a', x - 1, y + h - 4, w + 2, 1); px(c, '#3b4252', x - 1, y + h - 3, w + 2, 2); px(c, '#6b7387', x - 1, y + h - 3, w + 2, 1);
+    for (let xx = x; xx < x + w; xx += 6) px(c, '#f0c020', xx, y + h - 1, 3, 1);
   }
 
   function draw(c, S, t, pad = 0, cw = W) {
@@ -143,9 +176,9 @@ const OpsRoom = (() => {
     for (const x0 of [5, 143]) { const q = Math.floor(t * 4 + x0) % 10; px(c, 'L', x0 + q, 106, 2, 1); px(c, '#4fd6e8', x0, 108, 2 + (hash(x0 + Math.floor(t * 3)) % 9), 1);
       for (let i = 0; i < 4; i++) px(c, ['r', 'y', 'L', 'c'][(i + Math.floor(t * 2 + x0)) % 4], x0 + i * 3, 113, 2, 1); }
     // the printer churning out paper; steam off the coffee machine
-    { const q = (t % 5) / 5; if (q < 0.6) px(c, 'W', 6, 141 + Math.round(q * 8), 9, Math.max(1, Math.round(q * 9))); px(c, blink(t, 0.4) ? 'L' : 'l', 15, 136); }
-    for (let i = 0; i < 3; i++) { const q = ((t * 0.8 + i / 3) % 1); c.globalAlpha = 0.5 * (1 - q); px(c, 'W', 149 + Math.round(Math.sin(q * 6 + i) * 1.5), 134 - Math.round(q * 9), 1, 1); } c.globalAlpha = 1;
-    px(c, 'W', 148, 140, 3, 2); px(c, blink(t, 1) ? 'r' : 'o', 154, 133);
+    { const q = (t % 5) / 5; if (q < 0.6) px(c, 'W', 26, 110 + Math.round(q * 6), 7, Math.max(1, Math.round(q * 7))); px(c, blink(t, 0.4) ? 'L' : 'l', 34, 105); }
+    for (let i = 0; i < 3; i++) { const q = ((t * 0.8 + i / 3) % 1); c.globalAlpha = 0.5 * (1 - q); px(c, 'W', 131 + Math.round(Math.sin(q * 6 + i) * 1.5), 103 - Math.round(q * 8), 1, 1); } c.globalAlpha = 1;
+    px(c, 'W', 130, 109, 3, 2); px(c, blink(t, 1) ? 'r' : 'o', 135, 102);
 
     // the people: this station's crew first, then stand-ins, a new mix now and then
     const here = S.crew.filter(cm => cm.at === S.at), seg = Math.floor(t / 40);
@@ -158,6 +191,7 @@ const OpsRoom = (() => {
     const walkAt = ([, sp, off]) => { const span = cw + 24, q = ((t * Math.abs(sp) + off) % span + span) % span; return sp > 0 ? -pad - 12 + q : W + pad + 12 - q; };
     // someone crossing behind the table, then the two standing at its far side, then the table
     lanes.filter(([ln]) => ln[0] < TY).forEach(([ln, cm]) => walker(c, Math.round(walkAt(ln)), ln[0], cm, Math.sign(ln[1]), t, cm.id, ln[3]));
+    trench(c, TRENCH[0], t, who, n); n += TRENCH[0][4].length + 1; trench(c, TRENCH[1], t, who, n); n += TRENCH[1][4].length + 1;
     spots.filter(([sp]) => sp[4] === 1).forEach(([sp, cm]) => Interior.hangout(c, sp[0], sp[1], cm, sp[2], sp[3], t, cm.id));
     table(c);
 
@@ -176,6 +210,9 @@ const OpsRoom = (() => {
     const front = [...spots.filter(([sp]) => sp[4] === 2).map(([sp, cm]) => [sp[1], () => Interior.hangout(c, sp[0], sp[1], cm, sp[2], sp[3], t, cm.id)]),
       ...lanes.filter(([ln]) => ln[0] >= TY).map(([ln, cm]) => [ln[0], () => walker(c, Math.round(walkAt(ln)), ln[0], cm, Math.sign(ln[1]), t, cm.id, ln[3])])];
     front.sort((p, q) => p[0] - q[0]).forEach(([, fn]) => fn());
+    trench(c, TRENCH[2], t, who, n);
+    // a little cargo drone humming across over everyone's heads
+    { const span = cw + 30, q = ((t * 11) % span), dx = -pad - 15 + q, dy = 104 + Math.round(Math.sin(t * 2.3) * 2); px(c, 'k', dx - 1, dy - 1, 9, 5); px(c, 'G', dx, dy, 7, 3); px(c, blink(t, 0.3) ? 'r' : 'o', dx + 6, dy + 1); px(c, 'k', dx - 2, dy - 2, 3, 1); px(c, 'k', dx + 6, dy - 2, 3, 1); px(c, 'n', dx + 2, dy + 4, 3, 3); }
     // whoever is talking at the table takes a turn
     const talk = spots.filter(([sp]) => sp[3] === 'chat');
     if (talk.length) { const [sp] = talk[Math.floor(t / 3) % talk.length], bx = sp[0] - 2, by = sp[1] - 21; px(c, 'W', bx, by, 9, 6); px(c, 'W', bx + (sp[2] > 0 ? 6 : 2), by + 6); for (let i = 0; i < 3; i++) if (Math.floor(t * 3) % 4 > i) px(c, 'k', bx + 2 + i * 2, by + 3); }
