@@ -211,6 +211,11 @@ const Galaxy = (() => {
   function draw(c, S, t, pad = 0, cw = W) {
     const now = Date.now(), N = E.D.planets.length; layout(pad, cw, now);
     if (G.p !== null) { const q = Math.min(1, (performance.now() - G.t0) / 380); if (q < 1) drawMap(c, S, t, pad, cw); drawGlobe(c, S, t, pad, cw, q); return; }
+    if (G.leave) { // Back to galaxy: the zoom-in played backwards
+      const q = 1 - (performance.now() - G.leave.t0) / 380;
+      if (q > 0) { drawMap(c, S, t, pad, cw); drawGlobe(c, S, t, pad, cw, q, G.leave.p); return; }
+      G.leave = null;
+    }
     drawMap(c, S, t, pad, cw);
   }
   const routeDir = {}; // trade route id: which way round the sun its lane goes (1 or -1)
@@ -374,11 +379,11 @@ const Galaxy = (() => {
   // where the globe sits: middle of the picture, as big as fits above the buttons
   const globeAt = cw => { const R = Math.max(30, Math.min(Math.floor((cw - 12) / 2), 70)); return { R, x: Math.round(W / 2), y: 100 }; };
   let lastGeo = null;
-  function drawGlobe(c, S, t, pad, cw, q) {
-    const i = G.p, geo = globeAt(cw), e = q * q * (3 - 2 * q), [fx, fy] = pos[i] || [geo.x, geo.y];
+  function drawGlobe(c, S, t, pad, cw, q, i = G.p) {
+    const geo = globeAt(cw), e = q * q * (3 - 2 * q), [fx, fy] = pos[i] || [geo.x, geo.y];
     const R = Math.max(3, Math.round(SHAPE[i % SHAPE.length].r + (geo.R - SHAPE[i % SHAPE.length].r) * e)), X = Math.round(fx + (geo.x - fx) * e), Y = Math.round(fy + (geo.y - fy) * e);
     if (q >= 1) { c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); }
-    else { c.globalAlpha = e * 0.9; c.fillStyle = '#070816'; c.fillRect(-pad, 0, cw, H); c.globalAlpha = 1; }
+    else { c.globalAlpha = e; c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); c.globalAlpha = 1; } // the same sky fades over the map, so the stars never jump
     // turning: dragging, then it coasts to a stop; left alone a while, it turns slowly by itself
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4 && !G.pick) G.rot += 0.07 * dt; } }
@@ -412,8 +417,8 @@ const Galaxy = (() => {
       ks.forEach(D2 => { const nm = D2.n.toUpperCase(); px(c, '#0b0d1a', lx, ly, 6, 6); px(c, D2.c, lx + 1, ly + 1, 4, 4); drawText(c, nm, lx + 8, ly + 1, '#e3e8f2'); lx += textWidth(nm) + 12; });
     }
   }
-  function focus(i) { if (G.p !== i) { G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
-  function unfocus() { G.p = null; G.pick = null; G.drag = null; }
+  function focus(i) { if (G.p !== i) { G.leave = null; G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
+  function unfocus() { if (G.p !== null) G.leave = { p: G.p, t0: performance.now() }; G.p = null; G.pick = null; G.drag = null; }
   // touch on the globe: press, drag to turn, lift; a lift that barely moved is a tap
   function down(x, y) {
     if (G.p === null) return false;
