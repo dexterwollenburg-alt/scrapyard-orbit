@@ -460,17 +460,17 @@ const SOLAR_STEP = 12; // the gap between solar wing columns
 const SOLAR_ROWS = 3; // at most this many panels above and below the beam; more go in a second column further out
 // a short beam from the end of the main beam out to a part fixed there (the beam is at height by; the part's near edge is half wide from x)
 const beamArm = (ctx, x, by, side, half) => { const a = x - side * 11, b = x - side * half, l = Math.min(a, b), w = Math.abs(a - b) + 1; px(ctx, 'k', l, by - 2, w, 4); px(ctx, 'G', l, by - 1, w, 1); px(ctx, 'g', l, by, w, 1); px(ctx, 'k', a - side, by - 3, 2, 6); px(ctx, 'y', a - (side < 0 ? 1 : 0), by - 2, 1, 4); };
-const solarReach = L => (L ? (Math.ceil((1 + Math.max(1, L)) / SOLAR_ROWS) - 1) * SOLAR_STEP : 0); // how far out the extra columns go
+const solarReach = (L, ROWS = SOLAR_ROWS) => (L ? (Math.ceil((1 + Math.max(1, L)) / ROWS) - 1) * SOLAR_STEP : 0); // how far out the extra columns go
 const MOD_ART = {
   solar: {
     box: [-6, -17, 12, 34],
     // side: which way is "out" from the station (-1 left, 1 right; 0 for icons). The wing is at most SOLAR_ROWS panels
     // tall each way; higher levels add a column further out on a boom instead of growing taller (so it clears the ship).
-    draw(ctx, x, y, L, t, side = 0) {
-      const n = 1 + Math.max(1, L), cols = side ? Math.ceil(n / SOLAR_ROWS) : 1;
+    draw(ctx, x, y, L, t, side = 0, ROWS = SOLAR_ROWS) { // ROWS: panels per column before a new column starts (a station's plan can make its wings tall instead of wide)
+      const n = 1 + Math.max(1, L), cols = side ? Math.ceil(n / ROWS) : 1;
       if (cols > 1) { const w = (cols - 1) * SOLAR_STEP + 1, x0 = side < 0 ? x - w + 1 : x; px(ctx, 'k', x0, y - 2, w, 4); px(ctx, 'G', x0, y - 1, w, 1); px(ctx, 'g', x0, y, w, 1); }
       for (let k = 0; k < cols; k++) {
-        const cx = x + side * k * SOLAR_STEP, rows = side ? Math.min(SOLAR_ROWS, n - k * SOLAR_ROWS) : n, len = rows * 7 + 2;
+        const cx = x + side * k * SOLAR_STEP, rows = side ? Math.min(ROWS, n - k * ROWS) : n, len = rows * 7 + 2;
         px(ctx, 'k', cx - 1, y - len, 3, len * 2); px(ctx, 'G', cx, y - len, 1, len * 2);
         for (const dir of [-1, 1]) for (let i = 0; i < rows; i++) {
           const py = dir < 0 ? y - 6 - i * 7 - 5 : y + 6 + i * 7;

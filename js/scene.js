@@ -11,27 +11,37 @@ const Scene = (() => {
     hangar: [[0, 17]], turret: [[-43, -4], [43, -4]], shield: [[-21, 14]], shuttle: [[0, 0]],
     gate: [[-35, -46]], core: [[0, -50]], vault: [[-68, -6]], anchor: [[68, -3]] }; // the Rift parts (end game): the gate on a mast on the truss where the Fab Lab used to be, the core above the hub, vault and anchor on the ends of the main beam (moved out as the solar wings grow) // the last four: the defense and colony parts (Station, Outside, once raids begin) // laid out so no module runs into another as it grows: Beacon and the Rift Gate mast on top of the truss; the Fab Lab hangs below it sitting on the Drive, and the Foundry hangs below on the right
   const TRUSS = 55;
-  // ---- every station is built to its own plan: the same modules, upgrades, paint and decorations, but the beams are laid
-  // out differently and the modules sit in different places on them. The hub with its scanner, hab ring, hangar, dock and
-  // shield stays in the middle (the drones and the shuttle use it). Every plan stays inside the first station's outline, so
-  // none of them reaches further towards the ship than before.
+  // ---- every planet's station is built to its own plan, to suit the planet below it. The modules, upgrades, paint and
+  // decorations are the same everywhere; the beams, the hub's shape, where each module sits and the planet's own fittings
+  // differ. Rustbelt keeps the first design. The hub with its scanner, hab ring and hangar stays in the middle (the
+  // drones and the shuttle use it), and the whole station is measured with its wings fully grown, so it always fits.
   // beams: [x0, x1, y] trusses (the first runs through the hub); struts: [x, y0, y1] upright trusses joining them;
-  // at: where the movable modules go (a module hung under a beam sits 12 to 19 below it, one standing on it 4 above);
-  // hub: the hub's outline; extra: a frame part behind it all.
+  // at: where modules go (a module hung under a beam sits 12 to 19 below it, one standing on it 4 above);
+  // rows: solar panels per column (6 makes tall wings that never grow sideways); hub: its outline;
+  // back / front: the planet's own fittings, drawn behind everything or just in front of the beams; ext: their outline.
   const LAYOUTS = [
-    { id: 'spar', n: 'Spar' }, // the first station: one long beam
-    { id: 'lefty', n: 'Crossover', hub: 'hex', extra: 'wheel', beams: [[-55, 55, 0]],
-      at: { foundry: [[-46, 12]], drive: [[39, 19]], fab: [[32, 5]], beacon: [[-28, -4]], gate: [[35, -46]] } },
-    { id: 'high', n: 'High Wings', hub: 'ball', beams: [[-50, 50, 0], [-60, -46, -20], [46, 60, -20]], struts: [[-48, -20, 0], [48, -20, 0]],
-      at: { solar: [[-57, -20], [57, -20]], turret: [[-38, -4], [38, -4]], beacon: [[24, -4]], vault: [[-71, -26]], anchor: [[71, -23]], gate: [[-30, -46]] } },
-    { id: 'low', n: 'Low Wings', hub: 'spool', extra: 'wheel', beams: [[-52, 52, 0], [-62, -48, 22], [48, 62, 22]], struts: [[-50, 0, 22], [50, 0, 22]],
-      at: { solar: [[-58, 22], [58, 22]], vault: [[-72, 16]], anchor: [[72, 19]] } },
-    { id: 'zig', n: 'Zigzag', hub: 'hex', extra: 'rail', beams: [[-52, 52, 0], [-62, -48, -20], [48, 62, 22]], struts: [[-50, -20, 0], [50, 0, 22]],
-      at: { solar: [[-58, -20], [58, 22]], vault: [[-72, -26]], anchor: [[72, 19]] } },
-    { id: 'hammer', n: 'Hammerhead', hub: 'ball', extra: 'wheel', beams: [[-52, 48, 0], [-62, -48, -21], [-62, -48, 21]], struts: [[-50, -21, 21]],
-      at: { solar: [[-58, -21], [-58, 21]], turret: [[-40, -4], [24, -4]], beacon: [[40, -4]], vault: [[-72, -27]], anchor: [[61, -3]], gate: [[-26, -46]] }, top: [[-16, -4], [10, -4]] },
+    { id: 'spar', n: 'Spar' }, // Rustbelt: the first station, one long beam
+    { id: 'frost', n: 'Icebreaker', hub: 'hex', rows: 6, beams: [[-52, 52, 0]], front: 'ice', // Frostline: tall wings rimed with frost, icicles hanging off the beam
+      at: { solar: [[-52, 0], [52, 0]], turret: [[-39, -4], [39, -4]], beacon: [[22, -4]] } },
+    { id: 'verd', n: 'Greenhouse', hub: 'ball', beams: [[-52, 52, 0], [-61, -47, 22], [47, 61, 22]], struts: [[-50, 0, 22], [50, 0, 22]], front: 'garden', // Verdance: glass domes of jungle plants on the beam, vines off the low wings
+      at: { solar: [[-56, 22], [56, 22]], turret: [[-47, -4], [47, -4]], beacon: [[22, -4]] } },
+    { id: 'cind', n: 'Heat Sink', hub: 'drum', beams: [[-54, 54, 0], [-60, -44, -22], [44, 60, -22]], struts: [[-48, -22, 0], [48, -22, 0]], front: 'heat', // Cinder: wings held up out of the heat, glowing radiator fins underneath
+      at: { solar: [[-54, -22], [54, -22]], turret: [[-37, -4], [37, -4]], beacon: [[22, -4]] }, ext: [[-58, 4, 58, 26]] },
+    { id: 'umbra', n: 'Breaker Crane', hub: 'spool', beams: [[-52, 50, 0], [-62, -48, -21], [-62, -48, 21]], struts: [[-50, -21, 21]], front: 'crane', // Umbral: both wings stacked on one end, a big crane on the other for the capital ships
+      at: { solar: [[-56, -21], [-56, 21]], turret: [[24, -4], [36, -4]], beacon: [[-36, -4]] }, top: [[-20, -4], [12, -4]], ext: [[40, -36, 62, 24]] },
+    { id: 'salt', n: 'Trade Post', hub: 'drum', beams: [[-52, 52, 0], [-62, -48, -22], [48, 62, 22]], struts: [[-50, -22, 0], [50, 0, 22]], front: 'cargo', // Saltmere: cargo containers stacked on the beam, wings staggered like a harbour crane
+      at: { solar: [[-56, -22], [56, 22]], turret: [[-42, -4], [40, -4]], beacon: [[24, -4]] } },
+    { id: 'glass', n: 'Prism', hub: 'ball', rows: 6, beams: [[-52, 52, 0]], back: 'wheel', front: 'crystal', // Glasshollow: a shrine wheel behind, crystals growing on the beam
+      at: { solar: [[-52, 0], [52, 0]], turret: [[-39, -4], [39, -4]], beacon: [[-24, -4]], foundry: [[-46, 12]], drive: [[38, 19]], fab: [[31, 5]] } },
+    { id: 'gale', n: 'Stormcatcher', hub: 'spool', beams: [[-52, 52, 0], [48, 62, -22], [-62, -48, 22]], struts: [[50, -22, 0], [-50, 0, 22]], back: 'rail', front: 'storm', // Galeheart: lightning rods crackling on the beam
+      at: { solar: [[56, -22], [-56, 22]], turret: [[-38, -4], [38, -4]], beacon: [[-24, -4]] } },
+    { id: 'bone', n: 'Ossuary', hub: 'hex', beams: [[-50, 52, 0], [48, 62, -21], [48, 62, 21]], struts: [[50, -21, 21]], back: 'ribs', // Bonefield: bone-white ribs arching over the hub, both wings on one end
+      at: { solar: [[56, -21], [56, 21]], turret: [[-28, -4], [30, -4]], beacon: [[-44, -4]] } },
+    { id: 'last', n: 'Lighthouse', hub: 'drum', rows: 6, beams: [[-54, 54, 0]], front: 'lamps', // Lastlight: tall wings, warm lamps hung all along the beam for the dark out here
+      at: { solar: [[-54, 0], [54, 0]], turret: [[-40, -4], [40, -4]], beacon: [[24, -4]], gate: [[-26, -46]], vault: [[-70, -6]], anchor: [[70, -3]] } },
   ];
-  const layoutOf = S => LAYOUTS[(((S && S.at) || 0) + ((S && S.galaxy) || 0) * 2) % LAYOUTS.length];
+  const layoutOf = S => LAYOUTS[Math.min(LAYOUTS.length - 1, Math.max(0, (S && S.at) || 0))];
+  const rowsOf = S => layoutOf(S).rows || SOLAR_ROWS;
   const slotsOf = (S, id) => (layoutOf(S).at || {})[id] || SLOT[id];
   const FRONT = new Set(['scanner', 'beacon', 'dock']); // drawn over the hub
 
@@ -378,21 +388,22 @@ const Scene = (() => {
   // the station's outline (from its module boxes), so it can be kept inside the picture when grown
   let staBox = null;
   function stationBox(S) {
-    const b = baseBox(S), w = solarReach(E.lv(S, 'solar'));
-    const e = S && E.riftOpen(S) ? w : 0; // the beam-end Rift parts move out with them
-    const xs = slotsOf(S, 'solar').map(([x]) => x), sl = Math.min(0, ...xs), sr = Math.max(0, ...xs); // the wings grow outwards from wherever this station's plan puts them
-    return w ? { ...b, l: Math.min(b.l - e, sl + 8 - w), r: Math.max(b.r + e, sr - 8 + w) } : b; // solar wings grow outwards
+    const b = { ...baseBox(S) }, L = E.lv(S, 'solar'), rows = rowsOf(S), w = solarReach(L, rows), xs = slotsOf(S, 'solar');
+    if (L) for (const [x, y] of xs) { const n = 1 + L, cols = Math.ceil(n / rows), h = Math.min(rows, n) * 7 + 2, out = (cols - 1) * SOLAR_STEP; b.l = Math.min(b.l, x - 7 - (x < 0 ? out : 0)); b.r = Math.max(b.r, x + 7 + (x > 0 ? out : 0)); b.t = Math.min(b.t, y - h); b.b = Math.max(b.b, y + h); }
+    if (S && (E.riftOpen(S) || (S.at === E.LAST && S.rift)) && w) { if (xs.some(([x]) => x < 0)) b.l -= w; if (xs.some(([x]) => x > 0)) b.r += w; } // the beam-end Rift parts move out with the wings
+    return b;
   }
   // only the parts that can show count: the defense parts once raids begin, the Rift parts once they open
   const BEAM_END = new Set(['vault', 'anchor']); // these sit on the ends of the main beam, which reach further out as the solar wings grow
   const GPART = new Set(['hangar', 'turret', 'shield', 'shuttle']), RPART = new Set(['gate', 'core', 'vault', 'anchor']);
   let staBoxKey = '';
   function baseBox(S) {
-    const g = !!(S && S.feat && S.feat.defense), rf = !!(S && E.riftOpen(S)), key = g + ':' + rf + ':' + layoutOf(S).id;
+    const g = !!(S && S.feat && S.feat.defense), rf = !!(S && (E.riftOpen(S) || (S.at === E.LAST && S.rift && Object.values(S.rift).some(v => v > 0)))), key = g + ':' + rf + ':' + layoutOf(S).id;
     if (staBox && key === staBoxKey) return staBox;
     staBoxKey = key;
     let l = -14, r = 14, tp = -18, b = 18;
     for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box || (GPART.has(id) && !g) || (RPART.has(id) && !rf)) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of slotsOf(S, id)) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
+    for (const [el, et, er, eb] of layoutOf(S).ext || []) { l = Math.min(l, el); tp = Math.min(tp, et); r = Math.max(r, er); b = Math.max(b, eb); }
     l = Math.min(l, -41); r = Math.max(r, 41);
     return (staBox = { l, r, t: tp, b });
   }
@@ -426,7 +437,7 @@ const Scene = (() => {
     const z3 = zt * staShrink; sy += staDrop; staM = { ax: HX, ay: HY, bx: Math.round(sx), by: Math.round(sy), z: z3 };
     mapped(staM, () => drawStationArt(S));
   }
-  const solarTop = S => { const n = 1 + Math.max(1, E.lv(S, 'solar')); return Math.min(SOLAR_ROWS, n) * 7 + 2; }; // how high the main solar mast reaches
+  const solarTop = S => { const n = 1 + Math.max(1, E.lv(S, 'solar')); return Math.min(rowsOf(S), n) * 7 + 2; }; // how high the main solar mast reaches
   function drawStationArt(S) {
     // paint job: the station's metal (G, g, w) in other colours while it is drawn
     const st = S.style || {}, paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
@@ -487,18 +498,67 @@ const Scene = (() => {
     const a = Math.min(y0, y1), h = Math.abs(y1 - y0); px(ctx, 'k', x - 4, a, 8, h); px(ctx, 's', x - 2, a + 1, 4, h - 2); px(ctx, 'w', x - 3, a + 1, 1, h - 2); px(ctx, 'g', x + 2, a + 1, 1, h - 2);
     for (let y = a + 1; y < a + h - 1; y++) { const k = (y - HY + 64) % 6; if (k < 4) { px(ctx, 'g', x - 2 + k, y); px(ctx, 'g', x + 1 - k, y); } }
   }
-  // frame parts some plans have, behind everything: a big wheel round the hub on spokes, or a thin rail above the beam
-  function frameExtra(kind) {
-    if (kind === 'wheel') {
+  // each planet's own fittings on its station
+  function fitting(kind) {
+    const P = (c, x, y, w = 1, h = 1) => px(ctx, c, HX + x, HY + y, w, h);
+    if (kind === 'wheel') { // a big shrine wheel round the hub on four spokes
       const RX = 34, RY = 22, N = 150;
-      for (const a of [0.75, 2.39, 3.89, 5.53]) { for (let q = 0.3; q < 1; q += 0.03) px(ctx, 'k', Math.round(HX + Math.cos(a) * RX * q) - 1, Math.round(HY + Math.sin(a) * RY * q) - 1, 3, 3); for (let q = 0.3; q < 1; q += 0.03) px(ctx, 'g', Math.round(HX + Math.cos(a) * RX * q), Math.round(HY + Math.sin(a) * RY * q)); } // spokes
-      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; px(ctx, 'k', Math.round(HX + Math.cos(a) * RX) - 1, Math.round(HY + Math.sin(a) * RY) - 1, 3, 4); }
-      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, x = Math.round(HX + Math.cos(a) * RX), y = Math.round(HY + Math.sin(a) * RY); px(ctx, Math.sin(a) < 0 ? 'w' : 'G', x, y); px(ctx, 'g', x, y + 1); if (i % 10 === 0) px(ctx, blink(t, 0.7, i * 0.13) ? 'y' : 'o', x, y); }
+      for (const a of [0.75, 2.39, 3.89, 5.53]) { for (let q = 0.3; q < 1; q += 0.03) P('k', Math.round(Math.cos(a) * RX * q) - 1, Math.round(Math.sin(a) * RY * q) - 1, 3, 3); for (let q = 0.3; q < 1; q += 0.03) P('g', Math.round(Math.cos(a) * RX * q), Math.round(Math.sin(a) * RY * q)); }
+      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; P('k', Math.round(Math.cos(a) * RX) - 1, Math.round(Math.sin(a) * RY) - 1, 3, 4); }
+      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, x = Math.round(Math.cos(a) * RX), y = Math.round(Math.sin(a) * RY); P(Math.sin(a) < 0 ? 'w' : 'G', x, y); P('g', x, y + 1); if (i % 10 === 0) P(blink(t, 0.7, i * 0.13) ? 'c' : 'b', x, y); }
     }
-    if (kind === 'rail') {
-      const y = HY - 13, half = 36;
-      px(ctx, 'k', HX - half, y - 1, half * 2 + 1, 3); for (let x = HX - half; x <= HX + half; x++) px(ctx, (x - HX) % 4 ? 'G' : 'g', x, y);
-      for (const dx of [-half, -24, 24, half]) { px(ctx, 'k', HX + dx - 1, y, 3, 9); px(ctx, 'g', HX + dx, y + 1, 1, 8); px(ctx, blink(t, 1.2, dx * 0.05) ? 'r' : 'R', HX + dx, y - 2); }
+    if (kind === 'rail') { // a thin rail above the beam on four posts, red lamps on top
+      const y = -13, half = 36;
+      P('k', -half, y - 1, half * 2 + 1, 3); for (let x = -half; x <= half; x++) P(x % 4 ? 'G' : 'g', x, y);
+      for (const dx of [-half, -12, 12, half]) { P('k', dx - 1, y, 3, 9); P('g', dx, y + 1, 1, 8); P(blink(t, 1.2, dx * 0.05) ? 'r' : 'R', dx, y - 2); }
+    }
+    if (kind === 'ribs') { // bone-white ribs arching up over the hub from the beam
+      for (const r of [28, 36, 44]) for (let i = 0; i <= 60; i++) { const a = Math.PI * i / 60, x = Math.round(-Math.cos(a) * r), y = Math.round(-4 - Math.sin(a) * r * 0.7); P('k', x - 1, y - 1, 3, 3); }
+      for (const r of [28, 36, 44]) for (let i = 0; i <= 60; i++) { const a = Math.PI * i / 60, x = Math.round(-Math.cos(a) * r), y = Math.round(-4 - Math.sin(a) * r * 0.7); P(i % 12 < 2 ? '#b8ab90' : '#e8dcc0', x, y); }
+    }
+    if (kind === 'ice') { // frost along the top of the beam, icicles hanging off its ends
+      for (let x = -51; x < 51; x += 2) if (Math.abs(x) > 11) P(x % 6 ? 'W' : 'c', x, -4);
+      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = s * (42 + i * 2), n = 2 + ((i * 7) % 4); P('c', x, 4, 1, n); P('W', x, 4); if (blink(t, 0.3, i * 0.7 + s)) P('W', x, 3 + n); }
+    }
+    if (kind === 'garden') { // glass domes full of jungle plants on the beam; vines trailing off the low wings
+      for (const cx of [-34, 34]) {
+        P('k', cx - 8, -5, 17, 2); P('g', cx - 7, -5, 15, 1);
+        for (let a = 0; a <= 24; a++) { const q = Math.PI * a / 24, dx = Math.round(Math.cos(q) * 7), dy = Math.round(-Math.sin(q) * 7); P(a % 4 ? 'c' : 'W', cx + dx, -5 + dy); }
+        [[-4, 3, 'l'], [-2, 5, 'L'], [0, 4, 'l'], [2, 6, 'L'], [4, 3, 'l'], [-1, 2, 'R']].forEach(([dx, h, c]) => P(c, cx + dx, -5 - h, 1, h));
+        P(blink(t, 0.6, cx) ? 'y' : 'o', cx + 3, -11);
+      }
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (48 + i * 3), n = 3 + ((i * 5) % 5); for (let k = 0; k < n; k++) P(k % 2 ? 'L' : 'l', x + Math.round(Math.sin(t * 1.5 + i + k * 0.6) * 0.6), 26 + k); }
+    }
+    if (kind === 'heat') { // radiator fins hanging under both ends of the beam, glowing with the planet's heat
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+        const x = s * (49 + i * 3) - 1;
+        P('k', x - 1, 4, 3, 18); P('g', x, 4, 1, 17);
+        const glow = 0.5 + 0.5 * Math.sin(t * 2 + i * 0.8); for (let y = 6; y < 20; y += 2) P(glow > 0.6 && y > 12 ? 'y' : y > 10 ? 'o' : 'r', x, y);
+      }
+    }
+    if (kind === 'crane') { // a big salvage crane on the right end: a lattice tower, a jib out over space and a hook swinging on its cable
+      const x0 = 46; P('k', x0 - 3, -34, 7, 31); for (let y = -33; y < -4; y++) { P('G', x0 - 2, y); P('G', x0 + 2, y); P(((y + 40) % 6 < 3) ? 'g' : 'k', x0 - 1 + ((y + 40) % 6 < 3 ? 0 : 2), y); }
+      P('k', x0 - 10, -37, 24, 4); for (let x = x0 - 9; x < x0 + 13; x++) P((x >> 1) % 2 ? 'y' : 'k', x, -36, 1, 2); // jib with hazard stripes
+      P('#4a5262', x0 - 10, -38, 5, 6); // counterweight
+      const sw = Math.round(Math.sin(t * 0.9) * 2), hx = x0 + 11 + sw; for (let y = -33; y < 12; y++) P('w', x0 + 11 + Math.round(sw * (y + 33) / 45), y);
+      P('k', hx - 2, 12, 5, 4); P('y', hx - 1, 13, 3, 2); P(blink(t, 1.4) ? 'r' : 'R', x0, -38);
+    }
+    if (kind === 'cargo') { // shipping containers stacked on the beam, waiting for the trade lanes
+      [[-36, -8, 'r'], [-28, -8, 'b'], [-20, -8, 'y'], [-32, -12, 'o'], [-24, -12, 'L']].forEach(([x, y, c]) => { P('k', x, y, 8, 4); P(c, x + 1, y + 1, 6, 2); P('W', x + 1, y + 1, 6, 1); });
+      for (const x of [-52, 52]) P(blink(t, 1, x) ? 'L' : 'l', x, -5);
+    }
+    if (kind === 'crystal') { // crystals growing out of the beam, catching the light
+      [[24, 9], [28, 13], [32, 7], [-30, 8], [-34, 11]].forEach(([x, h], i) => {
+        for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / h * 3)); P('k', x - w, -4 - k, w * 2 + 1, 1); P(k > h - 3 ? 'W' : (k + i) % 3 ? 'c' : 'b', x - w + 1, -4 - k, Math.max(1, w * 2 - 1), 1); }
+        if (blink(t, 0.4, i * 0.9)) P('W', x, -4 - h);
+      });
+    }
+    if (kind === 'storm') { // lightning rods on the beam with sparks jumping between them
+      for (const x of [20, 30, -36]) { P('k', x - 1, -16, 3, 12); P('w', x, -15, 1, 11); P('y', x, -17); }
+      if (Math.floor(t * 6) % 5 === 0) { let y = -15; for (let x = 21; x < 30; x++) { y += Math.random() < 0.5 ? -1 : 1; y = Math.max(-17, Math.min(-12, y)); P('W', x, y); } }
+    }
+    if (kind === 'lamps') { // warm lamps hung all along the beam
+      for (let x = -50; x <= 50; x += 6) { if (Math.abs(x) < 14) continue; P('k', x, 4, 1, 2); P('k', x - 1, 6, 3, 3); P(blink(t, 0.25, x * 0.1) ? 'y' : 'o', x, 7); }
     }
   }
   function stationBody(S) {
@@ -508,13 +568,14 @@ const Scene = (() => {
     const lay = layoutOf(S), solarSide = new Set(slotsOf(S, 'solar').map(([dx]) => Math.sign(dx)));
     const each = (fn) => E.D.modules.forEach(m => slotsOf(S, m.id).forEach(([dx, dy]) => fn(m, HX + dx, HY + dy)));
     const rOn = E.riftOpen(S);
-    const rEnd = solarReach(E.lv(S, 'solar'));
+    const rEnd = solarReach(E.lv(S, 'solar'), rowsOf(S));
     const rmod = () => E.D.rift.mods.forEach(g => slotsOf(S, g.id).forEach(([dx, dy]) => { const x = HX + dx + (BEAM_END.has(g.id) && solarSide.has(Math.sign(dx)) ? Math.sign(dx) * rEnd : 0), y = HY + dy, l = S.at === E.LAST ? E.riftLv(S, g.id) : 0; if (l && g.id === 'gate') riftMast(x, y + 16, HY - 4); if (l) MOD_ART[g.id].draw(ctx, x, y, l, t, Math.sign(dx)); else if (solo && rOn) ghost(g.id, x, y); }));
     const gmod = () => E.D.defense.mods.forEach(g => g.id !== 'shuttle' && slotsOf(S, g.id).forEach(([dx, dy]) => { const x = HX + dx, y = HY + dy; if (GL(g.id)) MOD_ART[g.id].draw(ctx, x, y, GL(g.id), t, Math.sign(dx)); else if (solo && gOn) ghost(g.id, x, y); }));
-    frameExtra(lay.extra);
+    fitting(lay.back);
     if (L('hab')) MOD_ART.hab.back(ctx, HX, HY + 9, L('hab'), t);
     if (lay.beams) { (lay.struts || []).forEach(([x, y0, y1]) => vBeam(HX + x, HY + y0, HY + y1)); lay.beams.forEach(([x0, x1, y]) => hBeam(HX + x0, HX + x1, HY + y)); } else drawTruss(ctx, HX, HY, TRUSS);
-    const mod = (front, only) => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front || (m.id === 'fab') !== !!only) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
+    fitting(lay.front);
+    const mod = (front, only) => each((m, x, y) => { if (m.id === 'hab' || FRONT.has(m.id) !== front || (m.id === 'fab') !== !!only) return; if (L(m.id)) MOD_ART[m.id].draw(ctx, x, y, L(m.id), t, Math.sign(x - HX), rowsOf(S)); else if (solo && unlocked(m)) ghost(m.id, x, y); });
     mod(false); mod(false, true); gmod(); rmod(); // the Fab Lab after the Drive, so the Drive's mast runs behind it
     drawHub(ctx, HX, HY, t, E.buff(S, 'mult') > 1, lay.hub);
     if (GL('shuttle')) MOD_ART.shuttle.draw(ctx, HX, HY, GL('shuttle'), t); else if (solo && gOn) ghost('shuttle', HX, HY); // the Shuttle Port is a band on the hub's face
@@ -682,7 +743,7 @@ const Scene = (() => {
     const st = Math.floor(t * 8); if (st !== bgStep) { bgStep = st; paintBg(st / 8); } ctx.drawImage(bg, 0, 0);
     stars.forEach(s => { s.x -= .02 * s.z * fk; if (s.x < 0) s.x += CW; px(ctx, Math.sin(t * 2 + s.ph) > .7 ? 'W' : s.z === 3 ? 'w' : s.z === 2 ? 'G' : 'g', s.x, s.y); });
     ctx.save(); ctx.translate(PAD, 0);
-    const b = stationBox(S), z = Math.max(1, Math.min(2.2, (CW - 10) / (b.r - b.l), H * 0.42 / (b.b - b.t))), bob = Math.round(Math.sin(t * 0.8) * 1.5);
+    const b = stationBox(S), z = Math.max(0.6, Math.min(2.2, (CW - 10) / (b.r - b.l), H * 0.42 / (b.b - b.t))), bob = Math.round(Math.sin(t * 0.8) * 1.5);
     staM = { ax: HX, ay: HY, bx: Math.round(W / 2 - (b.l + b.r) / 2 * z), by: Math.round(H * 0.52 - (b.t + b.b) / 2 * z) + bob, z };
     mapped(staM, () => drawStationArt(S));
     const zd = Z.drone, dm = { ax: 0, ay: 0, bx: 0, by: 0, z: zd }; // the drones at the size they fly at while scrapping ships
