@@ -105,7 +105,7 @@
 
   // ---- raids: one waits for you every so often while you play ----
   function raidTick(s, now = Date.now(), rnd = Math.random) {
-    const d = def(s); if (!built(s)) return null;
+    const d = def(s); if (!d || !built(s)) return null;
     if (d.raid && now >= d.raid.until) { d.raid = null; d.raidAt = now + between(K.raidEvery, rnd); return 'gone'; }
     if (d.raid) return null;
     if (!d.raidAt || now - d.raidAt > 10 * 60e3) { d.raidAt = now + 5 * 60e3 + rnd() * 10 * 60e3; return null; } // after a long time away, not at once

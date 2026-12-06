@@ -20,7 +20,7 @@ const Scene = (() => {
   // rows: solar panels per column (6 makes tall wings that never grow sideways); hub: its outline;
   // back / front: the planet's own fittings, drawn behind everything or just in front of the beams; ext: their outline.
   const LAYOUTS = [
-    { id: 'spar', n: 'Spar' }, // Rustbelt: the first station, one long beam
+    { id: 'spar', n: 'Spar', at: { fab: [[-35, -21]] } }, // Rustbelt: the first station, one long beam
     { id: 'frost', n: 'Icebreaker', hub: 'hex', rows: 6, beams: [[-52, 52, 0]], front: 'ice', // Frostline: tall wings rimed with frost, icicles hanging off the beam
       at: { solar: [[-52, 0], [52, 0]], turret: [[-39, -4], [39, -4]], beacon: [[22, -4]] } },
     { id: 'verd', n: 'Greenhouse', hub: 'ball', beams: [[-52, 52, 0], [-61, -47, 22], [47, 61, 22]], struts: [[-50, 0, 22], [50, 0, 22]], front: 'garden', // Verdance: glass domes of jungle plants on the beam, vines off the low wings
@@ -28,7 +28,7 @@ const Scene = (() => {
     { id: 'cind', n: 'Heat Sink', hub: 'drum', beams: [[-54, 54, 0], [-60, -44, -22], [44, 60, -22]], struts: [[-48, -22, 0], [48, -22, 0]], front: 'heat', // Cinder: wings held up out of the heat, glowing radiator fins underneath
       at: { solar: [[-54, -22], [54, -22]], turret: [[-37, -4], [37, -4]], beacon: [[22, -4]] }, ext: [[-58, 4, 58, 26]] },
     { id: 'umbra', n: 'Breaker Crane', hub: 'spool', beams: [[-52, 50, 0], [-62, -48, -21], [-62, -48, 21]], struts: [[-50, -21, 21]], front: 'crane', // Umbral: both wings stacked on one end, a big crane on the other for the capital ships
-      at: { solar: [[-56, -21], [-56, 21]], turret: [[24, -4], [36, -4]], beacon: [[-36, -4]] }, top: [[-20, -4], [12, -4]], ext: [[40, -36, 62, 24]] },
+      at: { solar: [[-56, -21], [-56, 21]], turret: [[24, -4], [36, -4]], beacon: [[-36, -4]] }, ext: [[40, -36, 62, 24]] },
     { id: 'salt', n: 'Trade Post', hub: 'drum', beams: [[-52, 52, 0], [-62, -48, -22], [48, 62, 22]], struts: [[-50, -22, 0], [50, 0, 22]], front: 'cargo', // Saltmere: cargo containers stacked on the beam, wings staggered like a harbour crane
       at: { solar: [[-56, -22], [56, 22]], turret: [[-42, -4], [40, -4]], beacon: [[24, -4]] } },
     { id: 'glass', n: 'Prism', hub: 'ball', rows: 6, beams: [[-52, 52, 0]], back: 'wheel', front: 'crystal', // Glasshollow: a shrine wheel behind, crystals growing on the beam
@@ -394,6 +394,70 @@ const Scene = (() => {
     return b;
   }
   // only the parts that can show count: the defense parts once raids begin, the Rift parts once they open
+  // ---- where the decorations that stand up go. Never on the solar wings, never on or through anything else: first the free
+  // stretches of the main beam's top, nearest the hub; the rest on little shelves (a pole up from the beam with a plank
+  // on top) put where there is open sky. Every module, upgrade and Rift part counts with its outline (built or not, so
+  // the spots don't jump about), the solar wings with everything from their mast outwards, and the planet's own
+  // fittings with FIT_OCC. Spots are [x, y, shelf]: y is the surface the decoration stands on, shelf [its mast's x] or false.
+  const FIT_OCC = {
+    garden: [[-43, -13, -25, -4], [25, -13, 43, -4]], cargo: [[-37, -13, -12, -4]],
+    crane: [[42, -40, 50, -3], [35, -39, 61, -32], [54, -33, 60, 17]],
+    crystal: [[-38, -17, -26, -4], [20, -19, 36, -4]],
+    storm: [[-38, -18, -34, -4], [18, -18, 32, -4]],
+    rail: [[-38, -16, 38, -12], [-38, -13, -34, -4], [-14, -13, -10, -4], [10, -13, 14, -4], [34, -13, 38, -4]],
+  };
+  const DECO_H = 16, DECO_HW = 6, SHELF_HW = 7;
+  const spotCache = {};
+  function topSpots(S, n) {
+    const lay = layoutOf(S), key = lay.id + ':' + (S.at === E.LAST) + ':' + n;
+    if (spotCache[key]) return spotCache[key];
+    const mb = (lay.beams || [[-TRUSS, TRUSS, 0]])[0], busy = [[-12, -36, 11, 11]]; // the hub, with the scanner on it
+    for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box || id === 'solar' || (RPART.has(id) && S.at !== E.LAST)) continue; const [bx, by, bw, bh] = a.box;
+      for (const [dx, dy] of slotsOf(S, id)) { busy.push([dx + bx, dy + by, dx + bx + bw - 1, dy + by + bh - 1]); if (id === 'gate') busy.push([dx - 2, dy, dx + 2, -3]); } }
+    for (const [dx, dy] of slotsOf(S, 'solar')) busy.push(dx < 0 ? [-999, -999, dx + 6, dy + 40] : [dx - 7, -999, 999, dy + 40]); // a wing, all it grows outwards and the sky above it
+    for (const [x, y0, y1] of lay.struts || []) busy.push([x - 2, Math.min(y0, y1), x + 2, Math.max(y0, y1)]);
+    for (const [x0, x1, y] of (lay.beams || []).slice(1)) busy.push([x0, y - 3, x1, y + 3]);
+    for (const k of [lay.front, lay.back]) for (const r of FIT_OCC[k] || []) busy.push(k === lay.back ? [...r, 1] : r); // a mast may pass in front of the fittings at the back
+    const clear = (x0, y0, x1, y1, pole, mm) => busy.every(([a, b, c, d, bk, own]) => (pole && (bk || (own !== undefined && own === mm))) || x1 < a || x0 > c || y1 < b || y0 > d); // a mast may also pass through its own lower deck
+    const out = [], take = (x, y, sh) => { out.push([x, y, sh]); const w = sh ? SHELF_HW + 1 : DECO_HW; busy.push([x - w, y - DECO_H - 1, x + w, sh ? y + 3 : y, 0, sh ? sh[0] : undefined]); if (sh) busy.push([sh[0] - 2, y, sh[0] + 2, -4, 0, sh[0]]); };
+    const onBeam = x => x - SHELF_HW >= mb[0] + 1 && x + SHELF_HW <= mb[1] - 1;
+    for (let d = 0; d <= 70 && out.length < n; d++) for (const x of d ? [-d, d] : [0]) // on the beam itself
+      if (out.length < n && onBeam(x) && clear(x - DECO_HW, -4 - DECO_H, x + DECO_HW, -5)) take(x, -4, false);
+    // on a shelf: the deck may sit a little to one side of its mast, so a mast can rise through a narrow gap and the deck
+    // lean out over the parts below it. A deck holds two or three decorations side by side when there is sky for them.
+    // (first decks for two or three, low ones first, then decks for one; only if there is still no room, higher ones, which may stand on a lower deck's mast)
+    for (const [pair, hi] of [[true, -48], [false, -48], [false, -70]]) for (let y = -22; y >= hi && out.length < n; y--) for (let d = 0; d <= 70 && out.length < n; d++) for (const x of d ? [-d, d] : [0]) for (const off of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7]) {
+      const m = x - off, room = xx => clear(xx - SHELF_HW, y - DECO_H, xx + SHELF_HW, y + 3);
+      if (out.length >= n || (pair && n - out.length < 2) || !onBeam(m) || !room(x) || !clear(m - 1, y + 3, m + 1, -5, true, hi < -48 ? m : undefined)) continue;
+      // a deck grows sideways (up to three on it) while there is sky; a deck for two or more is tried first
+      const deck = [x], away = Math.sign(x) || 1;
+      if (pair) for (const dir of [away, -away]) { let x2 = x; for (;;) { x2 += dir * DECO_PAIR; if (deck.length >= Math.min(3, n - out.length) || Math.abs(x2 - m) > DECO_PAIR * 2 || !room(x2)) break; deck.push(x2); } }
+      if (pair && deck.length < 2) continue;
+      for (const xx of deck) take(xx, y, [m]);
+      break;
+    }
+    return (spotCache[key] = out);
+  }
+  const DECO_PAIR = 14; // how far apart two decorations on one deck stand
+  // a shelf: a small lattice mast bolted to the beam, a riveted deck on top with a low rail, a brace under the deck where it
+  // leans out past the mast, and a lamp blinking on its outer corner (all in the station's paint)
+  function shelf(x0, x1, y, m) {
+    const L = x0 - SHELF_HW, R = x1 + SHELF_HW, x = (x0 + x1) / 2, top = y + 3, foot = HY - 4, side = Math.sign(x - m) || (x < HX ? -1 : 1);
+    // the mast: a slim ladder (lit rungs between dark rails) on a foot plate
+    px(ctx, 'k', m - 1, top, 3, foot - top); for (let yy = top + 1; yy < foot - 1; yy++) px(ctx, (yy - top) % 3 ? 'g' : 'G', m, yy);
+    px(ctx, 'k', m - 2, foot - 2, 5, 2); px(ctx, 'g', m - 1, foot - 2, 3, 1);
+    // a brace from the mast out under the far end of the deck
+    for (const sd of [-1, 1]) if ((sd < 0 ? m - L : R - m) > 5) for (let i = 0; i < 5; i++) { const bx = m + sd * (1 + i), by = top + 5 - i; px(ctx, 'k', bx, by, 1, 2); px(ctx, 'g', bx, by + 1); }
+    // the deck: dark outline, a lit top edge, rivets underneath
+    px(ctx, 'k', L - 1, y - 1, R - L + 3, 4); px(ctx, 'w', L, y - 1, R - L + 1, 1); px(ctx, 'G', L, y, R - L + 1, 1); px(ctx, 'g', L, y + 1, R - L + 1, 1);
+    for (let xx = L + 1; xx < R; xx += 3) px(ctx, 'k', xx, y + 1);
+    // a low rail with posts at the corners
+    for (const cx of [L, R]) { px(ctx, 'k', cx - 1, y - 5, 3, 5); px(ctx, 'G', cx, y - 4, 1, 3); }
+    px(ctx, 'k', L, y - 5, R - L + 1, 1); px(ctx, 'g', L + 1, y - 4, R - L - 1, 1);
+    // the lamp on the outer corner
+    const lx = side < 0 ? L : R; px(ctx, blink(t, 0.8, x * 0.1) ? 'y' : 'o', lx, y - 6);
+  }
+
   const BEAM_END = new Set(['vault', 'anchor']); // these sit on the ends of the main beam, which reach further out as the solar wings grow
   const GPART = new Set(['hangar', 'turret', 'shield', 'shuttle']), RPART = new Set(['gate', 'core', 'vault', 'anchor']);
   let staBoxKey = '';
@@ -403,6 +467,7 @@ const Scene = (() => {
     staBoxKey = key;
     let l = -14, r = 14, tp = -18, b = 18;
     for (const id in SLOT) { const a = MOD_ART[id]; if (!a || !a.box || (GPART.has(id) && !g) || (RPART.has(id) && !rf)) continue; const [bx, by, bw, bh] = a.box; for (const [dx, dy] of slotsOf(S, id)) { l = Math.min(l, dx + bx); r = Math.max(r, dx + bx + bw); tp = Math.min(tp, dy + by); b = Math.max(b, dy + by + bh); } }
+    for (const [x, y] of topSpots(S, E.D.style.topSlots)) { l = Math.min(l, x - DECO_HW); r = Math.max(r, x + DECO_HW); tp = Math.min(tp, y - DECO_H - 2); }
     for (const [el, et, er, eb] of layoutOf(S).ext || []) { l = Math.min(l, el); tp = Math.min(tp, et); r = Math.max(r, er); b = Math.max(b, eb); }
     l = Math.min(l, -41); r = Math.max(r, 41);
     return (staBox = { l, r, t: tp, b });
@@ -442,18 +507,17 @@ const Scene = (() => {
     // paint job: the station's metal (G, g, w) in other colours while it is drawn
     const st = E.styleOf(S), paint = (E.D.style.paints.find(p => p.id === st.paint) || {}).c, keep = paint && [PAL.G, PAL.g, PAL.w];
     if (paint) [PAL.G, PAL.g, PAL.w] = paint;
-    try { stationBody(S); recruitShuttle(S); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
+    const lay = layoutOf(S), mb = (lay.beams || [[-TRUSS, TRUSS, 0]])[0], { out } = E.decorSlots(S), TOP = topSpots(S, E.D.style.topSlots);
+    try { stationBody(S); recruitShuttle(S); const decks = {}; for (const d of E.D.style.decor) { const k = out[d.id], sp = k !== undefined && (d.at || 'top') === 'top' && TOP[k]; if (sp && sp[2]) { const g = decks[sp[2][0] + ':' + sp[1]] || (decks[sp[2][0] + ':' + sp[1]] = [sp[0], sp[0], sp[1], sp[2][0]]); g[0] = Math.min(g[0], sp[0]); g[1] = Math.max(g[1], sp[0]); } } for (const [a, b, y, m] of Object.values(decks).sort((p, q) => p[2] - q[2])) shelf(HX + a, HX + b, HY + y, HX + m); } finally { if (keep) [PAL.G, PAL.g, PAL.w] = keep; }
     // decorations, in front
     // each one that is up takes the next free spot of its kind
-    // with the beacon up on the right of the truss, the top decorations keep clear of it
-    const lay = layoutOf(S), mb = (lay.beams || [[-TRUSS, TRUSS, 0]])[0], { out } = E.decorSlots(S), TOP = [...(lay.top || [[-16, -4], [16, -4]]), ...slotsOf(S, 'solar').map(([x, y]) => [x, y - solarTop(S)])]; // on the truss either side of the scanner, then on top of the solar wing masts
     for (const d of E.D.style.decor) {
       const k = out[d.id]; if (k === undefined) continue;
       const at = d.at || 'top';
       if (at === 'line') drawDecor(ctx, d.id, HX, HY - 5, t, Math.min(-mb[0], mb[1]) - 2);
       else if (at === 'hang') { if (!k) drawDecor(ctx, d.id, HX, HY + 2, t); } // on the front of the hub
       else if (at === 'cap') drawDecor(ctx, d.id, HX, HY - 17, t);
-      else if (TOP[k]) drawDecor(ctx, d.id, HX + TOP[k][0], HY + TOP[k][1], t);
+      else if (TOP[k]) drawDecor(ctx, d.id, HX + TOP[k][0], HY + TOP[k][1], t); // on the beam or a shelf
     }
   }
   // the recruit shuttle: docked at the hub's docking port (windows lit while recruits are on board).
@@ -914,7 +978,7 @@ const Scene = (() => {
     const s = art.secs[i];
     s.pix.forEach((p, j) => { if (j % 2) return; const x = art.ox + s.dx + p.x, y = art.oy + s.dy + p.y, a = Math.atan2(y - art.oy, x - (art.ox + s.dx + s.w / 2)) + (Math.random() - .5); const v = (Math.random() * 1.4 + .3) * strength; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 35 + Math.random() * 30, c: p.c }); });
   }
-  const api = { time: () => t,
+  const api = { time: () => t, topSpots: (S, n) => topSpots(S, n),
     W, H, pad: () => PAD,
     init(canvas, callbacks) {
       cv = canvas; wcv = document.createElement('canvas'); wcv.width = W; wcv.height = H; ctx = wcv.getContext('2d'); cb = callbacks; makeStars(); applyView(false);
