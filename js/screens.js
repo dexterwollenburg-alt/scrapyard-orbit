@@ -924,10 +924,88 @@ function opArt(h) {
 const opFx = { sparks: [], floats: [], t: 0 };
 const OPC = { x: 80, y: 104 }; // where the derelict sits in the big picture (world coordinates)
 // the sparks and numbers move with the game clock (only while the Operation screen is open)
+// ---- the salvage fleet round the derelict: cutter ships burning into it, crew in suits with torches, tugs hauling chunks
+// off to a barge. They work the part of the hulk the stage is about (the outer edges, then the decks, the reactor core, the
+// vault), hop to a new spot every few seconds, and fly over to the next area when a stage is cleared. ----
+const OPU = ['cut', 'cut', 'cut', 'cut', 'cut', 'eva', 'eva', 'eva', 'eva', 'eva', 'eva']; // the cutters and the crew in suits (the tugs run on a timer)
+const OPBARGE = { x: 80, y: 152 };
+const opHash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
+// the hulk's pixels a stage works on: its outer edge, the decks, the reactor core, the vault
+function opBand(A, st) {
+  A.band = A.band || {}; if (A.band[st]) return A.band[st];
+  const [lo, hi] = [[0.72, 9], [0.42, 0.8], [0.12, 0.36], [0, 0.18]][Math.min(3, st)];
+  let l = A.pix.filter(p => p.d >= lo && p.d < hi); if (!l.length) l = A.pix;
+  return (A.band[st] = l);
+}
+// where unit i wants to be: the spot it cuts (hulk pixel) and where it hovers to do it
+function opAim(i, kind, A, ox, oy, st, t, done) {
+  if (done) return { x: OPBARGE.x - 40 + i * 8, y: OPBARGE.y - 12 - (i % 2) * 5, tx: null };
+  const slot = Math.floor((t + i * 2.3) / 6.5), l = opBand(A, st), p = l[opHash(i * 97 + st * 13 + slot * 7 + 1) % l.length];
+  const tx = ox + p.x, ty = oy + p.y, side = p.y < A.h / 2 ? -1 : 1, dx = (opHash(i * 31 + slot) % 9) - 4;
+  return kind === 'cut' ? { x: tx + dx, y: ty + side * (10 + (opHash(i + slot * 3) % 5)), tx, ty } : { x: tx + Math.sign(dx || 1) * 2, y: ty + side * 3, tx, ty };
+}
 function opFrame(dt) {
   opFx.t += dt;
+  if (S.op) {
+    const h = E.hulkOf(S.op), A = opArt(h), ox = Math.round(OPC.x - A.w / 2), oy = Math.round(OPC.y - A.h / 2), done = E.opDone(S.op), live = E.opLive(S.op);
+    const st = Math.min(E.D.ops.stages.length - 1, S.op.stage);
+    if (opFx.stage !== undefined && opFx.stage !== S.op.stage && !done) opFx.banner = { s: 'CREWS TO THE ' + E.D.ops.stages[st].toUpperCase(), l: 3 };
+    opFx.stage = S.op.stage;
+    if (!opFx.u || opFx.u.hulk !== h.id) { opFx.u = OPU.map((k, i) => ({ k, x: OPBARGE.x - 20 + i * 6, y: OPBARGE.y - 6 })); opFx.u.hulk = h.id; }
+    opFx.u.forEach((u, i) => {
+      const a = opAim(i, u.k, A, ox, oy, st, opFx.t, done || !live), sp = u.k === 'cut' ? 1.3 : 2;
+      u.x += (a.x - u.x) * Math.min(1, dt * sp); u.y += (a.y - u.y) * Math.min(1, dt * sp); u.tx = a.tx; u.ty = a.ty;
+      u.on = a.tx !== null && Math.hypot(a.x - u.x, a.y - u.y) < 1.5 && Math.sin(opFx.t * 2 + i * 1.9) > -0.5;
+      if (u.on && Math.random() < dt * (u.k === 'cut' ? 9 : 5)) opFx.sparks.push({ x: u.tx, y: u.ty, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.7) * 25, l: 0.25 + Math.random() * 0.3, c: Math.random() < 0.5 ? 'y' : 'W' });
+      if (u.on && u.k === 'cut' && Math.random() < dt * 0.8) (opFx.debris = opFx.debris || []).push({ x: u.tx, y: u.ty, vx: (u.tx - OPC.x) * 0.08 + (Math.random() - 0.5) * 4, vy: (u.ty - OPC.y) * 0.15 + (Math.random() - 0.5) * 3, l: 3 + Math.random() * 2, c: Math.random() < 0.5 ? '#5a6070' : '#3b4252' });
+    });
+  }
+  if (opFx.banner) { opFx.banner.l -= dt; if (opFx.banner.l <= 0) opFx.banner = null; }
+  const db = opFx.debris || []; for (let i = db.length - 1; i >= 0; i--) { const d = db[i]; d.x += d.vx * dt; d.y += d.vy * dt; d.l -= dt; if (d.l <= 0) db.splice(i, 1); }
   for (let i = opFx.sparks.length - 1; i >= 0; i--) { const s = opFx.sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 40 * dt; s.l -= dt; if (s.l <= 0) opFx.sparks.splice(i, 1); }
   for (let i = opFx.floats.length - 1; i >= 0; i--) { const f = opFx.floats[i]; f.y -= 12 * dt; f.l -= dt; if (f.l <= 0) opFx.floats.splice(i, 1); }
+}
+function opFleet(c, A, ox, oy, t, idle) {
+  // the salvage barge parked below, its hold open, lights along its side
+  const bx = OPBARGE.x, by = OPBARGE.y + Math.round(Math.sin(t * 0.6));
+  px(c, 'k', bx - 23, by - 6, 46, 13); px(c, 'g', bx - 22, by - 5, 44, 11); px(c, 'G', bx - 22, by - 5, 44, 1); px(c, '#070816', bx - 14, by - 4, 28, 5);
+  for (let i = 0; i < 4; i++) px(c, '#5a6070', bx - 12 + i * 7, by - 2 + (i % 2), 4, 2); // scrap in the hold
+  px(c, 'k', bx + 22, by - 3, 5, 7); px(c, 'c', bx + 23, by - 2, 3, 2); px(c, 'k', bx - 27, by - 4, 5, 9); px(c, blink(t, 0.2) ? 'y' : 'o', bx - 28, by - 2, 2, 5);
+  for (let i = 0; i < 6; i++) px(c, blink(t, 1, i * 0.3) ? 'y' : 'o', bx - 20 + i * 8, by + 4);
+  // chunks drifting off the hulk
+  for (const d of opFx.debris || []) { c.globalAlpha = Math.min(1, d.l); px(c, d.c, d.x, d.y, 2, 2); c.globalAlpha = 1; }
+  // two tugs: fly in, latch a chunk off the hull, haul it to the barge, drop it, go again
+  for (let j = 0; j < 2; j++) {
+    const per = 11, q = ((t + j * 5.5) % per) / per, cyc = Math.floor((t + j * 5.5) / per), l = opBand(A, Math.min(3, (S.op && S.op.stage) || 0)), p = l[opHash(j * 53 + cyc * 11) % l.length];
+    const hx = ox + p.x, hy = oy + p.y + (p.y < A.h / 2 ? -5 : 5), dx = bx - 14 + j * 28, dy = by - 9, sm = v => v * v * (3 - 2 * v);
+    let x, y, carry = false;
+    if (idle) { x = dx; y = dy - 4; }
+    else if (q < 0.35) { const k = sm(q / 0.35); x = dx + (hx - dx) * k; y = dy + (hy - dy) * k; }
+    else if (q < 0.5) { x = hx; y = hy; carry = q > 0.42; }
+    else if (q < 0.9) { const k = sm((q - 0.5) / 0.4); x = hx + (dx - hx) * k; y = hy + (dy - hy) * k; carry = true; }
+    else { x = dx; y = dy; }
+    x = Math.round(x); y = Math.round(y); const f = (q < 0.35 ? hx - dx : dx - hx) >= 0 ? 1 : -1;
+    if (!idle && q >= 0.35 && q < 0.5) for (let k = 1; k < 4; k++) if ((k + Math.floor(t * 8)) % 2) px(c, '#4fd6e8', x, y + (hy > oy + A.h / 2 ? -k : k)); // the grapple
+    px(c, 'k', x - 4, y - 2, 8, 5); px(c, 'G', x - 3, y - 1, 6, 3); px(c, 'y', x - 3, y - 1, 6, 1); px(c, 'c', f > 0 ? x + 1 : x - 3, y - 1, 2, 1);
+    px(c, blink(t, 0.15, j) ? 'o' : 'y', f > 0 ? x - 5 : x + 4, y, 1, 1);
+    if (carry) { px(c, 'k', x - 2, y + 3, 5, 4); px(c, '#5a6070', x - 1, y + 3, 3, 3); }
+  }
+  // the cutters and the crew in suits, with their beams and torches
+  (opFx.u || []).forEach((u, i) => {
+    const x = Math.round(u.x), y = Math.round(u.y), f = u.tx === null || u.tx === undefined ? 1 : u.tx >= x ? 1 : -1;
+    if (u.on) { // the beam
+      const n = Math.max(1, Math.round(Math.hypot(u.tx - x, u.ty - y))), sx = u.k === 'cut' ? x + f * 4 : x + f * 2, sy = u.k === 'cut' ? y : y + 1;
+      for (let k = 0; k <= n; k++) { const a = k / n; px(c, (k + Math.floor(t * 20)) % 3 ? 'y' : 'W', Math.round(sx + (u.tx - sx) * a), Math.round(sy + (u.ty - sy) * a)); }
+      c.globalAlpha = 0.35 + 0.25 * Math.sin(t * 30 + i); px(c, 'y', u.tx - 2, u.ty - 2, 5, 5); c.globalAlpha = 1; px(c, 'W', u.tx, u.ty);
+    }
+    if (u.k === 'cut') { // a stubby orange cutter ship, nose towards the hull
+      px(c, 'k', x - 4, y - 2, 9, 5); px(c, 'o', x - 3, y - 1, 7, 3); px(c, 'y', x - 3, y - 1, 7, 1); px(c, 'c', f > 0 ? x + 1 : x - 2, y - 1, 2, 1);
+      px(c, 'k', f > 0 ? x + 4 : x - 5, y, 2, 1); px(c, blink(t, 0.1, i) ? 'y' : 'o', f > 0 ? x - 5 : x + 5, y, 1, 1);
+    } else { // someone in a suit with a jetpack and a torch
+      px(c, 'W', x, y - 2, 2, 2); px(c, 'c', f > 0 ? x + 1 : x, y - 1); px(c, 'o', x, y, 2, 2); px(c, 'g', f > 0 ? x - 1 : x + 2, y - 1, 1, 3);
+      if (blink(t, 0.12, i)) px(c, 'y', f > 0 ? x - 1 : x + 2, y + 2);
+    }
+  });
 }
 // the derelict out in space, drawn in the big picture by the operations room once the operation is on (the scene's own
 // stars and dust are behind it): the hulk coming apart stage by stage, the crew's welders crawling over it, what you are on
@@ -946,7 +1024,7 @@ function opPaint(c, pad, cw) {
     }
     c.fillStyle = col; c.fillRect(ox + p.x, oy + p.y, 1, 1);
   }
-  if (!gone && live) for (let k = 0; k < 4; k++) { const x = ox + ((t * (3 + k) + k * 31) % A.w), y = oy + A.h / 2 + Math.sin(t * 0.7 + k * 2) * A.h * 0.35; px(c, 'o', x, y); if (Math.floor(t * 10 + k * 3) % 7 === 0) { px(c, 'W', x + 1, y - 1); px(c, 'y', x - 1, y + 1); } }
+  opFleet(c, A, ox, oy, t, gone || !live);
   for (const s of opFx.sparks) px(c, s.c, s.x, s.y);
   for (const f of opFx.floats) drawText(c, f.s, Math.round(f.x - textWidth(f.s) / 2), Math.round(f.y), f.col);
   // the name, the stage you are on and its bar, up top
@@ -955,7 +1033,8 @@ function opPaint(c, pad, cw) {
   const st = Math.min(O.stages.length - 1, S.op.stage), line = 'STAGE ' + (st + 1) + ' OF ' + O.stages.length + ': ' + O.stages[st].toUpperCase();
   drawText(c, line, Math.round(80 - textWidth(line) / 2), 31, '#c9d1e0', '#0b0d1a');
   px(c, '#0b0d1a', 29, 39, 102, 4); px(c, '#2a3044', 30, 40, 100, 2); px(c, '#ffd34d', 30, 40, Math.round(100 * Math.min(1, S.op.work / O.work[st])), 2);
-  if (live && Math.floor(t * 1.6) % 2) drawText(c, 'TAP TO CUT', 80 - textWidth('TAP TO CUT') / 2, 168, '#ffd34d', '#0b0d1a');
+  if (opFx.banner && Math.floor(opFx.banner.l * 4) % 2) drawText(c, opFx.banner.s, Math.round(80 - textWidth(opFx.banner.s) / 2), 48, '#4fd6e8', '#0b0d1a');
+  if (live && Math.floor(t * 1.6) % 2) drawText(c, 'TAP TO CUT', 80 - textWidth('TAP TO CUT') / 2, 182, '#ffd34d', '#0b0d1a');
 }
 function opBurst(x, y, n, cols) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 15 + Math.random() * 40; opFx.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 15, l: 0.3 + Math.random() * 0.5, c: cols[i % cols.length] }); } }
 // ================= WEEKLY WRECK =================
