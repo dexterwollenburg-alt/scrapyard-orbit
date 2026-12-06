@@ -1,5 +1,5 @@
 {
-  "build": 221,
-  "date": "2026-12-06 19:59",
-  "note": "Shipyard ship page tidied: Rename and the paint arrows sit on one row with the paint's name between them; the paint note and the spares Info are gone"
+  "build": 222,
+  "date": "2026-12-06 20:03",
+  "note": "Shipyard ship page: the grey status line under the ship's name is gone, the Sections title shows how many are fitted (0 of 7 fitted), and each section choice shows its cost"
 }
