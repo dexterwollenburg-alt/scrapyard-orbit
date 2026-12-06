@@ -411,6 +411,7 @@ function planetCard(i, fit) {
     h += `<dt>Best now</dt><dd>${top.map(x => `${goodName(x.g)} <b class="${x.idx >= 1 ? 'up' : 'down'}">${pct(x.idx)}</b>`).join(', ')}</dd>`;
     const r = E.rushAt(S, now); if (r.q === i) h += `<dt class="warn">Rush!</dt><dd>${goodName(r.g)} sells for x${TR.rush} more here for ${dur((r.end - now) / 1000)}.</dd>`;
   }
+  if (T.storm && i >= E.D.hazard.from) h += `<dt class="warn">Weather</dt><dd>${esc(T.storm)} sometimes knocks a town building out until you tap it.</dd>`;
   h += `<dt>Town</dt><dd>${col ? `${esc(T.town)}: ${col.pop} colonists${F ? `, warehouse ${E.stock(col)}/${E.storeCap(col)}` : ''}.` : seen ? 'No town yet. Found one in Planets, Town.' : 'None.'}</dd>`;
   h += fit && seen ? '</dl>' : `<dt>Station</dt><dd>${seen ? `${fmt(E.scrapPerSec(S, i))} scrap/s.` : 'Build the Jump Drive at the planet before this one to fly here.'}</dd></dl>`; // on the Galaxy screen the line above the menu shows what it makes
   const zoomed = Galaxy.focused() !== null; // looking at the planet up close: just Fly here
@@ -659,8 +660,7 @@ function drawColony() {
   let html = `<div class="bulk colp">${E.D.planets.map((_, q) => sites.includes(q) ? `<button data-colp="${q}" class="${q === p ? 'on' : ''} ${E.colony(S, q) ? 'has' : ''}" aria-label="${esc(planetName(q))}">${iconImg('planet:' + q)}</button>` : `<button class="lock" disabled aria-label="Not reached yet">${iconImg('planet:' + q)}</button>`).join('')}</div>`;
   html += here ? '' : `<button class="big" data-col-go="1">${iconImg('col:dome')} ${c ? 'Land at ' + esc(T.town) : 'Fly down to ' + esc(planetName(p))}</button>`;
   if (!c) {
-    const storm = T.storm && p >= E.D.hazard.from ? ` <b class="warn">Storms:</b> ${esc(T.storm.toLowerCase())} sometimes knocks a building out until you tap it.` : '';
-    html += `<h3>${esc(planetName(p))} · no town yet</h3><p class="note">Found <b>${esc(T.town)}</b> here. Its Extractors dig up <b>${esc(T.good.toLowerCase())}</b>: ${BONUS_N[T.key]} +${pct(T.per)} per level, everywhere. Towns stay when you warp.${storm}</p>`;
+    html += `<h3>${esc(planetName(p))} · no town yet</h3>`;
     html += E.canFound(S, p) ? rowHtml('data-found="1"', 'col:pad', 'Colonize', `Spin the planet and pick where ${esc(T.town)} goes (near ore deposits for a bonus). A landing pad and two colonists to start.`, '', '<small class="cost mcost" data-cost="found"></small>') : '';
     return html;
   }
