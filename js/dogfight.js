@@ -360,28 +360,40 @@ const Dogfight = (() => {
   // the stock keeper in the corner by the crates: carries crates one at a time from one stack to the other, stops to
   // count them on a clipboard, then carries them all back
   function stockKeeper(c, t) {
-    const Y = 157, A = 146, B = 117, SP = 8, slots = [[0, 0], [6, 0], [3, -5]];
-    const segs = []; let at = B;
+    const Y = 157, A = 146, B = 117, SP = 8, slots = [[0, 0], [6, 0], [3, -5]], ease = f => f * f * (3 - 2 * f);
+    const segs = []; let at = B, moved = 0; // moved: crates carried so far this round (0 to 6)
+    const walk = (k, to) => { if (to !== at) segs.push({ k, m: moved, s: 'walk', x0: at, x1: to, d: Math.abs(to - at) / SP }); at = to; };
     for (let k = 0; k < 6; k++) {
       const [src, dst] = k < 3 ? [A, B] : [B, A];
-      segs.push({ k, s: 'walk', x0: at, x1: src, d: Math.abs(src - at) / SP }, { k, s: 'lift', x0: src, x1: src, d: 0.6 }, { k, s: 'carry', x0: src, x1: dst, d: Math.abs(dst - src) / SP }, { k, s: 'drop', x0: dst, x1: dst, d: 0.6 });
-      at = dst; if (k === 2 || k === 5) segs.push({ k, s: 'count', x0: dst, x1: dst, d: 3.5 });
+      walk(k, src); segs.push({ k, m: moved, s: 'lift', x0: src, x1: src, d: 0.9 });
+      segs.push({ k, m: moved, s: 'carry', x0: src, x1: dst, d: Math.abs(dst - src) / SP }); at = dst;
+      segs.push({ k, m: moved, s: 'drop', x0: dst, x1: dst, d: 0.9 }); moved++;
+      if (k === 2 || k === 5) { const spot = dst + (k < 3 ? 8 : -9); walk(k, spot); segs.push({ k, m: moved, s: 'count', x0: spot, x1: spot, d: 3.5 }); }
     }
+    moved = 0; walk(0, B); // round to the start (all 3 back on the right-hand stack)
     const total = segs.reduce((a, g) => a + g.d, 0); let q = t % total, g = segs[0];
     for (const x of segs) { if (q < x.d) { g = x; break; } q -= x.d; }
-    const f = g.d ? q / g.d : 1, x = Math.round(g.x0 + (g.x1 - g.x0) * f);
-    // how many crates sit on each stack right now (3 in all, one in his hands while he carries it)
-    const put = g.s === 'count' || g.s === 'drop' && f >= 0.5 ? 1 : 0, moved = g.k < 3 ? g.k + put : 3 - (g.k - 3) - put;
-    const held = g.s === 'carry' || g.s === 'lift' && f > 0.5 || g.s === 'drop' && f < 0.5;
-    let nA = 3 - moved, nB = moved; if (held) { if (g.k < 3) nA--; else nB--; }
+    const f = g.d ? q / g.d : 1, x = Math.round(g.x0 + (g.x1 - g.x0) * ease(f));
+    // the crates on each stack: 3 in all; the one being moved leaves its stack as he lifts it and joins the other once it is set down
+    const held = g.s === 'lift' || g.s === 'carry' || g.s === 'drop';
+    let nB = g.m <= 3 ? g.m : 6 - g.m, nA = 3 - nB; if (held) { if (g.k < 3) nA--; else nB--; }
     const crate = (cx, cy) => { px(c, 'k', cx, cy, 7, 6); px(c, 'n', cx + 1, cy + 1, 5, 4); px(c, 'N', cx + 1, cy + 1, 5, 1); px(c, 'h', cx + 3, cy + 1, 1, 4); };
-    for (let i = 0; i < nA; i++) crate(A - 3 + slots[i][0], Y - 6 + slots[i][1]);
-    for (let i = 0; i < nB; i++) crate(B - 6 + slots[i][0], Y - 6 + slots[i][1]);
-    const gx = x + (g.s === 'count' ? (g.k < 3 ? 6 : -9) : 0), face = g.x1 > g.x0 ? 1 : g.x1 < g.x0 ? -1 : g.k < 3 ? -1 : 1;
-    const walking = g.s === 'walk' || g.s === 'carry';
-    guy(c, gx, Y, 'G', 'o', SKIN, walking && g.x0 !== g.x1 ? Math.floor(t * 7) % 2 : 0);
-    if (held) crate(gx - 1, Y - 15); // the crate up in his arms
-    if (g.s === 'count') { const bx = gx - 3; px(c, 'k', bx - 1, Y - 7, 5, 6); px(c, 'n', bx, Y - 6, 3, 4); px(c, 'w', bx, Y - 5, 3, 3); if (blink(t, 2.5)) px(c, 'k', bx + Math.floor(t * 4) % 3, Y - 4 + Math.floor(t * 3) % 2, 1, 1); }
+    const slotAt = (pile, i) => [(pile === A ? A - 3 : B - 6) + slots[i][0], Y - 6 + slots[i][1]];
+    for (let i = 0; i < nA; i++) crate(...slotAt(A, i));
+    for (let i = 0; i < nB; i++) crate(...slotAt(B, i));
+    const walking = (g.s === 'walk' || g.s === 'carry') && g.x0 !== g.x1, bend = g.s === 'lift' ? 1 - Math.abs(f * 2 - 1) : g.s === 'drop' ? 1 - Math.abs(f * 2 - 1) : 0;
+    guy(c, x, Y + Math.round(bend * 2), 'G', 'o', SKIN, walking ? Math.floor(t * 7) % 2 : 0); // dips a little to pick up and set down
+    if (held) { // the crate rises from its stack into his arms, rides overhead, and comes down onto the other stack
+      const up = [x - 1, Y - 15 + Math.round(bend * 2)];
+      if (g.s === 'carry') crate(...up);
+      else { const from = g.k < 3 ? A : B, to = g.k < 3 ? B : A, sp = g.s === 'lift' ? slotAt(from, from === A ? nA : nB) : slotAt(to, to === A ? nA : nB), e = ease(f);
+        const [p0, p1] = g.s === 'lift' ? [sp, up] : [up, sp]; crate(Math.round(p0[0] + (p1[0] - p0[0]) * e), Math.round(p0[1] + (p1[1] - p0[1]) * e)); }
+    }
+    if (g.s === 'count') { // the clipboard comes up, he writes, and it goes back down
+      const r = Math.min(1, f / 0.12, (1 - f) / 0.12), bx = x - 3, by = Y - 5 - Math.round(ease(Math.max(0, r)) * 2);
+      px(c, 'k', bx - 1, by - 1, 5, 6); px(c, 'n', bx, by, 3, 4); px(c, 'w', bx, by + 1, 3, 3);
+      if (r >= 1 && blink(t, 2.5)) px(c, 'k', bx + Math.floor(t * 4) % 3, by + 2 + Math.floor(t * 3) % 2, 1, 1);
+    }
   }
   function drawHangar(c, S, t, sel, pad, cw) {
     const d = E.def(S) || {}, L = -pad, now = Date.now(), tech = d.tech || null;
