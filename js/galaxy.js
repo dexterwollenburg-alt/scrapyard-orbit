@@ -433,11 +433,11 @@ const Galaxy = (() => {
   // like the globes. On the map the same model is drawn tiny, so the zoom grows the very same picture.
   const ST = { on: false, t0: 0, leave: 0, inside: false, in0: 0, out0: 0, img: null, key: '' };
   const stAt = pad => [Math.round(-pad + 22), H - 26]; // the bottom-left corner, outside every orbit
-  let MODEL = null;
+  let MODEL = null; const CRANE = [], LOAD = [];
   function model() {
     if (MODEL) return MODEL;
-    const P = [], st = 1 / 95, TAU = Math.PI * 2;
-    const add = (x, y, z, nx, ny, nz, c, glow) => Array.isArray(c) ? P.push([x, y, z, nx, ny, nz, c[0], c[1] ? 1 : 0]) : P.push([x, y, z, nx, ny, nz, c, glow ? 1 : 0]);
+    const P = [], st = 1 / 95, TAU = Math.PI * 2; let tgt = P;
+    const add = (x, y, z, nx, ny, nz, c, glow) => Array.isArray(c) ? tgt.push([x, y, z, nx, ny, nz, c[0], c[1] ? 1 : 0]) : tgt.push([x, y, z, nx, ny, nz, c, glow ? 1 : 0]);
     // a box of panels; col is a colour or fn(x, y, z) giving [colour, glow]
     const box = (x0, x1, y0, y1, z0, z1, col) => {
       const put = (x, y, z, nx, ny, nz) => { const r = typeof col === 'function' ? col(x, y, z) : col; Array.isArray(r) ? add(x, y, z, nx, ny, nz, r[0], r[1]) : add(x, y, z, nx, ny, nz, r); };
@@ -465,7 +465,16 @@ const Galaxy = (() => {
       const band = Math.abs(((y + 0.5) * 10) % 2.5 - 1.2) < 0.18, win = band && Math.floor(a * 9) % 3 === 0, seam = Math.floor(a / TAU * 24 + 0.5) !== Math.floor(a / TAU * 24 + 0.5 + st / HR * 3.8);
       add(Math.cos(a) * HR, y, Math.sin(a) * HR, Math.cos(a), 0, Math.sin(a), win ? '#ffd34d' : band ? '#4a5262' : seam ? '#5e6678' : Math.floor(y * 6 + 9) % 2 ? '#8a93a8' : '#7d869a', win);
     }
-    for (let r = 0; r <= HR; r += st) for (let a = 0; a < TAU; a += st / Math.max(r, st)) add(Math.cos(a) * r, 0.5, Math.sin(a) * r, 0, 1, 0, r > HR - 0.03 ? '#4a5262' : '#6b7387');
+    // the top deck: radial panels with seams, a hazard ring round the mast's base, a raised rim, four equipment boxes and a lit hatch
+    for (let r = 0; r <= HR; r += st) for (let a = 0; a < TAU; a += st / Math.max(r, st)) {
+      const seam = Math.abs(((a / TAU * 8) % 1) - 0.5) > 0.46 || Math.abs(r - 0.13) < 0.006, haz = r > 0.055 && r < 0.08;
+      add(Math.cos(a) * r, 0.5, Math.sin(a) * r, 0, 1, 0, haz ? (Math.floor(a / TAU * 16) % 2 ? '#ffd34d' : '#1a1420') : seam ? '#4a5262' : Math.floor(a / TAU * 8) % 2 ? '#7a8296' : '#6b7387');
+    }
+    for (let y = 0.5; y <= 0.53; y += st) for (let a = 0; a < TAU; a += st / HR) { add(Math.cos(a) * HR, y, Math.sin(a) * HR, Math.cos(a), 0, Math.sin(a), '#4a5262'); add(Math.cos(a) * (HR - 0.02), y, Math.sin(a) * (HR - 0.02), -Math.cos(a), 0, -Math.sin(a), '#2a2f40'); } // the rim
+    for (let a = 0; a < TAU; a += st / HR) add(Math.cos(a) * (HR - 0.01), 0.53, Math.sin(a) * (HR - 0.01), 0, 1, 0, Math.floor(a * 6) % 2 ? '#8a93a8' : '#6b7387');
+    cyl('y', 0.5, 0.58, 0.05, 0, 0, (a) => (a > 0.57 ? '#ffd34d' : '#5e6678')); // the mast's base
+    for (const a of [0.785, 2.356, 3.927, 5.498]) { const cx = Math.cos(a) * 0.14, cz = Math.sin(a) * 0.14; box(cx - 0.035, cx + 0.035, 0.5, 0.56, cz - 0.03, cz + 0.03, (x, y, z) => (y > 0.555 ? '#8a93a8' : Math.abs(((y - 0.5) % 0.015)) < 0.005 ? '#2a2f40' : '#6b7387')); } // vent boxes
+    box(-0.03, 0.03, 0.5, 0.505, 0.09, 0.13, (x, y, z) => (Math.abs(x) < 0.022 && Math.abs(z - 0.11) < 0.013 ? ['#4fd6e8', 1] : '#2a2f40')); // a hatch, lit from inside
     for (let y = -0.5; y >= -0.62; y -= st) { const r = HR * (1 - (-0.5 - y) * 4.5); for (let a = 0; a < TAU; a += st / Math.max(r, st)) add(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a) * 0.7, -0.7, Math.sin(a) * 0.7, Math.floor(a * 4) % 2 ? '#5e6678' : '#4a5262'); } // tapered base
     for (const a of [0.785, 2.356, 3.927, 5.498]) { const cx = Math.cos(a), cz = Math.sin(a); for (let r = HR; r <= HR + 0.08; r += st) for (let th = 0; th < TAU; th += st / 0.045) { const u = Math.cos(th) * 0.045, v = Math.sin(th) * 0.045; add(cx * r - cz * u, 0.2 + v, cz * r + cx * u, -cz * Math.cos(th), Math.sin(th), cx * Math.cos(th), r > HR + 0.07 ? '#ffd34d' : '#c9d1e0'); } } // docking ports
     for (const s of [1, -1]) box(-0.006, 0.006, -0.42, -0.08, s > 0 ? HR : -HR - 0.12, s > 0 ? HR + 0.12 : -HR, (x, y) => stripe(y, '#e3e8f2', '#c9d1e0')); // radiator fins
@@ -474,8 +483,15 @@ const Galaxy = (() => {
     for (let r = 0; r <= 0.12; r += st) for (let a = 0; a < TAU; a += st / Math.max(r, st)) add(Math.cos(a) * r, 0.76 + r * r * 3, Math.sin(a) * r, 0, 1, 0, '#c9d1e0');
     box(-0.012, 0.012, 0.62, 0.64, -0.62, 0.62, '#4a5262'); // the solar boom
     for (const s of [1, -1]) box(-0.13, 0.13, 0.625, 0.635, s > 0 ? 0.1 : -0.6, s > 0 ? 0.6 : -0.1, (x, y, z) => (Math.abs(x) < 0.006 || Math.abs((Math.abs(z) - 0.1) % 0.1) < 0.008 ? '#c9d1e0' : Math.floor((x + 1) / 0.04) % 2 ? '#2a5aa0' : '#3a7ab0'));
-    box(-0.25, 0.62, 0.42, 0.46, -0.02, 0.02, (x) => stripe(x, '#ffd34d', '#c08a20')); box(-0.3, -0.18, 0.37, 0.47, -0.05, 0.05, '#4a5262'); // crane jib and counterweight
-    box(0.6, 0.605, 0.1, 0.42, -0.003, 0.003, '#c9d1e0'); box(0.5, 0.7, 0.04, 0.1, -0.07, 0.07, (x, y, z) => (Math.abs(z) < 0.01 ? '#5e3a26' : '#a06a44')); // cable and a cut-off plate
+    // the crane's track: a yellow ring round the hub just under the top deck
+    for (let a = 0; a < TAU; a += st / (HR + 0.03)) for (let b = 0; b < TAU; b += st / 0.025) { const rr = HR + 0.025 + Math.cos(b) * 0.022; add(Math.cos(a) * rr, 0.44 + Math.sin(b) * 0.022, Math.sin(a) * rr, Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b), Math.floor(a / TAU * 48) % 2 ? '#ffd34d' : '#c08a20'); }
+    // the crane, pointing along +x (turned round the track as it works): a trolley on the ring, a little mast, the jib and a tie wire
+    tgt = CRANE;
+    box(HR + 0.02, HR + 0.08, 0.4, 0.49, -0.05, 0.05, '#2a2f40'); box(HR + 0.04, HR + 0.07, 0.49, 0.62, -0.015, 0.015, (x, y) => stripe(y, '#ffd34d', '#1a1420'));
+    box(HR + 0.04, 0.64, 0.47, 0.51, -0.02, 0.02, (x) => stripe(x, '#ffd34d', '#c08a20')); box(0.6, 0.65, 0.44, 0.47, -0.03, 0.03, '#4a5262'); // jib and its pulley head
+    for (let k = 0; k <= 1; k += st * 2.5) add(HR + 0.055 + k * (0.62 - HR - 0.055), 0.62 - k * 0.11, 0, 0, 1, 0, '#c9d1e0'); // tie wire
+    tgt = LOAD; box(-0.09, 0.09, -0.03, 0.03, -0.065, 0.065, (x, y, z) => (Math.abs(z) < 0.01 ? '#5e3a26' : Math.abs(x) > 0.08 ? '#5e3a26' : '#a06a44')); // a cut-off plate on the hook
+    tgt = P;
     // ---- the ring: a fat tube round the hub, with segment collars, lit windows and four little habitat pods ----
     const RR = 0.86, TR = 0.085;
     for (let a = 0; a < TAU; a += st / RR) {
@@ -525,16 +541,27 @@ const Galaxy = (() => {
     for (const [x, y, z, w] of [[0.24, -1.3, 0.1, 0.05], [0.4, -1.26, -0.12, 0.04], [0.06, -1.33, -0.04, 0.035]]) box(x - w, x + w, y - 0.008, y + 0.008, z - w * 0.7, z + w * 0.7, '#a06a44');
     MODEL = P; return P;
   }
+  const STOPS = [0.3, 2.0, 3.6, 5.1, 1.1, 4.3];
+  function craneAt(t) {
+    const k = Math.floor(t / 4), f = t / 4 - k, a0 = STOPS[(k + STOPS.length - 1) % STOPS.length], a1 = STOPS[k % STOPS.length];
+    let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    const m = Math.min(1, f / 0.35), ease = m * m * (3 - 2 * m), low = f < 0.4 ? 0 : Math.sin((f - 0.4) / 0.6 * Math.PI);
+    return { a: a0 + d * ease, L: 0.08 + 0.26 * low };
+  }
+  // the crane's points for this moment: turned to its angle, the hook let down by L
+  function cranePts(cs) {
+    const ca = Math.cos(cs.a), sa = Math.sin(cs.a), out = [], turn = ([x, y, z, nx, ny, nz, c, g]) => out.push([x * ca - z * sa, y, x * sa + z * ca, nx * ca - nz * sa, ny, nx * sa + nz * ca, c, g]);
+    model(); CRANE.forEach(turn);
+    const hy = 0.44 - cs.L; for (let y = 0.44; y > hy; y -= 1 / 95) turn([0.625, y, 0, 1, 0, 0, '#c9d1e0', 0]);
+    LOAD.forEach(([x, y, z, nx, ny, nz, c, g]) => turn([x + 0.625, y + hy - 0.035, z, nx, ny, nz, c, g]));
+    return out;
+  }
   const LIT = [-0.45, -0.55, 0.75].map((v, _, a) => v / Math.hypot(...a));
   const SHADE = {}; const shade = (hex, f) => { const k = hex + f; if (SHADE[k]) return SHADE[k]; const c = rgb(hex).map(v => Math.round(v * f)); return (SHADE[k] = c); };
   // the station's picture at radius R (pixels) turned to rot / tilt; blinking lights are drawn on top, live
-  function stationImg(R, rot, tilt, cache) {
-    const key = R + ':' + Math.round(rot * R / 0.8) + ':' + Math.round(tilt * R / 0.8);
-    if (cache && ST.img && ST.key === key) return ST.img;
-    const S2 = Math.ceil(R * 2.9) + 2, o = S2 / 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
-    const g = cv.getContext('2d'), id = g.createImageData(S2, S2), d = id.data, zb = new Float32Array(S2 * S2).fill(-9);
-    const cr = Math.cos(rot), sr = Math.sin(rot), ct = Math.cos(tilt), stl = Math.sin(tilt);
-    for (const [x, y, z, nx, ny, nz, c, glow] of model()) {
+  function paintPts(pts, R, rot, tilt, S2, d, zb) {
+    const o = S2 / 2, cr = Math.cos(rot), sr = Math.sin(rot), ct = Math.cos(tilt), stl = Math.sin(tilt);
+    for (const [x, y, z, nx, ny, nz, c, glow] of pts) {
       const x1 = x * cr - z * sr, z1 = x * sr + z * cr, y2 = y * ct - z1 * stl, z2 = y * stl + z1 * ct; // turn round the upright axis, then lean towards you
       const sx = Math.round(o + x1 * R), sy = Math.round(o - y2 * R); if (sx < 0 || sy < 0 || sx >= S2 || sy >= S2) continue;
       const i = sy * S2 + sx; if (zb[i] >= z2) continue; zb[i] = z2;
@@ -543,9 +570,21 @@ const Galaxy = (() => {
       const f = glow ? 1 : l > 0.55 ? 1.05 : l > 0.15 ? (l - 0.15) / 0.4 > b ? 1.05 : 0.78 : l > -0.25 ? (l + 0.25) / 0.4 > b ? 0.78 : 0.5 : 0.5;
       const col = shade(c, f); d[i * 4] = Math.min(255, col[0]); d[i * 4 + 1] = Math.min(255, col[1]); d[i * 4 + 2] = Math.min(255, col[2]); d[i * 4 + 3] = 255;
     }
-    g.putImageData(id, 0, 0);
-    if (cache) { ST.img = cv; ST.key = key; }
-    return cv;
+  }
+  function stationImg(R, rot, tilt, cache, cs) {
+    const key = R + ':' + Math.round(rot * R / 0.8) + ':' + Math.round(tilt * R / 0.8);
+    let B = cache && ST.base && ST.key === key ? ST.base : null;
+    if (!B) {
+      const S2 = Math.ceil(R * 2.9) + 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+      const id = cv.getContext('2d').createImageData(S2, S2), zb = new Float32Array(S2 * S2).fill(-9);
+      paintPts(model(), R, rot, tilt, S2, id.data, zb); cv.getContext('2d').putImageData(id, 0, 0);
+      B = { cv, id, zb, S2 }; if (cache) { ST.base = B; ST.key = key; }
+    }
+    if (!cs) return B.cv;
+    const S2 = B.S2; if (!ST.top || ST.top.width !== S2) { ST.top = document.createElement('canvas'); ST.top.width = ST.top.height = S2; }
+    const g = ST.top.getContext('2d'), id = g.createImageData(S2, S2); id.data.set(B.id.data);
+    paintPts(cranePts(cs), R, rot, tilt, S2, id.data, B.zb.slice()); g.putImageData(id, 0, 0);
+    return ST.top;
   }
   let mapStation = null, mapKey = '';
   // the station on the galaxy map: small, turning slowly, with a name tag
@@ -564,13 +603,14 @@ const Galaxy = (() => {
     else { c.globalAlpha = e; c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); c.globalAlpha = 1; }
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4) G.rot += 0.1 * dt; } }
-    const RS = Math.max(6, Math.round(R * 0.82)), img = stationImg(RS, G.rot, G.tilt, q >= 1); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2)); // drawn a bit smaller than a globe: the dock hangs well below
+    const RS = Math.max(6, Math.round(R * 0.82)), cs = craneAt(t), img = stationImg(RS, G.rot, G.tilt, q >= 1, cs); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2)); // drawn a bit smaller than a globe: the dock hangs well below
     lastGeo = { x: X, y: Y, R };
     if (q < 1) return;
     // blinking lights (only the ones on the near side), and sparks flying off the cut in the freighter
     const ct = Math.cos(G.tilt), stl = Math.sin(G.tilt), cr = Math.cos(G.rot), sr = Math.sin(G.rot);
     const pr = (x, y, z) => { const x1 = x * cr - z * sr, z1 = x * sr + z * cr; return [Math.round(X + x1 * RS), Math.round(Y - (y * ct - z1 * stl) * RS), y * stl + z1 * ct]; };
-    const LIGHTS = [[0.97, 0, 0, '#e2453c'], [-0.97, 0, 0, '#a6f06a'], [0, 0, 0.97, '#ffd34d'], [0, 0, -0.97, '#ffd34d'], [0, 0.63, 0.62, '#e2453c'], [0, 0.63, -0.62, '#a6f06a'], [0, 0.83, 0, '#ffffff'], [0.62, 0.47, 0, '#ffd34d'], [-0.62, -0.82, 0.09, '#e2453c'], [0.78, -0.82, 0.09, '#e2453c'], [-0.62, -0.82, -0.09, '#e2453c'], [0.78, -0.82, -0.09, '#e2453c']];
+    const LIGHTS = [[0.97, 0, 0, '#e2453c'], [-0.97, 0, 0, '#a6f06a'], [0, 0, 0.97, '#ffd34d'], [0, 0, -0.97, '#ffd34d'], [0, 0.63, 0.62, '#e2453c'], [0, 0.63, -0.62, '#a6f06a'], [0, 0.83, 0, '#ffffff'], [-0.62, -0.82, 0.09, '#e2453c'], [0.78, -0.82, 0.09, '#e2453c'], [-0.62, -0.82, -0.09, '#e2453c'], [0.78, -0.82, -0.09, '#e2453c']];
+    LIGHTS.push([0.625 * Math.cos(cs.a), 0.48, 0.625 * Math.sin(cs.a), '#ffd34d']); // the crane's tip, wherever it is
     LIGHTS.forEach(([x, y, z, col], k) => { if (!blink(t, 1.1 + (k % 3) * 0.3, k * 0.7)) return; const [a, b, d] = pr(x, y, z); if (d > -0.15) { px(c, col, a, b); if (k === 6) { px(c, '#5a6478', a - 1, b); px(c, '#5a6478', a + 1, b); } } });
     const front = pr(-0.02, -1.1, 0.11)[2] > pr(-0.02, -1.1, -0.11)[2] ? 0.11 : -0.11; // the side of the cut facing you
     for (let k = 0; k < 7; k++) { const f = (t * 2.2 + k * 0.29) % 1, [a, b] = pr(-0.02, -1.1 + 0.09 * Math.sin(k * 7), front * Math.cos(k)); px(c, f < 0.35 ? '#ffffff' : f < 0.7 ? '#ffd34d' : '#f08a24', a + Math.round(Math.cos(k * 2.1) * f * 7), b + Math.round(f * f * 8 - f * 3)); }
@@ -650,7 +690,7 @@ const Galaxy = (() => {
     const blinkNow = (t % 4) < 0.15, nod = Math.round(Math.sin(t * 1.3) * 0.6);
     RUSK.forEach((row, j) => { for (let i = 0; i < row.length; i++) { let ch = row[i]; if (ch === '.') continue; if (blinkNow && j === 8 && ch === 'w') ch = 't'; c.fillStyle = RUSK_PAL[ch]; c.fillRect(x + i * 2, y + j * 2 + (j < 16 ? nod : 0), 2, 2); } });
   }
-  function focusStation() { G.leave = null; G.p = null; ST.on = true; ST.inside = false; ST.t0 = performance.now(); G.rot = 0.5; G.tilt = 0.22; G.vel = 0; G.idle = -10; ST.img = null; }
+  function focusStation() { G.leave = null; G.p = null; ST.on = true; ST.inside = false; ST.t0 = performance.now(); G.rot = 0.5; G.tilt = 0.22; G.vel = 0; G.idle = -10; ST.base = null; }
   function enterStation() { if (ST.on) { ST.inside = true; ST.in0 = performance.now(); } }
   function focus(i) { ST.on = false; ST.inside = false; if (G.p !== i) { G.leave = null; G.p = i; G.pick = null; G.rot = 0.6; G.tilt = 0.35; G.vel = 0; G.key = ''; G.idle = -10; } G.t0 = performance.now(); }
   function unfocus() {
