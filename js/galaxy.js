@@ -568,24 +568,25 @@ const Galaxy = (() => {
   // a ship flying in to hover under the crane's spot, waiting there, then flying off the other way (null when away)
   function shipAt(u, tIn, tDock, tOut, tGone, D) {
     if (u < tIn || u > tGone) return null;
+    const fade = Math.min(1, (u - tIn) / 1.6, (tGone - u) / 1.6); // dithers in at the start, out at the end
     const dock = [0.625 * Math.cos(D), SHIP_Y, 0.625 * Math.sin(D)], far = (a, y) => [1.9 * Math.cos(a), y, 1.9 * Math.sin(a)];
     const fin = far(D + 0.9, -0.5), fout = far(D - 0.9, -0.6), hd = (p, q) => Math.atan2(q[2] - p[2], q[0] - p[0]);
     const hIn = hd(fin, dock), hOut = hd(dock, fout), mix = (p, q, e) => p.map((v, i) => v + (q[i] - v) * e);
-    if (u < tDock) { const e = 1 - (1 - (u - tIn) / (tDock - tIn)) ** 2; return { p: mix(fin, dock, e), h: hIn, burn: 1 }; }
-    if (u < tOut) { let d = hOut - hIn; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return { p: dock, h: hIn + d * sm((u - tDock) / (tOut - tDock)), burn: 0 }; }
-    const e = ((u - tOut) / (tGone - tOut)) ** 2; return { p: mix(dock, fout, e), h: hOut, burn: 1 };
+    if (u < tDock) { const e = 1 - (1 - (u - tIn) / (tDock - tIn)) ** 2; return { p: mix(fin, dock, e), h: hIn, burn: 1, fade }; }
+    if (u < tOut) { let d = hOut - hIn; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return { p: dock, h: hIn + d * sm((u - tDock) / (tOut - tDock)), burn: 0, fade }; }
+    const e = ((u - tOut) / (tGone - tOut)) ** 2; return { p: mix(dock, fout, e), h: hOut, burn: 1, fade };
   }
   // every moving thing's points for this moment: the crane turned to its angle, the hook let down by L, the crate, the ships
   function yardPts(cs) {
     const out = [], ca = Math.cos(cs.a), sa = Math.sin(cs.a);
-    const put = (h, dx, dy, dz) => { const c = Math.cos(h), s = Math.sin(h); return ([x, y, z, nx, ny, nz, col, gl]) => out.push([x * c - z * s + dx, y + dy, x * s + z * c + dz, nx * c - nz * s, ny, nx * s + nz * c, col, gl]); };
+    const put = (h, dx, dy, dz, fade = 1) => { const c = Math.cos(h), s = Math.sin(h); return ([x, y, z, nx, ny, nz, col, gl]) => out.push([x * c - z * s + dx, y + dy, x * s + z * c + dz, nx * c - nz * s, ny, nx * s + nz * c, col, gl, fade]); };
     model(); CRANE.forEach(put(cs.a, 0, 0, 0));
     const hy = 0.44 - cs.L, tip = put(cs.a, 0, 0, 0); for (let y = 0.44; y > hy; y -= 1 / 95) tip([0.625, y, 0, 1, 0, 0, '#c9d1e0', 0]);
     if (cs.crate === 'hook') LOAD.forEach(put(cs.a, 0.625 * ca, hy - 0.035, 0.625 * sa));
     if (cs.crate === 'pad') LOAD.forEach(put(0, 0.625, 0.09, 0));
     for (const [S_, M, key] of [[cs.A, SHIPA, 'A'], [cs.B, SHIPB, 'B']]) if (S_) {
-      M.forEach(put(S_.h, ...S_.p));
-      if (cs.crate === key) LOAD.forEach(put(S_.h, S_.p[0], S_.p[1] + 0.065, S_.p[2]));
+      M.forEach(put(S_.h, ...S_.p, S_.fade));
+      if (cs.crate === key) LOAD.forEach(put(S_.h, S_.p[0], S_.p[1] + 0.065, S_.p[2], S_.fade));
     }
     return out;
   }
@@ -594,9 +595,10 @@ const Galaxy = (() => {
   // the station's picture at radius R (pixels) turned to rot / tilt; blinking lights are drawn on top, live
   function paintPts(pts, R, rot, tilt, S2, d, zb) {
     const o = S2 / 2, cr = Math.cos(rot), sr = Math.sin(rot), ct = Math.cos(tilt), stl = Math.sin(tilt);
-    for (const [x, y, z, nx, ny, nz, c, glow] of pts) {
+    for (const [x, y, z, nx, ny, nz, c, glow, fade] of pts) {
       const x1 = x * cr - z * sr, z1 = x * sr + z * cr, y2 = y * ct - z1 * stl, z2 = y * stl + z1 * ct; // turn round the upright axis, then lean towards you
       const sx = Math.round(o + x1 * R), sy = Math.round(o - y2 * R); if (sx < 0 || sy < 0 || sx >= S2 || sy >= S2) continue;
+      if (fade !== undefined && fade < 1 && fade <= BAYER[sy & 3][sx & 3]) continue; // fading in or out: dithered
       const i = sy * S2 + sx; if (zb[i] >= z2) continue; zb[i] = z2;
       const nx1 = nx * cr - nz * sr, nz1 = nx * sr + nz * cr, ny2 = ny * ct - nz1 * stl, nz2 = ny * stl + nz1 * ct;
       const l = nx1 * LIT[0] - ny2 * LIT[1] + nz2 * LIT[2], b = BAYER[sy & 3][sx & 3];
@@ -644,7 +646,7 @@ const Galaxy = (() => {
     const pr = (x, y, z) => { const x1 = x * cr - z * sr, z1 = x * sr + z * cr; return [Math.round(X + x1 * RS), Math.round(Y - (y * ct - z1 * stl) * RS), y * stl + z1 * ct]; };
     const LIGHTS = [[0.97, 0, 0, '#e2453c'], [-0.97, 0, 0, '#a6f06a'], [0, 0, 0.97, '#ffd34d'], [0, 0, -0.97, '#ffd34d'], [0, 0.63, 0.62, '#e2453c'], [0, 0.63, -0.62, '#a6f06a'], [0, 0.83, 0, '#ffffff'], [-0.62, -0.82, 0.09, '#e2453c'], [0.78, -0.82, 0.09, '#e2453c'], [-0.62, -0.82, -0.09, '#e2453c'], [0.78, -0.82, -0.09, '#e2453c']];
     LIGHTS.push([0.625 * Math.cos(cs.a), 0.48, 0.625 * Math.sin(cs.a), '#ffd34d']); // the crane's tip, wherever it is
-    for (const s of [cs.A, cs.B]) if (s && s.burn) for (const z of [-0.028, 0.028]) { const bx = s.p[0] - Math.cos(s.h) * 0.17 - Math.sin(s.h) * -z, bz = s.p[2] - Math.sin(s.h) * 0.17 + Math.cos(s.h) * z, [a, b] = pr(bx, s.p[1] - 0.005, bz); px(c, blink(t, 0.08) ? '#ffd34d' : '#f08a24', a, b); } // engine flames
+    for (const s of [cs.A, cs.B]) if (s && s.burn && s.fade > 0.6) for (const z of [-0.028, 0.028]) { const bx = s.p[0] - Math.cos(s.h) * 0.17 - Math.sin(s.h) * -z, bz = s.p[2] - Math.sin(s.h) * 0.17 + Math.cos(s.h) * z, [a, b] = pr(bx, s.p[1] - 0.005, bz); px(c, blink(t, 0.08) ? '#ffd34d' : '#f08a24', a, b); } // engine flames
     LIGHTS.forEach(([x, y, z, col], k) => { if (!blink(t, 1.1 + (k % 3) * 0.3, k * 0.7)) return; const [a, b, d] = pr(x, y, z); if (d > -0.15) { px(c, col, a, b); if (k === 6) { px(c, '#5a6478', a - 1, b); px(c, '#5a6478', a + 1, b); } } });
     const front = pr(-0.02, -1.1, 0.11)[2] > pr(-0.02, -1.1, -0.11)[2] ? 0.11 : -0.11; // the side of the cut facing you
     for (let k = 0; k < 7; k++) { const f = (t * 2.2 + k * 0.29) % 1, [a, b] = pr(-0.02, -1.1 + 0.09 * Math.sin(k * 7), front * Math.cos(k)); px(c, f < 0.35 ? '#ffffff' : f < 0.7 ? '#ffd34d' : '#f08a24', a + Math.round(Math.cos(k * 2.1) * f * 7), b + Math.round(f * f * 8 - f * 3)); }
