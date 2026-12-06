@@ -177,7 +177,7 @@ const ROOM_TAGS = {
   storage: l => [l ? `Offline salvage +${l} h` : 'Offline salvage +1 hour / level'],
   mess: l => [l ? `Crew here level up +${25 * l}% faster` : 'Crew here level up +25% faster / level'],
   workbay: l => ['+1 workshop bench', l ? `Crafting +${10 * l}% faster` : 'Crafting +10% faster / level'],
-  hangar: l => ['+1 expedition ship', l ? `Expedition loot +${10 * l}%` : 'Expedition loot +10% / level'],
+  hangar: l => [l ? `Expedition loot +${10 * l}%` : 'Expedition loot +10% / level'],
   science: l => [l ? `Rare parts +${5 * l}%` : 'Rare parts +5% / level'],
   trade: l => ['+1 contract slot', l ? `Contract rewards +${15 * l}%` : 'Contract rewards +15% / level'],
   gallery: l => [l ? `Relic bonuses +${5 * l}%` : 'Relic bonuses +5% / level'],
@@ -443,7 +443,7 @@ function liveMap() {
 }
 
 // expeditions: pick a site (a known place or a signal), then the fleet that flies there
-let expPick = null, expFleet = [], roleSel = null; // roleSel: the runabout whose role picker is open
+let expPick = null, expFleet = [];
 const siteIco = d => 'site:' + (d.k || (E.D.dests.find(x => x.id === (d.start ? d.d : d.id)) || {}).id || 'wreck'); // a known place by id, a signal by kind; d may be a trip (it has start)
 const ROLE_ICO = { hauler: 'spr:credits', science: 'spr:flask', gunship: 'ftr:dart', scout: 'spr:rocket' };
 const needText = (need, P) => Object.entries(need || {}).map(([a, v]) => { const have = P ? (a === 'guns' ? P.guns : P.sci) : null; return `${a === 'guns' ? 'guns' : 'science'} ${have !== null ? `<b class="${have >= v ? 'up' : 'down'}">${+have.toFixed(1)}</b> / ` : ''}${v}`; }).join(' · ');
@@ -454,17 +454,12 @@ function drawExps() {
   expPick = null;
   const all = E.fleetShips(S), free = all.filter(x => !x.busy).length, now = Date.now();
   if (!all.length) return `<h3>Your ships · none yet</h3><p>${iconImg('site:yard')} Rusk at the <b>Breaker's Yard</b> sells ships, and gives your first one away. Find his station in the bottom corner of the galaxy map.</p><button class="big" data-gstation="1">${iconImg('site:yard')} Visit the Breaker's Yard</button>`;
-  // your ships first: a compact grid, home or out with a timer. Tap a runabout at home to pick its role.
+  // your ships first: a compact grid, home or out with a timer. Each ship's role was set when it was bought or built.
   let h = `<h3>Your ships · ${free} of ${all.length} home</h3><div class="fships">` + all.map(x => {
-    const R = E.D.shipRoles[x.role], run = x.kind === 'run' && !x.busy, on = run && roleSel === x.num;
+    const R = E.D.shipRoles[x.role];
     const st = x.busy ? `<small data-fst="${x.key}"></small>` : '<small class="home">home</small>';
-    return `<${run ? `button data-frole="${x.num}"` : 'div'} class="fship ${x.role}${on ? ' on' : ''}${x.busy ? ' busy' : ''}">${iconImg(ROLE_ICO[x.role])}<b>${esc(x.n)}</b><small>${R.n}</small>${st}</${run ? 'button' : 'div'}>`;
+    return `<div class="fship ${x.role}${x.busy ? ' busy' : ''}">${iconImg(ROLE_ICO[x.role])}<b>${esc(x.n)}</b><small>${R.n}</small>${st}</div>`;
   }).join('') + '</div>';
-  if (roleSel && all.some(x => x.kind === 'run' && x.num === roleSel && !x.busy)) {
-    const cur = E.runRole(S, roleSel);
-    h += `<div class="rolepick"><p>Role for <b>Runabout ${roleSel}</b>:</p>` + Object.entries(E.D.shipRoles).map(([id, R]) =>
-      `<button class="row ${id === cur ? 'ok' : ''}" data-fsetrole="${roleSel}:${id}">${iconImg(ROLE_ICO[id])}<span><b>${R.n}</b><small>${esc(R.d)}</small><small>guns ${R.guns} · science ${R.sci}</small></span><span class="r">${id === cur ? '✓' : ''}</span></button>`).join('') + '</div>';
-  } else roleSel = null;
   if (S.exps.length) h += `<h3>Out there</h3>` + S.exps.map((e, i) => { const names = (e.ships || []).map(k => (E.shipOf(S, k) || { n: '?' }).n); const ys = e.ship && E.yardShip(S, e.ship); if (ys) names.push(ys.n);
     return `<div class="row">${iconImg(siteIco(e))}<span><b>${esc(E.expName(S, e))}</b><small>${names.length ? esc(names.join(', ')) + ' · ' : ''}${lootText(e.loot)}</small><small>${bar(0)} <span data-exp-t="${i}"></span></small></span><span class="r"><button data-collect="${i}">Collect</button></span></div>`; }).join('');
   const row = (d, extra) => rowHtml(`data-epick="${d.id}"`, siteIco(d), d.n, `${esc(d.d)} ${dur(E.expTime(S, d))} trip${d.need ? ' · needs ' + needText(d.need) : ''}${extra || ''}`, '<span class="cost">Plan</span>');

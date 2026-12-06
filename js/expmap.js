@@ -23,7 +23,7 @@ const ExpMap = (() => {
     for (let i = 0; i < 5; i++) { const x = rnd() * cw, y = TOP + rnd() * (MAPB - TOP), rr = 14 + rnd() * 20; for (let k = 0; k < 220; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rr; g.fillStyle = i % 2 ? '#1a1640' : '#141a38'; g.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.6), 1, 1); } }
     return bg;
   }
-  // a small ship for a fleet slot: Shipyard ships use their own picture, runabouts a little hull in their role's colour
+  // a small ship for a fleet slot: Shipyard ships use their own picture, the others a little hull in their role's colour
   const pics = {};
   function shipPic(x) {
     if (x.kind === 'yard') { const k = x.sh.secs.join('.') + x.sh.model + x.sh.id; if (!pics[k]) pics[k] = Scene.yardPic(x.sh); return pics[k]; }

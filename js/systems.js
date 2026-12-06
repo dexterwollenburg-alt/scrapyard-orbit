@@ -145,11 +145,11 @@
   }
 
   // ---- expeditions ----
-  const expShips = s => Math.min(3, E.roomCount(s, 'hangar')) + E.rl(s, 'e2') + (E.rs(s, 'e6') ? 2 : 0) + (s.perks.fleet ? 2 : 0); // no free ship: the first comes from Rusk at the Breaker's Yard (fleet.js)
+  const expShips = s => 0; // no free ships: every expedition ship is one from Rusk at the Breaker's Yard or one built in the Shipyard (shipwright.js, fleet.js)
   const destOpen = (s, d) => d.tier <= s.reached - 1 + Math.min(2, s.galaxy);
   const pilotSpeed = s => Math.min(0.5, 0.005 * E.crewHere(s).reduce((t, c) => t + (c.role === 'pilot' ? c.lvl : 0), 0));
   const expTime = (s, d) => d.time * Math.max(0.4, (1 - 0.08 * E.rl(s, 'e1')) * 0.85 ** E.rl(s, 'e5') * (1 - pilotSpeed(s))); // at most 2.5x faster
-  const expLoot = s => (1 + E.bonus(s, 'exp')) * (1 + 0.1 * E.roomFx(s, 'hangar')) * (1 + 0.4 * E.rl(s, 'e3')) * (E.rs(s, 'e6') ? 2 : 1);
+  const expLoot = s => (1 + E.bonus(s, 'exp')) * (1 + 0.1 * E.roomFx(s, 'hangar')) * (1 + 0.15 * E.rl(s, 'e2')) * (1 + 0.4 * E.rl(s, 'e3')) * (E.rs(s, 'e6') ? 2 : 1) * (s.perks.fleet ? 1.5 : 1);
   // credits and alloy grow with the square root of the loot bonus (like rare parts), so a pile of bonuses cannot outrun the drones
   const lootSoft = m => Math.sqrt(m);
   function expPreview(s, d) {

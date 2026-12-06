@@ -1,7 +1,7 @@
 // Scrapyard Orbit - saving. Every save carries a version number; MIGRATE upgrades old saves instead of wiping them.
 const Save = (() => {
   const KEY = 'scrapyard-orbit';
-  const VERSION = 3;
+  const VERSION = 4;
   // MIGRATE[n] turns a version-n save into a version n+1 save. Add one whenever the save shape changes.
   const MIGRATE = {
     // v1 had one station; it becomes the first planet's station
@@ -14,6 +14,12 @@ const Save = (() => {
     // v2 stations had no inside: give each one empty decks
     2: d => {
       d.planets.forEach(pl => { pl.rooms = pl.rooms || new Array(E.SLOTS).fill(null); pl.decks = pl.decks || 1; pl.held = null; });
+      return d;
+    },
+    // v3 had free runabouts with roles you could switch; they are gone, and the Shipyard starts empty once
+    3: d => {
+      delete d.runRoles; d.yard = [];
+      (d.exps || []).forEach(e => { if (e.ships) e.ships = e.ships.filter(k => k[0] === 'd'); delete e.ship; });
       return d;
     },
   };

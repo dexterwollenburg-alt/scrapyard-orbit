@@ -1,5 +1,5 @@
 // Scrapyard Orbit - fleets and signals. You pick which ships fly each expedition; random sites (signals) show up on the star chart.
-// Hangar ships (runabouts) each pick a role; Shipyard ships get theirs from their sections. A fleet adds up its ships' loot,
+// Every ship's role is set when it is bought or built: Rusk's ships come with one, Shipyard ships get theirs from their sections. A fleet adds up its ships' loot,
 // flies at its slowest ship, and some sites need guns or science: short of it, part of the loot is lost (never all of it).
 // Pure rules over the state, shared with the tools.
 (function (root) {
@@ -7,7 +7,7 @@
   const D = E.D, C = D.expCfg, RO = D.shipRoles, ROLE_IDS = Object.keys(RO);
   const gap = rnd => (C.sigGap[0] + rnd() * (C.sigGap[1] - C.sigGap[0])) * 60e3;
 
-  // ---- the ships: 'r3' is runabout 3 (a hangar ship), 'y5' is Shipyard ship 5 ----
+  // ---- the ships: 'd2' is Rusk's ship 2, 'y5' is Shipyard ship 5 ('r3', a runabout from old saves, no longer exists) ----
   const runRole = (s, n) => (s.runRoles && s.runRoles[n]) || ROLE_IDS[(n - 1) % ROLE_IDS.length];
   function yardRole(sh) {
     const pts = {}; sh.secs.forEach(t => { const r = D.secRole[t]; if (r) pts[r] = (pts[r] || 0) + 1; });
@@ -35,14 +35,10 @@
     for (let n = E.baseShips(s); n >= 1 && anon > 0; n--) if (!b.has('r' + n)) { b.add('r' + n); anon--; }
     return b;
   }
-  const allShips = s => [...Array.from({ length: E.baseShips(s) }, (_, i) => 'r' + (i + 1)), ...(s.dships || []).map(x => 'd' + x.id), ...(s.yard || []).filter(E.shipReady).map(sh => 'y' + sh.id)]
+  const allShips = s => [...(s.dships || []).map(x => 'd' + x.id), ...(s.yard || []).filter(E.shipReady).map(sh => 'y' + sh.id)]
     .map(k => shipOf(s, k)).filter(Boolean);
   const fleetShips = s => { const b = busyKeys(s); return allShips(s).map(x => ({ ...x, busy: b.has(x.key) })); };
   const freeShips = s => fleetShips(s).filter(x => !x.busy);
-  function setRunRole(s, n, r) {
-    if (!RO[r] || !(n >= 1 && n <= E.baseShips(s)) || busyKeys(s).has('r' + n)) return false;
-    (s.runRoles = s.runRoles || {})[n] = r; E.touch(s); return true;
-  }
 
   // ---- signals: random sites on the star chart for a few hours ----
   const sigs = s => (s.sigs = s.sigs || []);
@@ -135,6 +131,6 @@
     s.dships.push({ id: s.dshipId, m: 'rattler' }); E.touch(s); return true;
   }
 
-  Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, setRunRole, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
+  Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);
