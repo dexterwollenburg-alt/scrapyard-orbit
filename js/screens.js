@@ -772,8 +772,8 @@ function globeCard(p) {
   }).join('') + '</div>';
   const preview = site => { const f = finds(p, site); return f ? `Near: ${f}.` : 'No deposits inside the ring here. Try a spot among the markers.'; };
   if (col && col.site) h += `<p>${iconImg('col:dome')} <b>${esc(T.town)}</b> sits here. ${finds(p, col.site) ? `Near: ${finds(p, col.site)}.` : 'No deposits are close enough to give it a bonus.'}</p>`;
-  else if (col) h += `<p class="note">Tap the planet to stake where ${esc(T.town)}'s mines dig (once).</p>` + (pick ? `<p>${preview(pick)}</p><button class="big" data-gclaim="${p}">Stake ${esc(T.town)}'s claim here</button>` : '');
-  else if (E.canFound(S, p)) h += pick ? `<p>${preview(pick)}</p><button class="big" data-gfound="${p}">${iconImg('col:pad')} Found ${esc(T.town)} here · ${fmt(E.foundCost(S).credits)} credits</button>`
+  else if (col) h += `<p class="note">Tap the planet to stake where ${esc(T.town)}'s mines dig (once).</p>` + (pick ? `<p>${preview(pick)}</p><button class="big found" data-gclaim="${p}">${iconImg('claim:town')}<span>Stake ${esc(T.town)}'s claim here</span></button>` : '');
+  else if (E.canFound(S, p)) h += pick ? `<p>${preview(pick)}</p><button class="big found" data-gfound="${p}">${iconImg('claim:town')}<span>Found ${esc(T.town)} here<small>${fmt(E.foundCost(S).credits)} credits</small></span></button>`
     : `<p class="note">Tap a spot on the planet to choose where to found <b>${esc(T.town)}</b>.</p>`;
   else h += `<p class="note">${!S.feat.colony ? 'Towns open after your first 25 ships.' : p >= S.reached ? 'Reach this planet to found a town on it.' : ''}</p>`;
   return h;

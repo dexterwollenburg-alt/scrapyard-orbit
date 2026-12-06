@@ -93,6 +93,8 @@ p.note { color: var(--mute); font-size: 12px; margin: 0 0 8px; font-weight: 500;
 .lvl i { width: 8px; height: 8px; background: var(--line); display: block; }
 .lvl i.on { background: var(--cyan); }
 
+.big.found { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 10px; font-size: 14px; margin: 4px 0 8px; box-shadow: 0 3px 0 var(--ink); }
+.big.found img.ico { width: 32px; height: 32px; flex: none; } .big.found span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; } .big.found small { font-size: 11px; opacity: .8; }
 .big { width: 100%; padding: 12px; font-size: 16px; background: var(--orange); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink); margin: 6px 0 12px; }
 .big:disabled { background: var(--line); color: var(--mute); }
 .chip { display: inline-block; padding: 1px 6px; margin: 2px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; }
