@@ -373,7 +373,7 @@ const Interior = (() => {
     const hw = Math.round(clampN(DW * 0.25, 36, 64)), wl = 80 - hw, wr = 80 + hw;
     const tvL = a + 4, tvR = wl - 6, tvW = tvR - tvL, barL = wr + 6, barR = b - 2;
     const stools = []; for (let x = barL + 3; x <= barR - 7 && stools.length < 3; x += 11) stools.push(x);
-    const cabs = DW >= 200 ? [b - 15, b - 30] : [b - 15], juke = DW >= 230 ? b - 52 : null, cardX = a + 19;
+    const cabs = DW >= 200 ? [b - 15, b - 30] : [b - 15], juke = DW >= 230 ? a + 54 : null, cardX = a + 27;
     const aq = a - L >= 28 ? a - 24 : null, vend = R - b >= 22 ? b + 3 : null;
     const tv = [tvL + 4, tvL + Math.round(tvW / 2) - 2, tvR - 8].map(x => ({ k: 'tv', x, y: 136, f: 0 }));
     const bar = stools.map((x, i) => ({ k: 'bar', x, y: 150, f: i % 2 ? -1 : 1 }));
@@ -488,14 +488,14 @@ const Interior = (() => {
   }
   function recMid(g, G) {
     const { a, b, tvL, tvR, barL, stools, cabs, juke, cardX } = G;
-    // the couch, its back towards us, with a blanket over it
+    // the couch, its back towards us
     const x0 = tvL - 2, x1 = tvR + 2, w = x1 - x0;
     px(g, 'k', x0 + 1, 128, w - 2, 15); px(g, '#6a2e3a', x0 + 2, 129, w - 4, 12); px(g, '#8c3a4a', x0 + 2, 129, w - 4, 2); px(g, '#7a3446', x0 + 2, 131, w - 4, 1);
     for (let x = x0 + 6; x < x1 - 5; x += 7) { px(g, '#4e2230', x, 134); px(g, '#4e2230', x + 3, 137); } // buttoned back
     px(g, '#4a1e28', x0 + 2, 139, w - 4, 2);
     for (const ax of [x0 - 1, x1 - 4]) { px(g, 'k', ax, 130, 5, 13); px(g, '#7a3446', ax + 1, 131, 3, 11); px(g, '#9a4a5a', ax + 1, 131, 3, 1); }
     px(g, 'k', x0 + 1, 143, 2, 2); px(g, 'k', x1 - 3, 143, 2, 2);
-    const bk = x0 - 2; px(g, '#3a5a8a', bk, 128, 7, 2); px(g, '#5a7aaa', bk, 128, 7, 1); px(g, '#3a5a8a', bk + 1, 130, 5, 5); px(g, '#2e4a74', bk + 2, 135, 3, 3); // a blanket thrown over the arm
+   
     // a side table with a lava lamp on it
     const st = x1 + 3; px(g, 'k', st, 134, 8, 2); px(g, '#4a2c1c', st, 134, 8, 1); px(g, '#3a2214', st + 3, 136, 2, 7); px(g, '#3a2214', st + 1, 142, 6, 1);
     px(g, 'G', st + 2, 132, 4, 2); px(g, 'G', st + 3, 123, 2, 1);
