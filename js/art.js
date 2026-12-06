@@ -767,8 +767,8 @@ function icon(key) {
   if (kind === 'ship' || kind === 'planet') { const src = kind === 'ship' ? Scene.shipIcon(id) : Scene.planetIcon(+id), sc = Math.max(1, Math.floor(22 / Math.max(src.width, src.height))), w = src.width * Math.min(sc, 22 / src.width), h = src.height * Math.min(sc, 22 / src.width); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, Math.round(12 - w / 2), Math.round(12 - h / 2), Math.round(w), Math.round(h)); }
   else if (kind === 'claim') { // founding a town: a flag planted on a hill beside a little dome
     const P = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-    [[6, 18, 12], [3, 19, 18], [1, 20, 22], [0, 21, 24], [0, 22, 24], [0, 23, 24]].forEach(([x, y, w]) => P('#1a1420', x, y, w)); // outline
-    [[7, 19, 10], [4, 20, 16], [2, 21, 20], [1, 22, 22]].forEach(([x, y, w]) => P('#8a5a3a', x, y, w)); P('#b07a4a', 7, 19, 6); P('#b07a4a', 4, 20, 5); P('#5e3a26', 1, 23, 22);
+    [[2, 17, 20], [0, 18, 24], [0, 19, 24], [0, 20, 24], [0, 21, 24], [0, 22, 24], [0, 23, 24]].forEach(([x, y, w]) => P('#1a1420', x, y, w)); // outline: a wide patch the whole dome sits on
+    [[3, 18, 18], [1, 19, 22], [0, 20, 24], [0, 21, 24], [0, 22, 24]].forEach(([x, y, w]) => P('#8a5a3a', x, y, w)); P('#b07a4a', 3, 18, 8); P('#b07a4a', 1, 19, 6); P('#5e3a26', 0, 23, 24); P('#5e3a26', 14, 21, 3); P('#b07a4a', 19, 20, 2);
     [[4, 12, 7], [3, 13, 9], [2, 14, 11], [2, 15, 11], [2, 16, 11], [2, 17, 11], [2, 18, 11]].forEach(([x, y, w]) => P('#1a1420', x - 1, y - 1, w + 2)); // dome
     [[5, 12, 5], [4, 13, 7], [3, 14, 9], [3, 15, 9], [3, 16, 9], [3, 17, 9]].forEach(([x, y, w]) => P('#a8e8ff', x, y, w)); P('#ffffff', 5, 13, 2); P('#ffffff', 4, 14, 1, 2); P('#4f9ab8', 3, 17, 9); P('#1a1420', 7, 15, 2, 3); P('#ffd34d', 7, 15, 2, 1);
     P('#1a1420', 15, 2, 3, 18); P('#e3e8f2', 16, 2, 1, 17); P('#ffd34d', 16, 1, 1, 1); // pole
