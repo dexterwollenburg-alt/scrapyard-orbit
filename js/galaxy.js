@@ -212,7 +212,7 @@ const Galaxy = (() => {
     });
     drawSun(c, t, S.galaxy || 0);
     // trade routes: a bright green lane that sweeps round the sun along the orbits (never through it), dashes flowing to
-    // the buyer, a freighter going back and forth
+    // the buyer, a green freighter dot going back and forth
     const e = orbit.length ? orbit[0][1] / orbit[0][0] : 1, polar = (x, y) => [Math.hypot(x - cx, (y - cy) / e), Math.atan2((y - cy) / e, x - cx)];
     E.routes(S).forEach(r => {
       const [x0, y0] = pos[r.p % N], [x1, y1] = pos[r.q % N], on = E.routeState(S, r) === 'ok', R = SHAPE[r.p % N].r;
@@ -227,7 +227,7 @@ const Galaxy = (() => {
       const at = q => { const rr = r0 + (r1 - r0) * q + Math.sin(Math.PI * q) * 5, a = a0 + da * q; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * e]; };
       const n = Math.ceil((Math.abs(da) * Math.max(r0, r1) + Math.abs(r1 - r0)) / 1.1) + 2;
       for (let k = 0; k <= n; k++) { const [x, y] = at(k / n); px(c, !on ? '#1f4a26' : (k - Math.floor(t * 12)) % 6 < 2 ? '#e0ffd8' : '#4cf060', x, y); }
-      if (on) { const f = (t * 0.16 + r.id * 0.37) % 2, [fx, fy] = at(f < 1 ? f : 2 - f); px(c, '#0b0d1a', fx - 3, fy - 2, 7, 5); px(c, '#c9d1e0', fx - 2, fy - 1, 5, 3); px(c, '#36c24a', fx - 2, fy, 5, 1); px(c, '#4fd6e8', fx + 1, fy - 1, 1, 1); }
+      if (on) { const f = (t * 0.16 + r.id * 0.37) % 2, [fx, fy] = at(f < 1 ? f : 2 - f); px(c, '#0b2a10', fx - 2, fy - 1, 4, 3); px(c, '#0b2a10', fx - 1, fy - 2, 2, 5); px(c, '#6cff7a', fx - 1, fy - 1, 2, 3); px(c, '#6cff7a', fx - 2, fy, 4, 1); px(c, '#e0ffd8', fx - 1, fy - 1, 1, 1); } // the freighter: a green dot a little thicker than the lane
     });
     // the planets, back ones first so nearer ones overlap them
     const order = pos.map((p, i) => i).sort((a, b) => pos[a][1] - pos[b][1]);
