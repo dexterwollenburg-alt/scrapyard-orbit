@@ -106,8 +106,13 @@ textarea { width: 100%; height: 80px; background: var(--ink); color: var(--text)
 .btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .btns button { padding: 8px 10px; background: var(--panel2); border: 2px solid var(--line); }
 .btns button.on { background: var(--orange); color: var(--ink); border-color: var(--ink); }
-.gbar { margin-bottom: 8px; }
-.gbar button { flex: 1; padding: 10px; }
+.gbar { margin-bottom: 6px; }
+.gbar button { flex: 1; padding: 5px 8px; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.gbar button img.ico { width: 16px; height: 16px; }
+.ores { display: grid; gap: 3px; margin-bottom: 8px; font-size: 12px; }
+.ores > div { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.ores i { width: 9px; height: 9px; border: 1px solid var(--ink); flex: none; align-self: center; }
+.ores span { color: var(--mute); }
 
 /* bottom tabs */
 #tabs { flex: none; display: flex; background: var(--ink); border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
