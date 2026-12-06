@@ -543,6 +543,31 @@
   [[25, 'Village'], [100, 'Boom town'], [300, 'Metropolis']].forEach(([c, n], i) =>
     ACH.push({ id: 'pop' + i, n, d: `Have ${c} colonists`, t: s => nPop(s) >= c, icon: 'col:dome' }));
 
+  // ---- higher tiers: the lifetime achievements (their counts go through warps) keep going past their last named step.
+  // Each tier needs about 2.5x the one before (rounded to a tidy number), so they come steadily but never just by waiting.
+  const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  const tidy = v => { const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m < 1.5 ? 1 : m < 2.25 ? 2 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10) * e; };
+  const num = v => { if (v < 1e6) return v.toLocaleString('en-US'); const e = Math.floor(Math.log10(v) / 3 + 1e-9); return +(v / 1000 ** e).toFixed(1) + ACH_SUF[e]; }; // 2.5M, not 3M
+  function ladder(id, name, from, tiers, d, val, icon, grow = 2.5) {
+    let v = from; for (let k = 0; k < tiers; k++) { v = tidy(v * grow); const c = v; ACH.push({ id: id + 'L' + k, n: name + ' ' + ROMAN[k], d: d(num(c)), t: s => val(s) >= c, icon, tier: k + 2 }); }
+  }
+  ladder('tap', 'Thumbs of legend', 50000, 10, c => 'Cut ships ' + c + ' times', s => s.tapsEver, 'spr:glove');
+  ladder('wr', 'Fleet eater', 5000, 10, c => 'Finish ' + c + ' ships', s => s.shipsEver, 'spr:scrap');
+  ladder('pod', 'Pod magnet', 250, 10, c => 'Catch ' + c + ' derelict pods', s => s.pods, 'spr:pod');
+  ladder('craft', 'Master smith', 50, 10, c => 'Craft ' + c + ' gear', s => cn(s, 'crafts'), 'spr:wrench');
+  ladder('exp', 'Star wanderer', 50, 10, c => 'Finish ' + c + ' expeditions', s => cn(s, 'exps'), 'spr:rocket');
+  ladder('con', 'Trusted supplier', 50, 10, c => 'Complete ' + c + ' contracts', s => cn(s, 'contracts'), 'spr:paper');
+  ladder('boss', 'Wreck of wrecks', 50, 10, c => 'Defeat ' + c + ' boss wrecks', s => cn(s, 'bosses'), 'spr:skull');
+  ladder('trd', 'Market maker', 200, 10, c => 'Make ' + c + ' market trades', s => cn(s, 'trades'), 'spr:graph');
+  ladder('story', 'Keeper of tales', 100, 8, c => 'Answer ' + c + ' crew stories', s => cn(s, 'stories'), 'spr:person');
+  ladder('petf', 'Treasure hunter', 100, 8, c => 'Your mascots find ' + c + ' things', s => cn(s, 'petFinds'), 'spr:star');
+  ladder('ops', 'Breaker of giants', 30, 8, c => 'Clear ' + c + ' salvage operations', s => cn(s, 'ops'), 'spr:skull');
+  ladder('wk', 'Golden thumbs', 10, 6, c => 'Win gold on ' + c + ' weekly wrecks', s => cn(s, 'golds'), 'spr:medal', 2);
+  ladder('day', 'Habit', 20, 6, c => 'Reach a ' + c + ' day daily streak', s => s.daily.streak || 0, 'spr:calendar', 1.6);
+  ladder('j', 'Universe tourist', 20, 6, c => 'Warp ' + c + ' times', s => s.warps, 'spr:chart', 2);
+  [1e80, 1e90, 1e100, 1e115, 1e130, 1e150, 1e175, 1e200].forEach((v, i) =>
+    ACH.push({ id: 'scL' + i, n: 'Scrap pile ' + (22 + i), d: 'Salvage 1e' + Math.round(Math.log10(v)) + ' scrap in all', t: s => s.scrapEver >= v, tier: i + 2 }));
+
   const E = { cn: (s, k) => s.cnt[k] || 0, D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
     deckOf, colOf, powered, power, roomLv, roomAll, roomFx, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, crewHere, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
