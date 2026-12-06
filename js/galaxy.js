@@ -433,7 +433,7 @@ const Galaxy = (() => {
   // like the globes. On the map the same model is drawn tiny, so the zoom grows the very same picture.
   const ST = { on: false, t0: 0, leave: 0, inside: false, in0: 0, out0: 0, img: null, key: '' };
   const stAt = pad => [Math.round(-pad + 22), H - 26]; // the bottom-left corner, outside every orbit
-  let MODEL = null; const CRANE = [], LOAD = [];
+  let MODEL = null; const CRANE = [], LOAD = [], SHIPA = [], SHIPB = [];
   function model() {
     if (MODEL) return MODEL;
     const P = [], st = 1 / 95, TAU = Math.PI * 2; let tgt = P;
@@ -490,8 +490,18 @@ const Galaxy = (() => {
     box(HR + 0.02, HR + 0.08, 0.4, 0.49, -0.05, 0.05, '#2a2f40'); box(HR + 0.04, HR + 0.07, 0.49, 0.62, -0.015, 0.015, (x, y) => stripe(y, '#ffd34d', '#1a1420'));
     box(HR + 0.04, 0.64, 0.47, 0.51, -0.02, 0.02, (x) => stripe(x, '#ffd34d', '#c08a20')); box(0.6, 0.65, 0.44, 0.47, -0.03, 0.03, '#4a5262'); // jib and its pulley head
     for (let k = 0; k <= 1; k += st * 2.5) add(HR + 0.055 + k * (0.62 - HR - 0.055), 0.62 - k * 0.11, 0, 0, 1, 0, '#c9d1e0'); // tie wire
-    tgt = LOAD; box(-0.09, 0.09, -0.03, 0.03, -0.065, 0.065, (x, y, z) => (Math.abs(z) < 0.01 ? '#5e3a26' : Math.abs(x) > 0.08 ? '#5e3a26' : '#a06a44')); // a cut-off plate on the hook
+    tgt = LOAD; box(-0.035, 0.035, -0.03, 0.03, -0.035, 0.035, (x, y, z) => (Math.abs(x) < 0.008 || Math.abs(z) < 0.008 ? '#5e3a26' : Math.abs(y) > 0.025 ? '#8a5a3a' : '#c08a20')); // a salvage crate, strapped
+    // the cargo ships that come and go: a boxy hauler with an open hatch on its back, a cockpit up front and two engines
+    const hauler = (paint, dark) => {
+      box(-0.12, 0.1, -0.035, 0.03, -0.05, 0.05, (x, y, z) => (Math.abs(y + 0.005) < 0.006 && Math.abs(z) > 0.045 ? '#ffd34d' : Math.abs(((x + 1) % 0.05) - 0.025) < 0.004 ? dark : y < -0.03 ? dark : paint));
+      for (let x = 0.1, k = 0; x < 0.16; x += st, k++) { const q = 1 - (x - 0.1) / 0.075; box(x, x + st, -0.035 * q, 0.03 * q, -0.05 * q, 0.05 * q, (a, y) => (y > 0.006 * q && x > 0.115 ? ['#4fd6e8', 1] : paint)); } // nose and cockpit
+      box(-0.075, 0.055, 0.03, 0.034, -0.038, 0.038, (x, y, z) => (Math.abs(x + 0.01) > 0.058 || Math.abs(z) > 0.032 ? '#ffd34d' : '#14161f')); // the open cargo hatch
+      for (const z of [-0.028, 0.028]) cyl('x', -0.155, -0.12, 0.019, -0.005, z, (a) => (a < -0.15 ? ['#f08a24', 1] : '#4a5262')); // engines
+      for (const s of [1, -1]) box(-0.12, -0.07, -0.004, 0.004, s > 0 ? 0.05 : -0.085, s > 0 ? 0.085 : -0.05, dark); // fins
+    };
+    tgt = SHIPA; hauler('#4f7ab0', '#2a3a5a'); tgt = SHIPB; hauler('#c0702a', '#5e3a26');
     tgt = P;
+    box(0.57, 0.68, 0.035, 0.06, -0.06, 0.06, (x, y, z) => (Math.abs(x - 0.625) > 0.045 || Math.abs(z) > 0.05 ? stripe(x + z, '#ffd34d', '#1a1420') : '#4a5262')); // the crane's set-down pad on the +x spoke
     // ---- the ring: a fat tube round the hub, with segment collars, lit windows and four little habitat pods ----
     const RR = 0.86, TR = 0.085;
     for (let a = 0; a < TAU; a += st / RR) {
@@ -541,19 +551,42 @@ const Galaxy = (() => {
     for (const [x, y, z, w] of [[0.24, -1.3, 0.1, 0.05], [0.4, -1.26, -0.12, 0.04], [0.06, -1.33, -0.04, 0.035]]) box(x - w, x + w, y - 0.008, y + 0.008, z - w * 0.7, z + w * 0.7, '#a06a44');
     MODEL = P; return P;
   }
-  const STOPS = [0.3, 2.0, 3.6, 5.1, 1.1, 4.3];
-  function craneAt(t) {
-    const k = Math.floor(t / 4), f = t / 4 - k, a0 = STOPS[(k + STOPS.length - 1) % STOPS.length], a1 = STOPS[k % STOPS.length];
+  // ---- the yard's routine, 48 seconds round: the blue ship brings a crate, the crane lifts it off and sets it on the pad;
+  // the orange ship comes in, the crane takes the crate from the pad and lowers it into its hatch, and off it goes. The ships
+  // hover under the ring, so the cable drops down through the gap between the hub and the ring ----
+  const PAD = 0, D1 = 2.3, D2 = 4.0, UP = 0.08, SHIP_Y = -0.3, L_SHIP = 0.64, L_PAD = 0.315, LOOP = 58;
+  const KEYS = [[0, PAD, UP], [1, PAD, UP], [7, D1, UP], [8, D1, UP], [11.5, D1, L_SHIP], [12.5, D1, L_SHIP], [16, D1, UP], [17, D1, UP], [23, PAD, UP], [25.5, PAD, L_PAD], [26.5, PAD, L_PAD], [29, PAD, UP],
+    [31, PAD, UP], [33.5, PAD, L_PAD], [34.5, PAD, L_PAD], [37, PAD, UP], [43, D2, UP], [46.5, D2, L_SHIP], [47.5, D2, L_SHIP], [51, D2, UP], [57, PAD, UP], [58, PAD, UP]];
+  const sm = f => f * f * (3 - 2 * f);
+  function yardAt(t) {
+    const u = ((t % LOOP) + LOOP) % LOOP; let k = 0; while (k < KEYS.length - 2 && KEYS[k + 1][0] <= u) k++;
+    const [t0, a0, l0] = KEYS[k], [t1, a1, l1] = KEYS[k + 1], f = sm(Math.min(1, Math.max(0, (u - t0) / (t1 - t0))));
     let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    const m = Math.min(1, f / 0.35), ease = m * m * (3 - 2 * m), low = f < 0.4 ? 0 : Math.sin((f - 0.4) / 0.6 * Math.PI);
-    return { a: a0 + d * ease, L: 0.08 + 0.26 * low };
+    const crate = u < 12 ? 'A' : u < 26 ? 'hook' : u < 34 ? 'pad' : u < 47 ? 'hook' : 'B';
+    return { a: a0 + d * f, L: l0 + (l1 - l0) * f, crate, u, A: shipAt(u, 1.5, 8, 16.5, 22.5, D1), B: shipAt(u, 36, 42.5, 51.5, 57.5, D2) };
   }
-  // the crane's points for this moment: turned to its angle, the hook let down by L
-  function cranePts(cs) {
-    const ca = Math.cos(cs.a), sa = Math.sin(cs.a), out = [], turn = ([x, y, z, nx, ny, nz, c, g]) => out.push([x * ca - z * sa, y, x * sa + z * ca, nx * ca - nz * sa, ny, nx * sa + nz * ca, c, g]);
-    model(); CRANE.forEach(turn);
-    const hy = 0.44 - cs.L; for (let y = 0.44; y > hy; y -= 1 / 95) turn([0.625, y, 0, 1, 0, 0, '#c9d1e0', 0]);
-    LOAD.forEach(([x, y, z, nx, ny, nz, c, g]) => turn([x + 0.625, y + hy - 0.035, z, nx, ny, nz, c, g]));
+  // a ship flying in to hover under the crane's spot, waiting there, then flying off the other way (null when away)
+  function shipAt(u, tIn, tDock, tOut, tGone, D) {
+    if (u < tIn || u > tGone) return null;
+    const dock = [0.625 * Math.cos(D), SHIP_Y, 0.625 * Math.sin(D)], far = (a, y) => [1.9 * Math.cos(a), y, 1.9 * Math.sin(a)];
+    const fin = far(D + 0.9, -0.5), fout = far(D - 0.9, -0.6), hd = (p, q) => Math.atan2(q[2] - p[2], q[0] - p[0]);
+    const hIn = hd(fin, dock), hOut = hd(dock, fout), mix = (p, q, e) => p.map((v, i) => v + (q[i] - v) * e);
+    if (u < tDock) { const e = 1 - (1 - (u - tIn) / (tDock - tIn)) ** 2; return { p: mix(fin, dock, e), h: hIn, burn: 1 }; }
+    if (u < tOut) { let d = hOut - hIn; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return { p: dock, h: hIn + d * sm((u - tDock) / (tOut - tDock)), burn: 0 }; }
+    const e = ((u - tOut) / (tGone - tOut)) ** 2; return { p: mix(dock, fout, e), h: hOut, burn: 1 };
+  }
+  // every moving thing's points for this moment: the crane turned to its angle, the hook let down by L, the crate, the ships
+  function yardPts(cs) {
+    const out = [], ca = Math.cos(cs.a), sa = Math.sin(cs.a);
+    const put = (h, dx, dy, dz) => { const c = Math.cos(h), s = Math.sin(h); return ([x, y, z, nx, ny, nz, col, gl]) => out.push([x * c - z * s + dx, y + dy, x * s + z * c + dz, nx * c - nz * s, ny, nx * s + nz * c, col, gl]); };
+    model(); CRANE.forEach(put(cs.a, 0, 0, 0));
+    const hy = 0.44 - cs.L, tip = put(cs.a, 0, 0, 0); for (let y = 0.44; y > hy; y -= 1 / 95) tip([0.625, y, 0, 1, 0, 0, '#c9d1e0', 0]);
+    if (cs.crate === 'hook') LOAD.forEach(put(cs.a, 0.625 * ca, hy - 0.035, 0.625 * sa));
+    if (cs.crate === 'pad') LOAD.forEach(put(0, 0.625, 0.09, 0));
+    for (const [S_, M, key] of [[cs.A, SHIPA, 'A'], [cs.B, SHIPB, 'B']]) if (S_) {
+      M.forEach(put(S_.h, ...S_.p));
+      if (cs.crate === key) LOAD.forEach(put(S_.h, S_.p[0], S_.p[1] + 0.065, S_.p[2]));
+    }
     return out;
   }
   const LIT = [-0.45, -0.55, 0.75].map((v, _, a) => v / Math.hypot(...a));
@@ -575,7 +608,7 @@ const Galaxy = (() => {
     const key = R + ':' + Math.round(rot * R / 0.8) + ':' + Math.round(tilt * R / 0.8);
     let B = cache && ST.base && ST.key === key ? ST.base : null;
     if (!B) {
-      const S2 = Math.ceil(R * 2.9) + 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+      const S2 = Math.ceil(R * 4.2) + 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
       const id = cv.getContext('2d').createImageData(S2, S2), zb = new Float32Array(S2 * S2).fill(-9);
       paintPts(model(), R, rot, tilt, S2, id.data, zb); cv.getContext('2d').putImageData(id, 0, 0);
       B = { cv, id, zb, S2 }; if (cache) { ST.base = B; ST.key = key; }
@@ -583,7 +616,7 @@ const Galaxy = (() => {
     if (!cs) return B.cv;
     const S2 = B.S2; if (!ST.top || ST.top.width !== S2) { ST.top = document.createElement('canvas'); ST.top.width = ST.top.height = S2; }
     const g = ST.top.getContext('2d'), id = g.createImageData(S2, S2); id.data.set(B.id.data);
-    paintPts(cranePts(cs), R, rot, tilt, S2, id.data, B.zb.slice()); g.putImageData(id, 0, 0);
+    paintPts(yardPts(cs), R, rot, tilt, S2, id.data, B.zb.slice()); g.putImageData(id, 0, 0);
     return ST.top;
   }
   let mapStation = null, mapKey = '';
@@ -603,7 +636,7 @@ const Galaxy = (() => {
     else { c.globalAlpha = e; c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); c.globalAlpha = 1; }
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4) G.rot += 0.1 * dt; } }
-    const RS = Math.max(6, Math.round(R * 0.82)), cs = craneAt(t), img = stationImg(RS, G.rot, G.tilt, q >= 1, cs); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2)); // drawn a bit smaller than a globe: the dock hangs well below
+    const RS = Math.max(6, Math.round(R * 0.82)), cs = yardAt(t), img = stationImg(RS, G.rot, G.tilt, q >= 1, cs); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2)); // drawn a bit smaller than a globe: the dock hangs well below
     lastGeo = { x: X, y: Y, R };
     if (q < 1) return;
     // blinking lights (only the ones on the near side), and sparks flying off the cut in the freighter
@@ -611,6 +644,7 @@ const Galaxy = (() => {
     const pr = (x, y, z) => { const x1 = x * cr - z * sr, z1 = x * sr + z * cr; return [Math.round(X + x1 * RS), Math.round(Y - (y * ct - z1 * stl) * RS), y * stl + z1 * ct]; };
     const LIGHTS = [[0.97, 0, 0, '#e2453c'], [-0.97, 0, 0, '#a6f06a'], [0, 0, 0.97, '#ffd34d'], [0, 0, -0.97, '#ffd34d'], [0, 0.63, 0.62, '#e2453c'], [0, 0.63, -0.62, '#a6f06a'], [0, 0.83, 0, '#ffffff'], [-0.62, -0.82, 0.09, '#e2453c'], [0.78, -0.82, 0.09, '#e2453c'], [-0.62, -0.82, -0.09, '#e2453c'], [0.78, -0.82, -0.09, '#e2453c']];
     LIGHTS.push([0.625 * Math.cos(cs.a), 0.48, 0.625 * Math.sin(cs.a), '#ffd34d']); // the crane's tip, wherever it is
+    for (const s of [cs.A, cs.B]) if (s && s.burn) for (const z of [-0.028, 0.028]) { const bx = s.p[0] - Math.cos(s.h) * 0.17 - Math.sin(s.h) * -z, bz = s.p[2] - Math.sin(s.h) * 0.17 + Math.cos(s.h) * z, [a, b] = pr(bx, s.p[1] - 0.005, bz); px(c, blink(t, 0.08) ? '#ffd34d' : '#f08a24', a, b); } // engine flames
     LIGHTS.forEach(([x, y, z, col], k) => { if (!blink(t, 1.1 + (k % 3) * 0.3, k * 0.7)) return; const [a, b, d] = pr(x, y, z); if (d > -0.15) { px(c, col, a, b); if (k === 6) { px(c, '#5a6478', a - 1, b); px(c, '#5a6478', a + 1, b); } } });
     const front = pr(-0.02, -1.1, 0.11)[2] > pr(-0.02, -1.1, -0.11)[2] ? 0.11 : -0.11; // the side of the cut facing you
     for (let k = 0; k < 7; k++) { const f = (t * 2.2 + k * 0.29) % 1, [a, b] = pr(-0.02, -1.1 + 0.09 * Math.sin(k * 7), front * Math.cos(k)); px(c, f < 0.35 ? '#ffffff' : f < 0.7 ? '#ffd34d' : '#f08a24', a + Math.round(Math.cos(k * 2.1) * f * 7), b + Math.round(f * f * 8 - f * 3)); }
