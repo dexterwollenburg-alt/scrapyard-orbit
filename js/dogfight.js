@@ -329,6 +329,34 @@ const Dogfight = (() => {
     px(c, suit, x, y - 5, 4, 3); px(c, 'k', x, y - 3, 4, 1);
     if (step) { px(c, suit, x, y - 2, 1, 2); px(c, suit, x + 2, y - 2, 1, 1); px(c, suit, x + 3, y - 1, 1, 1); } else { px(c, suit, x, y - 2, 1, 2); px(c, suit, x + 3, y - 2, 1, 2); }
   }
+  // the deck crew with a clipboard in front of bay x0: a round of stops (x, seconds, what they do there), different for each bay
+  const ROUNDS = [
+    [[36, 3, 'write'], [22, 2, 'point'], [30, 2.5, 'crouch'], [40, 2, 'look']],
+    [[24, 2.5, 'look'], [40, 3, 'write'], [32, 2, 'crouch'], [18, 2, 'point']],
+    [[40, 2, 'point'], [28, 3.5, 'write'], [20, 2, 'look'], [34, 2, 'crouch']],
+    [[30, 3, 'crouch'], [18, 2.5, 'write'], [38, 2, 'point'], [26, 2, 'look']],
+    [[20, 2, 'write'], [36, 2, 'look'], [42, 2.5, 'crouch'], [28, 3, 'point']],
+  ];
+  function inspector(c, x0, y, t, i) {
+    const R = ROUNDS[i % ROUNDS.length], SP = 7, legs = R.map((p, k) => Math.abs(R[(k + 1) % R.length][0] - p[0]) / SP);
+    const total = R.reduce((a, p, k) => a + p[1] + legs[k], 0); let q = (t + i * 2.3) % total, x = R[0][0], pose = 'walk', face = 1;
+    for (let k = 0; k < R.length; k++) {
+      const [px0, hold, what] = R[k], nx = R[(k + 1) % R.length][0];
+      if (q < hold) { x = px0; pose = what; face = nx >= px0 ? 1 : -1; break; } q -= hold;
+      if (q < legs[k]) { x = px0 + (nx - px0) * q / legs[k]; face = nx >= px0 ? 1 : -1; break; } q -= legs[k];
+    }
+    const X = Math.round(x0 + x), top = i % 2 ? 'y' : 'n', cbx = face > 0 ? X + 4 : X - 3; // the clipboard on the side they are walking to
+    const board = (bx, by) => { px(c, 'k', bx - 1, by - 1, 5, 6); px(c, 'n', bx, by, 3, 4); px(c, 'w', bx, by + 1, 3, 3); };
+    if (pose === 'crouch') { // down on one knee, looking under the fighter
+      px(c, 'k', X - 1, y - 7, 6, 8); px(c, top, X, y - 6, 4, 1); px(c, SKIN, X, y - 5, 4, 1); px(c, 'B', X, y - 4, 4, 2); px(c, 'B', X, y - 2, 2, 2); px(c, 'B', X + 2, y - 1, 2, 1);
+      if (blink(t, 1.5, i * 0.2)) px(c, 'W', face > 0 ? X + 5 : X - 2, y - 4); return;
+    }
+    guy(c, X, y, 'B', top, SKIN, pose === 'walk' ? Math.floor(t * 7) % 2 : 0);
+    if (pose === 'write') { board(cbx, y - 6); if (blink(t, 2.5, i * 0.3)) px(c, 'k', cbx + (Math.floor(t * 5) % 3), y - 4 + (Math.floor(t * 3) % 2), 1, 1); }
+    else if (pose === 'point') { const ax = face > 0 ? X + 4 : X - 1; px(c, 'k', ax - 1, y - 12, 3, 6); px(c, SKIN, ax, y - 11, 1, 5); board(face > 0 ? X - 3 : X + 4, y - 4); }
+    else if (pose === 'look') { board(face > 0 ? X - 3 : X + 4, y - 4); px(c, top, X, y - 7, 4, 1); } // clipboard down, head tipped back to look up
+    else board(cbx, y - 4); // walking, clipboard at their side
+  }
   function drawHangar(c, S, t, sel, pad, cw) {
     const d = E.def(S) || {}, L = -pad, now = Date.now(), tech = d.tech || null;
     c.fillStyle = '#0c0f1c'; c.fillRect(L, 0, cw, H);
@@ -407,10 +435,14 @@ const Dogfight = (() => {
       px(c, 'G', 106, 84, 1, 62); px(c, 'G', 109, 84, 1, 62); for (let y = 87; y < 146; y += 3) px(c, 'g', 107, y, 2, 1); // the ladder down
       for (let i = 0; i < d.bays; i++) {
         const f = d.fighters[i]; if (!f) continue;
-        const b = BAY(i), fy = i < 3 ? 83 : 154, down = !E.fighterReady(f, now), ph = (t * 0.09 + i * 0.37) % 1;
+        const b = BAY(i), fy = i < 3 ? 83 : 154, down = !E.fighterReady(f, now), ph = (t * (0.06 + (i % 3) * 0.025) + i * 0.37) % 1;
         if (down) { // a mechanic with a hard hat, sparks off the welder
           guy(c, b.x + 8, fy, 'o', 'y'); px(c, 'G', b.x + 12, fy - 5, 3, 1);
           if (blink(t + i, 7)) { px(c, 'W', b.x + 15, fy - 6); px(c, 'y', b.x + 16, fy - 7); px(c, 'o', b.x + 16, fy - 5); }
+        } else if (ph < 0.2 && i % 2) { // pacing about while they wait
+          const q = ph / 0.2, dx = Math.round(Math.abs(Math.sin(q * Math.PI * 2)) * 5); guy(c, b.x + 8 - dx, fy, 'r', 'n', SKIN, dx > 0 && dx < 5 ? Math.floor(t * 6) % 2 : 0);
+        } else if (ph < 0.2) { // a stretch, arms up
+          guy(c, b.x + 8, fy, 'r', 'n'); if (Math.floor(t * 1.5 + i) % 2) { px(c, 'k', b.x + 6, fy - 12, 8, 4); px(c, 'r', b.x + 7, fy - 11, 1, 3); px(c, 'r', b.x + 12, fy - 11, 1, 3); }
         } else if (ph < 0.35) { // the pilot, helmet under one arm
           guy(c, b.x + 8, fy, 'r', 'n'); px(c, 'k', b.x + 12, fy - 6, 4, 4); px(c, 'w', b.x + 12, fy - 5, 3, 3); px(c, 'c', b.x + 13, fy - 4, 2, 1);
         } else if (ph < 0.45) { // lifting it on
@@ -419,9 +451,9 @@ const Dogfight = (() => {
           guy(c, b.x + 8, fy, 'r', 'w', 'c'); px(c, 'w', b.x + 8, fy - 7, 4, 1); px(c, 'c', b.x + 8, fy - 6, 4, 1);
           if (ph > 0.7 && blink(t, 1.2, i * 0.2)) { px(c, 'k', b.x + 12, fy - 9, 3, 4); px(c, SKIN, b.x + 12, fy - 8, 2, 3); } // thumbs up
         }
-        // the deck crew with a clipboard, ticking things off and looking up at the fighter
-        const cx = b.x + 36; guy(c, cx, fy, 'B', i % 2 ? 'y' : 'n');
-        px(c, 'k', cx - 4, fy - 7, 5, 6); px(c, 'n', cx - 3, fy - 6, 3, 4); px(c, 'w', cx - 3, fy - 5, 3, 3); if (blink(t, 2.5, i * 0.3)) px(c, 'k', cx - 3 + (Math.floor(t * 5) % 3), fy - 4 + (Math.floor(t * 3) % 2), 1, 1); // the clipboard
+        // the deck crew with a clipboard: each walks their own round in front of the fighter, stopping to write, to point up
+        // at it, to crouch and look underneath, or to look it over with the clipboard down
+        inspector(c, b.x, fy, t, i);
       }
       // a deckhand pushing a cart of parts back and forth along the deck
       const run = (t * 7) % 220, gx = Math.round(run < 110 ? 2 + run : 222 - run), rt = run < 110, step = Math.floor(t * 6) % 2;
