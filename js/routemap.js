@@ -152,7 +152,12 @@ const RouteMap = (() => {
     if (V.z < 1.05) { V.T = V.T.map(v => v * 0.9); }
   }
   function zoomAt(mx, my, z) {
-    z = Math.max(1, Math.min(ZMAX, z)); pivotTo(mx, my); V.z = z; V.idle = performance.now() / 1000;
+    z = Math.max(1, Math.min(ZMAX, z));
+    if (z >= V.z) pivotTo(mx, my); // zooming in: towards the spot under your finger or mouse
+    else { // zooming out: always back towards the whole galaxy, the sun in the middle; the pivot heads home as the zoom drops
+      const f = V.z > 1 ? (z - 1) / (V.z - 1) : 0; V.T = V.T.map(v => v * f); V.ox *= f; V.oy *= f;
+    }
+    V.z = z; V.idle = performance.now() / 1000;
   }
   // one finger (or the mouse) drags to spin it round and tip it; two fingers pinch to zoom and slide to move about;
   // a press that hardly moved is a tap

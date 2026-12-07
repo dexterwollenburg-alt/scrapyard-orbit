@@ -1,5 +1,5 @@
 {
-  "build": 253,
-  "date": "2026-12-07 01:31",
-  "note": "Route map: smooth zoom, recentres only after you stop zooming"
+  "build": 254,
+  "date": "2026-12-07 01:36",
+  "note": "Route map: zooming out always heads back to the whole galaxy"
 }
