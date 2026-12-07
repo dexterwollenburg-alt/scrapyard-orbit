@@ -1,5 +1,5 @@
 {
-  "build": 252,
-  "date": "2026-12-07 01:17",
-  "note": "Route map: zooming makes that spot the new pivot; clearer dotted goods lanes"
+  "build": 253,
+  "date": "2026-12-07 01:31",
+  "note": "Route map: smooth zoom, recentres only after you stop zooming"
 }

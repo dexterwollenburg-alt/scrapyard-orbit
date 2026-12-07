@@ -8,7 +8,7 @@
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const RouteMap = (() => {
   const W = 160, H = 200, CX = 80, CY = 100;
-  const V = { T: [0, 0, 0], yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10, z: 1, ox: 0, oy: 0, pinch: null };
+  const V = { T: [0, 0, 0], zt: 1, za: null, zoomed: 0, yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10, z: 1, ox: 0, oy: 0, pinch: null };
   const hash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
   const nameOf = i => (typeof planetName === 'function' ? planetName(i) : E.D.planets[i].n).toUpperCase();
   const seen = (S, i) => i < S.reached || !!E.colony(S, i);
@@ -142,10 +142,14 @@ const RouteMap = (() => {
     let tx = V.T[0] + X * cy + Y * sy, ty = V.T[1] - X * sy + Y * cy; const r = Math.hypot(tx, ty); if (r > 100) { tx *= 100 / r; ty *= 100 / r; }
     V.T = [tx, ty, 0]; V.ox = mx - CX; V.oy = my - CY;
   }
-  function settle() { // each frame: the pivot glides to the middle; zoomed right out it slides back to the sun
-    if (V.pinch) return;
-    V.ox *= 0.9; V.oy *= 0.9; if (Math.abs(V.ox) < 0.05) V.ox = 0; if (Math.abs(V.oy) < 0.05) V.oy = 0;
-    if (V.z < 1.05) { V.T = V.T.map(v => v * 0.88); }
+  // each frame: the wheel's zoom eases in, held to the spot under the mouse; once you stop zooming for a moment the
+  // pivot drifts gently to the middle, and zoomed right out it slides back to the sun
+  function settle() {
+    const now = performance.now() / 1000;
+    if (V.za) { const dz = V.zt - V.z; if (Math.abs(dz) < 0.002) { zoomAt(V.za[0], V.za[1], V.zt); V.za = null; } else zoomAt(V.za[0], V.za[1], V.z + dz * 0.25); V.zoomed = now; return; }
+    if (V.pinch || V.drag || now - V.zoomed < 0.7) return;
+    V.ox *= 0.94; V.oy *= 0.94; if (Math.abs(V.ox) < 0.05) V.ox = 0; if (Math.abs(V.oy) < 0.05) V.oy = 0;
+    if (V.z < 1.05) { V.T = V.T.map(v => v * 0.9); }
   }
   function zoomAt(mx, my, z) {
     z = Math.max(1, Math.min(ZMAX, z)); pivotTo(mx, my); V.z = z; V.idle = performance.now() / 1000;
@@ -161,7 +165,7 @@ const RouteMap = (() => {
   }
   function move(x, y, id = 0) {
     const f = fingers.get(id); if (!f) return; f.x = x; f.y = y;
-    if (V.pinch && fingers.size >= 2) { const m = mid(); zoomAt(m.x, m.y, V.pinch.z0 * m.d / V.pinch.d0); V.ox += m.x - V.pinch.x; V.oy += m.y - V.pinch.y; V.pinch.x = m.x; V.pinch.y = m.y; return; }
+    if (V.pinch && fingers.size >= 2) { const m = mid(); V.za = null; zoomAt(m.x, m.y, V.pinch.z0 * m.d / V.pinch.d0); V.zoomed = performance.now() / 1000; V.ox += m.x - V.pinch.x; V.oy += m.y - V.pinch.y; V.pinch.x = m.x; V.pinch.y = m.y; return; }
     const g = V.drag; if (!g) return;
     if (!g.moved && Math.abs(x - g.x0) + Math.abs(y - g.y0) > 3) g.moved = true;
     if (g.moved) { const dyaw = (x - g.x) * 0.03 / Math.sqrt(V.z); V.yaw += dyaw; V.vel = dyaw; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + (y - g.y) * 0.015 / Math.sqrt(V.z))); g.x = x; g.y = y; V.idle = performance.now() / 1000; }
@@ -175,7 +179,7 @@ const RouteMap = (() => {
     return { tap: best };
   }
   // the mouse wheel zooms in and out where the mouse is
-  function wheel(x, y, dy) { zoomAt(x, y, V.z * Math.exp(-dy * 0.0015)); }
+  function wheel(x, y, dy) { V.zt = Math.max(1, Math.min(ZMAX, (V.za ? V.zt : V.z) * Math.exp(-dy * 0.0015))); V.za = [x, y]; V.zoomed = performance.now() / 1000; }
   function nudge(dy, dp) { V.yaw += dy; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + dp)); V.vel = 0; V.idle = performance.now() / 1000; }
   return { draw, down, move, up, wheel, nudge, zoom: () => V.z, spots: () => shown, dragging: () => !!(V.drag && V.drag.moved) };
 })();
