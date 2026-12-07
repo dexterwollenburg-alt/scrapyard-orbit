@@ -278,6 +278,7 @@ Scene.init($('scene'), {
   baySel: () => baySel,
   onOps: h => opTap(h.x, h.y),
   onWeekly: h => wkTap(h.x, h.y),
+  onExchange: k => { if (!k || k === mkSel) return; mkSel = k; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
   onBoard: h => { if (!h) return; if (h.daily !== undefined) { const g = S.daily.goals[h.daily]; if (!g) return; if (g.done) { Sfx.play('no'); toast('Already claimed today. New bounties at midnight.', 'spr:calendar'); } else if (E.dailyProgress(S, g) >= g.a) claimDailyGoal(h.daily); else { Sfx.play('no'); toast(`Not done yet: <b>${fmt(E.dailyProgress(S, g))} / ${fmt(g.a)}</b>. ${esc(E.dailyText(g))}.`, 'spr:calendar'); } return; }
     const id = h && h.id !== undefined ? h.id : null; if (id === null && conSel === null) return; conSel = id === conSel ? null : id; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
   onDocks: h => { // a ship tapped in the Shipyard docks opens it below; tapping it again (or empty space) goes back to the list
@@ -526,7 +527,7 @@ function show(t, s, keep) {
 const PLACE = {
   home: 'out',
   yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'ops', weekly: 'weekly' },
-  trade: { contracts: 'board', daily: 'board' },
+  trade: { contracts: 'board', daily: 'board', market: 'exchange' },
   station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'rec', pet: 'rec', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
@@ -565,7 +566,7 @@ function structure() {
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && sub.trade === 'routes' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + Galaxy.station() + !!S.dealer + (S.dships || []).length + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
-    tab === 'trade' ? conSel + ':' + S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
+    tab === 'trade' ? mkSel + ':' + conSel + ':' + S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
   drawSub();

@@ -573,6 +573,7 @@ function liveContracts() {
 function drawDaily() { // kept short so it fits a phone without scrolling: the board up top shows the bounties themselves
   const dl = S.daily, pay = E.dailyPay(S), K = E.D.dailyCfg, st = dl.streak || 0, now = Math.min(K.streakMax, st) * K.streakBonus, done = dl.goals.filter(g => g.done).length;
   return `<h3>Today · ${done} of ${dl.goals.length} claimed · new in <span data-day-left></span></h3>
+    ${dl.goals.map((g, i) => `<div class="row ${g.done ? 'done' : ''}">${iconImg('spr:' + ({ sec: 'torch', ships: 'paper', pods: 'pod', taps: 'glove', exps: 'rocket', crafts: 'wrench', contracts: 'paper', bosses: 'skull', trades: 'graph' }[g.k] || 'calendar'))}<span><b>${esc(E.dailyText(g))}</b><small>${bar(0)} <span data-dg="${i}"></span></small></span><span class="r">${g.done ? 'PAID' : `<button data-daily="${i}">Claim</button>`}</span></div>`).join('')}
     <div class="row">${iconImg('spr:crate')}<span><b>Each bounty: ${fmt(pay.credits)} credits + ${pay.parts} rare parts</b><small>Clear all three for a <b>relic crate</b> and a streak day. Tap a finished one on the board.</small></span></div>
     <h3>Streak · ${st} day${st === 1 ? '' : 's'} · all drones +${pct(now)}</h3>
     <div class="row">${iconImg('spr:star')}<span><small>${bar(Math.min(1, st / K.streakMax))} ${Math.min(st, K.streakMax)} / ${K.streakMax} days</small><small><b>+${pct(K.streakBonus)}</b> a day, up to +${pct(K.streakMax * K.streakBonus)}. Miss a day and it drops back to 0.</small></span></div>`;
@@ -583,22 +584,39 @@ function liveDaily() {
   const dl = document.querySelector('#view [data-day-left]'); if (dl) { const n = new Date(), mid = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); dl.textContent = dur((mid - n) / 1000); }
 }
 const MK = [['alloy', 'Alloy', 'spr:alloy'], ['parts', 'Rare parts', 'spr:parts'], ['scrap', 'Kept scrap', 'spr:scrap']];
+let mkSel = 'alloy'; // what is picked on the exchange up top: alloy, parts, scrap or a trade good's id
+const MKD = { alloy: 'Spent on upgrades. Sell what you can spare when the price is up, buy when it is down.', parts: 'Spent on research and rare upgrades. Hard to come by: sell only spares.', scrap: 'Scrap this station keeps instead of turning it straight into credits.' };
 function drawMarket() {
-  return `<p class="note">Prices drift up and down over the day. Sell when the price is high, buy when it is low. Every trade has a ${Math.round(E.fee(S) * 100)}% fee. Kept scrap is sold from the ${esc(planetName())} station.</p>` +
-    MK.map(([k, n, ic]) => `<div class="mk">${iconImg(ic)}<span><b>${n}</b> <small data-mkh="${k}"></small><canvas data-spark="${k}" width="96" height="22"></canvas></span>
-      <span class="btns"><button data-mk="${k}:sell:.25">Sell 25%</button><button data-mk="${k}:sell:1">Sell all</button>${k === 'scrap' ? '' : `<button data-mk="${k}:buy:.1">Buy (10% of credits)</button>`}</span></div>`).join('') +
-    (S.feat.freight ? `<h3>Galactic goods at ${esc(planetName())}</h3><p class="note">What a crate of each good sells for at this planet right now. Every planet has its own prices: see Planets, Galaxy, and sell in Planets, Goods.</p><div class="gboard">${E.D.goods.map(g => `<span>${iconImg(goodIcon(g.id))}<i>${esc(g.n)}</i><small data-gb="${g.id}"></small></span>`).join('')}</div><div class="btns"><button data-tradego="1">Open Planets, Goods</button><button data-galaxy="1">Galaxy view</button></div>` : '');
+  const now = Date.now(), r = E.rushAt(S, now), TR = E.D.trade, fee = Math.round(E.fee(S) * 100), main = MK.find(m => m[0] === mkSel);
+  let h = '';
+  if (main) {
+    const [k, n, ic] = main;
+    h += `<h3>${n} · tap a screen or a good up top</h3>
+      <div class="row">${iconImg(ic)}<span><b data-mkh="${k}"></b><small data-mkr="${k}"></small><small>${MKD[k]}</small></span></div>
+      <div class="btns"><button data-mk="${k}:sell:.25">Sell 25%</button><button data-mk="${k}:sell:1">Sell all</button>${k === 'scrap' ? '' : `<button data-mk="${k}:buy:.1">Buy (10% of credits)</button>`}</div>`;
+  } else {
+    const g = E.G[mkSel], c = E.colony(S, S.at), inHold = (S.hold || {})[mkSel] || 0, inStore = c ? (c.goods || {})[mkSel] || 0 : 0;
+    const best = E.bestAt(S, mkSel, now).slice(0, 3);
+    h += `<h3>${goodName(mkSel)} · tap a screen or a good up top</h3>
+      <div class="row">${iconImg(goodIcon(mkSel))}<span><b>At ${esc(planetName())}</b><small>Price now: <span data-gb="${mkSel}"></span></small><small>${esc(g.d)} Normal price ${fmt(E.unitBase(S, mkSel))}.</small><small>You have <b>${inHold}</b> in the station hold${c ? ` and <b>${inStore}</b> in the ${esc(E.town(S.at).town)} warehouse` : ''}.</small></span></div>
+      <div class="row">${iconImg('spr:graph')}<span><b>Best places to sell right now</b>${best.length ? best.map((x, i) => `<small>${i + 1}. ${esc(planetName(x.q))}${x.q === S.at ? ' (here)' : ''}: <b>${fmt(x.pr)}</b> (${pct(x.idx)})</small>`).join('') : '<small>Reach more planets to trade there.</small>'}</span></div>
+      ${S.feat.freight ? '<div class="btns"><button data-tradego="1">Sell in Planets, Goods</button><button data-galaxy="1">Galaxy view</button></div>' : '<p class="note">Goods open up with your first town.</p>'}`;
+  }
+  const wants = E.D.wants[S.at % E.D.planets.length].map(x => goodName(x)).join(', ');
+  h += `<h3>How the exchange works</h3>
+    <div class="row">${iconImg('spr:graph')}<span><b>Prices drift</b><small>Up and down through the day. Every trade has a ${fee}% fee. Green is above the normal price, red below.</small></span></div>
+    <div class="row">${iconImg('spr:bell')}<span><b>Rush: ${goodName(r.g)}</b><small>Sells for x${TR.rush} here for <b id="rushT"></b>. A new rush every ${TR.rushMin} minutes.</small></span></div>
+    <div class="row">${iconImg('planet:' + S.at)}<span><b>${esc(planetName())} wants</b><small>${wants} (x${TR.want}). Its own good sells for half. Every planet is different.</small></span></div>
+    <div class="row">${iconImg('spr:scrap')}<span><b>Selling a lot sags the price</b><small>Where you sell a good, its price drops, and climbs back by half every ${Math.round(TR.satHalf / 60)} minutes.</small></span></div>`;
+  return h;
 }
 function liveMarket() {
-  const now = Date.now();
+  const now = Date.now(), r = E.rushAt(S, now), rt = document.getElementById('rushT'); if (rt) rt.textContent = dur((r.end - now) / 1000);
   document.querySelectorAll('#view [data-gb]').forEach(el => { const g = el.dataset.gb, idx = E.goodIdx(S, S.at, g, now); el.innerHTML = `<b>${fmt(E.goodPrice(S, S.at, g, now))}</b> <span class="${idx >= 1 ? 'up' : 'down'}">${idx >= 1 ? '▲' : '▼'} ${pct(idx)}</span>`; });
   MK.forEach(([k]) => {
     const idx = E.priceIdx(k, now), h = document.querySelector(`#view [data-mkh="${k}"]`), have = k === 'scrap' ? E.P(S).scrap : S[k];
-    if (h) h.innerHTML = `you have ${fmt(have)} · sells for <b>${fmt(E.price(S, k, false, now))}</b> cr each · <span class="${idx >= 1 ? 'up' : 'down'}">${idx >= 1 ? '▲' : '▼'} ${Math.round(idx * 100)}%</span>`;
-    const cv = document.querySelector(`#view [data-spark="${k}"]`); if (cv) {
-      const c = cv.getContext('2d'), hist = E.history(k, now); c.fillStyle = '#0b0d1a'; c.fillRect(0, 0, 96, 22); px(c, 'g', 0, 11, 96, 1);
-      hist.forEach((v, i) => { const y = Math.round(21 - (v - .4) / 1.5 * 20); px(c, v >= 1 ? 'L' : 'r', i * 2, y, 2, 1); });
-    }
+    if (h) h.innerHTML = `Sells for ${fmt(E.price(S, k, false, now))} each · <span class="${idx >= 1 ? 'up' : 'down'}">${idx >= 1 ? '▲' : '▼'} ${Math.round(idx * 100)}%</span>`;
+    const rr = document.querySelector(`#view [data-mkr="${k}"]`); if (rr) { const hist = E.history(k, now, 45, 40), base = E.price(S, k, false, now) / idx; rr.innerHTML = `You have <b>${fmt(have)}</b>. Last half hour: low ${fmt(base * Math.min(...hist))}, high ${fmt(base * Math.max(...hist))}. Buying costs ${fmt(E.price(S, k, true, now))}.`; }
   });
   document.querySelectorAll('#view [data-mk]').forEach(el => { const [k, side] = el.dataset.mk.split(':'); const have = k === 'scrap' ? E.P(S).scrap : S[k]; el.disabled = side === 'sell' ? have < (k === 'parts' ? 1 : 1e-9) : S.credits <= 0; });
 }
