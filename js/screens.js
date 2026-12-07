@@ -593,16 +593,14 @@ function drawMarket() {
   let h = '';
   if (main) {
     const [k, n, ic] = main;
-    h += `<h3>${n} · tap a screen or a good up top</h3>
-      <div class="row">${iconImg(ic)}<span><b data-mkh="${k}"></b><small data-mkr="${k}"></small><small>${MKD[k]}</small></span></div>
-      ` + pkBtns(k);
+    h += `<h3>${n} · tap a screen or a good up top</h3>` + pkBtns(k) + `
+      <div class="row">${iconImg(ic)}<span><b data-mkh="${k}"></b><small data-mkr="${k}"></small><small>${MKD[k]}</small></span></div>`;
   } else {
     const g = E.G[mkSel], c = E.colony(S, S.at), inHold = (S.hold || {})[mkSel] || 0, inStore = c ? (c.goods || {})[mkSel] || 0 : 0;
     const best = E.bestAt(S, mkSel, now).slice(0, 3);
-    h += `<h3>${goodName(mkSel)} · tap a screen or a good up top</h3>
+    h += `<h3>${goodName(mkSel)} · tap a screen or a good up top</h3>` + pkBtns(mkSel) + `
       <div class="row">${iconImg(goodIcon(mkSel))}<span><b>At ${esc(planetName())}</b><small>Sells for: <span data-gb="${mkSel}"></span></small><small>Buying costs <b data-gbuy="${mkSel}"></b> each.</small><small>${esc(g.d)} Normal price ${fmt(E.unitBase(S, mkSel))}.</small><small>You have <b>${inHold}</b> in the station hold${c ? ` and <b>${inStore}</b> in the ${esc(E.town(S.at).town)} warehouse` : ''}.</small></span></div>
-      <div class="row">${iconImg('spr:graph')}<span><b>Best places to sell right now</b>${best.length ? best.map((x, i) => `<small>${i + 1}. ${esc(planetName(x.q))}${x.q === S.at ? ' (here)' : ''}: <b>${fmt(x.pr)}</b> (${pct(x.idx)})</small>`).join('') : '<small>Reach more planets to trade there.</small>'}</span></div>
-` + pkBtns(mkSel) + '<div class="btns"><button data-galaxy="1">Galaxy view</button></div>';
+      <div class="row">${iconImg('spr:graph')}<span><b>Best places to sell right now</b>${best.length ? best.map((x, i) => `<small>${i + 1}. ${esc(planetName(x.q))}${x.q === S.at ? ' (here)' : ''}: <b>${fmt(x.pr)}</b> (${pct(x.idx)})</small>`).join('') : '<small>Reach more planets to trade there.</small>'}</span></div>`;
   }
   h += S.feat.freight ? drawTrade(true) : `<div class="row">${iconImg('spr:lock')}<span><b>Trade goods are locked</b><small>Found your first town to open them: its mines dig up goods, and this is where you sell them.</small></span></div>`;
   const wants = E.D.wants[S.at % E.D.planets.length].map(x => goodName(x)).join(', ');
