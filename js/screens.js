@@ -334,7 +334,6 @@ function drawLab() {
   h += labAdds(r.id);
   const kids = E.D.research.filter(x => (x.req || []).includes(r.id));
   if (kids.length) h += `<h3>Opens the way to</h3>` + kids.map(x => rowHtml(`data-lsel="${x.id}"`, 'spr:' + x.pic, x.n, esc(x.d), E.researchReady(S, x) ? '<small>open</small>' : `<small>needs ${x.req.filter(id => E.rl(S, id) < 1).length}</small>`)).join('');
-  if (r.id === 'd5' || r.id === 'h1') h += `<p class="note keep">Research 24 levels in all to open ${esc(E.D.deep.n)} (under the Drones branch). You have ${E.researchLevels(S)}.</p>`;
   return h;
 }
 const labBack = () => `<div class="btns"><button data-lsel="none">◀ All research</button></div>`;
