@@ -90,7 +90,8 @@ const ExpMap = (() => {
     const title = 'EXPEDITIONS', sub = pick ? 'PICK THE FLEET BELOW' : 'TAP A PLACE OR A SIGNAL';
     drawText(c, title, Math.round(W / 2 - textWidth(title) / 2), 2, '#ffd34d'); drawText(c, sub, Math.round(W / 2 - textWidth(sub) / 2), 9, '#8a93a8');
     // the bottom panel
-    const py = pick ? STRIP : H - 13 - LIFT - 10 * Math.min(OUTROWS, Math.max(1, S.exps.length)); // the fleets list grows a row per fleet out px(c, '#0b0d1a', -pad, py - 2, cw, H - py + 2); px(c, '#3b4252', -pad, py - 2, cw, 1);
+    const py = pick ? STRIP : H - 13 - LIFT - 10 * Math.min(OUTROWS, Math.max(1, S.exps.length)); // the fleets list grows a row per fleet out
+    px(c, '#0b0d1a', -pad, py - 2, cw, H - py + 2); px(c, '#3b4252', -pad, py - 2, cw, 1);
     if (pick) fleetPanel(c, S, pick); else outPanel(c, S, now, t, py);
   }
 

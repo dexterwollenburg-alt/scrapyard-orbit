@@ -379,12 +379,13 @@ const C3 = (() => {
     hemi.intensity = s.up ? 0.85 + 0.5 * s.light : 1.05;
     hemi.color.set(s.up ? new THREE.Color(0xdcebff).lerp(new THREE.Color(0xffc8a0), dusk) : new THREE.Color(0x7a88c0)); hemi.groundColor.set(new THREE.Color(L.night));
     for (const k in MATS) { const m = MATS[k]; if (m.userData.glow) m.emissiveIntensity = m.userData.glow * (0.2 + night * 1.2); }
+    for (const pl of plots) for (const m of pl.mats || []) if (m.userData.glow) m.emissiveIntensity = m.userData.glow * (0.2 + night * 1.2); // a damaged building's own copies
     // buildings
     for (let i = 0; i < NPLOT; i++) {
       const b = col && col.b[i], pl = plots[i], key = b ? b.t + ':' + b.l + ':' + (col.dmg === i) : '';
       if (key !== pl.key) {
-        pl.key = key; if (pl.g) scene.remove(pl.g); pl.g = null; pl.anim = null;
-        if (b) { const o = build(b.t, b.l, i, p); pl.g = o.g; pl.anim = o.anim; pl.g.position.set(PLOTS[i][0], 0.03, PLOTS[i][1]); if (col.dmg === i) { pl.g.rotation.z = 0.08; pl.g.traverse(m => { if (m.isMesh && m.material.color) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.55); } }); } scene.add(pl.g); }
+        pl.key = key; if (pl.g) scene.remove(pl.g); pl.g = null; pl.anim = null; (pl.mats || []).forEach(m => m.dispose()); pl.mats = [];
+        if (b) { const o = build(b.t, b.l, i, p); pl.g = o.g; pl.anim = o.anim; pl.g.position.set(PLOTS[i][0], 0.03, PLOTS[i][1]); if (col.dmg === i) { pl.g.rotation.z = 0.08; pl.g.traverse(m => { if (m.isMesh && m.material.color) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.55); pl.mats.push(m.material); } }); } scene.add(pl.g); }
       }
       if (pl.anim && col && col.dmg !== i) pl.anim(t, s);
       const empty = !!col && !b; pluses[i].visible = empty && Math.floor(t * 1.2 + i * 0.3) % 2 === 0; pluses[i].position.set(PLOTS[i][0], 0.03, PLOTS[i][1]);

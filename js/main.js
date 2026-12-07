@@ -18,8 +18,9 @@ const Dots = (() => {
 })();
 
 // ---------- offline progress: every station kept working ----------
-(function away() {
-  const sec = (Date.now() - S.last) / 1000;
+// Runs when the game opens, and again when it comes back after being hidden (the picture stops while the app is in the
+// background, so without this an app left open but hidden earned nothing).
+function away(sec) {
   if (sec < 60) return;
   const hours = (S.perks.offline ? 12 : E.D.start.offlineHours) + E.roomFx(S, 'storage');
   const cap = hours * 3600, rate = S.perks.offline ? 1 : E.D.start.offlineRate;
@@ -33,7 +34,14 @@ const Dots = (() => {
   setTimeout(() => modal(`<h2>Welcome back</h2><p>Your drones kept working for ${h ? h + 'h ' : ''}${m}m${rate < 1 ? ' at half speed' : ''}${S.planets.length > 1 ? ` at all ${S.planets.length} stations` : ''}.</p>
     <p>${iconImg('spr:scrap')} +${fmt(kept)} kept scrap<br>${iconImg('spr:credits')} +${fmt(S.credits - before.credits)} credits${S.alloy > before.alloy ? `<br>${iconImg('spr:alloy')} +${fmt(S.alloy - before.alloy)} alloy` : ''}
     ${ups.length ? `<br>${iconImg('spr:person')} your crew gained ${ups.length} level${ups.length > 1 ? 's' : ''}` : ''}${home ? `<br>${iconImg('spr:rocket')} ${home} expedition${home > 1 ? 's are' : ' is'} home` : ''}</p>`), 300);
-})();
+  dirty = true;
+}
+away((Date.now() - S.last) / 1000);
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hiddenAt) { const sec = (Date.now() - hiddenAt) / 1000; hiddenAt = 0; away(sec); }
+});
 
 // ---------- messages: a news ticker and the bell ----------
 // Messages no longer pop up as boxes you have to tap away. Each one slides along a thin ticker at the bottom of the
@@ -413,7 +421,7 @@ function buyHelper(id) {
   if (!o) toast(`${E.H[id].n} joins the ${esc(planetName())} station`, 'spr:' + id);
   dirty = true;
 }
-function buyUpgrade(id) { const u = E.U[id]; if (!E.upgradeOpen(S, u) || S.credits < u.cost) return; S.credits -= u.cost; S.ups[id] = 1; Sfx.play('buy'); dirty = true; }
+function buyUpgrade(id) { const u = E.U[id]; const c = E.upgradeCost(S, u); if (!E.upgradeOpen(S, u) || S.credits < c) return; S.credits -= c; S.ups[id] = 1; Sfx.play('buy'); dirty = true; }
 function buildModule(id) {
   const l = E.lv(S, id), m = E.M[id]; if (l >= m.max || !E.moduleUnlocked(S, id)) return;
   const c = E.moduleCost(S, id, l); if (!E.canPay(S, c)) return;
@@ -443,7 +451,7 @@ function travel() {
 function doWarp() {
   const g = E.chartsFor(S); if (g < 1) return;
   modal(`<h2>Warp to a new galaxy?</h2><p>The whole game starts over: you leave <b>${esc(E.galaxyName(S.galaxy))}</b> behind with every station, crew member, fighter, ship, colony, research level, relic, piece of gear, cosmetic, credit, alloy and part.</p><p>You keep only your star charts, perks and achievements, and gain <b>${g} star chart${g > 1 ? 's' : ''}</b> (each +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% to all drones, and spendable on perks). Rare parts come faster in every galaxy after the first.</p>${E.riftLv(S, 'core') || E.riftLv(S, 'anchor') || E.riftLv(S, 'vault') ? `<p>Your Rift parts add <b>${E.riftBonusCharts(S)}</b> of those charts.</p>` : ''}`,
-    'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); show('home'); seenUnlock.clear(); Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
+    'Warp!', () => { Sfx.play('warp'); S = E.warp(S); afterMove(); show('home'); seenUnlock.clear(); told.clear(); routePick = null; Save.store(S); toast(`Warp complete. Welcome to <b>${esc(E.galaxyName(S.galaxy))}</b>.`, 'spr:chart'); }, 'Not yet');
 }
 function afterMove() { Scene.clearPod(); if (Scene.view() !== 'galaxy') Scene.leave(); Scene.select(null); Scene.resetShip(); podTimer = 0; ensureShip(); syncShare(); dirty = true; }
 
@@ -465,7 +473,7 @@ function claimDailyGoal(i) { const r = E.claimDaily(S, i); if (!r) return; Sfx.p
 function opTap(x, y) {
   if (!E.opLive(S.op)) return;
   const n = E.tapWork(S);
-  Sfx.play('tap'); opBurst(x, y, 6, ['y', 'o', 'W']); opFx.floats.push({ x, y: y - 4, s: '+' + n, col: '#ffd34d', l: 0.7 }); S.tapsEver++;
+  Sfx.play('tap'); opBurst(x, y, 6, ['y', 'o', 'W']); opFx.floats.push({ x, y: y - 4, s: '+' + n, col: '#ffd34d', l: 0.7 }); S.tapsEver++; E.count(S, 'taps');
   opStages(E.opWork(S, n));
   liveOp();
 }
@@ -477,7 +485,7 @@ function wkTap(wx, wy) {
   const o = wkOff(wkArt(E.weekWreck(wkRun.wk))), x = (wx - o.x) / o.z, y = (wy - o.y) / o.z;
   const i = wkHit(x, y); if (i < 0) return;
   const h = E.hitRun(wkRun, i); if (!h) return;
-  S.tapsEver++; wkFx.flash[i] = 0.06; wkBurst(x, y, 4, ['y', 'o', 'W'], 30);
+  S.tapsEver++; E.count(S, 'taps'); wkFx.flash[i] = 0.06; wkBurst(x, y, 4, ['y', 'o', 'W'], 30);
   if (h.broke.length) { Sfx.play('crack'); h.broke.forEach(wkBreak); if (h.chain) { Sfx.play('zap'); wkFx.floats.push({ x: wkArt(E.weekWreck(wkRun.wk)).W / 2, y: 26, s: 'CHAIN!', col: '#4fd6e8', l: 1 }); } } else Sfx.play('tap');
   if (h.done) weeklyDone();
   liveWeekly();
@@ -557,7 +565,13 @@ function drawSub() {
   $('sub').hidden = list.length < 2;
 }
 // structure changes (what rows exist) only when something meaningful changed
-let structKey = '';
+let structKey = '', panelDown = false;
+$('panel').addEventListener('pointerdown', () => { panelDown = true; });
+addEventListener('pointerup', () => { panelDown = false; }); addEventListener('pointercancel', () => { panelDown = false; });
+function menuBusy() {
+  const a = document.activeElement, t = $('saveTxt');
+  return !!(a && $('view').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!(t && !t.hidden);
+}
 function structure() {
   const pl = E.P(S), sc = currentScreen();
   const key = [tab, sub[tab], bulk, S.at, S.reached, S.galaxy, JSON.stringify(pl.own), Object.keys(S.ups).length, JSON.stringify(pl.mods), E.D.defense.mods.map(g => E.gLv(S, g.id)).join(), !!S.feat.defense, JSON.stringify(S.rift || {}), E.riftOpen(S), E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).length,
@@ -570,6 +584,9 @@ function structure() {
     tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && (sub.trade === 'routes' || sub.trade === 'market') ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + Galaxy.station() + !!S.dealer + (S.dships || []).length + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? mkSel + ':' + conSel + ':' + facSel + ':' + routeSel + ':' + S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
+  // nothing on the menu itself changed: wait while a finger is down on it or something is being typed or pasted, so a
+  // rebuild can't swallow a tap, close the save code box or reset a slider mid-drag
+  if (key === structKey && (panelDown || menuBusy())) return;
   structKey = key; dirty = false;
   drawSub();
   $('view').innerHTML = sc[2]();
@@ -660,7 +677,7 @@ function refresh() {
 function readyNow() {
   const pl = E.P(S);
   return {
-    'yard:ups': openUps().some(u => S.credits >= u.cost),
+    'yard:ups': openUps().some(u => S.credits >= E.upgradeCost(S, u)),
     'station:outside': E.D.modules.some(m => E.moduleUnlocked(S, m.id) && E.lv(S, m.id) < m.max && E.canPay(S, E.moduleCost(S, m.id, E.lv(S, m.id)))) || (E.gOpen(S) && E.D.defense.mods.some(g => E.gLv(S, g.id) < E.D.defense[g.id].max && E.canPay(S, E.gCost(S, g.id)))) || (E.riftOpen(S) && E.D.rift.mods.some(g => E.riftLv(S, g.id) < E.D.rift[g.id].max && E.canPay(S, E.riftCost(S, g.id)))),
     'station:inside': S.feat.interior && (pl.decks < E.D.interior.decks && E.canPay(S, E.deckCost(S)) || pl.rooms.slice(0, pl.decks * 3).some(r => !r) && E.canPay(S, E.roomCost(S, 'bunk', 0))),
     'colony:town': S.feat.colony && (E.colonyList(S).some(p => E.colony(S, p).dmg >= 0) || E.colonySites(S).some(p => E.canFound(S, p)) && E.canPay(S, E.foundCost(S))),
@@ -824,8 +841,8 @@ $('view').addEventListener('click', e => {
   else if (d.full !== undefined) { Full.toggle(); structKey = ''; }
   else if (d.size) { const [k, v] = d.size.split(':'); S.sizes = { ...(S.sizes || {}), [k]: +v }; fitScene(); dirty = true; structKey = ''; }
   else if (b.id === 'bExport') { const t = $('saveTxt'); t.hidden = false; t.value = Save.exportText(S); t.select(); try { navigator.clipboard.writeText(t.value); toast('Save code copied.'); } catch (_) { } }
-  else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
-  else if (b.id === 'bWipe') modal('<h2>Erase everything?</h2><p>This deletes your save on this device. It cannot be undone.</p>', 'Erase', () => { Save.wipe(); S = E.fresh(); afterMove(); Save.store(S); }, 'Keep my save');
+  else if (b.id === 'bImport') { const t = $('saveTxt'); if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a save code, then press Load again.'); return; } try { S = Save.importText(t.value); newSave(); afterMove(); Save.store(S); toast('Save loaded.'); } catch (err) { toast('That save code did not work.'); } }
+  else if (b.id === 'bWipe') modal('<h2>Erase everything?</h2><p>This deletes your save on this device. It cannot be undone.</p>', 'Erase', () => { Save.wipe(); S = E.fresh(); newSave(); afterMove(); Save.store(S); }, 'Keep my save');
 });
 // lost cargo from a wreck: where it went
 function cargoToast(c) {
@@ -859,7 +876,8 @@ function pkHave(k) { return E.G[k] ? E.haveHere(S, k) : k === 'scrap' ? E.P(S).s
 function pkPrice(k, side) { const now = Date.now(); return E.G[k] ? (side === 'buy' ? E.buyPrice(S, k, now) : E.goodPrice(S, S.at, k, now) * (1 - E.D.trade.localFee)) : E.price(S, k, side === 'buy', now); }
 const pkWhole = k => !!E.G[k] || k === 'parts';
 // the most you could pick: all you have when selling; when buying, goods are capped by room (credits are checked, not capped)
-function pkCap(k, side) { return side === 'sell' ? (pkWhole(k) ? Math.floor(pkHave(k)) : pkHave(k)) : E.G[k] ? E.buyRoom(S) : Infinity; }
+const pkSellable = k => E.G[k] ? pkHave(k) : E.sellable(S, k);
+function pkCap(k, side) { return side === 'sell' ? (pkWhole(k) ? Math.floor(pkSellable(k)) : pkSellable(k)) : E.G[k] ? E.buyRoom(S) : Infinity; }
 function pkAfford(k) { const m = S.credits / pkPrice(k, 'buy'); return pkWhole(k) ? Math.floor(m) : m; }
 // steps go 1, 2, 5, 10, 20, 50...
 const LAD = i => +([1, 2, 5][i % 3] + 'e' + Math.floor(i / 3));
@@ -867,7 +885,7 @@ function pkStep(n, dir) { let i = 0; if (dir > 0) { while (LAD(i) <= n * 1.00000
 function openPicker(k, side) {
   if (!E.G[k] ? false : !S.feat.freight) return;
   const cap = pkCap(k, side);
-  if (side === 'sell' && cap <= 0) { Sfx.play('no'); toast(`You have no ${pkName(k)} here to sell.`); return; }
+  if (side === 'sell' && cap <= 0) { Sfx.play('no'); toast(!E.G[k] && pkHave(k) > 0 ? `What you bought at the market can't be sold back. Spend it first.` : `You have no ${pkName(k)} here to sell.`); return; }
   if (side === 'buy' && cap <= 0) { Sfx.play('no'); toast('No room: the hold and the warehouse here are full.', 'spr:crate'); return; }
   // start at about a quarter of what you have (selling), or of what you can afford (buying)
   const top = side === 'sell' ? cap : Math.min(cap, pkAfford(k)); let n = 1; while (pkStep(n, 1) <= top / 4) n = pkStep(n, 1);
@@ -884,7 +902,7 @@ function pkLive() {
   pk.n = Math.min(pk.n, cap); const tot = pk.n * pr, ok = pk.n > 0 && (side === 'sell' || S.credits >= tot);
   $('pkN').textContent = fmt(pk.n);
   $('pkC').innerHTML = side === 'sell' ? `You get <b>${fmt(tot)}</b> credits.` : ok ? `Costs <b>${fmt(tot)}</b> credits.` : `<span class="down">Not enough credits: costs ${fmt(tot)}, you have ${fmt(S.credits)}.</span>`;
-  $('pkI').innerHTML = `${fmt(pr)} each, the fee included. ` + (side === 'sell' ? `You have ${fmt(pkHave(k))}.` : `You have ${fmt(S.credits)} credits${E.G[k] ? `, room for ${cap}` : ''}.`);
+  $('pkI').innerHTML = `${fmt(pr)} each, the fee included. ` + (side === 'sell' ? `You have ${fmt(pkHave(k))}${!E.G[k] && E.held(S, k) > 0 ? `, ${fmt(E.held(S, k))} of it bought here (that can't be sold back)` : ''}.` : `You have ${fmt(S.credits)} credits${E.G[k] ? `, room for ${cap}` : ''}.`);
   $('mOk').disabled = !ok; $('mOk').textContent = (side === 'buy' ? 'Buy ' : 'Sell ') + fmt(pk.n);
   document.querySelectorAll('#mBody [data-pq]').forEach(b => { const q = b.dataset.pq; b.disabled = (q === 'down' || q === 'one') ? pk.n <= 1 : q === 'up' ? pk.n >= cap : q === 'max' ? Math.abs(pk.n - top) <= top * 1e-9 : false; });
 }
@@ -1011,6 +1029,8 @@ try { localStorage.removeItem('scrapyardOrbit.meter'); } catch (e) { }
 let last = performance.now(), slow = 0, saveT = 0, sysT = 0;
 const seenUnlock = new Set(E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).map(m => S.at + m.id));
 const told = new Set();
+// a different save (wiped or loaded): forget what this one was told, and anything half set up
+function newSave() { seenUnlock.clear(); E.D.modules.filter(m => E.moduleUnlocked(S, m.id)).forEach(m => seenUnlock.add(S.at + m.id)); told.clear(); routePick = null; }
 function loop(nowMs) {
   requestAnimationFrame(loop); // first, so one bad frame can't stop the picture for good
   const jsStart = performance.now();
@@ -1078,6 +1098,10 @@ function systems(now) {
   const shu = E.shuttleTick(S, now);
   if (shu) { Sfx.play('chime'); toast(`The shuttle is back from <b>${esc(shu.p == null ? 'the Transit Hub' : E.town(shu.p).town)}</b> with ${shu.got.length} recruits. Bring them aboard in Station, Crew.`, 'spr:person'); dirty = true; structKey = ''; }
   if (E.colonyTick(S, now)) dirty = true;
+  E.marketTick(S);
+  const fullFight = Scene.view() === 'fight' && innerWidth < 900;
+  if (fullFight !== document.body.classList.contains('fight')) { document.body.classList.toggle('fight', fullFight); fitScene(); }
+  if (E.giftTick(S)) { toast(`A berth came free: <b>Rusk's gift ship</b> is in your Shipyard now.`, 'spr:rocket'); dirty = true; }
   if (S.feat.freight) {
     E.mineTick(S, now);
     const up = E.liftTick(S); if (up) toast(`Cargo lift: ${up} crate${up > 1 ? 's' : ''} sent down to the warehouse in <b>${esc(E.town(S.at).town)}</b>.`, 'col:store');
@@ -1109,6 +1133,8 @@ function fitScene() {
   // Home on a phone: a taller picture with the same size pixels (the world grows downwards); measure the usual height too
   let tall = 0;
   if (document.body.dataset.tab === 'home' && innerWidth < 900) { tall = c.getBoundingClientRect().height * dpr; c.style.height = 'min(125vw, 46dvh)'; }
+  // a fight on a phone: the menus step aside and the battle fills the screen down to the tabs
+  if (document.body.classList.contains('fight')) tall = st.clientHeight * dpr;
   if (!S.sizes) { const z = S.zoom || 1; S.sizes = { ship: z, station: z, pod: z, drone: z }; } // older saves had one size for all
   Scene.setView(c.getBoundingClientRect().height * dpr, st.clientWidth * dpr, dpr, S.sizes, tall);
 }

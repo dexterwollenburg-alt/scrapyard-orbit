@@ -4,7 +4,15 @@
 // one in the last wave stays away from your lane, so you have to go after it. Pirates, an alien swarm or a meteor storm
 // come in three waves. Same 160 x 200 world as the other views (wider screens see more sky). Balance: node tools/fight.js
 const Dogfight = (() => {
-  const W = 160, H = 200, ST_Y = 186; // the station's deck runs across the bottom of the fight
+  const W = 160; let H = 200, ST_Y = 186; // the station's deck runs across the bottom of the fight
+  // on a phone the fight fills the screen down to the tabs, so the field is taller than 200: KY is how much taller.
+  // The raiders' flying heights, every shot's reach and the number of raiders grow with it.
+  let KY = 1;
+  function setHeight(h) {
+    h = Math.max(200, Math.round(h)); if (h === H) return;
+    const d = h - H; H = h; ST_Y = h - 14; KY = h / 200;
+    if (F) { F.fy += d; F.allies.forEach(a => { a.y += d; }); F.stars.forEach(s => { s[1] *= h / (h - d); }); }
+  }
   // ---- sprites, facing right ('.' empty) ----
   const SP = {
     dart: ['kk.......', '.kGk.....', '..kGwk...', 'ykGGGccWk', '..kGwk...', '.kGk.....', 'kk.......'],
@@ -80,7 +88,7 @@ const Dogfight = (() => {
       kills: {}, lost: [], total: 0, done: 0, drag: null, fx: 80, fy: ST_Y - 16 - Math.ceil((opts.squad.length - 1) / 2) * 10, end: null, endT: 0, hint: 1, shake: 0, stars: Array.from({ length: 70 }, () => [rnd(L - 4, R + 4), rnd(0, H), Math.random() < 0.3 ? 'w' : 'g', rnd(4, 14)]) };
     opts.squad.forEach((f, i) => F.allies.push({ id: f.id, t: f.t, n: f.n, ...f.st, maxHp: f.st.hp, x: 80 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 13, y: ST_Y + 10, vx: 0, vy: -60, a: -Math.PI / 2, cd: rnd(0, 0.3), mcd: 1, lead: i === 0, orbit: rnd(0, 6.28) }));
     F.sz = squadPower(opts.squad.map(f => f.st));
-    F.total = plan(opts.kind, opts.tier).reduce((t, w) => t + w.filter(e => e.type !== 'note').length, 0);
+    F.total = 0; // counted when the waves are planned (first frame), once the field's height is known
   }
   // how strong a squad is, as a number of starting Darts' worth, then eased: raids grow with it but slower,
   // so every upgrade still makes fights a bit easier
@@ -91,7 +99,7 @@ const Dogfight = (() => {
   }
   // the three waves for a raid kind at a difficulty tier (1 up)
   function plan(kind, tier) {
-    const sz = F ? F.sz || 1 : 1, m = n => Math.round(n * (0.45 + 0.3 * sz) + tier * 0.6), list = (n, type, gap, size) => Array.from({ length: n }, (_, i) => ({ type, at: i * gap, size }));
+    const sz = F ? F.sz || 1 : 1, m = n => Math.round((n * (0.45 + 0.3 * sz) + tier * 0.6) * Math.sqrt(KY)), list = (n, type, gap, size) => Array.from({ length: n }, (_, i) => ({ type, at: i * gap, size }));
     if (kind === 'pirates') return [list(m(3), 'pirate', 0.9), list(m(5), 'pirate', 0.7), [{ type: 'gunboat', at: 0 }, ...list(m(2), 'pirate', 1.4).map(e => ({ ...e, at: e.at + 1.5 }))]];
     if (kind === 'aliens') return [list(m(5), 'alien', 0.55), list(m(8), 'alien', 0.4), [{ type: 'hive', at: 0 }, ...list(m(3), 'alien', 0.8)]];
     return [list(m(4), 'rock', 1.1, 2), [...list(m(3), 'rock', 1.3, 2), ...list(2, 'rock', 2.5, 3).map(e => ({ ...e, at: e.at + 0.6 }))], [...list(2, 'rock', 4, 4), ...list(m(3), 'rock', 1.6, 2).map(e => ({ ...e, at: e.at + 1 }))]];
@@ -103,7 +111,7 @@ const Dogfight = (() => {
     const x = rnd(F.L + 16, F.R - 16);
     if (e.type === 'rock') return addRock(x, -12, e.size, rnd(F.L + 20, F.R - 20));
     const side = e.type === 'pirate' && Math.random() < 0.4 ? (Math.random() < 0.5 ? -1 : 1) : 0;
-    const o = { type: e.type, x: side ? (side < 0 ? F.L - 8 : F.R + 8) : x, y: side ? rnd(20, 60) : -10, vx: side * -40, vy: side ? 0 : 30, a: Math.PI / 2, hp: foeHp(e.type), cd: rnd(0.8, 2), ph: rnd(0, 6.28), r: SIZE[e.type] };
+    const o = { type: e.type, x: side ? (side < 0 ? F.L - 8 : F.R + 8) : x, y: side ? rnd(20, 60) * KY : -10, vx: side * -40, vy: side ? 0 : 30, a: Math.PI / 2, hp: foeHp(e.type), cd: rnd(0.8, 2), ph: rnd(0, 6.28), r: SIZE[e.type] };
     o.maxHp = o.hp;
     if (e.type === 'gunboat' || e.type === 'hive') { o.x = 80; o.y = -14; }
     F.foes.push(o);
@@ -113,7 +121,7 @@ const Dogfight = (() => {
     const rh = rockHp(size) * (1 + 0.15 * ((F.sz || 1) - 1));
     F.foes.push({ type: 'rock', size, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hp: rh, maxHp: rh, r: rockR(size), spin: rnd(0, 6), seed: Math.random() * 1e4 });
   }
-  function shoot(o, a, sp, side, dmg, life, col) { F.shots.push({ x: o.x + Math.cos(a) * 4, y: o.y + Math.sin(a) * 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, side, dmg, life, col }); }
+  function shoot(o, a, sp, side, dmg, life, col) { life *= KY; F.shots.push({ x: o.x + Math.cos(a) * 4, y: o.y + Math.sin(a) * 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, side, dmg, life, col }); }
   function boom(x, y, n, cols, sp = 40) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(5, sp); F.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.9), c: cols[i % cols.length] }); } }
   const nearest = (o, list, max = 1e9) => { let b = null, bd = max; for (const e of list) { const d = dist(o, e); if (d < bd) { bd = d; b = e; } } return b; };
   // steer towards a point: v eases to the wanted velocity
@@ -151,7 +159,8 @@ const Dogfight = (() => {
     F.t += dt; F.hint = Math.max(0, F.hint - (F.drag ? dt : 0));
     if (F.shake > 0) F.shake -= dt;
     // waves: each one's ships come in over a few seconds; the next starts once it is cleared
-    const waves = F.plan || (F.plan = plan(F.kind, F.tier));
+    if (!F.plan) { F.plan = plan(F.kind, F.tier); F.total += F.plan.reduce((t, w) => t + w.filter(e => e.type !== 'note').length, 0); }
+    const waves = F.plan;
     if (!F.queue.length && !F.foes.length) {
       if (F.wave >= waves.length) return finish(true);
       F.waveT -= dt;
@@ -189,23 +198,23 @@ const Dogfight = (() => {
       e.cd -= dt;
       if (e.type === 'pirate') {
         const tg = nearest(e, allies) || { x: 80, y: ST_Y };
-        if (e.dive === undefined) { e.dive = 0; e.diveAt = rnd(4, 9); e.band = rnd(26, 84); e.dodger = Math.random() < 0.85; }
+        if (e.dive === undefined) { e.dive = 0; e.diveAt = rnd(4, 9); e.band = rnd(26, 84) * KY; e.dodger = Math.random() < 0.85; }
         e.diveAt -= dt;
         if (!e.dive && e.diveAt <= 0 && allies.length) { e.dive = 1; e.dx = tg.x; e.dy = tg.y; Sfx.play('epew'); }
         if (e.dive) { // a dive: straight at where the squad was, then pull up and away
           steer(e, e.dx, e.dy + 30, 95 + F.tier * 4, 3, dt); turn(e, Math.atan2(e.vy, e.vx), 6, dt);
-          if (e.y > e.dy + 10 || e.y > ST_Y - 30) { e.dive = 0; e.diveAt = rnd(5, 10); e.band = rnd(26, 70); }
+          if (e.y > e.dy + 10 || e.y > ST_Y - 30) { e.dive = 0; e.diveAt = rnd(5, 10); e.band = rnd(26, 70) * KY; }
         } else {
           const mid = (F.L + F.R) / 2, half = (F.R - F.L) * 0.42;
           steer(e, Math.max(F.L + 8, Math.min(F.R - 8, dodge(e, mid + Math.sin(F.t * (0.7 + (e.ph % 1) * 0.6) + e.ph) * half))), e.band + Math.sin(e.ph + F.t * 1.3) * 10, 60 + F.tier * 3, 2.2, dt);
           const off = turn(e, angTo(e, tg), 5, dt);
-          if (off < 0.4 && e.cd <= 0 && dist(e, tg) < 170) { e.cd = rnd(1.3, 2) / (1 + 0.05 * F.tier); shoot(e, e.a, 115, 1, 1 * fm, 1.8, 'r'); Sfx.play('epew'); }
+          if (off < 0.4 && e.cd <= 0 && dist(e, tg) < 170 * KY) { e.cd = rnd(1.3, 2) / (1 + 0.05 * F.tier); shoot(e, e.a, 115, 1, 1 * fm, 1.8, 'r'); Sfx.play('epew'); }
         }
       } else if (e.type === 'gunboat' || e.type === 'hive') {
         { // the big one drifts to whichever side of your firing lane is further from you: you have to go after it
           let x = 80 + Math.sin(F.t * 0.5) * (F.R - F.L) * 0.3;
           if (lane && Math.abs(x - F.fx) < lane + 34) x = F.fx + (F.fx < 80 ? 1 : -1) * (lane + 34);
-          steer(e, Math.max(F.L + 16, Math.min(F.R - 16, x)), 42, 34, 1.2, dt); e.a = Math.PI / 2;
+          steer(e, Math.max(F.L + 16, Math.min(F.R - 16, x)), 42 * KY, 34, 1.2, dt); e.a = Math.PI / 2;
         }
         if (e.cd <= 0) {
           if (e.type === 'gunboat') { e.cd = 1.2; const tg = nearest(e, allies, 200) || { x: 80, y: ST_Y }, a = angTo(e, tg); for (const s of [-0.36, -0.18, 0, 0.18, 0.36]) shoot(e, a + s, 95, 1, 1.2 * fm, 2.4, 'r'); Sfx.play('epew'); }
@@ -213,12 +222,12 @@ const Dogfight = (() => {
         }
       } else if (e.type === 'alien') {
         if (e.dodger === undefined) e.dodger = Math.random() < 0.75;
-        e.vy = 20 + F.tier * 1.3; e.vx = Math.cos(F.t * 2.6 + e.ph) * 58; if (e.dodger && e.y < 130 && Math.abs(e.x - F.fx) < lane) e.vx += (e.x < F.fx ? -1 : 1) * 70; e.a = Math.atan2(e.vy, e.vx);
+        e.vy = 20 + F.tier * 1.3; e.vx = Math.cos(F.t * 2.6 + e.ph) * 58; if (e.dodger && e.y < 130 * KY && Math.abs(e.x - F.fx) < lane) e.vx += (e.x < F.fx ? -1 : 1) * 70; e.a = Math.atan2(e.vy, e.vx);
         if (e.cd <= 0) { e.cd = rnd(1.4, 2.4); const tg = nearest(e, allies, 130); if (tg) { shoot(e, angTo(e, tg), 85, 1, 0.8 * fm, 2.4, 'L'); } }
       } else if (e.type === 'rock') e.spin += dt * (3 / e.size);
       e.x += e.vx * dt; e.y += e.vy * dt;
       if (e.type !== 'gunboat' && e.type !== 'hive' && e.y > ST_Y - 2 - (e.r || 3) * 0.5) { // reached the station
-        e.dead = true; F.done++; hurtStation(e.type === 'rock' ? e.size : 1, e.x);
+        e.dead = true; hurtStation(e.type === 'rock' ? e.size : 1, e.x);
       }
       if (e.x < F.L - 30 || e.x > F.R + 30) { e.x = Math.max(F.L, Math.min(F.R, e.x)); e.vx *= -1; }
       // ramming: a fighter flying into a rock or a drone hurts both
@@ -534,5 +543,5 @@ const Dogfight = (() => {
     if (d.raid && blink(t, 2)) { px(c, 'r', x - 14, y - 4, 1, 1); px(c, 'r', x + 14, y - 4, 1, 1); drawText(c, '!', x - 1, y - 14, '#e2453c'); }
   }
 
-  return { start, draw, point, retreat, peek: () => F, active: () => !!F, fighting: () => !!(F && !F.end), drawHangar, hitHangar, platform, SP, drawRot };
+  return { setHeight, start, draw, point, retreat, peek: () => F, active: () => !!F, fighting: () => !!(F && !F.end), drawHangar, hitHangar, platform, SP, drawRot };
 })();

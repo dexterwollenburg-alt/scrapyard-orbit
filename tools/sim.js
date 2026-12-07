@@ -76,7 +76,7 @@ for (let t = 0; t < hours * 3600; t++) {
       if (u.kind === 'helper') g = s.planets.reduce((a, _, p) => a + E.own(s, u.target, p) * E.helperRate(s, u.target, p) * E.creditsPerScrap(s, p), 0);
       if (u.kind === 'tap') g = taps * (u.flat + u.pct * sps);
       if (u.kind === 'sell') g = sps * 0.25;
-      opts.push({ cost: u.cost, gain: g, buy: () => { s.ups[u.id] = 1; } });
+      opts.push({ cost: E.upgradeCost(s, u), gain: g, buy: () => { s.ups[u.id] = 1; } });
     }
     opts.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
     for (let k = 0; k < 30 && opts.length; k++) { const o = opts[0]; if (s.credits >= o.cost) { s.credits -= o.cost; o.buy(); o.cost = Infinity; opts.sort((a, b) => b.gain / b.cost - a.gain / a.cost); } else break; }

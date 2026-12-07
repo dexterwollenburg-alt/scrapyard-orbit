@@ -59,7 +59,7 @@ function drawGuide() {
     `<b>Drone tiers</b>: when you own ${tierTxt} of one drone type, a tier upgrade opens for it. Each tier doubles that drone's salvage.`,
     `<b>Cutting tools</b> (${D.upgrades.filter(u => u.kind === 'tap').map(u => u.n).join(', ')}) make every tap salvage more. Most add a share of your scrap per second to each tap, so taps keep up with your drones. They open as you tap more.`,
     `<b>Recycler presses</b> (${D.upgrades.filter(u => u.kind === 'sell').map(u => u.n).join(', ')}) each give x1.5 credits per scrap you sell. They open as you earn more credits.`,
-    'Each station has its own upgrades. They are lost when you warp to a new galaxy.',
+    'Upgrades help every station: buy one once and all your stations get it. They are lost when you warp to a new galaxy, and cost more in each new one.',
   ])) +
 
   sec('pods', 'spr:pod', 'Derelict pods', null, `<p>Small pods drift past the station about every ${Math.round(E.podGap(S))} seconds right now. Tap one before it floats away. What's inside is random:</p>` +
@@ -74,7 +74,7 @@ function drawGuide() {
     'Tap an empty slot (the blinking +) and pick a room to build in it. Tap a built room to upgrade it (up to level 5) or clear it.',
     `You start with 1 deck open. Cut open more with the OPEN DECK plate, up to ${D.interior.decks}. Each deck costs a lot more than the one before.`,
     'Every room you build makes the next room cost more, so plan where you put them.',
-    '<b>Power</b>: a room right beside, above or below a Reactor Room is powered and works 50% better (a lightning bolt shows on it). Put your best rooms around a reactor.',
+    '<b>Power</b>: each station has one power pool. Every room needs 1 power to run at full strength (half without), and a 2nd power boosts it +50% (a lightning bolt shows on it). Reactor Rooms fill the pool: +3 power each level.',
     'Reactor Rooms, Refineries and Mess Halls only help the station they are in. Every other room counts toward your whole game, whichever station it is in. Past 15 of one kind (counting power), each extra one adds less.',
     'Crew walk around inside the rooms of the station they live at.',
   ]) + D.rooms.map(r => it('room:' + r.id, r.n, esc(r.fx) + (r.need !== 'interior' ? ` <i>(needs ${esc(D.features[r.need].n)})</i>` : ''))).join('')) +
@@ -140,7 +140,7 @@ function drawGuide() {
   ])) +
 
   sec('exps', 'spr:rocket', 'Expeditions', 'expeditions', `<p>Send ships to far wrecks in Fleet, Expeditions. They come back after a set time with credits, alloy, rare parts, and maybe a relic or a new recruit. Tap Collect when they are home. They keep flying while you are offline.</p>` + li([
-    'You start with 1 ship. More come from Hangar rooms (up to 3), research and the Standing Fleet perk.',
+    'Your first ship is a gift from Rusk at the Breaker’s Yard. You build the rest in <b>Fleet, Shipyard</b>. Each ship needs a berth: Hangar rooms, research and the Standing Fleet perk add berths (6 at most).',
     'Further places take longer but pay more, and some open only after you reach more planets. Loot grows with your income.',
     'Pilots, the Expeditions research branch and Hangars make trips faster (at most 2.5x) and richer. If your income has dropped by the time a ship comes home, for example after a warp, its credits and alloy shrink to match.',
     'Tap a place to plan a fleet: pick any ships that are home. Each ship adds its own loot, so a fleet of three brings home about what three trips would. The fleet flies at its slowest ship.',
@@ -167,12 +167,12 @@ function drawGuide() {
     `Each town's <b>Extractors</b> dig up its planet's good (one crate every ${D.trade.mineSec / 60} minutes per level of output) into the town's <b>Warehouse</b>. Without a Warehouse there is only a shed for ${D.trade.shed}; each Warehouse level stores ${D.trade.store} more.`,
     `Wrecks sometimes carry <b>lost cargo</b> (cargo sections most often, boss wrecks ${D.trade.bossMult}x as often): ${D.goods.filter(g => g.wreck).map(g => g.n.toLowerCase()).join(', ')}. It goes straight down to the Warehouse on the planet you are at, or waits in the station hold (room for ${D.trade.hold}). The cargo lift sends the hold down as soon as there is room.`,
     `Every planet has its own prices. It pays about x${D.trade.want} for the three goods it wants, and only x${D.trade.own} for its own good. Prices drift, and every ${D.trade.rushMin} minutes the planet you are at has a <b>rush</b> on one good (x${D.trade.rush}). Selling a lot in one place makes the price there sag; it recovers by half every ${D.trade.satHalf / 60} minutes.`,
-    `Sell by hand in <b>Planets, Goods</b> (at the planet the goods are on, ${pc(D.trade.localFee)} fee), or build a <b>Freight Port</b>: each level runs one trade route that ships a crate every ${D.trade.routeSec} seconds to any planet you pick, and sells it there (${pc(D.trade.fee)} fee plus ${pc(D.trade.feePerJump)} for every planet away). Routes keep working while the game is closed.`,
-    '<b>Planets, Galaxy</b> shows the whole galaxy: every planet, your towns and your routes. Tap a planet to see what it harvests, what it pays well for and what sells best there right now. Set up and stop trade routes there too; when picking where a route sells, you can tap the planet on the map.',
+    `Sell by hand in <b>Trade, Market</b> (at the planet the goods are on, ${pc(D.trade.localFee)} fee), or build a <b>Freight Port</b>: each level runs one trade route that ships a crate every ${D.trade.routeSec} seconds to any planet you pick, and sells it there (${pc(D.trade.fee)} fee plus ${pc(D.trade.feePerJump)} for every planet away). Routes keep working while the game is closed.`,
+    '<b>Planets, Galaxy</b> shows the whole galaxy: every planet, your towns and your routes. Tap a planet to see what it harvests, what it pays well for and what sells best there right now. Set up and stop trade routes in <b>Trade, Routes</b>; when picking where a route sells, you can tap the planet on the map.',
   ])) +
   sec('market', 'spr:graph', 'Market', 'market', li([
     'Sell scrap, alloy and rare parts for credits in Trade, Market, or buy alloy and rare parts with credits.',
-    'Prices drift up and down through the day; the little line shows the last few hours. Sell when the arrow is green and high, buy when it is low.',
+    'Prices drift up and down through the day; the little line shows the last half hour. Sell when the arrow is green and high, buy when it is low.',
     `Every trade has a ${pc(D.market.fee)} fee (the Futures Desk research removes it).`,
     'Kept scrap is sold from the station you are at.',
   ])) +
@@ -203,7 +203,7 @@ function drawGuide() {
     'Finding ship types and unique wrecks earns achievements.',
     '<b>Codex sets:</b> log every type in a group for a permanent bonus. Each group in the Codex shows its count and reward:',
   ]) + E.CODEX_SETS.map(c => it(c.id === 'uniques' ? 'spr:star' : c.id === 'bosses' ? 'spr:skull' : 'ship:' + c.id, c.n + ` (${E.setHave(S, c)}/${c.ids.length})`, esc(c.d) + (E.setDone(S, c) ? ' · <b>done</b>' : ''))).join('')) +
-  sec('colonies', 'col:dome', 'Colonies', null, `<p>The <b>Colony</b> tab opens after your first 25 ships. Fly down to a planet you have reached and found a little town on it. </p>` + li([
+  sec('colonies', 'col:dome', 'Colonies', null, `<p>Towns open in the <b>Planets</b> tab once you have been inside your station and scrapped 25 ships. Fly down to a planet you have reached and found a little town on it. </p>` + li([
     `Each town has ${D.colony.plots} plots along its street. Tap the blinking + to build, tap a building to upgrade it (up to level ${D.colony.maxLevel}). Prices are a few minutes of your credit income.`,
     'Buildings need colonists to work them. Short of colonists, every building in the town works at (colonists ÷ jobs). Habitat Domes add homes; new colonists move in while there are free homes, faster with Hydro Farms.',
     `<b>Ore deposits</b>: tap a planet on the galaxy map to zoom in on it. Drag to turn it (on a computer: drag with the mouse, or use the arrow keys or the mouse wheel), tap <b>Scout</b> to see its deposits. <b>Colonize</b> brings you here to pick the spot. You found a town by tapping where it goes. The best deposit of each ore inside the ring round the town gives +${Math.round(D.depCfg.normal * 100)}% (rich ones +${Math.round(D.depCfg.rich * 100)}%) to that ore's bonus, everywhere. Towns founded before the survey can stake their spot once.`,
@@ -223,10 +223,10 @@ function drawGuide() {
     `<b>Shield Generator</b>: the station takes ${D.defense.shield.perLv} more hits in a fight per level, and ${Math.round(D.defense.shield.block * 100)}% of debris per level breaks up on the shield.`,
     `<b>Shuttle Port</b>: shuttles to your towns. Per level, every town gets ${D.defense.shuttle.homes} more homes and settlers arrive ${Math.round(D.defense.shuttle.grow2 * 100)}% faster.`,
   ]) + D.defense.fighters.map(f => it('ftr:' + f.id, f.n, esc(f.d))).join('')) +
-  sec('shipwright', 'spr:wrench', 'The Shipyard', null, `<p>Once expeditions are open and you have scrapped a Freighter, <b>Fleet, Shipyard</b> lets you build your own ships.</p>` + li([
+  sec('shipwright', 'spr:wrench', 'The Shipyard', null, `<p>Once expeditions are open, <b>Fleet, Shipyard</b> lets you build your own ships.</p>` + li([
     'Every section you cut leaves a <b>spare</b> of its type (boss sections leave 3).',
     `Lay a keel on the frame of any ship class you have scrapped (bigger frames have more slots), then fill each slot with spares: ${D.wright.spareBase} + the frame's size per slot. You start with ${D.wright.berths} berths; Hangar rooms, Spare Hull and Armada research and the Standing Fleet perk add more, up to ${D.wright.maxBerths} in all.`,
-    'A finished ship is an <b>extra expedition ship</b>. Your best free ship always flies first, and its sections change the trip:',
+    'A finished ship is an <b>extra expedition ship</b>. You pick which ships fly in <b>Fleet, Expeditions</b>, and their sections change the trip:',
     'Pick its paint and shape from any ship type in your Codex, unique wrecks included. Swap sections any time it is home.',
   ]) + Object.entries(D.wright.stats).map(([t, st]) => it('spr:scrap', D.sections[t].n, esc(st.t))).join('')) +
   sec('factions', 'spr:paper', 'Factions', null, `<p>Every contract is posted by one of three factions (Trade, Factions).</p>` + li([

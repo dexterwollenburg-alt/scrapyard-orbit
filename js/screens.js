@@ -64,7 +64,7 @@ function lockedUps(n) {
 }
 function drawUps() {
   const open = openUps(), got = E.D.upgrades.filter(u => S.ups[u.id]).length, locked = lockedUps(Math.max(3, 7 - open.length));
-  return (open.length ? open.map(u => rowHtml(`data-u="${u.id}"`, upIcon(u), u.n, esc(u.d), `<span class="cost">${fmt(u.cost)} cr</span>`)).join('')
+  return (open.length ? open.map(u => rowHtml(`data-u="${u.id}"`, upIcon(u), u.n, esc(u.d), `<span class="cost">${fmt(E.upgradeCost(S, u))} cr</span>`)).join('')
     : '<p class="note">No upgrades to buy right now. The ones below open as you go.</p>') +
     (locked.length ? '<h3>Coming up</h3>' + locked.map(l => card('spr:lock', 'Unknown upgrade…', l.txt, '', bar(l.f), 'myst')).join('') : '') +
     `<p class="note">${got} of ${E.D.upgrades.length} upgrades owned. Upgrades help every station.</p>`;
@@ -114,7 +114,14 @@ function drawStyle() {
   h += group('trail', 'trail', `Drone trails · ${esc(name(D.trails, st.trail))}`, D.trails);
   return h;
 }
-function liveStyle() { document.querySelectorAll('#view [data-cost]').forEach(b => { b.disabled = S.credits < +b.dataset.cost; }); }
+// the price grows with income, so it is worked out again each time (it was fixed when the menu was drawn and went stale)
+function liveStyle() {
+  document.querySelectorAll('#view [data-sty][data-cost]').forEach(b => {
+    const [kind, id] = b.dataset.sty.split(':'), c = E.styleCost(S, kind, id);
+    if (+b.dataset.cost !== c) { b.dataset.cost = c; b.textContent = `Buy and use · ${fmt(c)} cr`; }
+    b.disabled = S.credits < c;
+  });
+}
 
 function drawMods() {
   let shownLocked = false;
@@ -787,12 +794,15 @@ function liveColony() {
 
 // ---- the trade network (Planets, Goods): the hold, each town's warehouse, routes ----
 function tradeKey() {
-  return JSON.stringify([Object.keys(S.hold || {}), E.colonyList(S).map(p => { const c = E.colony(S, p); return [Object.keys(c.goods || {}), E.routeSlots(S, p), E.storeCap(c)]; }), E.routes(S).map(r => r.id + E.routeState(S, r)), routePick, S.at]);
+  // the counts are in it too, so what the hold and each warehouse holds stays up to date as mines dig and routes sell
+  return JSON.stringify([S.hold || {}, E.colonyList(S).map(p => { const c = E.colony(S, p); return [c.goods || {}, E.routeSlots(S, p), E.storeCap(c)]; }), E.routes(S).map(r => r.id + E.routeState(S, r)), routePick, S.at]);
 }
 function goodLine(w, g, n, sell) {
   return card(goodIcon(g), `${n} ${E.G[g].n}`, `<span data-gp="${w}:${g}"></span>`, sell ? `<button data-pk="${g}:sell">Sell</button>` : '');
 }
 // setting up a trade route: first the good, then where to sell it (the list, or a tap on the galaxy map)
+// a route being set up whose town is gone (after a warp, a wipe or a loaded save) is dropped
+const routePickOk = () => { if (routePick && !E.colony(S, routePick.p)) routePick = null; return !!routePick; };
 function routePicker() {
   const now = Date.now(), TR = E.D.trade;
   let h = '';
@@ -880,7 +890,7 @@ function dealerCard() {
 // the Galaxy tab's menu: the planet you tapped
 function drawGalaxy() {
   let h = Scene.view() !== 'galaxy' ? `<button class="big" data-galaxy="1">${iconImg('planet:4')} Show the galaxy</button>` : '';
-  if (routePick) return h + routePicker();
+  if (routePickOk()) return h + routePicker();
   if (Scene.view() === 'galaxy' && Galaxy.station()) return h + (Galaxy.station() === 'inside' ? dealerCard() : stationCard());
   if (Scene.view() === 'galaxy' && Galaxy.focused() !== null) return h + globeCard(Galaxy.focused()) + planetCard(Galaxy.focused());
   h += planetCard(galSel === null ? S.at : galSel, true);
@@ -891,7 +901,7 @@ function drawGalaxy() {
 let routeSel = null;
 function routeCard(x) { return card('col:hub', `${E.G[x.g].n}: ${E.town(x.p).town} to ${planetName(x.q)}`, `<span data-rt="${x.id}"></span>`, `<button data-rstop="${x.id}" class="warn">Stop</button>`); }
 function drawRoutes() {
-  if (routePick) return routePicker();
+  if (routePickOk()) return routePicker();
   const N = E.D.planets.length, TR = E.D.trade, rs = E.routes(S), seen = q => q < S.reached || !!E.colony(S, q);
   const free = E.colonyList(S).filter(p => rs.filter(r => r.p === p).length < E.routeSlots(S, p));
   const newBtn = p => `<button class="big" data-rnew="${p}">+ New route from ${esc(E.town(p).town)}</button>`;
@@ -1308,7 +1318,7 @@ function drawWeekly() {
     how('spr:glove', 'Tap it apart', 'Tap a section again and again until it breaks off. The clock starts on your first tap and stops when the last section falls. Only your own taps count: research, drones and gear do not help.') +
     how('spr:medal', 'Beat the times', 'Finish under a medal time to win it. Each medal pays once a week; winning a better medal also pays any lower one you had not won yet.') +
     how('spr:star', 'First clear', `Your first clear each week pays ${first}, whatever your time.`) +
-    how('spr:graph', 'Beat your best', `Beating your own best time this week pays ${pb} each time. Try as often as you like.`) +
+    how('spr:graph', 'Beat your best', `Beating your own best time this week pays ${pb}, up to 3 times a week${st.pbPaid ? ` (${Math.min(3, st.pbPaid)} used)` : ''}. Try as often as you like.`) +
     how('spr:chart', 'Same for everyone', 'Every salvager gets the same wreck each week. A new one arrives every week.') +
     '<h3>Medals</h3>' + [3, 2, 1].map(medalRow).join('') +
     `<p class="note">${st.best ? `Your best this week: <b style="color:${MEDAL_C[st.medal]}">${st.best.toFixed(2)} s</b> · ${st.runs} run${st.runs === 1 ? '' : 's'}.` : 'Not cleared yet this week.'}</p>`;

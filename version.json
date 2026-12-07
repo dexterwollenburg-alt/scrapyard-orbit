@@ -1,5 +1,5 @@
 {
-  "build": 263,
-  "date": "2026-12-07 02:15",
-  "note": "Corner sun: its face is now boiling plasma - slow turning swirls, fine bright grains, a few dark spots, darker toward the rim and white-hot in the middle; the glow rings still pulse and shimmer"
+  "build": 264,
+  "date": "2026-12-07 02:27",
+  "note": "Bug fixes: market goods you buy can't be sold back (no more credit loop); the game catches up after being in the background; weekly best-time pays up to 3 times a week; daily salvage op survives a warp; route picker crash fixed; cut-away stars no longer vanish; yard upgrades cost more each galaxy; crashed raiders no longer count as kills; menus wait while you tap or paste; goods counts stay current; and more. Fighter battles fill the phone screen down to the tabs"
 }

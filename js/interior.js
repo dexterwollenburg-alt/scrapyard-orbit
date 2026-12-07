@@ -306,7 +306,7 @@ const Interior = (() => {
     ctx = c;
     const pl = E.P(S), I = E.D.interior;
     c.fillStyle = '#070816'; c.fillRect(0, 0, W, H);
-    stars.forEach(([sx, sy, z]) => px(c, z === 2 ? 'w' : 'g', (sx - t * (z + 1) * 2 + W * 10) % W, sy));
+    stars.forEach(([sx, sy, z]) => px(c, z === 2 ? 'w' : 'g', (((sx - t * (z + 1) * 2) % W) + W) % W, sy));
     // the hull: outrigger trusses, plated walls with glowing pipes, a sloped roof with the name plate and antennas, an engine skirt
     hull(c, S, t, DECKS(), deckY(DECKS()));
     for (let d = 0; d < DECKS(); d++) {

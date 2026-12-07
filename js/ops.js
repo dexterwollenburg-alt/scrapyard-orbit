@@ -8,7 +8,7 @@
   E.OPEN.ops = s => (s.cnt.bosses || 0) >= 1;
 
   const today = now => E.dayKey(now);
-  const dayNo = now => Math.floor(new Date(today(now) + 'T00:00:00').getTime() / 864e5);
+  const dayNo = now => { const d = new Date(now); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }; // whole days, unaffected by clock changes
   const hulkOf = op => D.hulks.find(h => h.id === op.h);
   const opDone = op => !!op && op.stage >= O.stages.length;
   const opLive = (op, now = Date.now()) => !!op && !opDone(op) && now < op.end;

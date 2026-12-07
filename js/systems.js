@@ -178,7 +178,7 @@
     const out = { d: e.d, credits: L.credits, alloy: L.alloy, parts: L.parts };
     s.credits += L.credits; s.credAll += L.credits; s.alloy += L.alloy; s.parts += L.parts; s.partsEver += L.parts;
     if (rnd() < L.relic) out.relic = E.rollRelic(s, rnd);
-    if (rnd() < L.recruit) { const r = makeRecruit(s, rnd); r.lvl += 2; s.recruits.unshift(r); s.recruits = s.recruits.slice(0, 5); out.recruit = r; }
+    if (rnd() < L.recruit) { const r = makeRecruit(s, rnd); r.lvl += 2; s.recruits.unshift(r); s.recruits = s.recruits.slice(0, 6); out.recruit = r; }
     s.exps.splice(i, 1); E.count(s, 'exps');
     return out;
   }
@@ -273,11 +273,22 @@
   }
   const fee = s => (E.rs(s, 't5') ? 0 : D.market.fee);
   const price = (s, key, buy, now = Date.now()) => basePrice(s, key) * priceIdx(key, now) * (buy ? 1 + fee(s) : 1 - fee(s));
+  // what you buy at the market can't be sold back there (or at another station): otherwise buying in the dip, or at a
+  // station with poor prices, and selling it again made credits from nothing. Earned alloy, parts and scrap sell freely.
+  const heldKey = (s, key) => key === 'scrap' ? 'scrap' + s.at : key;
+  const mkHave = (s, key) => key === 'scrap' ? E.P(s).scrap : s[key];
+  function held(s, key) { const h = s.mkHeld || (s.mkHeld = {}), k = heldKey(s, key); return Math.min(h[k] || 0, mkHave(s, key)); }
+  const sellable = (s, key) => Math.max(0, mkHave(s, key) - held(s, key));
+  // once bought alloy, parts or scrap is spent, it no longer holds back what you earn later
+  function marketTick(s) {
+    const h = s.mkHeld; if (!h) return;
+    for (const k in h) { const have = k.startsWith('scrap') ? (s.planets[+k.slice(5)] || {}).scrap || 0 : s[k] || 0; if (h[k] > have) h[k] = have; if (!(h[k] > 0)) delete h[k]; }
+  }
   function trade(s, key, amount, buy, now = Date.now()) {
     amount = key === 'parts' ? Math.floor(amount) : amount; if (amount <= 0) return false;
-    const pr = price(s, key, buy, now), have = key === 'scrap' ? E.P(s).scrap : s[key];
-    if (buy) { const c = pr * amount; if (s.credits < c) return false; s.credits -= c; if (key === 'scrap') E.P(s).scrap += amount; else s[key] += amount; }
-    else { if (have < amount) return false; if (key === 'scrap') E.P(s).scrap -= amount; else s[key] -= amount; const g = pr * amount; s.credits += g; s.credAll += g; }
+    const pr = price(s, key, buy, now), have = sellable(s, key);
+    if (buy) { const c = pr * amount; if (s.credits < c) return false; s.credits -= c; if (key === 'scrap') E.P(s).scrap += amount; else s[key] += amount; const h = s.mkHeld || (s.mkHeld = {}), k = heldKey(s, key); h[k] = (h[k] || 0) + amount; }
+    else { if (have < amount * (1 - 1e-9)) return false; amount = Math.min(amount, have); if (key === 'scrap') E.P(s).scrap -= amount; else s[key] -= amount; const g = pr * amount; s.credits += g; s.credAll += g; }
     E.count(s, 'trades'); return true;
   }
   const history = (key, now = Date.now(), n = 48, step = 30) => Array.from({ length: n }, (_, i) => priceIdx(key, now - (n - 1 - i) * step * 1000));
@@ -298,7 +309,7 @@
     expShips, berths, destOpen, expTime, expLoot, expPreview, launch, collect,
     contractSlots, makeContract, contractText, contractProgress, contractReady, contractTick, claimContract,
     dayKey, dailyTick, dailyText, dailyProgress, dailyPay, claimDaily,
-    priceIdx, basePrice, fee, price, trade, history, bossTick };
+    priceIdx, basePrice, fee, price, trade, held, sellable, marketTick, history, bossTick };
   Object.assign(E, SYS);
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

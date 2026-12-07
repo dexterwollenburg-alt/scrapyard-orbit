@@ -180,7 +180,7 @@ function manage() {
     if (u.kind === 'helper') g = s.planets.reduce((a, _, p) => a + E.own(s, u.target, p) * E.helperRate(s, u.target, p) * E.creditsPerScrap(s, p), 0);
     if (u.kind === 'tap') g = PF.tps * (u.flat + u.pct * sps);
     if (u.kind === 'sell') g = sps * 0.25;
-    opts.push({ cost: u.cost, gain: g, buy: () => { s.ups[u.id] = 1; } });
+    opts.push({ cost: E.upgradeCost(s, u), gain: g, buy: () => { s.ups[u.id] = 1; } });
   }
   opts.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
   for (let k = 0; k < 40 && opts.length; k++) { const o = opts[0]; if (s.credits >= o.cost) { s.credits -= o.cost; spend('drones', o.cost); o.buy(); lastBuy = played; o.cost = Infinity; opts.sort((a, b) => b.gain / b.cost - a.gain / a.cost); } else break; }

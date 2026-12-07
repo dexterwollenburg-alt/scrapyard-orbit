@@ -1,6 +1,6 @@
 // Scrapyard Orbit - the weekly wreck. One rare wreck a week (the same one for everybody that week): a time trial where you
 // tap its sections apart as fast as you can. Only taps count, so it is fair at any point in the game. Medals and your best
-// time pay out once each per week. Pure rules, shared with tools/sim.js. Kept when you warp.
+// time pay out once each per week (a new best pays up to 3 times a week, so a slow first run can't be farmed). Pure rules, shared with tools/sim.js. Kept when you warp.
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./mascot.js') : root.E;
   const D = E.D, K = D.weekly;
@@ -70,7 +70,7 @@
     const out = { sec, medal, first: !st.clears, pb: !!st.best && sec < st.best, oldBest: st.best, credits: 0, parts: 0, crates: 0, relics: 0, newMedals: [] };
     const add = p => { if (!p) return; if (p.credits) out.credits += Math.max(100, inc.credits * p.credits); if (p.parts) out.parts += Math.max(1, Math.round(p.parts * (1 + s.reached) * E.partsMult(s))); if (p.crates) out.crates += p.crates; if (p.relics) out.relics += p.relics; };
     if (out.first) add(P.first);
-    if (out.pb) add(P.pb);
+    if (out.pb && (st.pbPaid || 0) < 3) { add(P.pb); st.pbPaid = (st.pbPaid || 0) + 1; }
     for (let m = st.medal + 1; m <= medal; m++) { add(P.medal[m]); out.newMedals.push(m); }
     st.clears++; st.runs++; if (!st.best || sec < st.best) st.best = sec; st.medal = Math.max(st.medal, medal);
     if (!s.bestWeek || sec < s.bestWeek.sec) s.bestWeek = { sec, wk: run.wk };

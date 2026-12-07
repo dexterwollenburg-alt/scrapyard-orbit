@@ -130,10 +130,17 @@
   function meetDealer(s) {
     if (s.dealer) return false;
     // his gift is a Skiff (two sections: an engine at the back and cargo up front, so a hauler), kept in your Shipyard with the ships you build
-    s.dealer = { met: Date.now() }; s.yardId = (s.yardId || 0) + 1;
-    (s.yard = s.yard || []).push({ id: s.yardId, n: 'Rattler', cls: 0, secs: ['engine', 'cargo'], model: null, range: E.SKIFF.range, gift: 1 }); E.touch(s); return true;
+    s.dealer = { met: Date.now() };
+    // a full Shipyard: the gift waits for a free berth (giftTick) instead of going over the limit
+    if ((s.yard || []).length >= E.berths(s)) { s.dealer.owed = 1; E.touch(s); return true; }
+    giveGift(s); return true;
+  }
+  function giftTick(s) { if (s.dealer && s.dealer.owed && (s.yard || []).length < E.berths(s)) { delete s.dealer.owed; giveGift(s); return true; } return false; }
+  function giveGift(s) {
+    s.yardId = (s.yardId || 0) + 1;
+    (s.yard = s.yard || []).push({ id: s.yardId, n: 'Rattler', cls: 0, secs: ['engine', 'cargo'], model: null, range: E.SKIFF.range, gift: 1 }); E.touch(s);
   }
 
-  Object.assign(E, { tooFar, meetDealer, runRole, yardRole, shipOf, fleetShips, freeShips, fitScore, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
+  Object.assign(E, { tooFar, meetDealer, giftTick, runRole, yardRole, shipOf, fleetShips, freeShips, fitScore, sigs, sigMax, signalTick, site, siteOpen, expName, plan, suggest, launchFleet, launch, canLaunch, collect });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

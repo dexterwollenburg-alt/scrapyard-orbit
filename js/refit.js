@@ -109,7 +109,7 @@ const RefitView = (() => {
     const u = it.u, name = SHORT[it.id] || it.id.toUpperCase();
     px(c, '#0b0d1a', x, y, w, big ? 13 : 7);
     if (!u) { drawText(c, name, x + 2, y + 1, '#8a93a8', null); return; }
-    const can = S.credits >= u.cost, mk = 'MK' + (u.tier + 2), cost = can ? 'READY' : fmt(u.cost);
+    const uc = E.upgradeCost(S, u), can = S.credits >= uc, mk = 'MK' + (u.tier + 2), cost = can ? 'READY' : fmt(uc);
     if (big) { drawText(c, mk + ' ' + name, x + 2, y + 1, '#ffd34d', null); drawText(c, cost, x + 2, y + 7, can ? '#a6f06a' : '#e2453c', null); }
     else { const s = mk + ' ' + cost; drawText(c, s.length * 4 <= w - 2 ? s : mk, x + 2, y + 1, can ? '#a6f06a' : '#8a93a8', null); }
   }

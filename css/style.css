@@ -503,3 +503,6 @@ body[data-tab=home] #scene { height: min(140vw, 56dvh); }
 #mOk { font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
 #mNo { font-size: 14px; border-color: var(--line); }
 .hseg button.on { background: var(--orange); color: var(--ink); border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
+/* a fight on a phone: the menus and the sell bar step aside and the battle fills the screen down to the tabs */
+body.fight #sell, body.fight #panel { display: none; }
+body.fight #stage { flex: 1 1 auto; min-height: 0; }

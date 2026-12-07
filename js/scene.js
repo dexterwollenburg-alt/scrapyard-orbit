@@ -954,7 +954,7 @@ const Scene = (() => {
     if (inKind === 'shop') { ctx.save(); ctx.translate(PAD, 0); ShopView.draw(ctx, S, t, PAD, CW, cb.shopSel ? cb.shopSel() : null); ctx.restore(); return; }
     if (inKind === 'lab') { ctx.save(); ctx.translate(PAD, 0); LabTree.draw(ctx, S, t, PAD, CW, cb.labSel ? cb.labSel() : null); ctx.restore(); return; }
     if (inKind === 'defense') { ctx.save(); ctx.translate(PAD, 0); Dogfight.drawHangar(ctx, S, t, sel, PAD, CW); ctx.restore(); return; }
-    if (inKind === 'fight') { ctx.save(); ctx.translate(PAD, 0); Dogfight.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
+    if (inKind === 'fight') { Dogfight.setHeight(H); ctx.save(); ctx.translate(PAD, 0); Dogfight.draw(ctx, S, t, PAD, CW); ctx.restore(); return; }
     if (PAD) { ctx.fillStyle = '#070816'; ctx.fillRect(0, 0, CW, H); stars.forEach(s => px(ctx, s.z === 3 ? 'w' : 'g', s.x, s.y)); }
     if (inKind === 'rec') { ctx.save(); ctx.translate(PAD, 0); Interior.drawRec(ctx, S, t, PAD, CW, H); ctx.restore(); return; }
     ctx.save(); ctx.translate(PAD, 0); Interior.draw(ctx, S, t, sel); ctx.restore();
@@ -1076,9 +1076,9 @@ const Scene = (() => {
       cv.addEventListener('pointermove', e => {
         if (globeId === e.pointerId) { const [x, y] = toWorld(e); Galaxy.move(x, y); }
         // a mouse gets a hint of what it is over: a hand on planets, a grab hand on the globe
-        if (e.pointerType === 'mouse') { let cur = ''; if (mode === 'in' && inKind === 'galaxy') { const [x, y] = toWorld(e); cur = Galaxy.focused() !== null ? (globeId !== null ? 'grabbing' : 'grab') : Galaxy.hit(x, y) !== null ? 'pointer' : ''; } if (cv.style.cursor !== cur) cv.style.cursor = cur; }
+        if (e.pointerType === 'mouse') { let cur = ''; if (mode === 'in' && inKind === 'galaxy') { const [x, y] = toWorld(e); cur = Galaxy.focused() !== null || Galaxy.station() === 'zoom' ? (globeId !== null ? 'grabbing' : 'grab') : Galaxy.hit(x, y) !== null ? 'pointer' : ''; } if (cv.style.cursor !== cur) cv.style.cursor = cur; }
       });
-      cv.addEventListener('wheel', e => { if (mode === 'in' && inKind === 'galaxy' && Galaxy.focused() !== null) { e.preventDefault(); Galaxy.nudge((e.shiftKey ? 0 : e.deltaY + e.deltaX) * 0.004, e.shiftKey ? e.deltaY * 0.004 : 0); } }, { passive: false });
+      cv.addEventListener('wheel', e => { if (mode === 'in' && inKind === 'galaxy' && (Galaxy.focused() !== null || Galaxy.station() === 'zoom')) { e.preventDefault(); Galaxy.nudge((e.shiftKey ? 0 : e.deltaY + e.deltaX) * 0.004, e.shiftKey ? e.deltaY * 0.004 : 0); } }, { passive: false });
       const globeUp = e => { if (globeId !== e.pointerId) return; globeId = null; const [x, y] = toWorld(e), h = Galaxy.up(x, y); if (h !== null) cb.onGalaxy(h); };
       cv.addEventListener('pointerup', globeUp); cv.addEventListener('pointercancel', e => { if (globeId === e.pointerId) { globeId = null; Galaxy.up(-99, -99); } });
       cv.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id) hold.e = e; });
@@ -1101,7 +1101,7 @@ const Scene = (() => {
             const again = () => {
               if (!hold || mode !== 'out') return stopHold();
               const [wx, wy] = toWorld(hold.e), [ux, uy] = unmap(shipM, wx, wy), j = sectionAt(ux, uy); if (j >= 0) cb.onTap(ux, uy, j);
-              if (hold) hold.timer = setTimeout(again, 1000 / Math.max(1, cb.holdRate()));
+              if (hold) hold.timer = setTimeout(again, 1000 / Math.max(1, cb.holdRate ? cb.holdRate() : 0));
             };
             hold.timer = setTimeout(again, 1000 / rate);
           }

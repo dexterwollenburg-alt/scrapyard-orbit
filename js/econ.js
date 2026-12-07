@@ -17,7 +17,7 @@
   }
   function fresh() {
     const s = {
-      v: 5, credits: 0, alloy: 0, parts: 0, credAll: 0, scrapEver: 0, galaxyScrap: 0,
+      v: 6, credits: 0, alloy: 0, parts: 0, credAll: 0, scrapEver: 0, galaxyScrap: 0,
       tapsEver: 0, ups: {}, research: {}, deep: 0, perks: {}, ach: {}, classDone: {},
       charts: 0, chartsEver: 0, galaxy: 0, warps: 0, at: 0, reached: 1, planets: [],
       codex: {}, shipsEver: 0, sectionsEver: 0, partsEver: 0, pods: 0, buffs: [], last: Date.now(), created: Date.now(), seen: {},
@@ -436,6 +436,8 @@
   const canPay = (s, cost, p = s.at) => Object.entries(cost).every(([r, v]) => wallet(s, r, p) >= v);
   const pay = (s, cost, p = s.at) => Object.entries(cost).forEach(([r, v]) => { if (r === 'scrap') P(s, p).scrap -= v; else s[r] -= v; });
 
+  // yard upgrades cost more in each new galaxy, like drones and modules (they were a flat price, so nearly free after a warp)
+  const upgradeCost = (s, u) => u.cost * galCost(s);
   function upgradeOpen(s, u) {
     if (s.ups[u.id]) return false;
     const n = u.need;
@@ -463,7 +465,7 @@
   // and what it bought (perks) go through, plus achievements, lifetime counts, the real-time daily and weekly records and settings.
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
-    for (const k of ['perks', 'ach', 'cnt', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'daily', 'week', 'weekLog', 'bestWeek', 'zoom', 'sizes']) if (s[k] !== undefined) keep[k] = s[k];
+    for (const k of ['perks', 'ach', 'cnt', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'daily', 'week', 'weekLog', 'bestWeek', 'zoom', 'sizes', 'op', 'opDay']) if (s[k] !== undefined) keep[k] = s[k];
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
     keep.planets = [newPlanet(keep)];
@@ -574,6 +576,6 @@
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, researchReady, deepCost, deepOpen,
-    canTravel, travelNew, canWarp, galCost, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
+    canTravel, travelNew, canWarp, galCost, upgradeCost, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;
 })(this);
