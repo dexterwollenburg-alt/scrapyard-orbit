@@ -34,64 +34,79 @@ const RouteMap = (() => {
     const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy, k = 0;
     for (;;) { if (!dash || (k++ >> 1) % 2 === 0) px(c, col, x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
   }
-  function path(c, pts, col, dash, a = 1, thick = 0) { c.globalAlpha = a; for (let i = 1; i < pts.length; i++) { line(c, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, col, dash); if (thick) line(c, pts[i - 1].x, pts[i - 1].y + 1, pts[i].x, pts[i].y + 1, thick, dash); } c.globalAlpha = 1; }
+  function path(c, pts, col, dash, a = 1, thick = 0, side = null) { c.globalAlpha = a; for (let i = 1; i < pts.length; i++) { if (side && !side((pts[i - 1].d + pts[i].d) / 2)) continue; line(c, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, col, dash); if (thick) line(c, pts[i - 1].x, pts[i - 1].y + 1, pts[i].x, pts[i].y + 1, thick, dash); } c.globalAlpha = 1; }
   // the lanes where goods are wanted: a planet's own good sells for double at each known planet that wants it
   function wantLanes(S) {
     const N = E.D.planets.length, out = [];
     for (let p = 0; p < N; p++) { if (!seen(S, p)) continue; const g = E.ownGood(p); for (let q = 0; q < N; q++) if (q !== p && seen(S, q) && E.wantsAt(q).includes(g)) out.push({ p, q, g }); }
     return out;
   }
+  // a filled pixel circle
+  function disc(c, cx, cy, r, col) { for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy) + 0.25 * r)); px(c, col, cx - w, cy + dy, w * 2 + 1, 1); } }
   let shown = []; // the planets as drawn this frame, for taps
 
   function draw(c, S, t, pad, cw, sel) {
     const N = E.D.planets.length, L = -pad, now = performance.now() / 1000;
     sc = Math.min((cw / 2 - 6) / 96, 1.1);
     // left alone it turns slowly; a flick keeps it spinning for a moment
-    if (!V.drag) { if (Math.abs(V.vel) > 0.0005) { V.yaw += V.vel; V.vel *= 0.94; } else if (now - V.idle > 2.5) V.yaw += 0.0025; }
+    if (!V.drag) { if (Math.abs(V.vel) > 0.0005) { V.yaw += V.vel; V.vel *= 0.94; } else if (now - V.idle > 2.5) V.yaw += 0.0007; }
     // deep space and stars
     px(c, '#05060f', L, 0, cw, H);
     for (let k = 0; k < 90; k++) { const h = hash(k * 31 + 5), x = L + (h % cw), y = (h >>> 9) % H, tw = Math.sin(t * (1 + (h % 7) * 0.3) + k) > 0.6; px(c, tw ? '#ffffff' : ['#6a7088', '#a8b0c8', '#4a5068'][(h >>> 3) % 3], x, y, 1, 1); }
-    // the star dust in the disk, back to front
+    const pick = sel !== null && sel !== undefined, rs = E.routes(S), lanes = wantLanes(S);
     const dust = DUST.map(o => ({ o, q: proj(o.p) })).sort((a, b) => a.q.d - b.q.d);
-    for (const { o, q } of dust) { c.globalAlpha = 0.35 + 0.35 * Math.min(1, Math.max(0, (q.d + 90) / 180)); px(c, o.c, Math.round(q.x), Math.round(q.y), q.k > 1.15 ? 2 : 1, 1); }
-    c.globalAlpha = 1;
-    // the sun
-    const sun = proj([0, 0, 0]); for (let r = 9; r > 0; r -= 3) { c.globalAlpha = 0.12 + (9 - r) * 0.05; px(c, '#ffb040', Math.round(sun.x - r), Math.round(sun.y - r * 0.8), r * 2, Math.round(r * 1.6)); } c.globalAlpha = 1;
-    px(c, '#ffe070', Math.round(sun.x - 2), Math.round(sun.y - 2), 4, 4); px(c, '#ffffff', Math.round(sun.x - 1), Math.round(sun.y - 1), 2, 2);
-    // orbits of the planets you know
-    for (let i = 0; i < N; i++) { if (!seen(S, i)) continue; const r = Math.hypot(P3(i)[0], P3(i)[1]), z = P3(i)[2]; c.globalAlpha = sel === i ? 0.45 : 0.14;
-      for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2, q = proj([Math.cos(a) * r, Math.sin(a) * r, z]); px(c, sel === i ? '#ffffff' : '#8a93c8', Math.round(q.x), Math.round(q.y), 1, 1); } }
-    c.globalAlpha = 1;
-    // the lanes: goods wanted (dotted), then your routes on top
-    const pick = sel !== null && sel !== undefined;
-    for (const l of wantLanes(S)) {
-      const on = pick && (l.p === sel || l.q === sel), col = !pick ? '#5fd35f' : l.p === sel ? '#5fd35f' : '#4fd6e8';
-      path(c, arc(l.p, l.q), col, true, on ? 0.9 : pick ? 0.08 : 0.28);
-    }
-    const rs = E.routes(S);
-    rs.forEach((r, i) => {
-      const on = !pick || r.p === sel || r.q === sel, pts = arc(r.p, r.q, 24);
-      path(c, pts, '#ff8a3c', false, on ? 1 : 0.15, '#b04a1c');
-      if (on && E.routeState(S, r) === 'ok') for (let k = 0; k < 2; k++) { const u = ((t * 0.18 + i * 0.37 + k * 0.5) % 1), q = pts[Math.min(pts.length - 1, Math.floor(u * (pts.length - 1)))]; px(c, '#ffffff', Math.round(q.x) - 1, Math.round(q.y) - 1, 2, 2); px(c, '#ffd34d', Math.round(q.x), Math.round(q.y), 1, 1); }
-    });
-    // the planets, back to front, bigger when nearer
+    const orbits = []; for (let i = 0; i < N; i++) { if (!seen(S, i)) continue; const r = Math.hypot(P3(i)[0], P3(i)[1]), z = P3(i)[2]; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2; orbits.push({ i, q: proj([Math.cos(a) * r, Math.sin(a) * r, z]) }); } }
+    const laneArcs = lanes.map(l => ({ l, pts: arc(l.p, l.q) })), routeArcs = rs.map(r => ({ r, pts: arc(r.p, r.q, 24) }));
     const order = Array.from({ length: N }, (_, i) => ({ i, q: proj(P3(i)) })).sort((a, b) => a.q.d - b.q.d);
+    const sun = proj([0, 0, 0]), SR = Math.round(11 * sc);
     shown = [];
-    for (const { i, q } of order) {
-      const s = Math.max(9, Math.round(15 * q.k)), x = Math.round(q.x - s / 2), y = Math.round(q.y - s / 2), known = seen(S, i);
-      const lit = !pick || i === sel || wantLanes(S).some(l => (l.p === sel && l.q === i) || (l.q === sel && l.p === i)) || rs.some(r => (r.p === sel && r.q === i) || (r.q === sel && r.p === i));
-      c.globalAlpha = lit ? 1 : 0.35;
-      if (known) { const prev = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(Galaxy.icon(i), x - Math.round(s * 0.2), y - Math.round(s * 0.2), Math.round(s * 1.4), Math.round(s * 1.4)); c.imageSmoothingEnabled = prev; }
-      else { px(c, '#1a1c2a', x + 2, y + 2, s - 4, s - 4); px(c, '#2a2e44', x + 3, y + 3, s - 6, 1); drawText(c, '?', Math.round(q.x - 1), Math.round(q.y - 2), '#5a6088', null); }
+    // everything is drawn twice over: first what lies behind the sun, then the sun, then what lies in front of it
+    for (const front of [false, true]) {
+      const side = d => (d >= 0) === front;
+      for (const { o, q } of dust) { if (!side(q.d)) continue; c.globalAlpha = 0.35 + 0.35 * Math.min(1, Math.max(0, (q.d + 90) / 180)); px(c, o.c, Math.round(q.x), Math.round(q.y), q.k > 1.15 ? 2 : 1, 1); }
+      for (const { i, q } of orbits) { if (!side(q.d)) continue; c.globalAlpha = sel === i ? 0.45 : 0.14; px(c, sel === i ? '#ffffff' : '#8a93c8', Math.round(q.x), Math.round(q.y), 1, 1); }
       c.globalAlpha = 1;
-      if (i === sel) { const r = Math.round(s * 0.75) + (Math.floor(t * 3) % 2); px(c, '#ffffff', Math.round(q.x) - r, Math.round(q.y) - r, 2, 1); px(c, '#ffffff', Math.round(q.x) + r - 1, Math.round(q.y) - r, 2, 1); px(c, '#ffffff', Math.round(q.x) - r, Math.round(q.y) + r, 2, 1); px(c, '#ffffff', Math.round(q.x) + r - 1, Math.round(q.y) + r, 2, 1); }
-      if (i === S.at) { px(c, '#4fd6e8', Math.round(q.x) - 1, y - 6, 3, 3); px(c, '#ffffff', Math.round(q.x), y - 5, 1, 1); } // your station
-      shown.push({ i, x: q.x, y: q.y, r: Math.max(7, s * 0.6), d: q.d, known, lit, s });
+      // the lanes: goods wanted (dotted), then your routes on top
+      for (const { l, pts } of laneArcs) {
+        const on = pick && (l.p === sel || l.q === sel), col = !pick ? '#5fd35f' : l.p === sel ? '#5fd35f' : '#4fd6e8';
+        path(c, pts, col, true, on ? 0.9 : pick ? 0.08 : 0.28, 0, side);
+      }
+      routeArcs.forEach(({ r, pts }, i) => {
+        const on = !pick || r.p === sel || r.q === sel;
+        path(c, pts, '#ff8a3c', false, on ? 1 : 0.15, '#b04a1c', side);
+        if (on && E.routeState(S, r) === 'ok') for (let k = 0; k < 2; k++) { const u = ((t * 0.18 + i * 0.37 + k * 0.5) % 1), q = pts[Math.min(pts.length - 1, Math.floor(u * (pts.length - 1)))]; if (!side(q.d)) continue; px(c, '#ffffff', Math.round(q.x) - 1, Math.round(q.y) - 1, 2, 2); px(c, '#ffd34d', Math.round(q.x), Math.round(q.y), 1, 1); }
+      });
+      // the planets, back to front, bigger when nearer
+      for (const { i, q } of order) {
+        if (!side(q.d)) continue;
+        const s = Math.max(9, Math.round(15 * q.k)), x = Math.round(q.x - s / 2), y = Math.round(q.y - s / 2), known = seen(S, i);
+        const lit = !pick || i === sel || lanes.some(l => (l.p === sel && l.q === i) || (l.q === sel && l.p === i)) || rs.some(r => (r.p === sel && r.q === i) || (r.q === sel && r.p === i));
+        c.globalAlpha = lit ? 1 : 0.35;
+        if (known) { const prev = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(Galaxy.icon(i), x - Math.round(s * 0.2), y - Math.round(s * 0.2), Math.round(s * 1.4), Math.round(s * 1.4)); c.imageSmoothingEnabled = prev; }
+        else { // not found yet: a dark planet with a question mark on it
+          const cx = Math.round(q.x), cy = Math.round(q.y), R = Math.round(s * 0.45);
+          disc(c, cx, cy, R, '#3a3f5c'); disc(c, cx, cy, R - 1, '#1c1f30'); disc(c, cx - Math.round(R * 0.3), cy - Math.round(R * 0.3), Math.round(R * 0.45), '#262a40');
+          px(c, '#4a5070', cx - R + 2, cy - 1, 1, 2); drawText(c, '?', cx - 1, cy - 2, '#8a93c8', null);
+        }
+        c.globalAlpha = 1;
+        if (i === sel) { const r = Math.round(s * 0.75) + (Math.floor(t * 3) % 2); px(c, '#ffffff', Math.round(q.x) - r, Math.round(q.y) - r, 2, 1); px(c, '#ffffff', Math.round(q.x) + r - 1, Math.round(q.y) - r, 2, 1); px(c, '#ffffff', Math.round(q.x) - r, Math.round(q.y) + r, 2, 1); px(c, '#ffffff', Math.round(q.x) + r - 1, Math.round(q.y) + r, 2, 1); }
+        if (i === S.at) { px(c, '#4fd6e8', Math.round(q.x) - 1, y - 6, 3, 3); px(c, '#ffffff', Math.round(q.x), y - 5, 1, 1); } // your station
+        // a planet behind the sun is hidden by it: it can't be tapped or named there
+        const hid = !front && Math.hypot(q.x - sun.x, q.y - sun.y) + s * 0.3 < SR;
+        if (!hid) shown.push({ i, x: q.x, y: q.y, r: Math.max(7, s * 0.6), d: q.d, known, lit, s, behind: !front && Math.hypot(q.x - sun.x, q.y - sun.y) < SR + s * 0.5 });
+      }
+      if (!front) { // the sun: a soft glow, then a solid ball that covers whatever is behind it
+        const sx = Math.round(sun.x), sy = Math.round(sun.y), fl = Math.sin(t * 2) * 0.04;
+        for (let g = 3; g >= 1; g--) { c.globalAlpha = 0.07 + fl + (3 - g) * 0.04; disc(c, sx, sy, SR + g * 4, '#ff9a30'); }
+        c.globalAlpha = 1;
+        disc(c, sx, sy, SR, '#e86a18'); disc(c, sx - 1, sy - 1, SR - 2, '#ffa030'); disc(c, sx - 2, sy - 2, Math.round(SR * 0.62), '#ffd050'); disc(c, sx - Math.round(SR * 0.3), sy - Math.round(SR * 0.3), Math.round(SR * 0.3), '#fff4c0');
+        for (let k = 0; k < 6; k++) { const h = hash(k + Math.floor(t * 3) * 7), a = (h % 628) / 100, r = SR - 2 - (h >>> 12) % 4; px(c, '#ffe080', Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r), 1, 1); }
+      }
     }
     // names: the picked planet and its partners always; otherwise every known planet, nearest first, where there is room
-    const boxes = shown.map(p => [p.x - p.s * 0.55, p.y - p.s * 0.55 - 1, p.s * 1.1 - 2, p.i]);
+    const boxes = shown.map(p => [p.x - p.s * 0.55, p.y - p.s * 0.55 - 1, p.s * 1.1 - 2, p.i]).concat([[sun.x - SR, sun.y - SR, SR * 2, -1]]);
     for (const p of shown.slice().sort((a, b) => b.d - a.d)) {
-      if (!p.known || (pick && !p.lit)) continue;
+      if (!p.known || (pick && !p.lit) || p.behind) continue;
       const nm = nameOf(p.i), w = textWidth(nm), x = Math.round(Math.max(L + 1, Math.min(W + pad - w - 1, p.x - w / 2))), y = Math.round(p.y + p.s * 0.6 + 2);
       if (p.i !== sel && boxes.some(b => b[3] !== p.i && x < b[0] + b[2] + 2 && x + w + 2 > b[0] && y < b[1] + (b.length > 3 ? b[2] : 7) && y + 7 > b[1])) continue;
       boxes.push([x, y, w]); drawText(c, nm, x, y, p.i === sel ? '#ffffff' : p.i === S.at ? '#9ff4ff' : '#a8b0c8', '#05060f');
