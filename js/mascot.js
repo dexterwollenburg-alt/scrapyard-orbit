@@ -1,6 +1,6 @@
 // Scrapyard Orbit - the station mascot. Adopt a little pet; it wanders the station and finds things for you, even while
 // you are away (up to a full toy box). Pet it to make it happy: happy pets find things faster. Pure rules, shared with
-// tools/sim.js. Kept when you warp.
+// tools/sim.js. Lost when you warp.
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./stories.js') : root.E;
   const D = E.D, C = D.petCfg;

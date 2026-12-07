@@ -147,7 +147,7 @@ const GM_LEVELS = {
 function drawGmods() {
   if (!E.gOpen(S)) return '';
   const K = E.D.defense;
-  return `<h3>Defense and colony parts</h3><p class="note">Raiders are about. These parts are paid in credits and belong to this station only: each station builds its own. When you warp, your best level of each goes with you.${E.gLv(S, 'hangar') ? ' Manage your fighters on the Hangar tab.' : ''}</p>` + K.mods.map(g => {
+  return `<h3>Defense and colony parts</h3><p class="note">Raiders are about. These parts are paid in credits and belong to this station only: each station builds its own. They are lost when you warp.${E.gLv(S, 'hangar') ? ' Manage your fighters on the Hangar tab.' : ''}</p>` + K.mods.map(g => {
     const l = E.gLv(S, g.id), max = K[g.id].max, lv = `<span class="lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
     if (l >= max) return card('mod:' + g.id, g.n, esc(g.fx), 'MAX', lv, 'done');
     return rowHtml(`data-gm="${g.id}"`, 'mod:' + g.id, g.n + (l ? '' : ' (new!)'), esc((l ? '' : g.d + ' ') + g.fx + ' ' + GM_LEVELS[g.id](l)), '', lv + '<small class="cost mcost"></small>');

@@ -1,5 +1,5 @@
 // Scrapyard Orbit - factions. Every contract comes from one of them; finishing it raises your standing there and lowers it
-// with their rival. Ranks give a bonus everywhere and gifts on the way up. Pure rules, shared with tools/sim.js. Kept when you warp.
+// with their rival. Ranks give a bonus everywhere and gifts on the way up. Pure rules, shared with tools/sim.js. Standing is lost when you warp.
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./fleet.js') : root.E;
   const D = E.D, F = D.facCfg;

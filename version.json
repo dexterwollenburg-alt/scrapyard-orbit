@@ -1,5 +1,5 @@
 {
-  "build": 264,
-  "date": "2026-12-07 02:27",
-  "note": "Bug fixes: market goods you buy can't be sold back (no more credit loop); the game catches up after being in the background; weekly best-time pays up to 3 times a week; daily salvage op survives a warp; route picker crash fixed; cut-away stars no longer vanish; yard upgrades cost more each galaxy; crashed raiders no longer count as kills; menus wait while you tap or paste; goods counts stay current; and more. Fighter battles fill the phone screen down to the tabs"
+  "build": 265,
+  "date": "2026-12-07 02:49",
+  "note": "Relics and the Codex (and their bonuses) now carry through a warp; everything else starts over, and the game's text says so. The Breaker's Yard station, planet globes and the trade route map draw much less each frame (smoother on phones), and the route map turns at the same speed on any screen"
 }

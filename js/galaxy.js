@@ -364,9 +364,12 @@ const Galaxy = (() => {
   const CRATERS = Array.from({ length: 14 }, (_, k) => [...toV(hash(k, 81) * 6.28, Math.asin(hash(k, 82) * 1.8 - 0.9)), 0.12 + hash(k, 83) * 0.2]);
   const RGB = {}; const rgbOf = h => RGB[h] || (RGB[h] = rgb(h));
   // the globe's picture, redrawn only when it has turned by about a pixel
+  // (left alone it turns and its clouds drift, so it is redrawn at most about 7 times a second then; dragging stays smooth)
   function globeImg(i, R, t = 0) {
     const step = 0.7 / R, cloudA = Math.round(t * 0.05 / step) * step, key = i + ':' + R + ':' + Math.round(G.rot / step) + ':' + Math.round(G.tilt / step) + ':' + cloudA;
     if (G.img && G.key === key) return G.img;
+    if (G.img && G.imgR === R && G.imgI === i && !G.drag && t - (G.imgT || 0) < 0.14 && t >= (G.imgT || 0)) return G.img;
+    G.imgR = R; G.imgI = i; G.imgT = t;
     const P = SHAPE[i % SHAPE.length], L = Scene.look(i % E.D.planets.length), S2 = R * 2 + 1;
     const cv = G.img && G.img.width === S2 ? G.img : Object.assign(document.createElement('canvas'), { width: S2, height: S2 });
     const g = cv.getContext('2d'), id = g.createImageData(S2, S2), d = id.data, night = rgbOf(L.night), limb = rgbOf(L.limb), cloudRGB = rgbOf(L.clouds || '#dfe6f0');
@@ -397,7 +400,8 @@ const Galaxy = (() => {
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4 && !G.pick) G.rot += 0.07 * dt; } }
     // near the small end of the zoom the big globe melts into the map's own picture of the planet, so the swap never shows
-    const img = globeImg(i, R, t); if (q < 1) c.globalAlpha = G.leave ? Math.min(1, q / 0.3) : Math.min(1, Math.max(0, (q - 0.08) / 0.5)) ** 1.5; c.drawImage(img, X - R, Y - R); c.globalAlpha = 1; // going back it stays solid longer and fades only at the end
+    // zooming: the full-size globe, drawn smaller (it used to be redrawn at every size on the way)
+    const img = globeImg(i, q < 1 ? geo.R : R, t); if (q < 1) c.globalAlpha = G.leave ? Math.min(1, q / 0.3) : Math.min(1, Math.max(0, (q - 0.08) / 0.5)) ** 1.5; c.drawImage(img, X - R, Y - R, R * 2 + 1, R * 2 + 1); c.globalAlpha = 1; // going back it stays solid longer and fades only at the end
     lastGeo = { x: X, y: Y, R };
     if (q < 1) return;
     const N = E.D.planets.length, pr = (v, dot) => { const [nx, ny, nz] = project(v); return nz > 0.08 ? [Math.round(X + nx * R), Math.round(Y + ny * R), nz] : null; };
@@ -607,19 +611,26 @@ const Galaxy = (() => {
       const col = shade(c, f); d[i * 4] = Math.min(255, col[0]); d[i * 4 + 1] = Math.min(255, col[1]); d[i * 4 + 2] = Math.min(255, col[2]); d[i * 4 + 3] = 255;
     }
   }
-  function stationImg(R, rot, tilt, cache, cs) {
-    const key = R + ':' + Math.round(rot * R / 0.8) + ':' + Math.round(tilt * R / 0.8);
-    let B = cache && ST.base && ST.key === key ? ST.base : null;
-    if (!B) {
-      const S2 = Math.ceil(R * 4.2) + 2, cv = document.createElement('canvas'); cv.width = cv.height = S2;
-      const id = cv.getContext('2d').createImageData(S2, S2), zb = new Float32Array(S2 * S2).fill(-9);
-      paintPts(model(), R, rot, tilt, S2, id.data, zb); cv.getContext('2d').putImageData(id, 0, 0);
-      B = { cv, id, zb, S2 }; if (cache) { ST.base = B; ST.key = key; }
+  // The cached picture is redrawn when the station has turned by about a pixel, but while it only turns by itself at
+  // most about 8 times a second (dragging stays smooth), and its buffers are kept and reused: phones stuttered when a new
+  // canvas, image and depth buffer were made almost every frame. The moving crane and hulks on top are redrawn 15 times a second.
+  function stationImg(R, rot, tilt, cache, cs, t = 0) {
+    const key = R + ':' + Math.round(rot * R / 0.8) + ':' + Math.round(tilt * R / 0.8), S2 = Math.ceil(R * 4.2) + 2;
+    let B = cache ? ST.base : null;
+    const stale = !B || B.S2 !== S2 || (ST.key !== key && (G.drag || t - (ST.baseT || 0) > 0.12 || t < (ST.baseT || 0)));
+    if (!cache || stale) {
+      if (!B || B.S2 !== S2) { const cv = document.createElement('canvas'); cv.width = cv.height = S2; B = { cv, g: cv.getContext('2d'), S2 }; B.id = B.g.createImageData(S2, S2); B.zb = new Float32Array(S2 * S2); }
+      B.id.data.fill(0); B.zb.fill(-9);
+      paintPts(model(), R, rot, tilt, S2, B.id.data, B.zb); B.g.putImageData(B.id, 0, 0);
+      if (cache) { ST.base = B; ST.key = key; ST.baseT = t; ST.topT = -1; }
     }
     if (!cs) return B.cv;
-    const S2 = B.S2; if (!ST.top || ST.top.width !== S2) { ST.top = document.createElement('canvas'); ST.top.width = ST.top.height = S2; }
-    const g = ST.top.getContext('2d'), id = g.createImageData(S2, S2); id.data.set(B.id.data);
-    paintPts(yardPts(cs), R, rot, tilt, S2, id.data, B.zb.slice()); g.putImageData(id, 0, 0);
+    if (!ST.top || ST.top.width !== S2) { ST.top = document.createElement('canvas'); ST.top.width = ST.top.height = S2; ST.topG = ST.top.getContext('2d'); ST.topId = ST.topG.createImageData(S2, S2); ST.topZb = new Float32Array(S2 * S2); ST.topT = -1; }
+    const tk = Math.floor(t * 15);
+    if (tk !== ST.topT) {
+      ST.topT = tk; ST.topId.data.set(B.id.data); ST.topZb.set(B.zb);
+      paintPts(yardPts(cs), R, rot, tilt, S2, ST.topId.data, ST.topZb); ST.topG.putImageData(ST.topId, 0, 0);
+    }
     return ST.top;
   }
   let mapStation = null, mapKey = '';
@@ -643,7 +654,9 @@ const Galaxy = (() => {
     else { c.globalAlpha = e; c.drawImage(background(pad, cw, S.galaxy || 0), -pad, 0); sky(c, t, pad, cw, S.galaxy || 0); c.globalAlpha = 1; }
     const dt = Math.min(0.1, (t - (G.lastT || t))); G.lastT = t;
     if (!G.drag) { if (Math.abs(G.vel) > 0.01) { G.rot += G.vel * dt; G.vel *= Math.pow(0.04, dt); } else { G.vel = 0; if (t - G.idle > 4) G.rot += 0.1 * dt; } }
-    const RS = Math.max(6, Math.round(R * 0.82)), cs = yardAt(t), img = stationImg(RS, G.rot, G.tilt, q >= 1, cs); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2)); // drawn a bit smaller than a globe: the dock hangs well below
+    const RS = Math.max(6, Math.round(R * 0.82)), RF = Math.max(6, Math.round(geo.R * 0.82)), cs = yardAt(t);
+    if (q >= 1) { const img = stationImg(RS, G.rot, G.tilt, true, cs, t); c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2)); }
+    else { const img = stationImg(RF, G.rot, G.tilt, true, null, t), w = Math.max(1, Math.round(img.width * RS / RF)); c.drawImage(img, Math.round(X - w / 2), Math.round(Y - w / 2), w, w); } // zooming: the full-size picture, drawn smaller // drawn a bit smaller than a globe: the dock hangs well below
     lastGeo = { x: X, y: Y, R };
     if (q < 1) return;
     // blinking lights (only the ones on the near side), and sparks flying off the cut in the freighter

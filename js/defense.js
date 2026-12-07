@@ -1,6 +1,6 @@
 // Scrapyard Orbit - defense: a platform moored beside the station with hangar bays, fighters, a turret and a shield.
 // Raids come now and then while you play; you pick a squad and fly the fight yourself (js/dogfight.js).
-// Pure rules over the state, shared with the tools. The platform and its fighters are kept when you warp.
+// Pure rules over the state, shared with the tools. The platform and its fighters are lost when you warp.
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./trade.js') : root.E;
   const D = E.D, K = D.defense;

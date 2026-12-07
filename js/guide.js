@@ -251,12 +251,12 @@ function drawGuide() {
   ]) + D.hulks.map(h => it('spr:skull', h.n, esc(h.d))).join('')) +
   sec('ach', 'spr:medal', 'Achievements', null, li([
     `There are ${E.ACH.length} achievements in Home, Log, Codex (the Achievements drop-down). Each one gives all drones +1%, for good.`,
-    'Achievements are kept when you warp.',
+    'Achievements, relics and the Codex are kept when you warp.',
   ])) +
 
   sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Planets, Travel). It is a fresh start that makes you stronger.</p>` + li([
-    'You lose everything else: every station, crew member, fighter, ship, colony, relic, piece of gear, cosmetic, research level, credit, alloy and rare part.',
-    'It is a complete restart. You keep only your star charts, perks, achievements and your daily streak.',
+    'You lose everything else: every station, crew member, fighter, ship, pet, town, faction standing, piece of gear, cosmetic, research level, credit, alloy and rare part.',
+    'You keep your star charts, perks, achievements, daily streak, <b>relics</b> and <b>Codex</b>, so their bonuses carry on into the new galaxy.',
     `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,
     `Each star chart gives all drones +${pc(D.jump.chartBonus)}. You can spend them on perks below, but spent charts stop giving the bonus, so choose what is worth it.`,
     'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',

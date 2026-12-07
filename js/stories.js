@@ -1,6 +1,6 @@
 // Scrapyard Orbit - crew stories. Every so often one of your crew comes to you with something: a stowaway cat, a strange
 // crystal, a race. You pick what to do, and it pays off (or not). Some give that crew member a title that makes them better.
-// Pure rules, shared with tools/sim.js. Kept when you warp.
+// Pure rules, shared with tools/sim.js. Lost when you warp (the crew are).
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./ops.js') : root.E;
   const D = E.D, T = D.storyCfg;

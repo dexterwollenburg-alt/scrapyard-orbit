@@ -462,10 +462,11 @@
   const chartsPotential = s => Math.max(0, Math.floor(D.jump.chartPerDecade * (Math.log10(s.galaxyScrap + 1) - D.jump.chartFrom)));
   const chartsFor = s => (canWarp(s) ? chartsPotential(s) : 0);
   // warp (through the Rift Gate at the last planet): the whole game starts over. Only the end-game currency (star charts)
-  // and what it bought (perks) go through, plus achievements, lifetime counts, the real-time daily and weekly records and settings.
+  // and what it bought (perks) go through, plus relics and the Codex (and their bonuses), achievements, lifetime counts,
+  // the real-time daily and weekly records, today's salvage operation and settings. Towns, factions, ships, pets and the rest start over.
   function warp(s) {
     const g = chartsFor(s), keep = fresh();
-    for (const k of ['perks', 'ach', 'cnt', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'daily', 'week', 'weekLog', 'bestWeek', 'zoom', 'sizes', 'op', 'opDay']) if (s[k] !== undefined) keep[k] = s[k];
+    for (const k of ['perks', 'ach', 'cnt', 'scrapEver', 'tapsEver', 'pods', 'created', 'seen', 'chartsEver', 'shipsEver', 'sectionsEver', 'partsEver', 'daily', 'week', 'weekLog', 'bestWeek', 'zoom', 'sizes', 'op', 'opDay', 'relics', 'relicBits', 'codex']) if (s[k] !== undefined) keep[k] = s[k];
     keep.charts = s.charts + g; keep.chartsEver = s.chartsEver + g; keep.galaxy = s.galaxy + 1; keep.warps = s.warps + 1;
     if (s.perks.seed) { keep.credits = 500; keep.parts = 5; }
     keep.planets = [newPlanet(keep)];

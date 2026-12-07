@@ -601,7 +601,7 @@ const MOD_ART = {
       if (L >= 5) { const k = 0.6 + 0.4 * Math.sin(t * 4); ctx.globalAlpha = k; for (let a = 0; a < 32; a++) { const r = a / 32 * Math.PI * 2; px(ctx, a % 4 ? 'p' : 'W', x - 0.5 + Math.cos(r) * 7, y + 13 + Math.sin(r) * 2.5); } ctx.globalAlpha = 1; }
     },
   },
-  // ---- the defense and colony parts (open with raids, kept when you warp) ----
+  // ---- the defense and colony parts (open with raids, lost when you warp) ----
   hangar: {
     box: [-15, 0, 30, 16],
     // 1 a small hangar with one door; 2 wider, two doors; 3 runway lights and a fighter waiting inside; 4 armour plates and a radar; 5 gold trim and a fighter flying patrol loops

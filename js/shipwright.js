@@ -1,5 +1,5 @@
 // Scrapyard Orbit - the shipwright: your own ships, built from spare sections. Pure rules over the state, shared with tools/sim.js.
-// A finished ship flies expeditions as an extra ship, and its sections make those trips faster or richer. Kept when you warp.
+// A finished ship flies expeditions as an extra ship, and its sections make those trips faster or richer. Lost when you warp.
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./colonies.js') : root.E;
   const D = E.D, W = D.wright;

@@ -1,5 +1,5 @@
 // Scrapyard Orbit - colonies: a little town on each planet. Pure rules over the state (plus the clock and a random source),
-// shared by the game and tools/sim.js. Colonies are kept when you warp.
+// shared by the game and tools/sim.js. Colonies are lost when you warp.
 (function (root) {
   const E = typeof module !== 'undefined' ? require('./systems.js') : root.E;
   const D = E.D, C = D.colony;
@@ -27,7 +27,7 @@
   // how hard one building works: its level, x1.5 if powered, x staffing, x the cantina boost (0 while broken)
   const output = (c, i) => (working(c, i) ? c.b[i].l * (powered(c, i) ? C.power : 1) * staffed(c) * boost(c) : 0);
   const growGap = c => C.growSec * 1000 / (1 + (c.port || 0) * D.defense.shuttle.grow2 + c.b.reduce((t, b, i) => t + (b && b.t === 'farm' ? CB.farm.grow * output(c, i) : 0), 0));
-  // the Shuttle Port (a station part, kept when you warp): its level is copied onto every town
+  // the Shuttle Port (a station part): its level is copied onto every town
   const portSync = s => { colonyList(s).forEach(p => { colony(s, p).port = E.gLv ? E.gLv(s, 'shuttle', p) : 0; }); }; // each town is served by the Shuttle Port on its own planet's station
 
   // ---- deposits: fixed ore fields on each planet (the same in every galaxy, so kept towns keep theirs) ----

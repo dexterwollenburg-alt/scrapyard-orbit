@@ -116,7 +116,67 @@ const RouteMap = (() => {
       px(c, (lt + 0.12) * 4 < BY[(dy + 64) & 3][(dx + 64) & 3] ? dark : lt > 0.6 ? col : mid, x0 + dx, y0 + dy, 1, 1);
     }
   }
+  // ---- the planets and the sun are painted pixel by pixel into small pictures, about 12 times a second, and those are drawn
+  // each frame: painting every pixel 60 times a second made phones drop frames. PB stands in for a canvas (fillStyle,
+  // globalAlpha, fillRect) and writes straight into an image, so the painting code is the same either way.
+  const RGBC = {};
+  const rgbc = h => { let v = RGBC[h]; if (v) return v; const s = h.length === 4 ? '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3] : h; v = RGBC[h] = [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]; return v; };
+  function PB(n) { this.n = n; this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = n; this.g = this.cv.getContext('2d'); this.id = this.g.createImageData(n, n); this.d = this.id.data; this.fillStyle = '#000000'; this.globalAlpha = 1; }
+  PB.prototype.clear = function () { this.d.fill(0); this.globalAlpha = 1; };
+  PB.prototype.fillRect = function (x, y, w, h) {
+    const [r, g, b] = rgbc(this.fillStyle), a = Math.max(0, Math.min(1, this.globalAlpha)), n = this.n, d = this.d;
+    for (let yy = Math.max(0, y); yy < Math.min(n, y + h); yy++) for (let xx = Math.max(0, x); xx < Math.min(n, x + w); xx++) {
+      const o = (yy * n + xx) * 4;
+      if (a >= 1 || !d[o + 3]) { d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = Math.round(a * 255); }
+      else { const a0 = d[o + 3] / 255, ao = a + a0 * (1 - a), k = a / ao; d[o] += (r - d[o]) * k; d[o + 1] += (g - d[o + 1]) * k; d[o + 2] += (b - d[o + 2]) * k; d[o + 3] = Math.round(ao * 255); } // over what is there
+    }
+  };
+  PB.prototype.done = function () { this.g.putImageData(this.id, 0, 0); return this.cv; };
+  const pbs = {};
+  const pbFor = (key, n) => { let p = pbs[key]; if (!p || p.n !== n) p = pbs[key] = new PB(n); p.clear(); return p; };
+  const SPR = {};
   function planet(c, i, cx, cy, f, lv, t) {
+    const fq = Math.max(1, Math.round(f * 24)) / 24, tk = Math.floor(t * 12), key = tk + ':' + fq + ':' + lv.map(v => Math.round(v * 8)).join();
+    let sp = SPR[i];
+    if (!sp || sp.key !== key) {
+      const P = Galaxy.shape(i), R = Math.max(2, P.r * fq);
+      let ext = R + 6 * Math.max(1, fq);
+      if (P.ring) ext = Math.max(ext, P.ring.out * fq + 2);
+      for (const m of [...(P.moons || []), ...(P.redMoon ? [P.redMoon] : [])]) ext = Math.max(ext, (m[0] + m[2]) * fq + 3);
+      ext = Math.ceil(ext) + 2;
+      const pb = pbFor('p' + i, ext * 2 + 1); planetRaw(pb, i, ext, ext, fq, lv, tk / 12);
+      sp = SPR[i] = { key, ext, cv: pb.done() };
+    }
+    c.drawImage(sp.cv, Math.round(cx) - sp.ext, Math.round(cy) - sp.ext);
+  }
+  // the sun, painted into its own picture (centre sx, sy) about 12 times a second
+  function paintSun(c, sx, sy, SR, t) {
+    const fl = Math.sin(t * 2) * 0.04;
+      for (let g = 3; g >= 1; g--) { c.globalAlpha = 0.07 + fl + (3 - g) * 0.04; disc(c, sx, sy, SR + g * 4, '#ff9a30'); }
+      c.globalAlpha = 1;
+      // the ball itself: every pixel is a spot on a turning sphere, coloured by swirling, slowly boiling plasma,
+      // darker towards the rim and lit a little from the top left; an ordered dither keeps the shading pixel-art
+      const ro = t * 0.45, SH = SUNPAL.length - 1;
+      for (let dy = -SR; dy <= SR; dy++) for (let dx = -SR; dx <= SR; dx++) {
+        if (dx * dx + dy * dy > SR * SR + 0.25 * SR) continue;
+        const nx = dx / (SR + 0.5), ny = dy / (SR + 0.5), nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), lon = Math.atan2(nx, nz) + ro, lat = Math.asin(Math.max(-1, Math.min(1, ny)));
+        const n = Math.sin(lon * 3 + Math.sin(lat * 4 + t * 0.3) * 1.6) * 0.5 + Math.sin(lat * 7 - lon * 2 + t * 0.5) * 0.3 + Math.sin(lon * 9 + lat * 5 - t * 0.8) * 0.2;
+        const v = 0.2 + nz * 0.55 + n * 0.3 + (-nx - ny) * 0.12 + ((dx & 1) * 2 + (dy & 1) * 3 & 3) / 4 * 0.12 - 0.06;
+        px(c, SUNPAL[Math.max(0, Math.min(SH, Math.floor(v * (SH + 1))))], sx + dx, sy + dy, 1, 1);
+      }
+      // its surface turns: sunspots, hot cells and flare bands ride round the ball and slip out of sight over the edge
+      const rot = t * 0.45;
+      for (let k = 0; k < 26; k++) {
+        const h = hash(k * 13 + 3), lat = ((h % 1000) / 1000 - 0.5) * 2.2, lon = ((h >>> 10) % 628) / 100 + rot, cz = Math.cos(lon) * Math.cos(lat); if (cz < 0.15) continue;
+        const x = Math.round(sx + Math.sin(lon) * Math.cos(lat) * (SR - 1)), y = Math.round(sy + Math.sin(lat) * (SR - 1) * 0.95), kind = k % 3;
+        if (kind === 0) px(c, cz > 0.55 ? '#a03808' : '#c85818', x, y, 1, 1); // a sunspot
+        else if (kind === 1) px(c, '#fff0a0', x, y, 1, 1); // a hot cell
+        else { c.globalAlpha = 0.6; px(c, '#ff7a20', x, y, cz > 0.55 ? 2 : 1, 1); c.globalAlpha = 1; } // a streak of flare
+      }
+      // little flames licking off the rim
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + rot * 0.6, f = (Math.sin(t * 3 + k * 1.7) + 1) * 1.2; px(c, '#ffb040', Math.round(sx + Math.cos(a) * (SR + f)), Math.round(sy + Math.sin(a) * (SR + f)), 1, 1); }
+  }
+  function planetRaw(c, i, cx, cy, f, lv, t) {
     const P = Galaxy.shape(i), Lk = Scene.look(i), R = Math.max(2, P.r * f), Ri = Math.ceil(R), sp = t * SPIN[i % SPIN.length] + i * 1.3, cs = Math.cos(sp), sn = Math.sin(sp);
     cx = Math.round(cx); cy = Math.round(cy);
     const [lx, ly, lz] = lv;
@@ -160,9 +220,11 @@ const RouteMap = (() => {
 
   function draw(c, S, t, pad, cw, sel) {
     const N = E.D.planets.length, L = -pad, now = performance.now() / 1000;
-    sc = Math.min((cw / 2 - 6) / 96, 1.1); settle();
+    // f = how many 60ths of a second this frame took, so it turns and eases at the same speed on a 60 Hz or 120 Hz screen
+    const f = Math.min(6, Math.max(0.2, ((now - (V.frameT || now - 1 / 60)) * 60))); V.frameT = now;
+    sc = Math.min((cw / 2 - 6) / 96, 1.1); settle(f);
     // left alone it turns slowly; a flick keeps it spinning for a moment
-    if (!V.drag) { if (Math.abs(V.vel) > 0.0005) { V.yaw += V.vel; V.vel *= 0.94; } else if (now - V.idle > 2.5 && V.z < 1.05) V.yaw += 0.0007; }
+    if (!V.drag) { if (Math.abs(V.vel) > 0.0005) { V.yaw += V.vel * f; V.vel *= Math.pow(0.94, f); } else if (now - V.idle > 2.5 && V.z < 1.05) V.yaw += 0.0007 * f; }
     // deep space and stars
     px(c, '#05060f', L, 0, cw, H);
     for (let k = 0; k < 90; k++) { const h = hash(k * 31 + 5), x = L + (h % cw), y = (h >>> 9) % H, tw = Math.sin(t * (1 + (h % 7) * 0.3) + k) > 0.6; px(c, tw ? '#ffffff' : ['#6a7088', '#a8b0c8', '#4a5068'][(h >>> 3) % 3], x, y, 1, 1); }
@@ -211,31 +273,10 @@ const RouteMap = (() => {
         const hid = !front && Math.hypot(q.x - sun.x, q.y - sun.y) + s * 0.3 < SR;
         if (!hid) shown.push({ i, x: q.x, y: q.y, r: Math.max(7, s * 0.6), d: q.d, known, lit, s, behind: !front && Math.hypot(q.x - sun.x, q.y - sun.y) < SR + s * 0.5 });
       }
-      if (!front) { // the sun: a soft glow, then a solid ball that covers whatever is behind it
-        const sx = Math.round(sun.x), sy = Math.round(sun.y), fl = Math.sin(t * 2) * 0.04;
-        for (let g = 3; g >= 1; g--) { c.globalAlpha = 0.07 + fl + (3 - g) * 0.04; disc(c, sx, sy, SR + g * 4, '#ff9a30'); }
-        c.globalAlpha = 1;
-        // the ball itself: every pixel is a spot on a turning sphere, coloured by swirling, slowly boiling plasma,
-        // darker towards the rim and lit a little from the top left; an ordered dither keeps the shading pixel-art
-        const ro = t * 0.45, SH = SUNPAL.length - 1;
-        for (let dy = -SR; dy <= SR; dy++) for (let dx = -SR; dx <= SR; dx++) {
-          if (dx * dx + dy * dy > SR * SR + 0.25 * SR) continue;
-          const nx = dx / (SR + 0.5), ny = dy / (SR + 0.5), nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), lon = Math.atan2(nx, nz) + ro, lat = Math.asin(Math.max(-1, Math.min(1, ny)));
-          const n = Math.sin(lon * 3 + Math.sin(lat * 4 + t * 0.3) * 1.6) * 0.5 + Math.sin(lat * 7 - lon * 2 + t * 0.5) * 0.3 + Math.sin(lon * 9 + lat * 5 - t * 0.8) * 0.2;
-          const v = 0.2 + nz * 0.55 + n * 0.3 + (-nx - ny) * 0.12 + ((dx & 1) * 2 + (dy & 1) * 3 & 3) / 4 * 0.12 - 0.06;
-          px(c, SUNPAL[Math.max(0, Math.min(SH, Math.floor(v * (SH + 1))))], sx + dx, sy + dy, 1, 1);
-        }
-        // its surface turns: sunspots, hot cells and flare bands ride round the ball and slip out of sight over the edge
-        const rot = t * 0.45;
-        for (let k = 0; k < 26; k++) {
-          const h = hash(k * 13 + 3), lat = ((h % 1000) / 1000 - 0.5) * 2.2, lon = ((h >>> 10) % 628) / 100 + rot, cz = Math.cos(lon) * Math.cos(lat); if (cz < 0.15) continue;
-          const x = Math.round(sx + Math.sin(lon) * Math.cos(lat) * (SR - 1)), y = Math.round(sy + Math.sin(lat) * (SR - 1) * 0.95), kind = k % 3;
-          if (kind === 0) px(c, cz > 0.55 ? '#a03808' : '#c85818', x, y, 1, 1); // a sunspot
-          else if (kind === 1) px(c, '#fff0a0', x, y, 1, 1); // a hot cell
-          else { c.globalAlpha = 0.6; px(c, '#ff7a20', x, y, cz > 0.55 ? 2 : 1, 1); c.globalAlpha = 1; } // a streak of flare
-        }
-        // little flames licking off the rim
-        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + rot * 0.6, f = (Math.sin(t * 3 + k * 1.7) + 1) * 1.2; px(c, '#ffb040', Math.round(sx + Math.cos(a) * (SR + f)), Math.round(sy + Math.sin(a) * (SR + f)), 1, 1); }
+      if (!front) { // the sun: a soft glow, then a solid ball that covers whatever is behind it (see paintSun)
+        const ext = SR + 16, skey = Math.floor(t * 12) + ':' + SR;
+        if (!SPR.sun || SPR.sun.key !== skey) { const pb = pbFor('sun', ext * 2 + 1); paintSun(pb, ext, ext, SR, Math.floor(t * 12) / 12); SPR.sun = { key: skey, cv: pb.done() }; }
+        c.drawImage(SPR.sun.cv, Math.round(sun.x) - ext, Math.round(sun.y) - ext);
       }
     }
     // names: the picked planet and its partners always; otherwise every known planet, nearest first, where there is room
@@ -271,9 +312,10 @@ const RouteMap = (() => {
     const r = Math.hypot(V.Tt[0], V.Tt[1]); if (r > 100) V.Tt = [V.Tt[0] * 100 / r, V.Tt[1] * 100 / r, 0];
     V.zt = nz; V.idle = performance.now() / 1000;
   }
-  function settle() { // each frame the camera eases towards where it is headed
-    V.z += (V.zt - V.z) * 0.2; if (Math.abs(V.zt - V.z) < 0.001) V.z = V.zt;
-    V.T = V.T.map((v, k) => v + (V.Tt[k] - v) * 0.2);
+  function settle(f = 1) { // each frame the camera eases towards where it is headed (f: the frame's length in 60ths of a second)
+    const e = 1 - Math.pow(0.8, f);
+    V.z += (V.zt - V.z) * e; if (Math.abs(V.zt - V.z) < 0.001) V.z = V.zt;
+    V.T = V.T.map((v, k) => v + (V.Tt[k] - v) * e);
   }
   // one finger (or the mouse) drags to spin it round and tip it; two fingers pinch to zoom and slide to move about;
   // a press that hardly moved is a tap
@@ -302,5 +344,5 @@ const RouteMap = (() => {
   // the mouse wheel zooms in and out where the mouse is
   function wheel(x, y, dy) { zoomBy(x, y, Math.exp(-dy * 0.0015)); }
   function nudge(dy, dp) { V.yaw += dy; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + dp)); V.vel = 0; V.idle = performance.now() / 1000; }
-  return { paintPlanet: planet, draw, down, move, up, wheel, nudge, zoom: () => V.z, spots: () => shown, dragging: () => !!(V.drag && V.drag.moved) };
+  return { paintPlanet: planetRaw, draw, down, move, up, wheel, nudge, zoom: () => V.z, spots: () => shown, dragging: () => !!(V.drag && V.drag.moved) };
 })();
