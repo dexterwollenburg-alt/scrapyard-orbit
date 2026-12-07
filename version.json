@@ -1,5 +1,5 @@
 {
-  "build": 239,
-  "date": "2026-12-07 00:10",
-  "note": "Market: the big picture is a stock exchange with a price ticker, live graphs for alloy, rare parts and kept scrap, and a board of every trade good; tap one for its prices, best places to sell and how the exchange works below. Daily: today's bounties listed with their progress"
+  "build": 240,
+  "date": "2026-12-07 00:18",
+  "note": "Market: easier-to-read exchange (one big graph, list of every market), sell goods from the Market only, goods locked until your first town, no scrap line, rushing shouting traders"
 }

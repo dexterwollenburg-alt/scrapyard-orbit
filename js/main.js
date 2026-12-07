@@ -278,7 +278,7 @@ Scene.init($('scene'), {
   baySel: () => baySel,
   onOps: h => opTap(h.x, h.y),
   onWeekly: h => wkTap(h.x, h.y),
-  onExchange: k => { if (!k || k === mkSel) return; mkSel = k; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
+  onExchange: k => { if (!k || k === mkSel) return; if (!S.feat.freight && E.G[k]) { Sfx.play('no'); toast('Trade goods open when you found your first town.', 'spr:lock'); return; } mkSel = k; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
   onBoard: h => { if (!h) return; if (h.daily !== undefined) { const g = S.daily.goals[h.daily]; if (!g) return; if (g.done) { Sfx.play('no'); toast('Already claimed today. New bounties at midnight.', 'spr:calendar'); } else if (E.dailyProgress(S, g) >= g.a) claimDailyGoal(h.daily); else { Sfx.play('no'); toast(`Not done yet: <b>${fmt(E.dailyProgress(S, g))} / ${fmt(g.a)}</b>. ${esc(E.dailyText(g))}.`, 'spr:calendar'); } return; }
     const id = h && h.id !== undefined ? h.id : null; if (id === null && conSel === null) return; conSel = id === conSel ? null : id; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
   onDocks: h => { // a ship tapped in the Shipyard docks opens it below; tapping it again (or empty space) goes back to the list
@@ -565,7 +565,7 @@ function structure() {
     tab === 'station' ? JSON.stringify(S.def || 0) + (S.def ? JSON.stringify(E.def(S).fighters) + E.def(S).lead + JSON.stringify(E.def(S).tech || 0) : '') + Dogfight.active() + JSON.stringify(pl.rooms) + pl.decks + Scene.inside() + JSON.stringify(Scene.selected() ?? null) + S.crew.map(c => c.id + ':' + c.lvl + ':' + c.at).join() + S.recruits.map(r => r.id).join() + (S.story ? S.story.id + S.story.c : '') + !!storyDone + (S.shuttle ? S.shuttle.back : 0) + (S.storyLog || []).length + S.crew.map(c => c.trait || '').join() + (E.pet(S) ? E.pet(S).sp + E.pet(S).n + E.pet(S).lvl + E.pet(S).box.join() + E.happy(S) : '') : 0,
     tab === 'yard' && sub.yard === 'ups' ? lockedUps(7).map(l => l.u.id + Math.floor(l.f * 20)).join() : 0, // Coming up: redrawn as each one gets 5% closer
     tab === 'yard' ? labSel + ':' + shopSel + ':' + E.benches(S) + ':' + E.benchMap(S).join() + ':' + S.crafting.length + ':' + S.gear.length + ':' + S.gear.filter(g => g.eq).length : 0,
-    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && sub.trade === 'routes' ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + Galaxy.station() + !!S.dealer + (S.dships || []).length + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
+    tab === 'colony' && sub.colony === 'trade' ? tradeKey() : 0, tab === 'trade' && (sub.trade === 'routes' || sub.trade === 'market') ? tradeKey() : 0, tab === 'colony' && sub.colony === 'map' ? E.chartsPotential(S) : 0, tab === 'colony' && sub.colony === 'galaxy' ? galSel + ':' + Galaxy.focused() + Galaxy.station() + !!S.dealer + (S.dships || []).length + JSON.stringify(Galaxy.pick()) + Galaxy.scout() + ':' + E.routes(S).map(r => r.id + E.routeState(S, r)).join() + JSON.stringify(routePick) + E.colonyList(S).map(p => E.routeSlots(S, p)).join() + S.at : 0,
     tab === 'trade' ? mkSel + ':' + conSel + ':' + S.contracts.map(c => c.id).join() + S.daily.day + S.daily.goals.map(g => g.done).join() : 0].join('|');
   if (key === structKey && !dirty) return;
   structKey = key; dirty = false;
@@ -631,7 +631,7 @@ function refresh() {
     rh = `<span class="where">${esc(planetName(gp))}</span>` + (g ? `<span><b>${fmt(g.sps)}</b> scrap/s</span><span><b>${fmt(g.credits)}</b> cr/s</span>${g.alloy > 0 ? `<span><b>${fmt(g.alloy)}</b> alloy/s</span>` : ''}` : '<span>not reached yet</span>') + (col ? `<span><b>${fmt(E.minePerHour(col))}</b> ${esc(own.n)}/h</span>` : '');
   } else
   rh = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
-  $('rate').hidden = tab === 'fleet' || (tab === 'trade' && sub.trade !== 'market'); // the Fleet and Trade screens have no use for the station's scrap line (the Market keeps it)
+  $('rate').hidden = tab === 'fleet' || tab === 'trade'; // the Fleet and Trade screens have no use for the station's scrap line
   if ($('rate').dataset.h !== rh) { $('rate').dataset.h = rh; $('rate').innerHTML = `<div class="rin">${rh}</div>`; }
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';
@@ -670,7 +670,7 @@ function readyNow() {
     'colony:map': E.canTravel(S) || (E.canWarp(S) && E.chartsPotential(S) >= 1),
     'fleet:exps': S.feat.expeditions && (S.exps.some(e => Date.now() >= e.end) || E.canLaunch(S) && (E.D.dests.some(d => E.siteOpen(S, d)) || E.sigs(S).length > 0)), // a free ship AND somewhere to send it
     'colony:galaxy': !!S.feat.expeditions && !S.dealer, // Rusk's free starter ship is waiting
-    'colony:trade': !!S.feat.freight && E.holdN(S) >= E.D.trade.hold,
+    'trade:market': !!S.feat.freight && E.holdN(S) >= E.D.trade.hold,
     'trade:routes': !!S.feat.freight && E.colonyList(S).some(p => E.routes(S).filter(r => r.p === p).length < E.routeSlots(S, p)),
     'trade:contracts': S.contracts.some(c => E.contractReady(S, c)),
     'trade:daily': S.daily.goals.some(g => !g.done && E.dailyProgress(S, g) >= g.a),
@@ -799,7 +799,7 @@ $('view').addEventListener('click', e => {
   else if (d.globe !== undefined) { const p = +d.globe; galSel = p; goGalaxy(); Galaxy.focus(p); dirty = true; }
   else if (d.galaxy) goGalaxy();
   else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(true); }
-  else if (d.tradego) goPlanets('trade');
+  else if (d.tradego || d.gomarket) show('trade', 'market');
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
