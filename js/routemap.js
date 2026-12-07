@@ -8,7 +8,7 @@
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const RouteMap = (() => {
   const W = 160, H = 200, CX = 80, CY = 100;
-  const V = { yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10 };
+  const V = { yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10, z: 1, ox: 0, oy: 0, pinch: null };
   const hash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
   const nameOf = i => (typeof planetName === 'function' ? planetName(i) : E.D.planets[i].n).toUpperCase();
   const seen = (S, i) => i < S.reached || !!E.colony(S, i);
@@ -22,7 +22,7 @@ const RouteMap = (() => {
   function proj(p) {
     const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), x = p[0] * cy - p[1] * sy, y = p[0] * sy + p[1] * cy, z = p[2];
     const sp = Math.sin(V.pitch), cp = Math.cos(V.pitch), d = y * cp + z * sp, k = 1 / (1 - d / 320);
-    return { x: CX + x * sc * k, y: CY + (y * sp - z * cp) * sc * k, d, k };
+    return { x: CX + V.ox + x * sc * k * V.z, y: CY + V.oy + (y * sp - z * cp) * sc * k * V.z, d, k };
   }
   // a lane: an arc lifted over the disk from a to b, as a list of screen points
   function arc(a, b, n = 18) {
@@ -49,16 +49,16 @@ const RouteMap = (() => {
     const N = E.D.planets.length, L = -pad, now = performance.now() / 1000;
     sc = Math.min((cw / 2 - 6) / 96, 1.1);
     // left alone it turns slowly; a flick keeps it spinning for a moment
-    if (!V.drag) { if (Math.abs(V.vel) > 0.0005) { V.yaw += V.vel; V.vel *= 0.94; } else if (now - V.idle > 2.5) V.yaw += 0.0007; }
+    if (!V.drag) { if (Math.abs(V.vel) > 0.0005) { V.yaw += V.vel; V.vel *= 0.94; } else if (now - V.idle > 2.5 && V.z < 1.05) V.yaw += 0.0007; }
     // deep space and stars
     px(c, '#05060f', L, 0, cw, H);
     for (let k = 0; k < 90; k++) { const h = hash(k * 31 + 5), x = L + (h % cw), y = (h >>> 9) % H, tw = Math.sin(t * (1 + (h % 7) * 0.3) + k) > 0.6; px(c, tw ? '#ffffff' : ['#6a7088', '#a8b0c8', '#4a5068'][(h >>> 3) % 3], x, y, 1, 1); }
     const pick = sel !== null && sel !== undefined, rs = E.routes(S), lanes = wantLanes(S);
     const dust = DUST.map(o => ({ o, q: proj(o.p) })).sort((a, b) => a.q.d - b.q.d);
-    const orbits = []; for (let i = 0; i < N; i++) { if (!seen(S, i)) continue; const r = Math.hypot(P3(i)[0], P3(i)[1]), z = P3(i)[2]; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2; orbits.push({ i, q: proj([Math.cos(a) * r, Math.sin(a) * r, z]) }); } }
+    const orbits = []; for (let i = 0; i < N; i++) { if (!seen(S, i)) continue; const r = Math.hypot(P3(i)[0], P3(i)[1]), z = P3(i)[2]; const ON = Math.round(72 * Math.sqrt(V.z)); for (let k = 0; k < ON; k++) { const a = k / ON * Math.PI * 2; orbits.push({ i, q: proj([Math.cos(a) * r, Math.sin(a) * r, z]) }); } }
     const laneArcs = lanes.map(l => ({ l, pts: arc(l.p, l.q) })), routeArcs = rs.map(r => ({ r, pts: arc(r.p, r.q, 24) }));
     const order = Array.from({ length: N }, (_, i) => ({ i, q: proj(P3(i)) })).sort((a, b) => a.q.d - b.q.d);
-    const sun = proj([0, 0, 0]), SR = Math.round(11 * sc);
+    const sun = proj([0, 0, 0]), SR = Math.round(11 * sc * V.z);
     shown = [];
     // everything is drawn twice over: first what lies behind the sun, then the sun, then what lies in front of it
     for (const front of [false, true]) {
@@ -79,7 +79,7 @@ const RouteMap = (() => {
       // the planets, back to front, bigger when nearer
       for (const { i, q } of order) {
         if (!side(q.d)) continue;
-        const s = Math.max(9, Math.round(15 * q.k)), x = Math.round(q.x - s / 2), y = Math.round(q.y - s / 2), known = seen(S, i);
+        const s = Math.max(9, Math.round(15 * q.k * Math.pow(V.z, 0.7))), x = Math.round(q.x - s / 2), y = Math.round(q.y - s / 2), known = seen(S, i);
         const lit = !pick || i === sel || lanes.some(l => (l.p === sel && l.q === i) || (l.q === sel && l.p === i)) || rs.some(r => (r.p === sel && r.q === i) || (r.q === sel && r.p === i));
         c.globalAlpha = lit ? 1 : 0.35;
         if (known) { const prev = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(Galaxy.icon(i), x - Math.round(s * 0.2), y - Math.round(s * 0.2), Math.round(s * 1.4), Math.round(s * 1.4)); c.imageSmoothingEnabled = prev; }
@@ -116,8 +116,9 @@ const RouteMap = (() => {
     // names: the picked planet and its partners always; otherwise every known planet, nearest first, where there is room
     const boxes = shown.map(p => [p.x - p.s * 0.55, p.y - p.s * 0.55 - 1, p.s * 1.1 - 2, p.i]).concat([[sun.x - SR, sun.y - SR, SR * 2, -1]]);
     for (const p of shown.slice().sort((a, b) => b.d - a.d)) {
-      if (!p.known || (pick && !p.lit) || p.behind) continue;
+      if (!p.known || (pick && !p.lit) || p.behind || p.x < L - 2 || p.x > W + pad + 2 || p.y < 14 || p.y > H - 4) continue;
       const nm = nameOf(p.i), w = textWidth(nm), x = Math.round(Math.max(L + 1, Math.min(W + pad - w - 1, p.x - w / 2))), y = Math.round(p.y + p.s * 0.6 + 2);
+      if (y < 18 || y > H - 8) continue; // keep clear of the key up top
       if (p.i !== sel && boxes.some(b => b[3] !== p.i && x < b[0] + b[2] + 2 && x + w + 2 > b[0] && y < b[1] + (b.length > 3 ? b[2] : 7) && y + 7 > b[1])) continue;
       boxes.push([x, y, w]); drawText(c, nm, x, y, p.i === sel ? '#ffffff' : p.i === S.at ? '#9ff4ff' : '#a8b0c8', '#05060f');
     }
@@ -129,17 +130,39 @@ const RouteMap = (() => {
     drawText(c, hint, 80 - Math.round(textWidth(hint) / 2), 3, '#6a7088', null);
   }
   // dragging spins it (sideways) and tips it (up and down); a press that hardly moved is a tap
-  function down(x, y) { V.drag = { x0: x, y0: y, x, y, moved: false }; V.vel = 0; }
-  function move(x, y) {
+  // zoom: z from 1 (whole galaxy) to ZMAX, around a point on screen; (ox, oy) shifts the picture so that point stays put
+  const ZMAX = 4;
+  function clampPan() { const m = (V.z - 1) * 95; V.ox = Math.max(-m, Math.min(m, V.ox)); V.oy = Math.max(-m * 1.05, Math.min(m * 1.05, V.oy)); }
+  function zoomAt(mx, my, z) {
+    z = Math.max(1, Math.min(ZMAX, z)); const f = z / V.z;
+    V.ox = (mx - CX) - (mx - CX - V.ox) * f; V.oy = (my - CY) - (my - CY - V.oy) * f; V.z = z; clampPan(); V.idle = performance.now() / 1000;
+  }
+  // one finger (or the mouse) drags to spin it round and tip it; two fingers pinch to zoom and slide to move about;
+  // a press that hardly moved is a tap
+  const fingers = new Map();
+  const mid = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(4, Math.hypot(a.x - b.x, a.y - b.y)) }; };
+  function down(x, y, id = 0) {
+    fingers.set(id, { x, y }); V.vel = 0;
+    if (fingers.size === 2) { const m = mid(); V.pinch = { d0: m.d, z0: V.z, x: m.x, y: m.y }; if (V.drag) V.drag.moved = true; }
+    else if (fingers.size === 1) V.drag = { x0: x, y0: y, x, y, moved: false };
+  }
+  function move(x, y, id = 0) {
+    const f = fingers.get(id); if (!f) return; f.x = x; f.y = y;
+    if (V.pinch && fingers.size >= 2) { const m = mid(); zoomAt(m.x, m.y, V.pinch.z0 * m.d / V.pinch.d0); V.ox += m.x - V.pinch.x; V.oy += m.y - V.pinch.y; clampPan(); V.pinch.x = m.x; V.pinch.y = m.y; return; }
     const g = V.drag; if (!g) return;
     if (!g.moved && Math.abs(x - g.x0) + Math.abs(y - g.y0) > 3) g.moved = true;
-    if (g.moved) { const dyaw = (x - g.x) * 0.03; V.yaw += dyaw; V.vel = dyaw; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + (y - g.y) * 0.015)); g.x = x; g.y = y; V.idle = performance.now() / 1000; }
+    if (g.moved) { const dyaw = (x - g.x) * 0.03 / Math.sqrt(V.z); V.yaw += dyaw; V.vel = dyaw; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + (y - g.y) * 0.015 / Math.sqrt(V.z))); g.x = x; g.y = y; V.idle = performance.now() / 1000; }
   }
-  function up(x, y) {
-    const g = V.drag; V.drag = null; V.idle = performance.now() / 1000; if (!g || g.moved) return null;
+  function up(x, y, id = 0) {
+    if (!fingers.delete(id)) return null;
+    V.idle = performance.now() / 1000;
+    if (V.pinch) { if (fingers.size < 2) { V.pinch = null; const [r] = [...fingers.values()]; V.drag = r ? { x0: r.x, y0: r.y, x: r.x, y: r.y, moved: true } : null; V.vel = 0; } return null; }
+    const g = V.drag; V.drag = null; if (!g || g.moved) return null;
     let best = null, bd = 1e9; for (const p of shown) { const d = Math.hypot(p.x - x, p.y - y); if (d < p.r + 3 && d < bd) { bd = d; best = p.i; } }
     return { tap: best };
   }
+  // the mouse wheel zooms in and out where the mouse is
+  function wheel(x, y, dy) { zoomAt(x, y, V.z * Math.exp(-dy * 0.0015)); }
   function nudge(dy, dp) { V.yaw += dy; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + dp)); V.vel = 0; V.idle = performance.now() / 1000; }
-  return { draw, down, move, up, nudge, spots: () => shown, dragging: () => !!(V.drag && V.drag.moved) };
+  return { draw, down, move, up, wheel, nudge, zoom: () => V.z, spots: () => shown, dragging: () => !!(V.drag && V.drag.moved) };
 })();
