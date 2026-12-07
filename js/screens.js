@@ -49,12 +49,12 @@ function liveDrones() {
   });
 }
 const openUps = () => E.D.upgrades.filter(u => E.upgradeOpen(S, u)).sort((a, b) => a.cost - b.cost);
-const upIcon = u => (u.kind === 'helper' ? `spr:${u.target}:${u.tier}` : u.kind === 'tap' ? (u.tier ? 'spr:torch:' + u.tier : 'spr:glove:0') : 'spr:press:' + u.tier);
+const upIcon = u => (u.kind === 'helper' ? `spr:${u.target}:${u.tier}` : u.kind === 'tapx' ? 'spr:glove:0' : u.kind === 'tap' ? (u.tier ? 'spr:torch:' + u.tier : 'spr:glove:0') : 'spr:press:' + u.tier);
 // the next upgrades still hidden: the first one not yet open in each line (each drone you have, tapping, selling), closest first,
 // as mystery cards that say what opens them; enough of them that the list never looks empty
 function lockedUps(n) {
   const next = {};
-  for (const u of E.D.upgrades) { const k = u.kind === 'helper' ? u.target : u.kind; if (S.ups[u.id] || next[k]) continue; next[k] = u; }
+  for (const u of E.D.upgrades) { const k = u.kind === 'helper' ? u.target : u.kind; if (S.ups[u.id] || next[k] || (u.need.gal || 0) > (S.galaxy || 0)) continue; next[k] = u; }
   return Object.values(next).filter(u => !E.upgradeOpen(S, u) && (u.kind !== 'helper' || E.ownMax(S, u.target) > 0)).map(u => {
     const q = u.need;
     if (q.own) { const h = E.H[q.own[0]], have = E.ownMax(S, q.own[0]); return { u, f: have / q.own[1], txt: `Own ${q.own[1]} ${esc(h.n)}s at one station (${have} now)` }; }
@@ -63,13 +63,13 @@ function lockedUps(n) {
   }).sort((a, b) => b.f - a.f).slice(0, n);
 }
 function drawUps() {
-  const open = openUps(), got = E.D.upgrades.filter(u => S.ups[u.id]).length, locked = lockedUps(Math.max(3, 7 - open.length));
+  const here = E.D.upgrades.filter(u => (u.need.gal || 0) <= (S.galaxy || 0)), open = openUps(), got = here.filter(u => S.ups[u.id]).length, locked = lockedUps(Math.max(3, 7 - open.length));
   return (open.length ? open.map(u => rowHtml(`data-u="${u.id}"`, upIcon(u), u.n, esc(u.d), `<span class="cost">${fmt(E.upgradeCost(S, u))} cr</span>`)).join('')
     : '<p class="note">No upgrades to buy right now. The ones below open as you go.</p>') +
     (locked.length ? '<h3>Coming up</h3>' + locked.map(l => card('spr:lock', 'Unknown upgrade…', l.txt, '', bar(l.f), 'myst')).join('') : '') +
-    `<p class="note">${got} of ${E.D.upgrades.length} upgrades owned. Upgrades help every station.</p>`;
+    `<p class="note">${got} of ${here.length} upgrades owned. Upgrades help every station.${S.galaxy ? ' Every galaxy adds Warp upgrades: one more x2 for each drone and x1.5 for taps.' : ''}</p>`;
 }
-function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => { const y = S.credits >= E.U[el.dataset.u].cost; ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); }); }
+function liveUps() { document.querySelectorAll('#view [data-u]').forEach(el => { const y = S.credits >= E.upgradeCost(S, E.U[el.dataset.u]); ok(el, y); el.querySelector('.cost').classList.toggle('no', !y); }); }
 
 // ================= STATION =================
 // station style: paint jobs, decorations, drone paint and trails (looks only). Keepsakes drop from unique wrecks.
@@ -332,10 +332,11 @@ function drawLab() {
       : '<p class="note">Nothing is open right now. Everything you can reach is fully researched.</p>') +
       (E.deepOpen(S) ? rowHtml('data-lsel="deep"', 'spr:chart', `${E.D.deep.n} (level ${S.deep + 1})`, 'Endless · ' + esc(E.D.deep.d), `<span class="cost">${fmt(E.deepCost(S))} parts</span>`) : '');
   }
-  const l = E.rl(S, r.id), dots = `<span class="lvl">${Array.from({ length: r.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
-  let h = top + labBack() + `<h3>${esc(r.n)} <small>${esc(r.br)}</small></h3>` + card('spr:' + r.pic, r.n, `Level ${l} of ${r.max}. ${esc(r.d)}`, '', dots);
+  const l = E.rl(S, r.id), mx = E.rMax(S, r), dots = mx > 10 ? '' : `<span class="lvl">${Array.from({ length: mx }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
+  let h = top + labBack() + `<h3>${esc(r.n)} <small>${esc(r.br)}</small></h3>` + card('spr:' + r.pic, r.n, `Level ${l} of ${mx}. ${esc(r.d)}${r.gx ? ' Goes one level deeper in every new galaxy (up to +' + E.D.researchDeep.most + ').' : ''}`, '', dots);
   const nx = LabTree.nextOf(S, r.id);
-  if (l >= r.max) h += `<p class="note">Fully researched.${nx ? ' Its part: <b>' + esc(nx.now) + '</b>.' : ''}</p>`;
+  if (!E.galOk(S, r)) h += `<p class="note">${iconImg('spr:lock')} Opens in galaxy ${r.gal + 1}: warp ${r.gal - (S.galaxy || 0)} more time${r.gal - (S.galaxy || 0) > 1 ? 's' : ''}.</p>`;
+  else if (l >= mx) h += `<p class="note">Fully researched.${nx ? ' Its part: <b>' + esc(nx.now) + '</b>.' : ''}</p>`;
   else if (!E.researchReady(S, r)) h += `<p class="note">${iconImg('spr:lock')} Needs a level of <b>${r.req.filter(id => E.rl(S, id) < 1).map(id => esc(E.R[id].n)).join('</b> and <b>')}</b> first.</p>`;
   else h += rowHtml(`data-r="${r.id}"`, 'spr:flask', `Research level ${l + 1}`, nx ? `Its part: ${esc(nx.now)} now, ${esc(nx.next)} after this level.` : esc(r.d), `<span class="cost">${fmt(E.researchCost(S, r))} parts</span>`);
   h += labAdds(r.id);
@@ -434,7 +435,7 @@ function drawMap() {
     return '';
   }).join('');
   const g = E.chartsPotential(S), can = E.canWarp(S);
-  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : E.canWarpBase(S) ? `Finish the Rift Gate at ${esc(planetName(E.LAST))} (Station, Outside): ${E.riftLv(S, 'gate')} of 5` : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
+  const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom * E.galCost(S))} scrap this galaxy`) : E.canWarpBase(S) ? `Finish the Rift Gate at ${esc(planetName(E.LAST))} (Station, Outside): ${E.riftLv(S, 'gate')} of 5` : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
   return `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>${rows}
     <h3>Warp</h3>
     <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. It is a complete restart: everything starts over except your star charts, perks, achievements, relics and Codex. You earn star charts from the scrap salvaged this galaxy. Every chart ever earned multiplies all drones by x${1 + E.chartBonus(S)}, and they stack: right now your drones run x${fmt(E.chartMult(S))} from charts. Spending charts on perks keeps that bonus.</p>

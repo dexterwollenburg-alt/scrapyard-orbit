@@ -160,7 +160,7 @@
 
   // ---- drones ----
   const galCost = s => D.galaxyCost ** (s.galaxy || 0);
-  const costMult = (s, p) => pCost(p) * galCost(s) * 0.9 ** rl(s, 'd2') * 0.85 ** rl(s, 'd6');
+  const costMult = (s, p) => pCost(p) * galCost(s) * 0.9 ** rl(s, 'd2') * 0.85 ** rl(s, 'd6') * 0.9 ** rl(s, 'g3');
   function helperCost(s, id, owned, n = 1, p = s.at) {
     const c = H[id].cost * costMult(s, p) * GROW ** owned;
     return c * (GROW ** n - 1) / (GROW - 1);
@@ -177,7 +177,7 @@
     return pRate(p) * pb(p, 'drones') * (1 + 0.25 * lv(s, 'solar', p)) * (1 + 0.1 * lv(s, 'scanner', p)) * 1.5 ** lv(s, 'beacon', p) * (1 + 0.1 * lv(s, 'drive', p))
       * chartMult(s) * (1 + 0.01 * Object.keys(s.ach).length) * buff(s, 'mult')
       * (1 + 0.25 * rl(s, 'd1')) * 1.25 ** rl(s, 'd3') * 1.3 ** rl(s, 'd4') * 1.5 ** rl(s, 'd5') * (1 + rl(s, 'f4') * Math.min(1, 0.01 * s.shipsEver))
-      * 1.12 ** s.deep * (1 + 0.15 * roomLv(s, 'reactor', p)) * (1 + engineers(s, p)) * (1 + bonus(s, 'drones'));
+      * 1.12 ** s.deep * 1.5 ** rl(s, 'g2') * 2 ** rl(s, 'g5') * 1.5 ** rl(s, 'g6') * (1 + 0.15 * roomLv(s, 'reactor', p)) * (1 + engineers(s, p)) * (1 + bonus(s, 'drones'));
   }
   const helperRate = (s, id, p = s.at) => H[id].rate * helperMult(s, id, p) * prodMult(s, p);
   const scrapPerSec = (s, p = s.at) => { const m = prodMult(s, p); return D.helpers.reduce((t, h) => t + own(s, h.id, p) * H[h.id].rate * helperMult(s, h.id, p) * m, 0); };
@@ -189,9 +189,10 @@
 
   function tapPower(s) {
     let flat = D.start.tap, pct = 0.02 * lv(s, 'hab');
-    D.upgrades.forEach(u => { if (u.kind === 'tap' && s.ups[u.id]) { flat += u.flat; pct += u.pct; } });
+    let x = 1.5 ** (rl(s, 'g1') + rl(s, 'g6'));
+    D.upgrades.forEach(u => { if (u.kind === 'tap' && s.ups[u.id]) { flat += u.flat; pct += u.pct; } if (u.kind === 'tapx' && s.ups[u.id]) x *= 1.5; });
     // the hand tools scale with the galaxy too, so a fresh galaxy can still afford its first drones
-    return (flat * pRate(s.at) ** 0.5 * galCost(s) + pct * scrapPerSec(s)) * buff(s, 'tap') * (1 + bonus(s, 'tap'));
+    return (flat * pRate(s.at) ** 0.5 * galCost(s) + pct * scrapPerSec(s)) * x * buff(s, 'tap') * (1 + bonus(s, 'tap'));
   }
 
   // Every scrap gained is split: a share is sold for credits, the rest is kept by that planet's station (some melted to alloy).
@@ -271,12 +272,12 @@
   }
   const sectionValue = (s, p = s.at) => {
     const sh = P(s, p).ship;
-    return Math.max(30 * tapPower(s), 12 * scrapPerSec(s, p)) * 2 ** lv(s, 'scanner', p) * (1 + rl(s, 'c3')) * pb(p, 'section') * (1 + bonus(s, 'section'))
+    return Math.max(30 * tapPower(s), 12 * scrapPerSec(s, p)) * 2 ** lv(s, 'scanner', p) * (1 + rl(s, 'c3')) * 1.5 ** rl(s, 'g4') * pb(p, 'section') * (1 + bonus(s, 'section'))
       * buff(s, 'sec') * (sh && sh.gold ? 5 : 1) * (sh && sh.boss !== undefined ? D.boss.secPay * (1 + 0.5 * rl(s, 'f5')) : 1);
   };
   const partsMult = (s, p = s.at) => (1 + 0.5 * rl(s, 'f2')) * (s.perks.cargo ? 2 : 1) * pb(p, 'parts') * (1 + s.galaxy) * (1 + 0.05 * roomFx(s, 'science')) * (1 + bonus(s, 'parts'));
   const relicMult = (s, p = s.at) => D.relicCfg.find * pb(p, 'relic') * (1 + bonus(s, 'relic'));
-  const cutDamage = s => (1 + rl(s, 'c1')) * 1.5 ** rl(s, 'c5');
+  const cutDamage = s => (1 + rl(s, 'c1')) * 1.5 ** rl(s, 'c5') * 1.5 ** rl(s, 'g1');
   const autoCutRate = s => rl(s, 'c2') * 1.5 ** rl(s, 'c6'); // cuts per second
 
   // relics: a random one; duplicates add shards that level it up (a maxed one turns into rare parts instead)
@@ -448,6 +449,7 @@
   function upgradeOpen(s, u) {
     if (s.ups[u.id]) return false;
     const n = u.need;
+    if (n.gal && (s.galaxy || 0) < n.gal) return false;
     if (n.own) return ownMax(s, n.own[0]) >= n.own[1];
     if (n.taps !== undefined) return s.tapsEver >= n.taps;
     if (n.credAll !== undefined) return s.credAll >= n.credAll || s.chartsEver > 0;
@@ -455,9 +457,13 @@
   }
   // can the next level of this project be bought? Every project it needs has a level (see researchTree); one you already
   // have a level of can always be raised
-  const researchReady = (s, r) => rl(s, r.id) > 0 || (r.req || []).every(id => rl(s, id) > 0);
-  const researchOpen = (s, r) => rl(s, r.id) < r.max && researchReady(s, r);
-  const researchCost = (s, r) => Math.round(r.cost * (r.grow || D.researchGrow) ** rl(s, r.id));
+  // Galaxy Tech projects also wait for their galaxy
+  const galOk = (s, r) => !r.gal || (s.galaxy || 0) >= r.gal;
+  const researchReady = (s, r) => galOk(s, r) && (rl(s, r.id) > 0 || (r.req || []).every(id => rl(s, id) > 0));
+  // the highest level: some projects go one level deeper in every galaxy after the first
+  const rMax = (s, r) => r.max + (r.gx ? r.gx * Math.min(D.researchDeep.most, s.galaxy || 0) : 0);
+  const researchOpen = (s, r) => rl(s, r.id) < rMax(s, r) && researchReady(s, r);
+  const researchCost = (s, r) => { const l = rl(s, r.id), b = Math.min(l, r.max); return Math.round(r.cost * (r.grow || D.researchGrow) ** b * D.researchDeep.grow ** (l - b)); };
   const researchLevels = s => Object.values(s.research).reduce((t, v) => t + (+v || 0), 0);
   const deepCost = s => Math.round(D.deep.cost * D.deep.grow ** s.deep);
   const deepOpen = s => researchLevels(s) >= 24;
@@ -466,7 +472,8 @@
   const canTravel = s => s.reached <= LAST && lv(s, 'drive', s.reached - 1) > 0;
   function travelNew(s) { if (!canTravel(s)) return false; s.planets.push(newPlanet(s)); s.reached++; s.at = s.reached - 1; return true; }
   const canWarp = s => s.reached > LAST && lv(s, 'drive', LAST) > 0;
-  const chartsPotential = s => Math.max(0, Math.floor(D.jump.chartPerDecade * (Math.log10(s.galaxyScrap + 1) - D.jump.chartFrom)));
+  // counted against the galaxy's own prices (every galaxy's numbers are bigger), so a warp pays about the same charts each time
+  const chartsPotential = s => Math.max(0, Math.floor(D.jump.chartPerDecade * (Math.log10(s.galaxyScrap / galCost(s) + 1) - D.jump.chartFrom)));
   const chartsFor = s => (canWarp(s) ? chartsPotential(s) : 0);
   // warp (through the Rift Gate at the last planet): the whole game starts over. Only the end-game currency (star charts)
   // and what it bought (perks) go through, plus relics and the Codex (and their bonuses), achievements, lifetime counts,
@@ -583,7 +590,7 @@
     crewMult, crewMax, crewHere, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
-    moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, researchReady, deepCost, deepOpen,
+    moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, researchReady, rMax, galOk, deepCost, deepOpen,
     canTravel, travelNew, canWarp, galCost, upgradeCost, shipsOpen, chartMult, chartBonus, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;
 })(this);

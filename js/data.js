@@ -50,6 +50,12 @@
   [['Scrap Compactor', 250], ['Magnetic Sorter', 2.5e4], ['Arc Furnace', 2.5e6], ['Market Uplink', 2.5e8], ['Galactic Exchange', 2.5e10],
    ['Hyperlane Brokers', 2.5e14], ['Quantum Ledger', 2.5e19], ['Infinite Bazaar', 2.5e25]]
     .forEach(([n, cost], t) => upgrades.push({ id: 'sell' + t, kind: 'sell', n, d: 'Credits per scrap x1.5', cost, tier: t, need: { credAll: cost / 2 } }));
+  // warp upgrades: each galaxy after the first opens one more x2 for every drone (own 25 of it) and one more x1.5 for taps
+  for (let g = 1; g <= 8; g++) {
+    helpers.forEach(h => upgrades.push({ id: h.id + 'g' + g, kind: 'helper', target: h.id, need: { own: [h.id, 25], gal: g }, cost: h.cost * tierCost[Math.min(7, g)] * 4,
+      n: 'Warp-' + g + ' ' + h.n, d: h.n + ' salvage x2 (galaxy ' + (g + 1) + ')', tier: 7 }));
+    upgrades.push({ id: 'tapg' + g, kind: 'tapx', n: 'Warp-' + g + ' Gauntlet', d: 'Taps salvage x1.5 (galaxy ' + (g + 1) + ')', cost: 400 * 30 ** g, tier: 7, need: { taps: 100, gal: g } });
+  }
 
   // Derelict pods drifting past: tap one for a reward.
   const derelicts = [
@@ -75,7 +81,7 @@
   // from the third planet on, drone prices grow only as fast as what drones make (before, each planet was 70x harder than the
   // last and the game stalled around the sixth)
   // galaxyCost: every warp makes drones and modules this much dearer, so the kept bonuses do not make each new galaxy a walk
-  const planetRate = 1e7, planetCost = 7e8, costKnee = 2, costLate = 5e7, galaxyCost = 100;
+  const planetRate = 1e7, planetCost = 7e8, costKnee = 2, costLate = 5e7, galaxyCost = 300;
   // each planet's step up in drone prices from the one before (index = planet). The middle planets climb 4e7 a step;
   // from Galeheart on the steps are smaller, since by then the one-off boosts (yard upgrades and the like) have run out
   // and a steady step left a days-long wall there (tools/play.js: casual first warp ~day 12, idle ~day 20-25)
@@ -298,12 +304,20 @@
       ['Relic Hunters', 'Relics on expeditions 50% more likely per level.', 3], ['Warp Sails', 'Expeditions 15% faster per level.', 3], ['Armada', '+2 Shipyard berths (6 at most); expedition loot x2.', 1]]],
     ['s', 'Shielding', [['Deflector Plating', 'Debris that hits a station does 25% less damage per level.', 3], ['Point Defense', 'A station turret shoots down 25% of incoming debris by itself per level.', 3],
       ['Scrap Nets', 'Debris you shoot down pays x2 per level.', 3]]],
-  ].flatMap(([p, br, list]) => list.map(([n, d, max, o], i) => ({ id: p + (i + 1), br, n, d, max, cost: (o && o.cost) || rc[i], grow: o && o.grow })));
+    // Galaxy Tech: one more project opens in every galaxy you reach (Plasma Edge in the 2nd galaxy, Star Forge in the 7th)
+    ['g', 'Galaxy Tech', [['Plasma Edge', 'Taps cut x1.5 harder and salvage x1.5 scrap per level.', 3, { cost: 300, gal: 1 }],
+      ['Drone Overclock', 'All drones x1.5 per level.', 3, { cost: 1000, gal: 2 }], ['Nano Foundry', 'Drones cost 10% less per level.', 3, { cost: 3000, gal: 3 }],
+      ['Salvage Lenses', 'Ship sections pay x1.5 per level.', 3, { cost: 1e4, gal: 4 }], ['Swarm Singularity', 'All drones x2 per level.', 3, { cost: 3e4, gal: 5 }],
+      ['Star Forge', 'Taps and all drones x1.5 per level.', 3, { cost: 1e5, gal: 6 }]]],
+  ].flatMap(([p, br, list]) => list.map(([n, d, max, o], i) => ({ id: p + (i + 1), br, n, d, max, cost: (o && o.cost) || rc[i], grow: o && o.grow, gal: o && o.gal })));
+  // deeper research: these projects can go one level higher in every galaxy after the first (up to +10), so a rebuilt tree is stronger each time
+  ['c1', 'c3', 'c5', 'd1', 'd3', 'd4', 'd5'].forEach(id => { research.find(r => r.id === id).gx = 1; });
+  const researchDeep = { most: 10, grow: 2.5 }; // extra levels: at most this many, and each costs x2.5 the one before
   const researchGrow = 4;
   // the research tree (Yard, Research, drawn on the big picture): Grip Servos at the top feeds the branches; inside a branch the
   // path splits in two and joins again at the end. [column -1/0/1 in its branch, row, the projects it needs (one level each),
   // picture]. A project you already have a level of can always be raised, whatever it needs.
-  const researchLanes = ['e', 'f', 'c', 'd', 'r', 't', 's'];
+  const researchLanes = ['e', 'f', 'c', 'd', 'r', 't', 's', 'g'];
   const researchTree = {
     h1: [0, 0, [], 'glove'],
     c1: [0, 0, ['h1'], 'torch'], c2: [-1, 1, ['c1'], 'cutbot'], c3: [1, 1, ['c1'], 'radar'], c6: [-1, 2, ['c2'], 'chip'], c4: [1, 2, ['c3'], 'press'], c5: [0, 3, ['c6', 'c4'], 'lance'],
@@ -313,6 +327,7 @@
     r1: [0, 0, ['d1'], 'person'], r2: [-1, 1, ['r1'], 'calendar'], r3: [1, 1, ['r1'], 'wrench'], r4: [-1, 2, ['r2'], 'medal'], r5: [1, 2, ['r3'], 'paper'], r6: [0, 3, ['r4', 'r5'], 'star'],
     e1: [0, 0, ['f1'], 'rocket'], e2: [-1, 1, ['e1'], 'plate'], e3: [1, 1, ['e1'], 'crate'], e5: [-1, 2, ['e2'], 'antenna'], e4: [1, 2, ['e3'], 'parts'], e6: [0, 3, ['e4', 'e5'], 'navy2'],
     s1: [0, 0, ['h1'], 'plate'], s2: [-1, 1, ['s1'], 'lance'], s3: [1, 1, ['s1'], 'net'],
+    g1: [0, 0, ['h1'], 'torch'], g2: [-1, 1, ['g1'], 'bolt'], g3: [1, 1, ['g1'], 'forge'], g4: [-1, 2, ['g2'], 'radar'], g5: [1, 2, ['g3'], 'hive'], g6: [0, 3, ['g4', 'g5'], 'star'],
   };
   research.forEach(r => { const t = researchTree[r.id]; r.col = t[0]; r.row = t[1]; r.req = t[2]; r.pic = t[3]; });
   // repeatable research for when the tree is done
@@ -880,7 +895,7 @@
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { rift, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, costSteps, galaxyCost, unlocks, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
+  const DATA = { rift, researchDeep, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, costSteps, galaxyCost, unlocks, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, dealer, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicLore, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;

@@ -98,7 +98,7 @@ function drawGuide() {
     `Most projects can be bought several times (the dots show levels). Each level costs ${D.researchGrow}x the last.`,
     `When you have ${24} research levels in a galaxy, <b>${D.deep.n}</b> opens: ${esc(D.deep.d)}`,
     'Research is shared by all your stations. It is lost when you warp, but every galaxy after the first gives more rare parts.',
-  ]) + [...new Set(D.research.map(r => r.br))].map(br => `<p class="gsub">${esc(br)}</p>` + li(D.research.filter(r => r.br === br).map(r => `<b>${esc(r.n)}</b> (up to ${r.max}): ${esc(r.d)}`))).join('')) +
+  ]) + [...new Set(D.research.map(r => r.br))].map(br => `<p class="gsub">${esc(br)}</p>` + li(D.research.filter(r => r.br === br).map(r => `<b>${esc(r.n)}</b> (up to ${r.max}${r.gx ? ', +1 more in every new galaxy' : ''}${r.gal ? ', opens in galaxy ' + (r.gal + 1) : ''}): ${esc(r.d)}`))).join('')) +
 
   sec('cutter', 'spr:cutbot', 'The cutter drone', 'lab', li([
     'The Auto-Cutter research (Cutting branch) gives you a cutter drone. It flies around the ship, firing its beam at a section.',
@@ -260,7 +260,7 @@ function drawGuide() {
   sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Planets, Travel). It is a fresh start that makes you stronger.</p>` + li([
     'You lose everything else: every station, crew member, fighter, ship, pet, town, faction standing, piece of gear, cosmetic, research level, credit, alloy and rare part.',
     'You keep your star charts, perks, achievements, daily streak, <b>relics</b> and <b>Codex</b>, so their bonuses carry on into the new galaxy.',
-    `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,
+    `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. That mark goes up x${D.galaxyCost} in every new galaxy, just like the prices, so each warp pays about the same. The warp button shows how many you would get now.`,
     `Every star chart you earn multiplies all drones by x${1 + D.jump.chartBonus}, and they stack on each other: 20 charts make drones about x${Math.round((1 + D.jump.chartBonus) ** 20)}, 100 charts about x${Math.round((1 + D.jump.chartBonus) ** 100)}. Spending charts on perks below does not take the bonus away.`,
     'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',
     `Drones and modules cost ${fmt(D.galaxyCost)}x more in each new galaxy, so your star charts and perks speed you up without skipping the trip.`,

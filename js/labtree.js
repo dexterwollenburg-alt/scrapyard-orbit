@@ -4,8 +4,8 @@
 // coordinates (160 x 200, plus `pad` on each side when the screen is wider); the tree itself is wider and taller than that.
 const LabTree = (() => {
   const H = 200, TOP = 16, LANE = 72, COLW = 23, X0 = 92, ROW0 = 32, ROWH = 38, BUS = 13, HUBX = 28, HUBY = 89, DEEPY = 89, LOW = 172, SIDE = 48, BOX = 21, HB = 10;
-  const NAMES = { e: 'EXPEDITIONS', f: 'FLEET', c: 'CUTTING', d: 'DRONES', r: 'CREW', t: 'TRADE', s: 'SHIELDING' };
-  const COL = { e: '#4fd6e8', f: '#a6f06a', c: '#f08a24', d: '#ffd34d', r: '#e98ad8', t: '#7fb0ff', s: '#c9d1e0', h: '#ffffff' };
+  const NAMES = { e: 'EXPEDITIONS', f: 'FLEET', c: 'CUTTING', d: 'DRONES', r: 'CREW', t: 'TRADE', s: 'SHIELDING', g: 'GALAXY TECH' };
+  const COL = { e: '#4fd6e8', f: '#a6f06a', c: '#f08a24', d: '#ffd34d', r: '#e98ad8', t: '#7fb0ff', s: '#c9d1e0', g: '#b48cff', h: '#ffffff' };
   let cam = null, hits = [], padNow = 0, cwNow = 160;
   const rl = (S, id) => E.rl(S, id);
 
@@ -52,15 +52,17 @@ const LabTree = (() => {
     c.save(); c.globalAlpha = alpha; c.translate(X + Math.round((BOX - w * k) / 2), Y + Math.round((BOX - h * k) / 2)); c.scale(k, k); drawSprite(c, name, 0, 0); c.restore();
   }
   function node(c, S, r, x, y, t, sel) {
-    const l = rl(S, r.id), open = E.researchOpen(S, r), ready = E.researchReady(S, r), can = open && S.parts >= E.researchCost(S, r), done = l >= r.max;
+    const l = rl(S, r.id), open = E.researchOpen(S, r), ready = E.researchReady(S, r), can = open && S.parts >= E.researchCost(S, r), done = l >= E.rMax(S, r);
     const X = sx(x) - HB, Y = sy(y) - HB;
     if (sel) { px(c, '#ffffff', X - 3, Y - 3, BOX + 6, BOX + 6); px(c, '#070816', X - 2, Y - 2, BOX + 4, BOX + 4); }
     const frame = done ? '#ffd34d' : can ? (blink(t, 2) ? '#ffd34d' : '#f08a24') : l > 0 ? COL[brKey(r)] : ready ? '#8a93a8' : '#2a3150';
     px(c, 'k', X - 1, Y - 1, BOX + 2, BOX + 2); px(c, frame, X, Y, BOX, BOX); px(c, done ? '#3a3010' : ready ? '#161a2e' : '#0d1022', X + 1, Y + 1, BOX - 2, BOX - 2);
     pic(c, r.pic, X, Y, ready ? 1 : 0.35);
     if (!ready) { px(c, 'k', X + BOX - 7, Y + BOX - 8, 6, 7); px(c, '#8a93a8', X + BOX - 6, Y + BOX - 5, 4, 3); px(c, '#8a93a8', X + BOX - 5, Y + BOX - 7, 2, 2); } // a little lock
-    const n = r.max, pw = n > 6 ? 2 : 3, gap = n > 6 ? 1 : 1, tw = n * (pw + gap) - gap, x0 = sx(x) - Math.floor(tw / 2);
-    for (let k = 0; k < n; k++) px(c, k < l ? '#ffd34d' : '#2a3150', x0 + k * (pw + gap), Y + BOX + 2, pw, 2);
+    const n = E.rMax(S, r);
+    if (n > 7) { const f = Math.round(BOX * l / n); px(c, '#2a3150', X, Y + BOX + 2, BOX, 2); px(c, '#ffd34d', X, Y + BOX + 2, f, 2); } // many levels: one bar
+    else { const pw = n > 6 ? 2 : 3, gap = 1, tw = n * (pw + gap) - gap, x0 = sx(x) - Math.floor(tw / 2);
+      for (let k = 0; k < n; k++) px(c, k < l ? '#ffd34d' : '#2a3150', x0 + k * (pw + gap), Y + BOX + 2, pw, 2); }
     hits.push({ box: [X - 3, Y - 3, BOX + 6, BOX + 7], h: r.id });
   }
   function draw(c, S, t, pad, cw, sel) {
@@ -119,12 +121,12 @@ const LabTree = (() => {
   const x = v => 'x' + (v >= 100 ? fmt(v) : v.toFixed(2));
   const GROUPS = [
     ['Holding to cut', [['h1', l => (l ? l + 1 + ' taps a second' : 'off')]], S => rl(S, 'h1') ? `${rl(S, 'h1') + 1} taps a second while you hold` : 'Not researched yet'],
-    ['Tap damage', [['c1', l => 1 + l], ['c5', l => 1.5 ** l]], 'x'],
+    ['Tap damage', [['c1', l => 1 + l], ['c5', l => 1.5 ** l], ['g1', l => 1.5 ** l], ['g6', l => 1.5 ** l]], 'x'],
     ['Cutter drone', [['c2', l => l + ' cut' + (l === 1 ? '' : 's') + ' a second'], ['c6', l => 1.5 ** l]], S => `${fmt(rl(S, 'c2') * 1.5 ** rl(S, 'c6'))} cuts a second`],
-    ['Section pay', [['c3', l => 1 + l]], 'x'],
+    ['Section pay', [['c3', l => 1 + l], ['g4', l => 1.5 ** l]], 'x'],
     ['Finishing a ship', [['c4', l => 1 + l], ['f6', l => (l ? 2 : 1)]], 'x'],
-    ['Drone output', [['d1', l => 1 + 0.25 * l], ['d3', l => 1.25 ** l], ['d4', l => 1.3 ** l], ['d5', l => 1.5 ** l], ['f4', (l, S) => 1 + l * Math.min(1, 0.01 * S.shipsEver)], ['deep', (l, S) => 1.12 ** S.deep]], 'x'],
-    ['Drone prices', [['d2', l => 0.9 ** l], ['d6', l => 0.85 ** l]], 'x'],
+    ['Drone output', [['d1', l => 1 + 0.25 * l], ['d3', l => 1.25 ** l], ['d4', l => 1.3 ** l], ['d5', l => 1.5 ** l], ['f4', (l, S) => 1 + l * Math.min(1, 0.01 * S.shipsEver)], ['g2', l => 1.5 ** l], ['g5', l => 2 ** l], ['g6', l => 1.5 ** l], ['deep', (l, S) => 1.12 ** S.deep]], 'x'],
+    ['Drone prices', [['d2', l => 0.9 ** l], ['d6', l => 0.85 ** l], ['g3', l => 0.9 ** l]], 'x'],
     ['Credits per scrap', [['t1', l => 1 + 0.25 * l], ['t4', l => 1.3 ** l], ['t6', l => 1.5 ** l]], 'x'],
     ['Alloy', [['t2', l => 1.5 ** l]], 'x'],
     ['Pods', [['t3', l => 1 + 0.5 * l]], S => `come ${x(1 + 0.5 * rl(S, 't3'))} as often and pay ${x(1 + 0.5 * rl(S, 't3'))}`],
