@@ -100,7 +100,17 @@ const RouteMap = (() => {
         for (let g = 3; g >= 1; g--) { c.globalAlpha = 0.07 + fl + (3 - g) * 0.04; disc(c, sx, sy, SR + g * 4, '#ff9a30'); }
         c.globalAlpha = 1;
         disc(c, sx, sy, SR, '#e86a18'); disc(c, sx - 1, sy - 1, SR - 2, '#ffa030'); disc(c, sx - 2, sy - 2, Math.round(SR * 0.62), '#ffd050'); disc(c, sx - Math.round(SR * 0.3), sy - Math.round(SR * 0.3), Math.round(SR * 0.3), '#fff4c0');
-        for (let k = 0; k < 6; k++) { const h = hash(k + Math.floor(t * 3) * 7), a = (h % 628) / 100, r = SR - 2 - (h >>> 12) % 4; px(c, '#ffe080', Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r), 1, 1); }
+        // its surface turns: sunspots, hot cells and flare bands ride round the ball and slip out of sight over the edge
+        const rot = t * 0.45;
+        for (let k = 0; k < 26; k++) {
+          const h = hash(k * 13 + 3), lat = ((h % 1000) / 1000 - 0.5) * 2.2, lon = ((h >>> 10) % 628) / 100 + rot, cz = Math.cos(lon) * Math.cos(lat); if (cz < 0.15) continue;
+          const x = Math.round(sx + Math.sin(lon) * Math.cos(lat) * (SR - 1)), y = Math.round(sy + Math.sin(lat) * (SR - 1) * 0.95), kind = k % 3, big = cz > 0.55 ? 2 : 1;
+          if (kind === 0) { px(c, '#b84010', x, y, big, big); if (big > 1) px(c, '#8a2a08', x, y, 1, 1); } // a sunspot
+          else if (kind === 1) px(c, '#fff0a0', x, y, big, 1); // a hot cell
+          else { c.globalAlpha = 0.7; px(c, '#ff7a20', x - big, y, big * 3, 1); c.globalAlpha = 1; } // a streak of flare
+        }
+        // little flames licking off the rim
+        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + rot * 0.6, f = (Math.sin(t * 3 + k * 1.7) + 1) * 1.2; px(c, '#ffb040', Math.round(sx + Math.cos(a) * (SR + f)), Math.round(sy + Math.sin(a) * (SR + f)), 1, 1); }
       }
     }
     // names: the picked planet and its partners always; otherwise every known planet, nearest first, where there is room
@@ -112,8 +122,9 @@ const RouteMap = (() => {
       boxes.push([x, y, w]); drawText(c, nm, x, y, p.i === sel ? '#ffffff' : p.i === S.at ? '#9ff4ff' : '#a8b0c8', '#05060f');
     }
     // the key along the bottom
-    px(c, '#ff8a3c', 4, 192, 7, 1); drawText(c, 'YOUR ROUTES', 13, 190, '#ff8a3c', null);
-    for (let k = 0; k < 7; k += 2) px(c, '#5fd35f', 70 + k, 192, 1, 1); drawText(c, 'GOODS WANTED', 79, 190, '#5fd35f', null);
+    // the key, up top under the hint, where notices along the bottom can't cover it
+    px(c, '#ff8a3c', 22, 13, 7, 1); drawText(c, 'YOUR ROUTES', 31, 11, '#ff8a3c', null);
+    for (let k = 0; k < 7; k += 2) px(c, '#5fd35f', 82 + k, 13, 1, 1); drawText(c, 'GOODS WANTED', 91, 11, '#5fd35f', null);
     const hint = pick ? 'TAP SPACE TO LET GO' : 'DRAG TO SPIN - TAP A PLANET';
     drawText(c, hint, 80 - Math.round(textWidth(hint) / 2), 3, '#6a7088', null);
   }
