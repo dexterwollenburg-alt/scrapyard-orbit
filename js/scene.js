@@ -112,8 +112,12 @@ const Scene = (() => {
     const sR = 1 + 0.55 * WIDE, sx = CX0 + VW - 14 - Math.round(4 * WIDE), sy = CY0 + 14 + Math.round(4 * WIDE), sunPts = [];
     for (let rr = Math.ceil(28 * sR * 1.15); rr > 0; rr -= 1) for (let a = 0; a < 360; a += 1 + (rr < 30)) {
       const x = Math.round(sx + Math.cos(a * Math.PI / 180) * rr), y = Math.round(sy + Math.sin(a * Math.PI / 180) * rr);
-      if (inside(x, y)) sunPts.push(y * CW + x, rr / sR, (x + y) & 1);
+      if (inside(x, y)) sunPts.push(y * CW + x, rr / sR, (x + y) & 1, x - sx, y - sy);
     }
+    if (inside(sx, sy)) sunPts.push(sy * CW + sx, 0, (sx + sy) & 1, 0, 0); // the very middle (no ring lands on it)
+    // the sun's face: a ramp of its own colours from the dim edge to a white-hot middle
+    const mix = (a, b, k) => { const A = hexRgb(a), B = hexRgb(b); return pack(A.map((v, j) => Math.round(v + (B[j] - v) * k))); };
+    const sunRamp = [mix(sun[1], sun[2], 0.45), mix(sun[1], sun[2], 0.8), sun[2], mix(sun[2], sun[3], 0.35), mix(sun[2], sun[3], 0.7), sun[3], mix(sun[3], '#ffffff', 0.55)].map(c => typeof c === 'string' ? pack(hexRgb(c)) : c);
     // planet: rim and night pixels keep one colour; day pixels get their surface worked out each repaint
     const px_ = 80 + PAD, py_ = PY, pr = 112, rim = [], night = [], day = [], y0 = Math.max(0, PY - 132);
     for (let y = y0; y < H; y++) for (let x = 0; x < CW; x++) {
@@ -133,19 +137,28 @@ const Scene = (() => {
       }
       return out;
     };
-    world = { L, sun, img, u32: new Uint32Array(img.data.buffer), sunPts, rim, night, day, px_,
+    world = { L, sun, sunRamp, sR, img, u32: new Uint32Array(img.data.buffer), sunPts, rim, night, day, px_,
       r45: rows(.45), r7: rows(.7), r4: rows(.4), r5: rows(.5), r3: rows(.3), r9: rows(.9),
       rings: L.ring ? [ringPts(150, 124), ringPts(151, 125), ringPts(156, 129)] : null };
     bgStep = -1;
   }
   function paintBg(T) {
-    const { L, sun, img, u32, sunPts, rim, night, day, px_, r45, r7, r4, r5, r3, r9, rings } = world; u32.fill(0);
+    const { L, sun, sunRamp, sR, img, u32, sunPts, rim, night, day, px_, r45, r7, r4, r5, r3, r9, rings } = world; u32.fill(0);
     // sun: slowly breathes bigger and smaller, its glow ring shimmering
     const pulse = 1 + (0.07 + 0.06 * WIDE) * Math.sin(T * 0.9) + (0.025 + 0.02 * WIDE) * Math.sin(T * 2.3), shim = Math.floor(T * 2) % 2, sc = sun.map(P);
-    for (let i = 0; i < (sunShown ? sunPts.length : 0); i += 3) {
+    // its face is boiling plasma: slow turning swirls, fine bright grains, a few dark spots, darker toward the rim
+    const ca = Math.cos(T * 0.1), sa = Math.sin(T * 0.1), nR = sunRamp.length - 1;
+    for (let i = 0; i < (sunShown ? sunPts.length : 0); i += 5) {
       const q = sunPts[i + 1] / pulse;
       if (q > 26 || (q > 18 && (sunPts[i + 2] + shim) % 2)) continue;
-      u32[sunPts[i]] = q > 18 ? sc[0] : q > 10 ? sc[1] : q > 5 ? sc[2] : sc[3];
+      if (q > 10) { u32[sunPts[i]] = q > 18 ? sc[0] : sc[1]; continue; }
+      const dx = sunPts[i + 3] / sR, dy = sunPts[i + 4] / sR, x = dx * ca - dy * sa, y = dx * sa + dy * ca, k = q / 10;
+      const swirl = Math.sin(x * 0.55 + Math.sin(y * 0.4 + T * 0.5) * 1.6 + T * 0.35) * Math.cos(y * 0.5 - x * 0.2 - T * 0.3);
+      const grain = Math.sin(sunPts[i + 3] * 1.9 + sunPts[i + 4] * 0.7 + T * 1.7) * Math.sin(sunPts[i + 4] * 1.7 - sunPts[i + 3] * 0.9 - T * 1.3);
+      const spot = Math.sin(x * 0.33 + 1.3) * Math.sin(y * 0.36 - 0.6);
+      let b = 1.02 - k * k * 0.8 + swirl * 0.16 + grain * 0.1 + (sunPts[i + 2] ? 0.035 : -0.035);
+      if (spot > 0.82 && k < 0.85) b -= 0.32;
+      u32[sunPts[i]] = sunRamp[Math.max(0, Math.min(nR, Math.floor(b * nR + 0.5)))];
     }
     // planet: the surface slides sideways as it turns (the light and the edge stay put)
     const spin = T * 1.2, nightC = P(L.night), limbC = P(L.limb), B = L.bands.map(P);
