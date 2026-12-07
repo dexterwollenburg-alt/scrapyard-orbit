@@ -1056,7 +1056,7 @@ const Scene = (() => {
         const p = labP; labP = null;
         if (ev === 'pointerup' && !p.moved && mode === 'in' && inKind === 'lab') { const h = LabTree.hit(p.x0, p.y0); if (h !== null) cb.onLab(h); }
       }));
-      cv.addEventListener('wheel', e => { if (mode === 'in' && inKind === 'lab') { e.preventDefault(); LabTree.drag(-(e.shiftKey ? e.deltaY : e.deltaX) * 0.25, -(e.shiftKey ? 0 : e.deltaY) * 0.25); } }, { passive: false });
+      cv.addEventListener('wheel', e => { if (mode === 'in' && inKind === 'lab') { e.preventDefault(); LabTree.drag(-(e.deltaX + e.deltaY) * 0.25); } }, { passive: false });
       // the dogfight: the lead fighter follows a held finger or mouse button
       cv.addEventListener('pointermove', e => { if (fightId === e.pointerId && mode === 'in' && inKind === 'fight') { const [x, y] = toWorld(e); Dogfight.point(x, y, 'move', e.pointerType !== 'mouse'); } });
       ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, e => { if (fightId === e.pointerId) { fightId = null; Dogfight.point(0, 0, 'up'); } }));

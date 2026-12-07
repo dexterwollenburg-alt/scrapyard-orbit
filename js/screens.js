@@ -334,15 +334,15 @@ function drawLab() {
   h += labAdds(r.id);
   const kids = E.D.research.filter(x => (x.req || []).includes(r.id));
   if (kids.length) h += `<h3>Opens the way to</h3>` + kids.map(x => rowHtml(`data-lsel="${x.id}"`, 'spr:' + x.pic, x.n, esc(x.d), E.researchReady(S, x) ? '<small>open</small>' : `<small>needs ${x.req.filter(id => E.rl(S, id) < 1).length}</small>`)).join('');
-  if (r.id === 'd5' || r.id === 'h1') h += `<p class="note">Research 24 levels in all to open ${esc(E.D.deep.n)} (under the Drones branch). You have ${E.researchLevels(S)}.</p>`;
+  if (r.id === 'd5' || r.id === 'h1') h += `<p class="note keep">Research 24 levels in all to open ${esc(E.D.deep.n)} (under the Drones branch). You have ${E.researchLevels(S)}.</p>`;
   return h;
 }
 const labBack = () => `<div class="btns"><button data-lsel="none">◀ All research</button></div>`;
 // how a project adds up with the others that change the same thing: the total now and every project's part in it
 function labAdds(id) {
   const gs = LabTree.groupsOf(S, id); if (!gs.length) return '';
-  return `<h3>How it adds up</h3>` + gs.map(g => `<p class="note"><b>${esc(g.n)}: ${esc(g.total)}</b><br>` + g.parts.map(p => `${p.id === id ? '<b>' : ''}${esc(p.n)}${p.id === 'deep' ? '' : ` (level ${p.lv})`}: ${esc(p.v)}${p.id === id ? '</b>' : ''}`).join(g.parts.every(p => p.num !== null) ? ' × ' : ' + ') + '</p>').join('') +
-    (gs.some(g => g.parts.length > 1 && g.parts.every(p => p.num !== null)) ? '<p class="note">Parts shown as x multiply together, so a project counts for more once the others in its group have levels.</p>' : '');
+  return `<h3>How it adds up</h3>` + gs.map(g => `<p class="note keep"><b>${esc(g.n)}: ${esc(g.total)}</b><br>` + g.parts.map(p => `${p.id === id ? '<b>' : ''}${esc(p.n)}${p.id === 'deep' ? '' : ` (level ${p.lv})`}: ${esc(p.v)}${p.id === id ? '</b>' : ''}`).join(g.parts.every(p => p.num !== null) ? ' × ' : ' + ') + '</p>').join('') +
+    (gs.some(g => g.parts.length > 1 && g.parts.every(p => p.num !== null)) ? '<p class="note keep">Parts shown as x multiply together, so a project counts for more once the others in its group have levels.</p>' : '');
 }
 function labDeep() {
   const nx = LabTree.nextOf(S, 'deep');

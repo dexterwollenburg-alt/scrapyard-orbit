@@ -1,9 +1,9 @@
 // Scrapyard Orbit - the research tree (Yard, Research): fills the big picture. Grip Servos sits at the top and feeds the
-// branches; inside a branch the path splits in two and joins again at its last project. Drag to look around (or use the mouse
-// wheel), tap a project to see in the list below what it does and how it adds up with the others. Drawn in the scene's world
+// branches; inside a branch the path splits in two and joins again at its last project. The tree fills the picture from top to
+// bottom and runs sideways: drag left and right (or use the mouse wheel) to look along it, tap a project to see in the list below what it does and how it adds up with the others. Drawn in the scene's world
 // coordinates (160 x 200, plus `pad` on each side when the screen is wider); the tree itself is wider and taller than that.
 const LabTree = (() => {
-  const H = 200, TOP = 16, LANE = 70, COLW = 23, X0 = 40, ROW0 = 66, ROWH = 38, BUS = 35, HUBY = 15, DEEPY = 210, BOX = 21, HB = 10;
+  const H = 200, TOP = 16, LANE = 72, COLW = 23, X0 = 76, ROW0 = 32, ROWH = 38, BUS = 13, HUBX = 24, HUBY = 92, DEEPY = 172, BOX = 21, HB = 10;
   const NAMES = { e: 'EXPEDITIONS', f: 'FLEET', c: 'CUTTING', d: 'DRONES', r: 'CREW', t: 'TRADE', s: 'SHIELDING' };
   const COL = { e: '#4fd6e8', f: '#a6f06a', c: '#f08a24', d: '#ffd34d', r: '#e98ad8', t: '#7fb0ff', s: '#c9d1e0', h: '#ffffff' };
   let cam = null, hits = [], padNow = 0, cwNow = 160;
@@ -12,10 +12,10 @@ const LabTree = (() => {
   // ---- where everything sits in the tree ----
   const laneOf = br => E.D.researchLanes.indexOf(br);
   const laneX = i => X0 + i * LANE;
-  const TW = X0 * 2 + (E.D.researchLanes.length - 1) * LANE, TH = DEEPY + 14;
+  const TW = X0 + (E.D.researchLanes.length - 1) * LANE + 44, TH = H - TOP; // exactly as tall as the picture: it only scrolls sideways
   const brKey = r => r.id[0];
   function pos(r) {
-    if (r.id === 'h1') return [laneX(laneOf('d')), HUBY];
+    if (r.id === 'h1') return [HUBX, HUBY]; // Grip Servos: at the far left, feeding the bus along the top
     return [laneX(laneOf(brKey(r))) + r.col * COLW, ROW0 + r.row * ROWH];
   }
   const DEEP = () => [laneX(laneOf('d')), DEEPY];
@@ -64,18 +64,18 @@ const LabTree = (() => {
   }
   function draw(c, S, t, pad, cw, sel) {
     padNow = pad; cwNow = cw; hits = [];
-    if (!cam) { const s = sel && E.R[sel] ? pos(E.R[sel]) : [laneX(laneOf('d')), 70]; centerOn(s[0], s[1]); }
+    if (!cam) { const s = sel && E.R[sel] ? pos(E.R[sel]) : [HUBX, HUBY]; centerOn(s[0], s[1]); }
     clampCam();
     px(c, '#070816', -pad, 0, cw, H);
     c.save(); c.beginPath(); c.rect(-pad, TOP, cw, H - TOP); c.clip();
     // the branches: a dark strip each, with its name at the top
     E.D.researchLanes.forEach((br, i) => {
-      const x = laneX(i); px(c, '#0e1226', sx(x - 34), sy(BUS + 4), 68, ROW0 + 3 * ROWH + HB + 8 - BUS - 4);
-      const nm = NAMES[br], w = textWidth(nm); drawText(c, nm, sx(x) - Math.floor(w / 2), sy(BUS + 7), COL[br]);
+      const x = laneX(i); px(c, '#0e1226', sx(x - 34), sy(BUS + 4), 68, (br === 'd' ? DEEPY + HB + 3 : ROW0 + 3 * ROWH + HB + 8) - BUS - 4); // the drones' strip runs on down to Salvage Theory
+      const nm = NAMES[br], w = textWidth(nm); drawText(c, nm, sx(x) - Math.floor(w / 2), sy(3), COL[br]);
     });
     // the bus from Grip Servos to the branch tops
     const roots = E.D.research.filter(r => r.req && r.req[0] === 'h1').map(r => pos(r)[0]), h1 = E.R.h1, [hx] = pos(h1), busCol = rl(S, 'h1') ? '#8a6a20' : '#2a3150';
-    line(c, busCol, sx(hx), sy(HUBY + HB + 1), sx(hx), sy(BUS)); line(c, busCol, sx(Math.min(...roots)), sy(BUS), sx(Math.max(...roots)), sy(BUS));
+    line(c, busCol, sx(hx), sy(HUBY - HB - 1), sx(hx), sy(BUS)); line(c, busCol, sx(hx), sy(BUS), sx(Math.max(...roots)), sy(BUS));
     E.D.research.forEach(r => (r.req || []).forEach(id => edge(c, S, E.R[id], r)));
     // Salvage Theory: the endless project under the drones
     const [dx, dy] = DEEP(), d5 = pos(E.R.d5), dOpen = E.deepOpen(S);
@@ -104,7 +104,7 @@ const LabTree = (() => {
     for (let i = hits.length - 1; i >= 0; i--) { const [bx, by, bw, bh] = hits[i].box; if (x >= bx && x < bx + bw && y >= by && y < by + bh) return hits[i].h; }
     return y >= TOP ? 'none' : null;
   }
-  function drag(dx, dy) { if (!cam) return; cam.x -= dx; cam.y -= dy; clampCam(); }
+  function drag(dx) { if (!cam) return; cam.x -= dx; clampCam(); } // sideways only
   function focus(id) { const r = id === 'deep' ? null : E.R[id]; const p = r ? pos(r) : DEEP(); if (!cam) cam = { x: 0, y: 0 }; const vw = cwNow, vh = H - TOP;
     if (p[0] - cam.x < 14 || p[0] - cam.x > vw - 14 || p[1] - cam.y < 14 || p[1] - cam.y > vh - 14) centerOn(p[0], p[1]); }
 

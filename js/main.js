@@ -594,11 +594,11 @@ addEventListener('resize', refit);
 if (window.ResizeObserver) new ResizeObserver(refit).observe($('panel'));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
 // explanations fold into a one-line "Info" that opens on a tap, so the menus stay short. Short status notes stay out;
-// notes next to each other share one Info. Each one remembers whether you left it open.
+// notes next to each other share one Info. Each one remembers whether you left it open. A note marked keep always stays open.
 const infoOpen = (() => { try { return JSON.parse(localStorage.getItem('scrapyardOrbit.info')) || {}; } catch (e) { return {}; } })();
 const INFO_MIN = 90; // characters: shorter notes are status lines and stay as they are
 function foldNotes(k, root = $('view')) {
-  const long = p => p.tagName === 'P' && p.classList.contains('note') && !p.closest('details.info, button, .row') && p.textContent.trim().length >= INFO_MIN;
+  const long = p => p.tagName === 'P' && p.classList.contains('note') && !p.classList.contains('keep') && !p.closest('details.info, button, .row') && p.textContent.trim().length >= INFO_MIN;
   let n = 0;
   [...root.querySelectorAll('p.note')].filter(long).forEach(p => {
     if (!p.isConnected || p.closest('details.info')) return;
