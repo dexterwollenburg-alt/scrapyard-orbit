@@ -1,5 +1,5 @@
 {
-  "build": 265,
-  "date": "2026-12-07 02:49",
-  "note": "Relics and the Codex (and their bonuses) now carry through a warp; everything else starts over, and the game's text says so. The Breaker's Yard station, planet globes and the trade route map draw much less each frame (smoother on phones), and the route map turns at the same speed on any screen"
+  "build": 266,
+  "date": "2026-12-07 03:24",
+  "note": "Balance: drone prices step up planet by planet, easing the late planets (no more days-long wall at Galeheart to Bonefield; casual first warp about day 12, idle about day 20-25). Fights: raiders grow less with your squad, so fighter levels and upgrades really help; the top tiers still need a strong squad"
 }

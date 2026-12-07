@@ -64,7 +64,9 @@
   const rs = (s, id) => rl(s, id) > 0;
   const pb = (p, key) => D.planets[p].bonus[key] || 1; // planet bonus
   const buff = (s, key) => s.buffs.reduce((m, b) => (b[key] ? m * b[key] : m), 1);
-  const pRate = p => D.planetRate ** p, pCost = p => D.planetCost ** Math.min(p, D.costKnee) * D.costLate ** Math.max(0, p - D.costKnee);
+  // pCost: how much dearer drones are at planet p. With D.costSteps, each planet has its own step up from the one before
+  // (so the later planets, where one-off boosts have run out, can be eased on their own); else the old knee rule.
+  const pRate = p => D.planetRate ** p, pCost = p => D.costSteps ? D.costSteps.slice(1, p + 1).reduce((a, b) => a * b, 1) : D.planetCost ** Math.min(p, D.costKnee) * D.costLate ** Math.max(0, p - D.costKnee);
   const count = (s, key, n = 1) => { s.cnt[key] = (s.cnt[key] || 0) + n; };
 
   // ---- rooms inside a station ----

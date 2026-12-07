@@ -99,12 +99,12 @@ const Dogfight = (() => {
   }
   // the three waves for a raid kind at a difficulty tier (1 up)
   function plan(kind, tier) {
-    const sz = F ? F.sz || 1 : 1, m = n => Math.round((n * (0.45 + 0.3 * sz) + tier * 0.6) * Math.sqrt(KY)), list = (n, type, gap, size) => Array.from({ length: n }, (_, i) => ({ type, at: i * gap, size }));
+    const sz = F ? F.sz || 1 : 1, m = n => Math.round((n * (0.6 + 0.18 * sz) + tier * 0.5) * Math.sqrt(KY)), list = (n, type, gap, size) => Array.from({ length: n }, (_, i) => ({ type, at: i * gap, size }));
     if (kind === 'pirates') return [list(m(3), 'pirate', 0.9), list(m(5), 'pirate', 0.7), [{ type: 'gunboat', at: 0 }, ...list(m(2), 'pirate', 1.4).map(e => ({ ...e, at: e.at + 1.5 }))]];
     if (kind === 'aliens') return [list(m(5), 'alien', 0.55), list(m(8), 'alien', 0.4), [{ type: 'hive', at: 0 }, ...list(m(3), 'alien', 0.8)]];
     return [list(m(4), 'rock', 1.1, 2), [...list(m(3), 'rock', 1.3, 2), ...list(2, 'rock', 2.5, 3).map(e => ({ ...e, at: e.at + 0.6 }))], [...list(2, 'rock', 4, 4), ...list(m(3), 'rock', 1.6, 2).map(e => ({ ...e, at: e.at + 1 }))]];
   }
-  const foeHp = type => ({ pirate: 5, gunboat: 110, alien: 3, hive: 120, rock: 0 }[type]) * (1 + 0.3 * (F.tier - 1)) * (1 + 0.12 * ((F.sz || 1) - 1));
+  const foeHp = type => ({ pirate: 5, gunboat: 110, alien: 3, hive: 120, rock: 0 }[type]) * (1 + 0.25 * (F.tier - 1)) * (1 + 0.06 * ((F.sz || 1) - 1));
   const rockHp = size => [0, 2, 4, 8, 18][size] * (1 + 0.25 * (F.tier - 1));
   const rockR = size => [0, 4, 7, 11, 17][size];
   function spawn(e) {
@@ -192,7 +192,7 @@ const Dogfight = (() => {
     // the raiders
     const lane = allies.length ? Math.ceil((allies.length - 1) / 2) * 13 + 10 : 0;
     const dodge = (e, x) => { if (!lane || !e.dodger) return x; const d = x - F.fx; return Math.abs(d) >= lane ? x : F.fx + (d < 0 ? -1 : 1) * lane; };
-    const fm = (1 + 0.12 * (F.tier - 1)) * (1 + 0.2 * (F.sz - 1));
+    const fm = (1 + 0.1 * (F.tier - 1)) * (1 + 0.08 * (F.sz - 1));
     for (const e of foes) {
       if (e.hit) e.hit = Math.max(0, e.hit - dt);
       e.cd -= dt;

@@ -6,7 +6,7 @@
 // Run: node tools/play.js [profile: active|casual|idle] [days] [seed]   (add  --json  for a machine-readable summary)
 const E = require('../js/trade.js');
 const D = E.D;
-if (process.env.CL) D.costLate = +process.env.CL; if (process.env.GC) D.galaxyCost = +process.env.GC; if (process.env.RF) D.relicCfg.find = +process.env.RF; if (process.env.XC) D.expCfg.credSec = +process.env.XC; if (process.env.XA) D.expCfg.alloySec = +process.env.XA; // try another late-planet price step
+if (process.env.UPFLAT) E.upgradeCost = (s, u) => u.cost; if (process.env.UPSQ) E.upgradeCost = (s, u) => u.cost * Math.sqrt(E.galCost(s)); if (process.env.CL) D.costLate = +process.env.CL; if (process.env.CS) D.costSteps = process.env.CS.split(",").map(Number); if (process.env.GC) D.galaxyCost = +process.env.GC; if (process.env.RF) D.relicCfg.find = +process.env.RF; if (process.env.XC) D.expCfg.credSec = +process.env.XC; if (process.env.XA) D.expCfg.alloySec = +process.env.XA; // try another late-planet price step
 const profile = process.argv[2] || 'casual', days = +(process.argv[3] || 14), seed = +(process.argv[4] || 1), JSON_OUT = process.argv.includes('--json');
 const PROFILES = {
   // [hour of day the session starts, minutes long]; taps a second while playing
@@ -255,6 +255,7 @@ for (let day = 0; day < days; day++) {
     }
     s.last = NOW;
   }
+  if (process.env.DIAG) { const p = s.at, m = E.M.drive, l = E.lv(s, "drive", p), c = E.moduleCost(s, "drive", l, p), pl = E.P(s, p), inc = E.incomes(s); console.log("DIAG d" + (day + 1), "g" + s.galaxy, "p" + p, "drive" + l, "unl " + (pl.scrapAll / (m.unlock * E.pRate(p) * E.galCost(s))).toExponential(1), "scrap " + (pl.scrap / (c.scrap || 1)).toExponential(1), "cred " + (s.credits / (c.credits || 1)).toExponential(1), "alloy " + (s.alloy / (c.alloy || 1)).toExponential(1), "sps " + E.scrapPerSec(s, p).toExponential(1), "alloy/s " + (inc.alloy||0).toExponential(1), "share " + pl.sellShare); }
   if (day === nextSnap || day === days - 1) { snapshot('day ' + (day + 1)); nextSnap = day < 3 ? day + 1 : day + (day < 14 ? 3 : 7); }
 }
 
