@@ -8,7 +8,7 @@
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const RouteMap = (() => {
   const W = 160, H = 200, CX = 80, CY = 100;
-  const V = { T: [0, 0, 0], zt: 1, za: null, zoomed: 0, yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10, z: 1, ox: 0, oy: 0, pinch: null };
+  const V = { T: [0, 0, 0], Tt: [0, 0, 0], zt: 1, yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10, z: 1, pinch: null };
   const hash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
   const nameOf = i => (typeof planetName === 'function' ? planetName(i) : E.D.planets[i].n).toUpperCase();
   const seen = (S, i) => i < S.reached || !!E.colony(S, i);
@@ -22,7 +22,7 @@ const RouteMap = (() => {
   function proj(p) {
     const px0 = p[0] - V.T[0], py0 = p[1] - V.T[1], cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), x = px0 * cy - py0 * sy, y = px0 * sy + py0 * cy, z = p[2] - V.T[2];
     const sp = Math.sin(V.pitch), cp = Math.cos(V.pitch), d = y * cp + z * sp, k = 1 / (1 - d / 320);
-    return { x: CX + V.ox + x * sc * k * V.z, y: CY + V.oy + (y * sp - z * cp) * sc * k * V.z, d, k };
+    return { x: CX + x * sc * k * V.z, y: CY + (y * sp - z * cp) * sc * k * V.z, d, k };
   }
   // a lane: an arc lifted over the disk from a to b, as a list of screen points
   function arc(a, b, n = 18) {
@@ -44,6 +44,117 @@ const RouteMap = (() => {
   }
   // a filled pixel circle
   function disc(c, cx, cy, r, col) { for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy) + 0.25 * r)); px(c, col, cx - w, cy + dy, w * 2 + 1, 1); } }
+
+  // ---- the planets, up close: each one a turning ball painted pixel by pixel, like the sun ----
+  // Every pixel is a point on a sphere spun round its own axis; the surface is read off that turning sphere, so the
+  // continents, storms, lava cracks and craters roll round and out of sight. The sun lights each planet from where it
+  // really is, so the far side of the galaxy shows its day side and the near side a crescent. Rings, moons and wreck
+  // debris come from each planet's own shape (Galaxy.shape), its colours from Scene.look.
+  const BY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map(r => r.map(v => (v + 0.5) / 16));
+  const h3 = (x, y, z, s) => { let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(s + 1, 0x27d4eb2d); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function n3(x, y, z, s) { // smooth 3D value noise
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+    const H = (a, b, d) => h3(xi + a, yi + b, zi + d, s), L = (a, b, k) => a + (b - a) * k;
+    return L(L(L(H(0, 0, 0), H(1, 0, 0), u), L(H(0, 1, 0), H(1, 1, 0), u), v), L(L(H(0, 0, 1), H(1, 0, 1), u), L(H(0, 1, 1), H(1, 1, 1), u), v), w);
+  }
+  const MIX = {};
+  const mixc = (a, b, f) => { const key = a + b + f; if (MIX[key]) return MIX[key]; const A = [1, 3, 5].map(k => parseInt(a.slice(k, k + 2), 16)), B = [1, 3, 5].map(k => parseInt(b.slice(k, k + 2), 16));
+    return (MIX[key] = '#' + A.map((v, k) => Math.round(v + (B[k] - v) * f).toString(16).padStart(2, '0')).join('')); };
+  const SPIN = [0.42, 0.22, 0.3, 0.18, 0.36, 0.26, 0.32, 0.48, 0.14, 0.1]; // how fast each one turns
+  // fixed spots on each sphere: crystal faces and craters
+  const PTS = (i, n, salt) => Array.from({ length: n }, (_, k) => { const a = h3(i, k, salt, 1) * Math.PI * 2, z = h3(i, k, salt, 2) * 2 - 1, r = Math.sqrt(1 - z * z); return [Math.cos(a) * r, z, Math.sin(a) * r, h3(i, k, salt, 3)]; });
+  const FACES = {}, CRATERS = {};
+  // the surface colour at point (X, Y, Z) of planet i's own (turning) sphere: [colour, glows in the dark, light override]
+  function surf(i, P, Lk, X, Y, Z, t) {
+    const r = P.r, lon = () => Math.atan2(X, Z);
+    switch (P.kind) {
+      case 'bands': { const b = Math.sin(Y * r * 1.15 + Math.sin(lon() * 2 + Y * 2) * 1.1 + (n3(X * 3 + 9, Y * 3, Z * 3, i) - 0.5) * 1.8); return [b > 0.5 ? Lk.bands[0] : b > -0.3 ? Lk.bands[1] : Lk.bands[2]]; }
+      case 'storm': {
+        const b = Math.sin(Y * r * 0.9 + Math.sin(lon() * 2) * 1.4 + (n3(X * 3, Y * 3, Z * 3, i) - 0.5) * 1.6); let col = b > 0.4 ? Lk.bands[0] : b > -0.4 ? Lk.bands[1] : Lk.bands[2];
+        const ex = X - 0.42, ey = Y + 0.3, ez = Z - 0.86, er = Math.hypot(ex, ey * 1.5, ez) * r, sw = Math.sin(Math.atan2(ey * 1.5, ex - ez * 0.3) * 2 + er * 1.4);
+        if (er < 1.2) col = Lk.night; else if (er < 3.6 && sw > 0.2) col = Lk.storm; return [col];
+      }
+      case 'ice': {
+        let col = Math.abs(Y) > 0.65 ? '#ffffff' : n3(X * 2.2, Y * 2.2, Z * 2.2, 3) > 0.55 ? Lk.bands[0] : Lk.bands[1];
+        if (Math.abs(n3(X * 3.5 + 4, Y * 3.5, Z * 3.5, 4) - 0.5) < 0.035) col = Lk.cracks; return [col];
+      }
+      case 'jungle': {
+        const n = n3(X * 2.2 + 3, Y * 2.2, Z * 2.2, 5) * 0.7 + n3(X * 5, Y * 5, Z * 5, 6) * 0.3;
+        let col = n > 0.62 ? Lk.bands[2] : n > 0.52 ? Lk.bands[1] : n > 0.47 ? Lk.bands[0] : n > 0.4 ? '#3a7ab0' : '#24507e';
+        if (Math.abs(Y) > 0.9) col = '#e8f4f0';
+        const cw = t * 0.06, cx = X * Math.cos(cw) + Z * Math.sin(cw), cz = Z * Math.cos(cw) - X * Math.sin(cw); // clouds drift on their own
+        if (n3(cx * 2.6 + 11, Y * 6, cz * 2.6, 7) > 0.7) col = Lk.clouds; return [col];
+      }
+      case 'ocean': {
+        const n = n3(X * 2.8, Y * 2.8, Z * 2.8, 9); let col = n > 0.68 ? '#c8b890' : n > 0.6 ? Lk.bands[0] : n > 0.35 ? '#3a5a7a' : '#2a4060';
+        const cw = t * 0.05, l2 = Math.atan2(X * Math.cos(cw) + Z * Math.sin(cw), Z * Math.cos(cw) - X * Math.sin(cw)); if (Math.sin(l2 * 3 - Y * 7 + 1) > 0.88) col = Lk.clouds; return [col];
+      }
+      case 'lava': {
+        const n = n3(X * 3.2, Y * 3.2, Z * 3.2, 13), e = Math.abs(n - 0.48); if (e < 0.02) return [Lk.lava[1], true]; if (e < 0.05) return [Lk.lava[0], true];
+        return [Lk.bands[n > 0.5 ? 0 : 1]];
+      }
+      case 'crystal': {
+        const F = FACES[i] || (FACES[i] = PTS(i, 9, 7)); let b1 = -9, b2 = -9, bi = 0;
+        F.forEach((f, k) => { const v = X * f[0] + Y * f[1] + Z * f[2]; if (v > b1) { b2 = b1; b1 = v; bi = k; } else if (v > b2) b2 = v; });
+        if (b1 - b2 < 0.025) return [Lk.limb, false, 0.9];
+        return [null, false, null, F[bi]]; // shaded by its face below
+      }
+      case 'dead': {
+        let col = n3(X * 2.4, Y * 2.4, Z * 2.4, 21) > 0.5 ? Lk.bands[0] : Lk.bands[1];
+        for (const [cx, cy, cz, k] of CRATERS[i] || (CRATERS[i] = PTS(i, 7, 9))) { const cr = 0.18 + k * 0.28, e = Math.hypot(X - cx, Y - cy, Z - cz); if (e < cr) col = e > cr * 0.72 ? Lk.limb : Lk.cracks; }
+        return [col];
+      }
+      case 'dying': return [n3(X * 4, Y * 4, Z * 4, 31) > 0.5 ? Lk.bands[0] : Lk.bands[1]];
+      default: return [Lk.bands[1]];
+    }
+  }
+  // a little lit ball (moons)
+  function ball(c, x0, y0, r, lv, col, mid, dark) {
+    for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+      const qx = (dx + 0.5) / r, qy = (dy + 0.5) / r, q2 = qx * qx + qy * qy; if (q2 > 1) continue;
+      const lt = qx * lv[0] + qy * lv[1] + Math.sqrt(1 - q2) * lv[2];
+      px(c, (lt + 0.12) * 4 < BY[(dy + 64) & 3][(dx + 64) & 3] ? dark : lt > 0.6 ? col : mid, x0 + dx, y0 + dy, 1, 1);
+    }
+  }
+  function planet(c, i, cx, cy, f, lv, t) {
+    const P = Galaxy.shape(i), Lk = Scene.look(i), R = Math.max(2, P.r * f), Ri = Math.ceil(R), sp = t * SPIN[i % SPIN.length] + i * 1.3, cs = Math.cos(sp), sn = Math.sin(sp);
+    cx = Math.round(cx); cy = Math.round(cy);
+    const [lx, ly, lz] = lv;
+    // the ring, in two halves round the ball: the far half first
+    const ring = front => {
+      const q = P.ring; if (!q) return; const ext = Math.ceil(q.out * f + 1), rc = Math.cos(q.tilt), rs = Math.sin(q.tilt);
+      for (let y = -ext; y < ext; y++) for (let x = -ext; x < ext; x++) {
+        const qx = x + 0.5, qy = y + 0.5, u = qx * rc + qy * rs, v = -qx * rs + qy * rc, d = Math.hypot(u, v / q.flat) / f;
+        if (d < q.in || d > q.out || (v > 0) !== front) continue;
+        if (!front && Math.hypot(qx, qy) < R) continue;
+        if (q.thin && d > q.in + 1.2 && d < q.out - 1.2) continue;
+        const band = d - q.in;
+        if (q.junk) { const a = Math.atan2(v / q.flat, u) + t * 0.25, cell = h3(Math.floor(a * d * 0.9 / Math.max(0.6, f) * f), Math.floor(band * 1.5), 5, i); if (cell < 0.2) continue;
+          px(c, cell > 0.88 ? '#8a93a8' : band < 1.3 ? Lk.ring[0] : band < 2.6 ? Lk.ring[1] : Lk.ring[2], cx + x, cy + y, 1, 1); }
+        else px(c, Lk.ring[band < (q.out - q.in) / 2 ? 0 : 2], cx + x, cy + y, 1, 1);
+      }
+    };
+    // moons on their own little orbits: behind the ball for the far half of the trip
+    const moons = front => {
+      if (P.moons) P.moons.forEach(([dist, a, r], k) => { const A = a + t * 0.35 + k, s = Math.sin(A); if ((s > 0) !== front) return; ball(c, cx + Math.round(Math.cos(A) * dist * f), cy + Math.round(s * dist * f * 0.4 - 1.5 * f), Math.max(1, r * f), lv, '#d0d8e8', '#9098a8', '#3a4252'); });
+      if (P.redMoon) { const [dist, a, r] = P.redMoon, A = a + t * 0.28, s = Math.sin(A); if ((s > 0) === front) ball(c, cx + Math.round(Math.cos(A) * dist * f), cy + Math.round(s * dist * f * 0.45), Math.max(1, r * f), lv, '#f08a5a', '#c85a3a', '#3a1418'); }
+    };
+    ring(false); moons(false);
+    const limb = Math.max(0.68, (1 - 1.3 / R) ** 2); // a bright rim one pixel or so wide, at any size
+    for (let dy = -Ri; dy <= Ri; dy++) for (let dx = -Ri; dx <= Ri; dx++) {
+      const qx = (dx + 0.5) / R, qy = (dy + 0.5) / R, q2 = qx * qx + qy * qy; if (q2 > 1) continue;
+      const qz = Math.sqrt(1 - q2), X = qx * cs + qz * sn, Z = qz * cs - qx * sn;
+      let [col, glow, lo, face] = surf(i, P, Lk, X, qy, Z, t), lit = qx * lx + qy * ly + qz * lz;
+      if (face) { const fx = face[0] * cs - face[2] * sn, fz = face[0] * sn + face[2] * cs, sh = fx * lx + face[1] * ly + fz * lz; col = sh > 0.45 ? Lk.bands[0] : sh > -0.05 ? Lk.bands[1] : Lk.bands[2]; lit = 0.3 + sh * 0.6; }
+      else if (lo != null) lit = Math.max(lit, lo);
+      if ((lit + 0.12) * 4 < BY[(dy + 64) & 3][(dx + 64) & 3]) { if (!glow) col = mixc(col, Lk.night, 0.72); }
+      else if (q2 > limb && lit > 0.35) col = Lk.limb;
+      if (P.kind === 'dying' && q2 > limb * 0.85 && lit > 0) col = Lk.limb;
+      px(c, col, cx + dx, cy + dy, 1, 1);
+    }
+    ring(true); moons(true);
+    if (P.debris) for (let n = 0; n < 9; n++) { const a = n * 0.7 + h3(n, 3, 1, 1) * 2 + t * 0.15, dd = R + (2 + h3(n, 4, 1, 1) * 3) * Math.max(1, f * 0.8); px(c, n % 3 ? '#a09888' : '#e8e8e8', cx + Math.round(Math.cos(a) * dd), cy + Math.round(Math.sin(a) * dd * 0.6), 1, 1); }
+  }
   const SUNPAL = ['#8a2a08', '#b84010', '#e0601a', '#ff8a28', '#ffaa38', '#ffcc50', '#ffe890', '#fff8d8'];
   let shown = []; // the planets as drawn this frame, for taps
 
@@ -84,7 +195,10 @@ const RouteMap = (() => {
         const s = Math.max(9, Math.round(15 * q.k * Math.pow(V.z, 0.7))), x = Math.round(q.x - s / 2), y = Math.round(q.y - s / 2), known = seen(S, i);
         const lit = !pick || i === sel || lanes.some(l => (l.p === sel && l.q === i) || (l.q === sel && l.p === i)) || rs.some(r => (r.p === sel && r.q === i) || (r.q === sel && r.p === i));
         c.globalAlpha = lit ? 1 : 0.35;
-        if (known) { const prev = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(Galaxy.icon(i), x - Math.round(s * 0.2), y - Math.round(s * 0.2), Math.round(s * 1.4), Math.round(s * 1.4)); c.imageSmoothingEnabled = prev; }
+        if (known) { // lit from where the sun really is (towards it on screen, and nearer or further than it)
+          let lx = (sun.x - q.x) / (sc * V.z), ly = (sun.y - q.y) / (sc * V.z), lz = (sun.d - q.d) * 0.8; const ln = Math.hypot(lx, ly, lz) || 1;
+          planet(c, i, q.x, q.y, s / 15 * 0.9, [lx / ln, ly / ln, lz / ln], t);
+        }
         else { // not found yet: a dark planet with a question mark on it
           const cx = Math.round(q.x), cy = Math.round(q.y), R = Math.round(s * 0.45);
           disc(c, cx, cy, R, '#3a3f5c'); disc(c, cx, cy, R - 1, '#1c1f30'); disc(c, cx - Math.round(R * 0.3), cy - Math.round(R * 0.3), Math.round(R * 0.45), '#262a40');
@@ -141,33 +255,25 @@ const RouteMap = (() => {
     drawText(c, hint, 80 - Math.round(textWidth(hint) / 2), 3, '#6a7088', null);
   }
   // dragging spins it (sideways) and tips it (up and down); a press that hardly moved is a tap
-  // zoom: z from 1 (whole galaxy) to ZMAX, around a point on screen; (ox, oy) shifts the picture so that point stays put
+  // the camera: it looks at V.T (a spot in the disk, always in the middle of the picture, and what it all turns round)
+  // from zoom V.z. Zooming sets where it is headed (Tt, zt) and the camera eases there every frame, so it never jumps.
+  // Zooming in heads for the spot under your finger or mouse; zooming out always heads back to the whole galaxy.
   const ZMAX = 4;
-  // the pivot (what it all turns round) is V.T, a spot in the disk, drawn at the middle of the picture plus (ox, oy).
-  // Zooming moves the pivot to the spot under your finger or mouse, so spinning turns round what you zoomed into;
-  // then that spot glides to the middle of the picture. Zoomed right out, the pivot goes back to the sun.
-  function pivotTo(mx, my) {
-    const s = sc * V.z, a = (mx - CX - V.ox) / s, b = (my - CY - V.oy) / s, sp = Math.sin(V.pitch), cp = Math.cos(V.pitch);
-    const Y = b / (sp + b * cp / 320), k = 1 / (1 - Y * cp / 320), X = a / k, cy = Math.cos(V.yaw), sy = Math.sin(V.yaw);
-    let tx = V.T[0] + X * cy + Y * sy, ty = V.T[1] - X * sy + Y * cy; const r = Math.hypot(tx, ty); if (r > 100) { tx *= 100 / r; ty *= 100 / r; }
-    V.T = [tx, ty, 0]; V.ox = mx - CX; V.oy = my - CY;
+  function diskAt(mx, my, T, z) { // the spot in the disk under a point on screen, for a camera at T and zoom z
+    const s = sc * z, a = (mx - CX) / s, b = (my - CY) / s, sp = Math.sin(V.pitch), cp = Math.cos(V.pitch);
+    const Y = b / Math.max(0.1, sp + b * cp / 320), k = 1 / (1 - Y * cp / 320), X = a / k, cy = Math.cos(V.yaw), sy = Math.sin(V.yaw);
+    return [T[0] + X * cy + Y * sy, T[1] - X * sy + Y * cy];
   }
-  // each frame: the wheel's zoom eases in, held to the spot under the mouse; once you stop zooming for a moment the
-  // pivot drifts gently to the middle, and zoomed right out it slides back to the sun
-  function settle() {
-    const now = performance.now() / 1000;
-    if (V.za) { const dz = V.zt - V.z; if (Math.abs(dz) < 0.002) { zoomAt(V.za[0], V.za[1], V.zt); V.za = null; } else zoomAt(V.za[0], V.za[1], V.z + dz * 0.25); V.zoomed = now; return; }
-    if (V.pinch || V.drag || now - V.zoomed < 0.7) return;
-    V.ox *= 0.94; V.oy *= 0.94; if (Math.abs(V.ox) < 0.05) V.ox = 0; if (Math.abs(V.oy) < 0.05) V.oy = 0;
-    if (V.z < 1.05) { V.T = V.T.map(v => v * 0.9); }
+  function zoomBy(mx, my, f) {
+    const nz = Math.max(1, Math.min(ZMAX, V.zt * f)); if (nz === V.zt) return;
+    if (nz > V.zt) { const P = diskAt(mx, my, V.Tt, V.zt), r = V.zt / nz; V.Tt = [P[0] + (V.Tt[0] - P[0]) * r, P[1] + (V.Tt[1] - P[1]) * r, 0]; } // the spot under the finger stays put
+    else { const g = V.zt > 1 ? (nz - 1) / (V.zt - 1) : 0; V.Tt = V.Tt.map(v => v * g); } // heading home: the sun back in the middle at the overview
+    const r = Math.hypot(V.Tt[0], V.Tt[1]); if (r > 100) V.Tt = [V.Tt[0] * 100 / r, V.Tt[1] * 100 / r, 0];
+    V.zt = nz; V.idle = performance.now() / 1000;
   }
-  function zoomAt(mx, my, z) {
-    z = Math.max(1, Math.min(ZMAX, z));
-    if (z >= V.z) pivotTo(mx, my); // zooming in: towards the spot under your finger or mouse
-    else { // zooming out: always back towards the whole galaxy, the sun in the middle; the pivot heads home as the zoom drops
-      const f = V.z > 1 ? (z - 1) / (V.z - 1) : 0; V.T = V.T.map(v => v * f); V.ox *= f; V.oy *= f;
-    }
-    V.z = z; V.idle = performance.now() / 1000;
+  function settle() { // each frame the camera eases towards where it is headed
+    V.z += (V.zt - V.z) * 0.2; if (Math.abs(V.zt - V.z) < 0.001) V.z = V.zt;
+    V.T = V.T.map((v, k) => v + (V.Tt[k] - v) * 0.2);
   }
   // one finger (or the mouse) drags to spin it round and tip it; two fingers pinch to zoom and slide to move about;
   // a press that hardly moved is a tap
@@ -180,7 +286,7 @@ const RouteMap = (() => {
   }
   function move(x, y, id = 0) {
     const f = fingers.get(id); if (!f) return; f.x = x; f.y = y;
-    if (V.pinch && fingers.size >= 2) { const m = mid(); V.za = null; zoomAt(m.x, m.y, V.pinch.z0 * m.d / V.pinch.d0); V.zoomed = performance.now() / 1000; V.ox += m.x - V.pinch.x; V.oy += m.y - V.pinch.y; V.pinch.x = m.x; V.pinch.y = m.y; return; }
+    if (V.pinch && fingers.size >= 2) { const m = mid(); zoomBy(m.x, m.y, m.d / V.pinch.d0); V.pinch.d0 = m.d; return; }
     const g = V.drag; if (!g) return;
     if (!g.moved && Math.abs(x - g.x0) + Math.abs(y - g.y0) > 3) g.moved = true;
     if (g.moved) { const dyaw = (x - g.x) * 0.03 / Math.sqrt(V.z); V.yaw += dyaw; V.vel = dyaw; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + (y - g.y) * 0.015 / Math.sqrt(V.z))); g.x = x; g.y = y; V.idle = performance.now() / 1000; }
@@ -194,7 +300,7 @@ const RouteMap = (() => {
     return { tap: best };
   }
   // the mouse wheel zooms in and out where the mouse is
-  function wheel(x, y, dy) { V.zt = Math.max(1, Math.min(ZMAX, (V.za ? V.zt : V.z) * Math.exp(-dy * 0.0015))); V.za = [x, y]; V.zoomed = performance.now() / 1000; }
+  function wheel(x, y, dy) { zoomBy(x, y, Math.exp(-dy * 0.0015)); }
   function nudge(dy, dp) { V.yaw += dy; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + dp)); V.vel = 0; V.idle = performance.now() / 1000; }
-  return { draw, down, move, up, wheel, nudge, zoom: () => V.z, spots: () => shown, dragging: () => !!(V.drag && V.drag.moved) };
+  return { paintPlanet: planet, draw, down, move, up, wheel, nudge, zoom: () => V.z, spots: () => shown, dragging: () => !!(V.drag && V.drag.moved) };
 })();

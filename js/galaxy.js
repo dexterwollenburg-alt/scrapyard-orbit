@@ -766,5 +766,5 @@ const Galaxy = (() => {
   }
   // keys and the mouse wheel on desktop: turn it a step
   function nudge(dr, dt) { if (G.p === null && !(ST.on && !ST.inside)) return; G.rot += dr; G.tilt = Math.max(-1.2, Math.min(1.2, G.tilt + dt)); G.vel = 0; G.idle = Scene.time(); }
-  return { draw, hit, icon, spots: () => pos, nudge, dragging: () => !!G.drag, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, toggleScout: () => { G.scout = !G.scout; }, down, move, up, focusStation, enterStation, station: () => (ST.inside ? 'inside' : ST.on ? 'zoom' : null) };
+  return { draw, hit, icon, shape: i => SHAPE[i % SHAPE.length], spots: () => pos, nudge, dragging: () => !!G.drag, focus, unfocus, focused: () => G.p, pick: () => G.pick, clearPick: () => { G.pick = null; }, scout: () => G.scout, toggleScout: () => { G.scout = !G.scout; }, down, move, up, focusStation, enterStation, station: () => (ST.inside ? 'inside' : ST.on ? 'zoom' : null) };
 })();
