@@ -334,7 +334,18 @@
       { id: 'gate', n: 'Rift Gate', d: 'A ring that tears a way into a parallel universe.', fx: 'The last and biggest part: no bonus, but you need all 5 stages built before you can warp.' },
     ],
   };
-  const jump = { chartFrom: 64, chartPerDecade: 4, chartBonus: 0.05 }; // charts = 4 per power of ten of scrap past 1e64 this galaxy
+  // charts = 4 per power of ten of scrap past 1e64 this galaxy. Every chart you have ever earned multiplies all drones by
+  // 1 + chartBonus (they compound, and spending them on perks doesn't take the bonus away); the Star Cartographer perk raises it
+  // when each part of the game opens: spread over the first few days, so the first minutes aren't a flood of new menus
+  // { ships, days, min }: open at that many ships scrapped, or once the game is that many days old with at least min ships
+  // (so a player who mostly leaves it running isn't locked out for weeks)
+  const unlocks = {
+    daily: { ships: 20, days: 0.25, min: 3 }, contracts: { ships: 40, days: 1, min: 10 }, museum: { ships: 60, days: 1, min: 10 },
+    boss: { ships: 100, days: 2, min: 20 }, colony: { ships: 150, days: 3, min: 30 }, mascot: { ships: 200, days: 3, min: 40 },
+    weekly: { ships: 300, days: 5, min: 60 },
+    lab: { parts: 10, days: 0.5, min: 1 }, workshopResearch: 3, storiesCrew: 4, mascotCrew: 4, opsBosses: 2,
+  };
+  const jump = { chartFrom: 64, chartPerDecade: 4, chartBonus: 0.035, chartBonusPerk: 0.05 };
   const perks = [
     { id: 'auto',   n: 'Autotap Drone', cost: 3,  d: 'Taps the ship 4 times a second for you.' },
     { id: 'seed',   n: 'Startup Grant', cost: 5,  d: 'Start each galaxy with 500 credits and 5 rare parts.' },
@@ -342,7 +353,7 @@
     { id: 'lure',   n: 'Pod Lure',      cost: 12, d: 'Derelict pods come twice as often.' },
     { id: 'offline',n: 'Night Shift',   cost: 20, d: 'Offline salvage at 100% instead of 50%, up to 12 hours.' },
     { id: 'cargo',  n: 'Parts Broker',  cost: 30, d: 'Rare parts x2.' },
-    { id: 'charts', n: 'Star Cartographer', cost: 40, d: 'Star charts give +8% each instead of +5%.' },
+    { id: 'charts', n: 'Star Cartographer', cost: 40, d: 'Every star chart multiplies drones by x1.05 instead of x1.035.' },
     { id: 'decks',  n: 'Prefab Decks',  cost: 50, d: 'Every new station starts with 2 decks open inside.' },
     { id: 'fleet',  n: 'Standing Fleet',cost: 60, d: '+2 Shipyard berths (6 at most).' },
   ];
@@ -869,7 +880,7 @@
 
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { rift, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, costSteps, galaxyCost, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
+  const DATA = { rift, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, costSteps, galaxyCost, unlocks, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, dealer, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicLore, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;

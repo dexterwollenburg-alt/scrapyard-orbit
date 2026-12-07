@@ -6,7 +6,7 @@
 // Run: node tools/play.js [profile: active|casual|idle] [days] [seed]   (add  --json  for a machine-readable summary)
 const E = require('../js/trade.js');
 const D = E.D;
-if (process.env.UPFLAT) E.upgradeCost = (s, u) => u.cost; if (process.env.UPSQ) E.upgradeCost = (s, u) => u.cost * Math.sqrt(E.galCost(s)); if (process.env.CL) D.costLate = +process.env.CL; if (process.env.CS) D.costSteps = process.env.CS.split(",").map(Number); if (process.env.GC) D.galaxyCost = +process.env.GC; if (process.env.RF) D.relicCfg.find = +process.env.RF; if (process.env.XC) D.expCfg.credSec = +process.env.XC; if (process.env.XA) D.expCfg.alloySec = +process.env.XA; // try another late-planet price step
+if (process.env.UPFLAT) E.upgradeCost = (s, u) => u.cost; if (process.env.UPSQ) E.upgradeCost = (s, u) => u.cost * Math.sqrt(E.galCost(s)); if (process.env.CB) D.jump.chartBonus = +process.env.CB; if (process.env.CBP) D.jump.chartBonusPerk = +process.env.CBP; if (process.env.CL) D.costLate = +process.env.CL; if (process.env.CS) D.costSteps = process.env.CS.split(",").map(Number); if (process.env.GC) D.galaxyCost = +process.env.GC; if (process.env.RF) D.relicCfg.find = +process.env.RF; if (process.env.XC) D.expCfg.credSec = +process.env.XC; if (process.env.XA) D.expCfg.alloySec = +process.env.XA; // try another late-planet price step
 const profile = process.argv[2] || 'casual', days = +(process.argv[3] || 14), seed = +(process.argv[4] || 1), JSON_OUT = process.argv.includes('--json');
 const PROFILES = {
   // [hour of day the session starts, minutes long]; taps a second while playing
@@ -229,7 +229,7 @@ function factors() {
   const L = x => +Math.log10(x).toFixed(2);
   return {
     modules: L((1 + 0.25 * E.lv(s, 'solar', p)) * (1 + 0.1 * E.lv(s, 'scanner', p)) * 1.5 ** E.lv(s, 'beacon', p) * (1 + 0.1 * E.lv(s, 'drive', p))),
-    charts: L(1 + (s.perks.charts ? 0.08 : D.jump.chartBonus) * s.charts), ach: L(1 + 0.01 * Object.keys(s.ach).length),
+    charts: L(E.chartMult(s)), ach: L(1 + 0.01 * Object.keys(s.ach).length),
     research: L((1 + 0.25 * E.rl(s, 'd1')) * 1.25 ** E.rl(s, 'd3') * 1.3 ** E.rl(s, 'd4') * 1.5 ** E.rl(s, 'd5') * (1 + E.rl(s, 'f4') * Math.min(1, 0.01 * s.shipsEver))),
     deep: L(1.12 ** s.deep), rooms: L(1 + 0.15 * E.roomLv(s, 'reactor', p)), engineers: L(1 + E.engineers(s, p)),
     bonusDrones: L(1 + b.drones), relicsPart: +(rb.drones || 0).toFixed(2), colonyPart: +(cb.drones || 0).toFixed(2), gearPart: +gear.toFixed(2), crewEtc: +crew.toFixed(2),

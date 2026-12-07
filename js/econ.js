@@ -66,6 +66,8 @@
   const buff = (s, key) => s.buffs.reduce((m, b) => (b[key] ? m * b[key] : m), 1);
   // pCost: how much dearer drones are at planet p. With D.costSteps, each planet has its own step up from the one before
   // (so the later planets, where one-off boosts have run out, can be eased on their own); else the old knee rule.
+  // has this part of the game opened by ships scrapped (or by the game's age, with fewer ships)? See D.unlocks
+  const shipsOpen = (s, k) => { const u = D.unlocks[k], days = (Date.now() - (s.created || Date.now())) / 864e5; return (s.shipsEver || 0) >= u.ships || (days >= u.days && (s.shipsEver || 0) >= u.min); };
   const pRate = p => D.planetRate ** p, pCost = p => D.costSteps ? D.costSteps.slice(1, p + 1).reduce((a, b) => a * b, 1) : D.planetCost ** Math.min(p, D.costKnee) * D.costLate ** Math.max(0, p - D.costKnee);
   const count = (s, key, n = 1) => { s.cnt[key] = (s.cnt[key] || 0) + n; };
 
@@ -168,10 +170,12 @@
     return Math.max(0, Math.floor(Math.log(credits * (GROW - 1) / c + 1) / Math.log(GROW)));
   }
   const helperMult = (s, id, p = s.at) => { const u_ = upsOf(s, p); return 2 ** D.upgrades.filter(u => u.kind === 'helper' && u.target === id && u_[u.id]).length; };
-  const chartBonus = s => (s.perks.charts ? 0.08 : D.jump.chartBonus);
+  const chartBonus = s => (s.perks.charts ? D.jump.chartBonusPerk : D.jump.chartBonus);
+  // every star chart ever earned multiplies the drones again (they compound), spent or not
+  const chartMult = s => (1 + chartBonus(s)) ** (s.chartsEver || 0);
   function prodMult(s, p = s.at) {
     return pRate(p) * pb(p, 'drones') * (1 + 0.25 * lv(s, 'solar', p)) * (1 + 0.1 * lv(s, 'scanner', p)) * 1.5 ** lv(s, 'beacon', p) * (1 + 0.1 * lv(s, 'drive', p))
-      * (1 + chartBonus(s) * s.charts) * (1 + 0.01 * Object.keys(s.ach).length) * buff(s, 'mult')
+      * chartMult(s) * (1 + 0.01 * Object.keys(s.ach).length) * buff(s, 'mult')
       * (1 + 0.25 * rl(s, 'd1')) * 1.25 ** rl(s, 'd3') * 1.3 ** rl(s, 'd4') * 1.5 ** rl(s, 'd5') * (1 + rl(s, 'f4') * Math.min(1, 0.01 * s.shipsEver))
       * 1.12 ** s.deep * (1 + 0.15 * roomLv(s, 'reactor', p)) * (1 + engineers(s, p)) * (1 + bonus(s, 'drones'));
   }
@@ -186,7 +190,8 @@
   function tapPower(s) {
     let flat = D.start.tap, pct = 0.02 * lv(s, 'hab');
     D.upgrades.forEach(u => { if (u.kind === 'tap' && s.ups[u.id]) { flat += u.flat; pct += u.pct; } });
-    return (flat * pRate(s.at) ** 0.5 + pct * scrapPerSec(s)) * buff(s, 'tap') * (1 + bonus(s, 'tap'));
+    // the hand tools scale with the galaxy too, so a fresh galaxy can still afford its first drones
+    return (flat * pRate(s.at) ** 0.5 * galCost(s) + pct * scrapPerSec(s)) * buff(s, 'tap') * (1 + bonus(s, 'tap'));
   }
 
   // Every scrap gained is split: a share is sold for credits, the rest is kept by that planet's station (some melted to alloy).
@@ -579,6 +584,6 @@
     rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, researchReady, deepCost, deepOpen,
-    canTravel, travelNew, canWarp, galCost, upgradeCost, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
+    canTravel, travelNew, canWarp, galCost, upgradeCost, shipsOpen, chartMult, chartBonus, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };
   if (typeof module !== 'undefined') module.exports = E; else root.E = E;
 })(this);

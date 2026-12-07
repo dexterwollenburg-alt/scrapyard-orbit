@@ -437,7 +437,7 @@ function drawMap() {
   const warpTxt = can ? (g >= 1 ? `Warp for ${g} chart${g > 1 ? 's' : ''}` : `Need ${fmt(10 ** E.D.jump.chartFrom)} scrap this galaxy`) : E.canWarpBase(S) ? `Finish the Rift Gate at ${esc(planetName(E.LAST))} (Station, Outside): ${E.riftLv(S, 'gate')} of 5` : `Build the Jump Drive at ${esc(E.D.planets[E.LAST].n)}`;
   return `<h3>${esc(E.galaxyName(S.galaxy))} · ${S.reached} of ${E.D.planets.length} planets</h3>${rows}
     <h3>Warp</h3>
-    <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. It is a complete restart: everything starts over except your star charts, perks and achievements. You earn star charts from the scrap salvaged this galaxy. Each chart gives every drone +${Math.round((S.perks.charts ? 0.08 : E.D.jump.chartBonus) * 100)}% for good.</p>
+    <p class="note">From ${esc(E.D.planets[E.LAST].n)}'s Jump Drive you can warp to a new galaxy. It is a complete restart: everything starts over except your star charts, perks, achievements, relics and Codex. You earn star charts from the scrap salvaged this galaxy. Every chart ever earned multiplies all drones by x${1 + E.chartBonus(S)}, and they stack: right now your drones run x${fmt(E.chartMult(S))} from charts. Spending charts on perks keeps that bonus.</p>
     <p>${iconImg('spr:chart')} You have <b>${S.charts}</b> chart${S.charts === 1 ? '' : 's'}.${S.galaxyScrap && can ? ` Warping now would give <b>${g}</b>.` : ''}</p>
     <button class="big" id="warpBtn" ${can && g >= 1 ? '' : 'disabled'}>${warpTxt}</button>
     ${S.chartsEver || can ? '<h3>Perks (spend charts)</h3>' + E.D.perks.map(p => S.perks[p.id] ? card('spr:star', p.n, esc(p.d), 'OWNED', '', 'done')
@@ -863,7 +863,7 @@ function globeCard(p) {
   else if (col) h += `<p class="note">Tap the planet to stake where ${esc(T.town)}'s mines dig (once).</p>` + (pick ? `<p>${preview(pick)}</p><button class="big found" data-gclaim="${p}">${iconImg('claim:town')}<span>Stake ${esc(T.town)}'s claim here</span></button>` : '');
   else if (E.canFound(S, p)) h += pick ? `<p>${preview(pick)}</p><button class="big found" data-gfound="${p}">${iconImg('claim:town')}<span>Found ${esc(T.town)} here<small>${fmt(E.foundCost(S).credits)} credits</small></span></button>`
     : `<p class="note">Tap a spot on the planet to choose where to found <b>${esc(T.town)}</b>.</p>`;
-  else h += `<p class="note">${!S.feat.colony ? 'Towns open after your first 25 ships.' : p >= S.reached ? 'Reach this planet to found a town on it.' : ''}</p>`;
+  else h += `<p class="note">${!S.feat.colony ? `Towns open once you reach your second planet and have scrapped ${E.D.unlocks.colony.ships} ships (or ${E.D.unlocks.colony.min} once the game is ${E.D.unlocks.colony.days} days old).` : p >= S.reached ? 'Reach this planet to found a town on it.' : ''}</p>`;
   return h;
 }
 // the Breaker's Yard, zoomed in from the galaxy map: Back, and Trade (which takes you inside to Rusk)

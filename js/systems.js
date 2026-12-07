@@ -10,14 +10,14 @@
   const OPEN = {
     interior: s => s.planets.some(pl => Object.keys(pl.mods).length > 0),
     crew: s => !!s.feat.interior && s.planets.some(pl => pl.rooms.some(Boolean)),
-    daily: s => s.shipsEver >= 3,
-    contracts: s => s.shipsEver >= 10,
+    daily: s => E.shipsOpen(s, 'daily'),
+    contracts: s => E.shipsOpen(s, 'contracts'),
     expeditions: s => s.reached >= 2, // the Fleet tab and Rusk's Breaker's Yard open with them
-    lab: s => s.partsEver > 0,
-    workshop: s => s.partsEver >= 5,
-    market: s => s.alloy > 0 || s.planets.some((_, p) => E.lv(s, 'foundry', p) > 0),
-    museum: s => Object.keys(s.relics).length > 0,
-    boss: s => (s.classDone.freight || 0) > 0,
+    lab: s => { const u = D.unlocks.lab; return s.partsEver >= u.parts || (s.partsEver >= u.min && Date.now() - (s.created || Date.now()) >= u.days * 864e5); },
+    workshop: s => !!s.feat.lab && Object.values(s.research).reduce((a, b) => a + b, 0) >= D.unlocks.workshopResearch,
+    market: s => s.planets.some((_, p) => E.lv(s, 'foundry', p) > 0),
+    museum: s => Object.keys(s.relics).length > 0 && E.shipsOpen(s, 'museum'),
+    boss: s => (s.classDone.freight || 0) > 0 && E.shipsOpen(s, 'boss'),
   };
   function checkFeatures(s) {
     const fresh = [];

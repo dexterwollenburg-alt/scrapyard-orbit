@@ -6,7 +6,7 @@
   const D = E.D, C = D.petCfg;
   const PT = Object.fromEntries(D.pets.map(p => [p.id, p]));
 
-  E.OPEN.mascot = s => !!s.feat.interior && s.crew.length >= 2;
+  E.OPEN.mascot = s => !!s.feat.interior && s.crew.length >= D.unlocks.mascotCrew && E.shipsOpen(s, 'mascot');
 
   const pet = (s, p = s.at) => (s.pets && s.pets[p]) || null; // each station has its own pet (or none)
   const petGap = (s, now = Date.now()) => C.every * 1000 / (pet(s) && pet(s).happy > now ? C.happyFast : 1);

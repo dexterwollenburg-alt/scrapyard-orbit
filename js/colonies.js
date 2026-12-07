@@ -7,7 +7,7 @@
   const nice = v => { if (v < 100) return Math.ceil(v); const m = 10 ** (Math.floor(Math.log10(v)) - 1); return Math.ceil(v / m) * m; };
   const between = ([a, b], rnd) => (a + rnd() * (b - a)) * 1000;
 
-  E.OPEN.colony = s => !!s.feat.interior && s.shipsEver >= 25;
+  E.OPEN.colony = s => !!s.feat.interior && s.reached >= 2 && E.shipsOpen(s, 'colony');
 
   const cols = s => (s.colonies = s.colonies || {});
   const colony = (s, p) => cols(s)[p] || null;

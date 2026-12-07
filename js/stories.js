@@ -8,7 +8,7 @@
   const TR = Object.fromEntries(D.traits.map(x => [x.id, x]));
   const between = ([a, b], rnd) => (a + rnd() * (b - a)) * 1000;
 
-  E.OPEN.stories = s => s.crew.length >= 1;
+  E.OPEN.stories = s => s.crew.length >= D.unlocks.storiesCrew;
 
   const storyOf = s => (s.story && ST[s.story.id]) || null;
   const storyCrew = s => (s.story ? s.crew.find(c => c.id === s.story.c) || null : null);

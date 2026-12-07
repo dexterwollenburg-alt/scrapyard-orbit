@@ -5,7 +5,7 @@
   const E = typeof module !== 'undefined' ? require('./factions.js') : root.E;
   const D = E.D, O = D.ops;
 
-  E.OPEN.ops = s => (s.cnt.bosses || 0) >= 1;
+  E.OPEN.ops = s => (s.cnt.bosses || 0) >= D.unlocks.opsBosses;
 
   const today = now => E.dayKey(now);
   const dayNo = now => { const d = new Date(now); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }; // whole days, unaffected by clock changes

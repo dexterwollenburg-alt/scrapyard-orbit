@@ -6,7 +6,7 @@
   const D = E.D, K = D.weekly;
   const MOD = Object.fromEntries(K.mods.map(m => [m.id, m]));
 
-  E.OPEN.weekly = s => (s.shipsEver || 0) >= 50;
+  E.OPEN.weekly = s => E.shipsOpen(s, 'weekly');
 
   // weeks start on Monday (local time); 1 Jan 1970 was a Thursday
   const dayNo = now => { const d = new Date(now); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };

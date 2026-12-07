@@ -1,20 +1,23 @@
 // Scrapyard Orbit - the in-game guide (Log > Guide). Numbers come from the game tables, so the guide stays right when they change.
 const guideOpen = new Set(['basics']);
 let guideChap = null; // which chapter is open, null = the chapter list
+const UN = E.D.unlocks, dd = d => d < 1 ? Math.round(d * 24) + ' hours' : d === 1 ? 'a day' : d + ' days';
 const OPENS = {
   interior: 'Opens when you build your first station module.',
   crew: 'Opens when you build your first room inside the station.',
-  daily: 'Opens when you have scrapped 3 ships.',
-  contracts: 'Opens when you have scrapped 10 ships.',
+  daily: `Opens when you have scrapped ${UN.daily.ships} ships (or ${UN.daily.min} once the game is ${dd(UN.daily.days)} old).`,
+  contracts: `Opens when you have scrapped ${UN.contracts.ships} ships (or ${UN.contracts.min} once the game is ${dd(UN.contracts.days)} old).`,
   expeditions: 'Opens when you reach your second planet.',
-  lab: 'Opens when you find your first rare parts.',
-  workshop: 'Opens when you have found 5 rare parts.',
-  market: 'Opens when you first make alloy (build a Foundry).',
-  museum: 'Opens when you find your first relic.',
-  boss: 'Opens when you have scrapped your first Freighter.',
-  stories: 'Opens when you hire your first crew member.',
-  mascot: 'Opens when you have the station interior and 2 crew.',
-  weekly: 'Opens when you have scrapped 50 ships.',
+  lab: `Opens when you have found ${UN.lab.parts} rare parts (or your first, once the game is ${dd(UN.lab.days)} old).`,
+  workshop: `Opens when you have bought ${UN.workshopResearch} levels of research.`,
+  market: 'Opens when you build a Foundry (it makes alloy).',
+  museum: `Opens when you have found a relic and scrapped ${UN.museum.ships} ships (or ${UN.museum.min} once the game is ${dd(UN.museum.days)} old).`,
+  boss: `Opens when you have scrapped a Freighter and ${UN.boss.ships} ships (or ${UN.boss.min} once the game is ${dd(UN.boss.days)} old).`,
+  stories: `Opens when you have ${UN.storiesCrew} crew.`,
+  mascot: `Opens when you have ${UN.mascotCrew} crew and have scrapped ${UN.mascot.ships} ships (or ${UN.mascot.min} once the game is ${dd(UN.mascot.days)} old).`,
+  ops: `Opens when you have scrapped ${UN.opsBosses} boss wrecks.`,
+  colony: `Opens when you have reached your second planet and scrapped ${UN.colony.ships} ships (or ${UN.colony.min} once the game is ${dd(UN.colony.days)} old).`,
+  weekly: `Opens when you have scrapped ${UN.weekly.ships} ships (or ${UN.weekly.min} once the game is ${dd(UN.weekly.days)} old).`,
   freight: 'Opens when you found your first town.',
   defense: `Opens when you have reached ${E.D.defense.unlock} planets.`,
 };
@@ -203,7 +206,7 @@ function drawGuide() {
     'Finding ship types and unique wrecks earns achievements.',
     '<b>Codex sets:</b> log every type in a group for a permanent bonus. Each group in the Codex shows its count and reward:',
   ]) + E.CODEX_SETS.map(c => it(c.id === 'uniques' ? 'spr:star' : c.id === 'bosses' ? 'spr:skull' : 'ship:' + c.id, c.n + ` (${E.setHave(S, c)}/${c.ids.length})`, esc(c.d) + (E.setDone(S, c) ? ' · <b>done</b>' : ''))).join('')) +
-  sec('colonies', 'col:dome', 'Colonies', null, `<p>Towns open in the <b>Planets</b> tab once you have been inside your station and scrapped 25 ships. Fly down to a planet you have reached and found a little town on it. </p>` + li([
+  sec('colonies', 'col:dome', 'Colonies', null, `<p>Towns open in the <b>Planets</b> tab once you have reached your second planet and scrapped ${D.unlocks.colony.ships} ships (or ${D.unlocks.colony.min} once the game is ${D.unlocks.colony.days} days old). Fly down to a planet you have reached and found a little town on it. </p>` + li([
     `Each town has ${D.colony.plots} plots along its street. Tap the blinking + to build, tap a building to upgrade it (up to level ${D.colony.maxLevel}). Prices are a few minutes of your credit income.`,
     'Buildings need colonists to work them. Short of colonists, every building in the town works at (colonists ÷ jobs). Habitat Domes add homes; new colonists move in while there are free homes, faster with Hydro Farms.',
     `<b>Ore deposits</b>: tap a planet on the galaxy map to zoom in on it. Drag to turn it (on a computer: drag with the mouse, or use the arrow keys or the mouse wheel), tap <b>Scout</b> to see its deposits. <b>Colonize</b> brings you here to pick the spot. You found a town by tapping where it goes. The best deposit of each ore inside the ring round the town gives +${Math.round(D.depCfg.normal * 100)}% (rich ones +${Math.round(D.depCfg.rich * 100)}%) to that ore's bonus, everywhere. Towns founded before the survey can stake their spot once.`,
@@ -243,7 +246,7 @@ function drawGuide() {
     'Try as often as you like. Last weeks’ best times are kept in a list.',
   ])) +
 
-  sec('ops', 'spr:skull', 'Salvage operations', null, `<p>After your first boss wreck, <b>Fleet, Operation</b> has a giant derelict for you every day. Start it and it stays parked for ${D.ops.hours} hours.</p>` + li([
+  sec('ops', 'spr:skull', 'Salvage operations', null, `<p>After your first ${D.unlocks.opsBosses} boss wrecks, <b>Fleet, Operation</b> has a giant derelict for you every day. Start it and it stays parked for ${D.ops.hours} hours.</p>` + li([
     `It comes apart in four stages: ${D.ops.stages.join(', ')}. Each needs work: ${D.ops.work.join(', ')}.`,
     'Tap the hulk to cut it (Cutter research makes each tap count more). A salvage crew also does 1 work every ' + D.ops.crewSec + ' seconds, even while the game is closed.',
     'Every stage pays when it breaks. The vault pays the most: credits, rare parts, two relics and three salvage crates.',
@@ -258,7 +261,7 @@ function drawGuide() {
     'You lose everything else: every station, crew member, fighter, ship, pet, town, faction standing, piece of gear, cosmetic, research level, credit, alloy and rare part.',
     'You keep your star charts, perks, achievements, daily streak, <b>relics</b> and <b>Codex</b>, so their bonuses carry on into the new galaxy.',
     `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. The warp button shows how many you would get now.`,
-    `Each star chart gives all drones +${pc(D.jump.chartBonus)}. You can spend them on perks below, but spent charts stop giving the bonus, so choose what is worth it.`,
+    `Every star chart you earn multiplies all drones by x${1 + D.jump.chartBonus}, and they stack on each other: 20 charts make drones about x${Math.round((1 + D.jump.chartBonus) ** 20)}, 100 charts about x${Math.round((1 + D.jump.chartBonus) ** 100)}. Spending charts on perks below does not take the bonus away.`,
     'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',
     `Drones and modules cost ${fmt(D.galaxyCost)}x more in each new galaxy, so your star charts and perks speed you up without skipping the trip.`,
   ]) + D.perks.map(p => it('spr:chart', p.n, `${p.cost} charts · ${esc(p.d)}`)).join('')) +
