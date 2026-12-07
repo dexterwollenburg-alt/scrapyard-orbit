@@ -276,7 +276,7 @@
   function trade(s, key, amount, buy, now = Date.now()) {
     amount = key === 'parts' ? Math.floor(amount) : amount; if (amount <= 0) return false;
     const pr = price(s, key, buy, now), have = key === 'scrap' ? E.P(s).scrap : s[key];
-    if (buy) { const c = pr * amount; if (key === 'scrap' || s.credits < c) return false; s.credits -= c; s[key] += amount; }
+    if (buy) { const c = pr * amount; if (s.credits < c) return false; s.credits -= c; if (key === 'scrap') E.P(s).scrap += amount; else s[key] += amount; }
     else { if (have < amount) return false; if (key === 'scrap') E.P(s).scrap -= amount; else s[key] -= amount; const g = pr * amount; s.credits += g; s.credAll += g; }
     E.count(s, 'trades'); return true;
   }

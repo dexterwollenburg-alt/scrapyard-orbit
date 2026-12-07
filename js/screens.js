@@ -585,14 +585,9 @@ function liveDaily() {
 }
 const MK = [['alloy', 'Alloy', 'spr:alloy'], ['parts', 'Rare parts', 'spr:parts'], ['scrap', 'Kept scrap', 'spr:scrap']];
 let mkSel = 'alloy'; // what is picked on the exchange up top: alloy, parts, scrap or a trade good's id
-// how much to buy: a step on a 1-2-5 ladder (1, 2, 5, 10, 20, 50...), one per market; it starts at what a tenth of your credits buys
-const mkQty = {};
-const qtyOf = i => [1, 2, 5][i % 3] * Math.pow(10, Math.floor(i / 3));
-function mkQtyIdx(k) {
-  if (mkQty[k] == null) { const can = S.credits * 0.1 / E.price(S, k, true); let i = 0; while (qtyOf(i + 1) <= can && i < 300) i++; mkQty[k] = i; }
-  return mkQty[k];
-}
 const MKD = { alloy: 'Spent on upgrades. Sell what you can spare when the price is up, buy when it is down.', parts: 'Spent on research and rare upgrades. Hard to come by: sell only spares.', scrap: 'Scrap this station keeps instead of turning it straight into credits.' };
+// Buy and Sell open a picker asking how much (see openPicker in main.js)
+const pkBtns = k => `<div class="btns pkb"><button data-pk="${k}:buy">Buy</button><button data-pk="${k}:sell">Sell</button></div>`;
 function drawMarket() {
   const now = Date.now(), r = E.rushAt(S, now), TR = E.D.trade, fee = Math.round(E.fee(S) * 100), main = MK.find(m => m[0] === mkSel);
   let h = '';
@@ -600,15 +595,14 @@ function drawMarket() {
     const [k, n, ic] = main;
     h += `<h3>${n} · tap a screen or a good up top</h3>
       <div class="row">${iconImg(ic)}<span><b data-mkh="${k}"></b><small data-mkr="${k}"></small><small>${MKD[k]}</small></span></div>
-      <div class="btns"><button data-mk="${k}:sell:.25">Sell 25%</button><button data-mk="${k}:sell:1">Sell all</button></div>` +
-      (k === 'scrap' ? '' : `<div class="row">${iconImg('spr:credits')}<span><b>Buy <span data-mkqn="${k}"></span> ${n.toLowerCase()}</b><small data-mkqc="${k}"></small></span><span class="r"><button data-mkq="${k}:-1">−</button><button data-mkq="${k}:1">+</button><button data-mkbuy="${k}">Buy</button></span></div>`);
+      ` + pkBtns(k);
   } else {
     const g = E.G[mkSel], c = E.colony(S, S.at), inHold = (S.hold || {})[mkSel] || 0, inStore = c ? (c.goods || {})[mkSel] || 0 : 0;
     const best = E.bestAt(S, mkSel, now).slice(0, 3);
     h += `<h3>${goodName(mkSel)} · tap a screen or a good up top</h3>
-      <div class="row">${iconImg(goodIcon(mkSel))}<span><b>At ${esc(planetName())}</b><small>Price now: <span data-gb="${mkSel}"></span></small><small>${esc(g.d)} Normal price ${fmt(E.unitBase(S, mkSel))}.</small><small>You have <b>${inHold}</b> in the station hold${c ? ` and <b>${inStore}</b> in the ${esc(E.town(S.at).town)} warehouse` : ''}.</small></span></div>
+      <div class="row">${iconImg(goodIcon(mkSel))}<span><b>At ${esc(planetName())}</b><small>Sells for: <span data-gb="${mkSel}"></span></small><small>Buying costs <b data-gbuy="${mkSel}"></b> each.</small><small>${esc(g.d)} Normal price ${fmt(E.unitBase(S, mkSel))}.</small><small>You have <b>${inHold}</b> in the station hold${c ? ` and <b>${inStore}</b> in the ${esc(E.town(S.at).town)} warehouse` : ''}.</small></span></div>
       <div class="row">${iconImg('spr:graph')}<span><b>Best places to sell right now</b>${best.length ? best.map((x, i) => `<small>${i + 1}. ${esc(planetName(x.q))}${x.q === S.at ? ' (here)' : ''}: <b>${fmt(x.pr)}</b> (${pct(x.idx)})</small>`).join('') : '<small>Reach more planets to trade there.</small>'}</span></div>
-      <div class="btns">${inHold ? `<button data-tsell="hold:${mkSel}">Sell ${inHold} from the hold</button>` : ''}${inStore ? `<button data-tsell="${S.at}:${mkSel}">Sell ${inStore} from the warehouse</button>` : ''}<button data-galaxy="1">Galaxy view</button></div>`;
+` + pkBtns(mkSel) + '<div class="btns"><button data-galaxy="1">Galaxy view</button></div>';
   }
   h += S.feat.freight ? drawTrade(true) : `<div class="row">${iconImg('spr:lock')}<span><b>Trade goods are locked</b><small>Found your first town to open them: its mines dig up goods, and this is where you sell them.</small></span></div>`;
   const wants = E.D.wants[S.at % E.D.planets.length].map(x => goodName(x)).join(', ');
@@ -630,12 +624,9 @@ function liveMarket() {
     if (h) h.innerHTML = `Sells for ${fmt(E.price(S, k, false, now))} each · <span class="${idx >= 1 ? 'up' : 'down'}">${idx >= 1 ? '▲' : '▼'} ${Math.round(idx * 100)}%</span>`;
     const rr = document.querySelector(`#view [data-mkr="${k}"]`); if (rr) { const hist = E.history(k, now, 45, 40), base = E.price(S, k, false, now) / idx; rr.innerHTML = `You have <b>${fmt(have)}</b>. Last half hour: low ${fmt(base * Math.min(...hist))}, high ${fmt(base * Math.max(...hist))}. Buying costs ${fmt(E.price(S, k, true, now))}.`; }
   });
-  document.querySelectorAll('#view [data-mkqn]').forEach(el => {
-    const k = el.dataset.mkqn, q = qtyOf(mkQtyIdx(k)), cost = q * E.price(S, k, true, now), ok = S.credits >= cost, cl = document.querySelector(`#view [data-mkqc="${k}"]`), b = document.querySelector(`#view [data-mkbuy="${k}"]`);
-    el.textContent = fmt(q); if (cl) cl.innerHTML = ok ? `Costs <b>${fmt(cost)}</b> credits. You have ${fmt(S.credits)}.` : `<span class="down">Not enough credits: costs ${fmt(cost)}, you have ${fmt(S.credits)}.</span>`;
-    if (b) b.disabled = !ok; const m = document.querySelector(`#view [data-mkq="${k}:-1"]`); if (m) m.disabled = mkQtyIdx(k) <= 0;
-  });
-  document.querySelectorAll('#view [data-mk]').forEach(el => { const [k, side] = el.dataset.mk.split(':'); const have = k === 'scrap' ? E.P(S).scrap : S[k]; el.disabled = side === 'sell' ? have < (k === 'parts' ? 1 : 1e-9) : S.credits <= 0; });
+  document.querySelectorAll('#view [data-gbuy]').forEach(el => { el.textContent = fmt(E.buyPrice(S, el.dataset.gbuy, now)); });
+  document.querySelectorAll('#view [data-pk$=":sell"]').forEach(el => { el.disabled = pkHave(el.dataset.pk.split(':')[0]) <= 0; });
+  if (typeof pkLive === 'function') pkLive();
 }
 
 // ================= LOG =================
@@ -802,7 +793,7 @@ function tradeKey() {
   return JSON.stringify([Object.keys(S.hold || {}), E.colonyList(S).map(p => { const c = E.colony(S, p); return [Object.keys(c.goods || {}), E.routeSlots(S, p), E.storeCap(c)]; }), E.routes(S).map(r => r.id + E.routeState(S, r)), routePick, S.at]);
 }
 function goodLine(w, g, n, sell) {
-  return card(goodIcon(g), `${n} ${E.G[g].n}`, `<span data-gp="${w}:${g}"></span>`, sell ? `<button data-tsell="${w}:${g}">Sell</button>` : '');
+  return card(goodIcon(g), `${n} ${E.G[g].n}`, `<span data-gp="${w}:${g}"></span>`, sell ? `<button data-pk="${g}:sell">Sell</button>` : '');
 }
 // setting up a trade route: first the good, then where to sell it (the list, or a tap on the galaxy map)
 function routePicker() {

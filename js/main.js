@@ -98,7 +98,7 @@ $('mBody').addEventListener('click', e => {
   $('modal').hidden = true; Sfx.play('tab'); show(go[0], go[1]); redrawNow();
 });
 function modal(html, okTxt = 'OK', onOk = null, cancel = null) {
-  $('mBody').innerHTML = html; $('mOk').textContent = okTxt; $('modal').hidden = false;
+  $('mBody').innerHTML = html; $('mOk').textContent = okTxt; $('mOk').disabled = false; $('modal').hidden = false; pk = null;
   const old = $('mNo'); if (old) old.remove();
   if (cancel) { const b = document.createElement('button'); b.id = 'mNo'; b.className = 'btn2'; b.textContent = cancel; b.onclick = () => { $('modal').hidden = true; }; $('mOk').after(b); }
   $('mOk').onclick = () => { $('modal').hidden = true; onOk && onOk(); };
@@ -801,11 +801,7 @@ $('view').addEventListener('click', e => {
   else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(true); }
   else if (d.tradego || d.gomarket) show('trade', 'market');
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
-  else if (d.mkq) { const [k, s] = d.mkq.split(':'); mkQty[k] = Math.max(0, mkQtyIdx(k) + +s); Sfx.play('blip'); liveMarket(); }
-  else if (d.mkbuy) { const k = d.mkbuy, q = qtyOf(mkQtyIdx(k)), cost = q * E.price(S, k, true);
-    if (S.credits < cost) { Sfx.play('no'); toast('Not enough credits for that many.'); }
-    else modal(`<h2>Buy ${fmt(q)} ${RES[k]}?</h2><p>You pay <b>${fmt(cost)}</b> credits (${fmt(E.price(S, k, true))} each, the ${Math.round(E.fee(S) * 100)}% fee included).</p><p class="note">You have ${fmt(S.credits)} credits. Prices move, so the cost is checked again when you confirm.</p>`, 'Confirm purchase', () => {
-      const before = S.credits; if (E.trade(S, k, q, true)) { Sfx.play('buy'); toast(`Bought ${fmt(q)} ${RES[k]} for ${fmt(before - S.credits)} credits.`, 'spr:graph'); } else { Sfx.play('no'); toast('Not enough credits any more: the price moved.'); } dirty = true; }, 'Cancel'); }
+  else if (d.pk) { const [k, side] = d.pk.split(':'); openPicker(k, side); }
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
@@ -850,6 +846,58 @@ function collectExp(i) {
   relicToast(r.relic, name);
   if (r.recruit) toast(`They brought back a survivor: <b>${esc(r.recruit.n)}</b> wants to join (see Crew).`, faceKey(r.recruit));
   dirty = true;
+}
+// ---- the Market's buy / sell picker: how many, what it comes to, and a confirm ----
+let pk = null; // { k, side, n } while the picker is open
+const PKN = { alloy: 'alloy', parts: 'rare parts', scrap: 'kept scrap' };
+const pkName = k => PKN[k] || E.G[k].n.toLowerCase();
+function pkHave(k) { return E.G[k] ? E.haveHere(S, k) : k === 'scrap' ? E.P(S).scrap : S[k]; }
+function pkPrice(k, side) { const now = Date.now(); return E.G[k] ? (side === 'buy' ? E.buyPrice(S, k, now) : E.goodPrice(S, S.at, k, now) * (1 - E.D.trade.localFee)) : E.price(S, k, side === 'buy', now); }
+const pkWhole = k => !!E.G[k] || k === 'parts';
+// the most you could pick: all you have when selling; when buying, goods are capped by room (credits are checked, not capped)
+function pkCap(k, side) { return side === 'sell' ? (pkWhole(k) ? Math.floor(pkHave(k)) : pkHave(k)) : E.G[k] ? E.buyRoom(S) : Infinity; }
+function pkAfford(k) { const m = S.credits / pkPrice(k, 'buy'); return pkWhole(k) ? Math.floor(m) : m; }
+// steps go 1, 2, 5, 10, 20, 50...
+const LAD = i => +([1, 2, 5][i % 3] + 'e' + Math.floor(i / 3));
+function pkStep(n, dir) { let i = 0; if (dir > 0) { while (LAD(i) <= n * 1.0000001 && i < 400) i++; return LAD(i); } while (LAD(i + 1) < n * 0.9999999 && i < 400) i++; return LAD(i) < n ? LAD(i) : n; }
+function openPicker(k, side) {
+  if (!E.G[k] ? false : !S.feat.freight) return;
+  const cap = pkCap(k, side);
+  if (side === 'sell' && cap <= 0) { Sfx.play('no'); toast(`You have no ${pkName(k)} here to sell.`); return; }
+  if (side === 'buy' && cap <= 0) { Sfx.play('no'); toast('No room: the hold and the warehouse here are full.', 'spr:crate'); return; }
+  // start at about a quarter of what you have (selling), or of what you can afford (buying)
+  const top = side === 'sell' ? cap : Math.min(cap, pkAfford(k)); let n = 1; while (pkStep(n, 1) <= top / 4) n = pkStep(n, 1);
+  if (E.G[k] && side === 'sell') n = cap; if (n > cap) n = cap;
+  modal(`<h2>${side === 'buy' ? 'Buy' : 'Sell'} ${pkName(k)}</h2><p class="pkq">How many?</p>
+    <div class="pkrow"><button data-pq="down">−</button><b id="pkN"></b><button data-pq="up">+</button></div>
+    <div class="btns pkq"><button data-pq="one">1</button><button data-pq="half">Half</button><button data-pq="max">Max</button></div>
+    <p id="pkC"></p><p class="note" id="pkI"></p>`, side === 'buy' ? 'Buy' : 'Sell', () => pkDo(k, side), 'Cancel');
+  pk = { k, side, n }; pkLive();
+}
+function pkLive() {
+  if (!pk || $('modal').hidden) return;
+  const { k, side } = pk, pr = pkPrice(k, side), cap = pkCap(k, side), top = side === 'sell' ? cap : Math.min(cap, Math.max(1, pkAfford(k)));
+  pk.n = Math.min(pk.n, cap); const tot = pk.n * pr, ok = pk.n > 0 && (side === 'sell' || S.credits >= tot);
+  $('pkN').textContent = fmt(pk.n);
+  $('pkC').innerHTML = side === 'sell' ? `You get <b>${fmt(tot)}</b> credits.` : ok ? `Costs <b>${fmt(tot)}</b> credits.` : `<span class="down">Not enough credits: costs ${fmt(tot)}, you have ${fmt(S.credits)}.</span>`;
+  $('pkI').innerHTML = `${fmt(pr)} each, the fee included. ` + (side === 'sell' ? `You have ${fmt(pkHave(k))}.` : `You have ${fmt(S.credits)} credits${E.G[k] ? `, room for ${cap}` : ''}.`);
+  $('mOk').disabled = !ok; $('mOk').textContent = (side === 'buy' ? 'Buy ' : 'Sell ') + fmt(pk.n);
+  document.querySelectorAll('#mBody [data-pq]').forEach(b => { const q = b.dataset.pq; b.disabled = (q === 'down' || q === 'one') ? pk.n <= 1 : q === 'up' ? pk.n >= cap : q === 'max' ? Math.abs(pk.n - top) <= top * 1e-9 : false; });
+}
+$('mBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-pq]'); if (!b || !pk) return;
+  const q = b.dataset.pq, cap = pkCap(pk.k, pk.side), top = pk.side === 'sell' ? cap : Math.min(cap, Math.max(1, pkAfford(pk.k)));
+  pk.n = q === 'up' ? Math.min(cap, pkStep(pk.n, 1)) : q === 'down' ? Math.max(1, pkStep(pk.n, -1)) : q === 'one' ? 1 : q === 'max' ? top : Math.max(1, pkWhole(pk.k) ? Math.floor(top / 2) : top / 2);
+  Sfx.play('blip'); pkLive();
+});
+function pkDo(k, side) {
+  const n = pk ? pk.n : 0, before = S.credits, name = pkName(k); pk = null;
+  let ok;
+  if (E.G[k]) ok = side === 'buy' ? E.buyGood(S, k, n) : E.sellHere(S, k, n);
+  else ok = E.trade(S, k, n, side === 'buy');
+  if (ok) { Sfx.play('buy'); toast(side === 'buy' ? `Bought ${fmt(n)} ${name} for <b>${fmt(before - S.credits)}</b> credits.` : `Sold ${fmt(n)} ${name} for <b>${fmt(S.credits - before)}</b> credits.`, 'spr:credits'); }
+  else { Sfx.play('no'); toast(side === 'buy' ? 'Could not buy: the price moved, or there is no room.' : 'Could not sell that many.'); }
+  dirty = true; structKey = '';
 }
 function marketTrade(k, side, f) {
   const have = k === 'scrap' ? E.P(S).scrap : S[k];

@@ -144,11 +144,28 @@
   }
   const sellHold = (s, g, n, now = Date.now()) => sellFrom(s, hold(s), s.at, g, n, now);
   const sellTown = (s, p, g, n, now = Date.now()) => (E.colony(s, p) ? sellFrom(s, goodsOf(E.colony(s, p)), p, g, n, now) : 0);
+  // ---- the Market at the planet you are at: sell what is here (the hold first, then this town's warehouse), or buy ----
+  const haveHere = (s, g) => (hold(s)[g] || 0) + (E.colony(s, s.at) ? goodsOf(E.colony(s, s.at))[g] || 0 : 0);
+  function sellHere(s, g, n, now = Date.now()) {
+    n = Math.min(Math.floor(n), haveHere(s, g)); if (n <= 0) return 0;
+    const a = Math.min(n, hold(s)[g] || 0); let got = a ? sellHold(s, g, a, now) : 0;
+    if (n > a) got += sellTown(s, s.at, g, n - a, now);
+    return got;
+  }
+  // buying costs the price here plus the same fee as selling by hand; what you buy goes to this town's warehouse, then the hold
+  const buyPrice = (s, g, now = Date.now()) => goodPrice(s, s.at, g, now) * (1 + T.localFee);
+  const buyRoom = s => { const c = E.colony(s, s.at); return Math.max(0, T.hold - holdN(s)) + (c ? Math.max(0, storeCap(c) - stock(c)) : 0); };
+  function buyGood(s, g, n, now = Date.now()) {
+    n = Math.floor(n); if (!G[g] || n <= 0 || n > buyRoom(s)) return 0;
+    const cost = n * buyPrice(s, g, now); if (s.credits < cost) return 0;
+    s.credits -= cost; stow(s, g, n); E.count(s, 'goodsBought', n); E.touch(s);
+    return cost;
+  }
 
   [[1, 'Merchant', 'Sell your first goods'], [100, 'Freight baron', 'Sell 100 goods'], [1000, 'Galactic tycoon', 'Sell 1,000 goods']].forEach(([c, n, d], i) =>
     E.ACH.push({ id: 'gd' + i, n, d, t: s => E.cn(s, 'goodsSold') >= c, icon: 'col:hub' }));
 
   Object.assign(E, { G, WRECK, ownGood, wantsAt, demand, rushAt, goodIdx, goodPrice, unitBase, markets, bestAt, satNow, holdN, stock, storeCap, goodsOf, stow, liftTick, cut,
-    mineOut, minePerHour, mineTick, routes, routeSlots, hubSpeed, routeGap, tradeFee, canReach, addRoute, removeRoute, routeState, routeTick, sellHold, sellTown });
+    mineOut, minePerHour, mineTick, routes, routeSlots, hubSpeed, routeGap, tradeFee, canReach, addRoute, removeRoute, routeState, routeTick, sellHold, sellTown, haveHere, sellHere, buyPrice, buyRoom, buyGood });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);
