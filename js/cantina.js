@@ -12,7 +12,7 @@ const Cantina = (() => {
   const AREA = {
     traders:  { tx: 28,  top: 129, feet: 136, lamp: 92,  hit: [2, 96, 52, 50],    col: '#ffd34d', tag: 'FREE TRADERS' },
     corsairs: { tx: 132, top: 129, feet: 136, lamp: 92,  hit: [106, 96, 52, 50],  col: '#e2453c', tag: 'RED CORSAIRS' },
-    guild:    { tx: 80,  top: 168, feet: 175, lamp: 134, hit: [54, 146, 52, 42],  col: '#4fd6e8', tag: 'SALVAGE GUILD' },
+    guild:    { tx: 80,  top: 160, feet: 167, lamp: 126, hit: [54, 138, 52, 42],  col: '#4fd6e8', tag: 'SALVAGE GUILD' },
   };
   const SKIN = ['#f2c29b', '#c98e5f', '#8d5a3b', '#f7d7b5', '#a86b45', '#6a4028'];
   const HAIR = ['#3a2a20', '#c8a050', '#1b1b1b', '#8a4a2a', '#d8d0c0', '#c04a2a'];
@@ -53,7 +53,23 @@ const Cantina = (() => {
     for (let x = 45; x < 118; x += 9) P('#2a160e', x, 78, 1, 10);
     P('#a8783a', 41, 87, 78, 1); P('#0a070c', 40, 90, 80, 1);
     // the Guild's corner: a work lamp on a pole, a toolbox
-    P('#3a3a42', 107, 150, 1, 25); P('k', 104, 148, 7, 3); P('#4fd6e8', 105, 149, 5, 1); P('k', 110, 170, 9, 5); P('#e2453c', 111, 171, 7, 3); P('#ffd34d', 113, 170, 3, 1);
+    P('#3a3a42', 107, 142, 1, 25); P('k', 104, 140, 7, 3); P('#4fd6e8', 105, 141, 5, 1); P('k', 110, 162, 9, 5); P('#e2453c', 111, 163, 7, 3); P('#ffd34d', 113, 162, 3, 1);
+    // rugs under the faction tables: the Traders' good one, the Corsairs' burnt one, the Guild's oily deck plate
+    P('k', 4, 133, 50, 8); P('#5a1a24', 5, 134, 48, 6); P('#c8a050', 6, 135, 46, 1); P('#c8a050', 6, 138, 46, 1); for (let x = 9; x < 50; x += 6) P('#8a2a34', x, 136, 3, 2);
+    P('k', 108, 133, 50, 8); P('#3a1a14', 109, 134, 48, 6); P('#6a2a1a', 110, 135, 46, 4); P('#1a0a08', 118, 135, 5, 3); P('#1a0a08', 140, 136, 4, 2); P('#e2453c', 111, 135, 2, 1); P('#e2453c', 153, 138, 2, 1);
+    P('k', 56, 164, 48, 6); P('#4a5058', 57, 165, 46, 4); for (let x = 60; x < 102; x += 8) P('#6a7078', x, 165, 1, 4); P('#141418', 66, 166, 8, 2); P('#141418', 86, 167, 5, 1);
+    // things on the floor: peanut shells, a puddle, a dropped card, broken glass, a spittoon by the bar
+    for (let i = 0; i < 26; i++) { const x = (i * 53 + 11) % 156 + 2, y = 98 + (i * 37) % 98; if (!(y > 130 && y < 142) && !(y > 160 && y < 171)) P(i % 3 ? '#c8a070' : '#8a6a3a', x, y, 1, 1); }
+    P('#1a2a3a', 68, 150, 12, 2); P('#2a4a5a', 70, 150, 6, 1); P('#1a2a3a', 70, 152, 7, 1);
+    P('#e8e8f0', 102, 145, 3, 4); P('#e2453c', 103, 146, 1, 1); P('#e8e8f0', 150, 190, 3, 4); P('k', 151, 191, 1, 1);
+    P('#2a6a2a', 64, 192, 2, 1); P('#5fd35f', 67, 190, 1, 1); P('#2a6a2a', 69, 193, 2, 1); P('#5fd35f', 66, 194, 1, 1);
+    P('k', 33, 92, 7, 6); P('#a8783a', 34, 93, 5, 4); P('#ffd34d', 34, 93, 5, 1); P('k', 35, 93, 3, 1);
+    // filling out the bar: a jukebox, a stack of kegs, potted plants against the wall
+    P('k', 22, 66, 14, 25); P('#6a2a4a', 23, 67, 12, 23); P('#3a1424', 25, 70, 8, 7); P('#c8a050', 23, 67, 12, 2); P('#2a1018', 25, 80, 8, 8); for (let x = 26; x < 32; x += 2) P('#8a6a3a', x, 81, 1, 6);
+    for (const [kx, ky] of [[122, 82], [131, 82], [126, 74]]) { P('k', kx, ky, 9, 9); P('#6a3a1a', kx + 1, ky + 1, 7, 7); P('#a8783a', kx + 1, ky + 2, 7, 1); P('#a8783a', kx + 1, ky + 6, 7, 1); P('#c8c8d0', kx + 4, ky + 4, 1, 1); }
+    for (const px0 of [4, 146]) { P('k', px0, 80, 9, 9); P('#8a4a2a', px0 + 1, 81, 7, 8); P('#a85a3a', px0 + 1, 81, 7, 1);
+      for (const [dx, dy, w, h] of [[3, 62, 2, 18], [0, 68, 3, 6], [6, 66, 3, 7], [1, 73, 2, 4], [6, 72, 3, 3]]) P('#2a6a3a', px0 + dx, dy, w, h);
+      P('#3a8a4a', px0 + 3, 62, 2, 4); P('#3a8a4a', px0, 68, 1, 3); P('#3a8a4a', px0 + 8, 66, 1, 3); }
     return bg;
   }
   function banner(P, x, col, dark, mark) { // 22 wide, 34 tall, with a ragged bottom
@@ -94,6 +110,7 @@ const Cantina = (() => {
     else if (act === 'read') { P(L.coat, 3, -9, 2, 1); P('#2a5ad8', 4, -14, 4, 5); P('#9ff4ff', 5, -13, 2, 1); P('#9ff4ff', 5, -11, 1, 1); }
     else if (act === 'weld') { P(L.coat, 3, -7, 3, 1); P('#5a5a66', 6, -7, 1, 1); if (blinkOn(t, 0.15, ph)) { P('#ffffff', 7, -8); P('#ffd34d', 8, -9 + (Math.floor(t * 9) % 3)); P('#ff8a3c', 7 + (Math.floor(t * 7) % 3), -10); } }
     else if (act === 'sleep') P(L.coat, 3, -8, 3, 1);
+    else if (act === 'grip') { /* the arms are drawn with the table, locked with the other one */ }
     else { P(L.coat, 3, -7, 2, 1); P(L.skin, 5, -7); }
     // the head
     px(c, L.skin, hx, hy, 4, 4); if (act !== 'sleep') px(c, 'k', f > 0 ? hx + 3 : hx, hy + 1, 1, 1);
@@ -111,13 +128,14 @@ const Cantina = (() => {
   function stander(c, x, y, f, L, t, mode, ph) {
     const P = (col, dx, dy, w = 1, h = 1) => px(c, col, f > 0 ? x + dx : x + 4 - dx - (w - 1), y + dy, w, h);
     const st = Math.floor(t * 6 + ph) % 2;
-    P('#1b1b2a', 1, -4, 1, 3); P('#1b1b2a', 3, -4, 1, 3); P('k', 1, -1); P('k', 3, -1);
+    const lw = mode === 'walk' ? Math.floor(t * 8) % 2 : 0;
+    P('#1b1b2a', 1 - lw, -4, 1, 3); P('#1b1b2a', 3 + lw, -4, 1, 3); P('k', 1 - lw, -1); P('k', 3 + lw, -1);
     P(L.coat, 0, -9, 5, 5); P(L.trim, 2, -9, 1, 5);
     if (mode === 'shout') { P(L.coat, -1, -11 + st, 1, 3); P(L.coat, 5, -12 + (1 - st), 1, 3); P(L.skin, -1, -12 + st); P(L.skin, 5, -13 + (1 - st)); }
     else if (mode === 'cheer') { P(L.coat, 5, -12 + st, 1, 3); P('#c8a050', 5, -15 + st, 2, 3); P('#ffffff', 5, -15 + st, 2, 1); P(L.coat, -1, -8, 1, 3); }
     else { P(L.coat, -1, -8, 1, 3); P(L.coat, 5, -8, 1, 3); P(L.skin, -1, -5); P(L.skin, 5, -5); }
     const hx = x + 1, hy = y - 13; px(c, L.skin, hx, hy, 4, 4); px(c, 'k', f > 0 ? hx + 3 : hx, hy + 1, 1, 1);
-    if (mode !== 'idle') px(c, '#5a1a1a', f > 0 ? hx + 3 : hx, hy + 3, 1, 1);
+    if (mode === 'shout' || mode === 'cheer') px(c, '#5a1a1a', f > 0 ? hx + 3 : hx, hy + 3, 1, 1);
     headwear(c, hx, hy, f, L);
   }
   // somebody on a bar stool, seen from behind
@@ -139,12 +157,24 @@ const Cantina = (() => {
     px(c, 'k', bx - 1, y - 1, w + 2, 9); px(c, '#ffffff', bx, y, w, 7); px(c, '#ffffff', Math.max(bx, Math.min(bx + w - 1, Math.round(x))), y + 7);
     drawText(c, s, bx + 1, y + 1, col, null);
   }
+  // a point a fraction u of the way along a path of points
+  function along(pts, u) {
+    const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), tot = seg.reduce((a, b) => a + b, 0);
+    let d = Math.max(0, Math.min(1, u)) * tot;
+    for (let i = 0; i < seg.length; i++) { if (d <= seg[i] || i === seg.length - 1) { const k = seg[i] ? Math.min(1, d / seg[i]) : 0; return { x: Math.round(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k), y: Math.round(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k) }; } d -= seg[i]; }
+  }
   const ARGUE = [['PIRATE!', 'THIEF!'], ['PAY UP!', 'MAKE ME!'], ['YOU SANK MY HAULER!', 'IT WAS IN MY WAY!'], ['CHEAT!', 'LIAR!'], ['TOLL THIS!', 'OH YEAH?']];
 
   function draw(c, S, t, pad, cw, sel) {
     c.drawImage(room(pad, cw), -pad, 0);
+    for (let x = -pad + 2, i = 0; x < W + pad; x += 6, i++) { if (x > 44 && x < 112) continue; px(c, '#0a070c', x, 1, 6, 1); px(c, ['#e2453c', '#ffd34d', '#5fd35f', '#4fd6e8'][(i + Math.floor(t * 2)) % 4], x + 2, 2, 2, 2); } // string lights
     Interior.neon(c, 'THE RUSTY ANCHOR', 80 - Math.round(textWidth('THE RUSTY ANCHOR') / 2), 3, '#ff8a3c', Math.floor(t * 1.7) % 31 !== 5);
-    const cyc = t % 14, arguing = cyc < 6, round = Math.floor(t / 14), lines = ARGUE[round % ARGUE.length];
+    const cyc = t % 14, round = Math.floor(t / 14), lines = ARGUE[round % ARGUE.length];
+    const OUT = 1.8, BACK = 5.2, END = 7, arguing = cyc < END, shouting = cyc >= OUT && cyc < BACK;
+    const u = cyc < OUT ? cyc / OUT : cyc < BACK ? 1 : cyc < END ? 1 - (cyc - BACK) / (END - BACK) : 0;
+    // out from behind their tables, round the end of the table (behind whoever sits there), then down to the middle
+    const fa = along([[26, 130], [48, 130], [56, 142], [64, 142]], u), fc = along([[150, 138], [147, 144], [100, 144], [92, 142]], u);
+    fa.f = shouting ? 1 : cyc < OUT ? 1 : -1; fc.f = shouting ? -1 : cyc < OUT ? -1 : 1;
     const tr = AREA.traders, co = AREA.corsairs, gu = AREA.guild;
     // the lamps over the bar, then the bartender robot behind the counter (its legs hidden by the counter top redrawn over it)
     px(c, '#ffd890', 50, 56, 60, 1); c.globalAlpha = 0.06; px(c, '#ffd890', 46, 57, 68, 17); c.globalAlpha = 1; // a strip light under the shelves
@@ -155,9 +185,17 @@ const Cantina = (() => {
     for (const x of [60, 64, 68]) { px(c, 'k', x, 69, 2, 5); px(c, '#ffd34d', x, 68, 2, 1); }   // beer taps
     for (const x of [86, 92, 112]) { px(c, '#bfe8ff', x, 71, 2, 3); px(c, '#ffffff', x, 71, 2, 1); } // glasses
     // regulars on the stools, backs to the room
-    backSitter(c, 50, 92, { coat: '#4a4a56', hair: HAIR[2], skin: SKIN[1] }, t, 0);
-    backSitter(c, 74, 92, { coat: '#3a5a3a', hair: HAIR[4], skin: SKIN[3] }, t, 1.7);
-    backSitter(c, 104, 92, { coat: '#5a4a6a', hair: HAIR[3], skin: SKIN[5] }, t, 3.1);
+    px(c, 'k', 96, 92, 1, 9); px(c, 'k', 94, 100, 5, 1); px(c, '#a8783a', 93, 91, 7, 2); // an empty stool
+    backSitter(c, 46, 92, { coat: '#4a4a56', hair: HAIR[2], skin: SKIN[1] }, t, 0);
+    backSitter(c, 62, 92, { coat: '#3a5a3a', hair: HAIR[4], skin: SKIN[3] }, t, 1.7);
+    backSitter(c, 78, 92, { coat: '#6a4a2a', hair: HAIR[0], skin: SKIN[0] }, t, 2.4);
+    backSitter(c, 110, 92, { coat: '#5a4a6a', hair: HAIR[3], skin: SKIN[5] }, t, 3.1);
+    px(c, '#bfe8ff', 44, 70, 4, 4); px(c, '#ffd34d', 45, 72, 2, 1); px(c, '#ffffff', 44, 70, 4, 1);                              // the tip jar
+    px(c, '#bfe8ff', 98, 70, 9, 4); px(c, '#8a93a8', 100, 71, 5, 2); px(c, '#e2453c', 102, 70, 1, 1); px(c, '#5a3a1a', 107, 71, 2, 2); // a ship in a bottle
+    px(c, '#5a3420', 74, 72, 6, 2); px(c, '#c8a070', 75, 71, 4, 1);                                                               // a bowl of peanuts
+    for (let i = 0; i < 4; i++) px(c, ['#e2453c', '#ffd34d', '#4fd6e8', '#c86ad8'][(i + Math.floor(t * 3)) % 4], 25 + i * 2, 72 + (i % 2) * 2, 1, 1);
+    px(c, ['#ff5fd2', '#4fd6e8', '#ffd34d'][Math.floor(t * 1.5) % 3], 23, 77, 12, 1);
+    if (Math.floor(t * 1.2) % 2) { const nq = (t * 1.2) % 2; c.globalAlpha = 1 - nq / 2; px(c, '#ffd34d', 37 + Math.round(nq * 2), 64 - Math.round(nq * 4), 1, 3); px(c, '#ffd34d', 36 + Math.round(nq * 2), 66 - Math.round(nq * 4), 2, 1); c.globalAlpha = 1; }
     // a waiter bot crossing the room between the bar and the tables
     const wx = 80 + Math.round(Math.sin(t * 0.37) * 44), wy = 112;
     px(c, 'k', wx - 3, wy - 9, 7, 9); px(c, '#8a93a8', wx - 2, wy - 8, 5, 7); px(c, blinkOn(t, 0.5) ? '#ff8a3c' : '#5a2a10', wx - 1, wy - 7, 3, 1); px(c, 'k', wx - 2, wy, 5, 1);
@@ -165,11 +203,12 @@ const Cantina = (() => {
     if (!sel && !arguing && blinkOn(t, 0.8)) { const s = 'TAP A TABLE'; drawText(c, s, 80 - Math.round(textWidth(s) / 2), 122, '#ff8a3c', '#0a070c'); }
     // the lamps over the faction tables: warm and dim, or in the faction's colour when picked
     for (const id of ['traders', 'corsairs']) { const a = AREA[id]; lamp(c, a.tx, a.lamp, a.feet + 2, sel === id ? a.col : '#ffd890', sel === id ? 0.2 : 0.08, t); }
-    { const a = AREA.guild, col = sel === 'guild' ? a.col : '#bfefff', al = sel === 'guild' ? 0.2 : 0.07; px(c, col, 105, 151, 5, 1);
-      c.globalAlpha = al * (0.92 + 0.08 * Math.sin(t * 11)); for (let y = 152; y < a.feet + 2; y++) { const k = (y - 152) / (a.feet + 2 - 152), cx = Math.round(107 + (a.tx - 107) * k), r = Math.round(3 + k * 16); px(c, col, cx - r, y, r * 2 + 1, 1); } c.globalAlpha = 1; }
+    { const a = AREA.guild, col = sel === 'guild' ? a.col : '#bfefff', al = sel === 'guild' ? 0.2 : 0.07; px(c, col, 105, 143, 5, 1);
+      c.globalAlpha = al * (0.92 + 0.08 * Math.sin(t * 11)); for (let y = 144; y < a.feet + 2; y++) { const k = (y - 144) / (a.feet + 2 - 144), cx = Math.round(107 + (a.tx - 107) * k), r = Math.round(3 + k * 16); px(c, col, cx - r, y, r * 2 + 1, 1); } c.globalAlpha = 1; }
     // ---- the Free Traders: upright in proper chairs, a ledger, stacks of coin, one counting, one writing ----
     const t0 = lk('traders', 0), t1 = lk('traders', 1), t2 = lk('traders', 2);
     if (!arguing) stander(c, tr.tx - 2, tr.top + 1, 1, t2, t, 'idle', 0); // the third stands behind, keeping an eye on the Corsairs
+    else if (fa.y <= 131) stander(c, fa.x, fa.y, fa.f, t2, t, 'walk', 0);
     seat(c, 12, tr.feet, 1, 'chair', '#6a2a2a'); sitter(c, 12, tr.feet, 1, t0, t, 'count', 0);
     seat(c, 42, tr.feet, -1, 'chair', '#6a2a2a'); sitter(c, 42, tr.feet, -1, t1, t, 'write', 1);
     table(c, tr.tx, tr.top, 22, tr.feet, '#5a3420', '#8a5a30');
@@ -178,24 +217,24 @@ const Cantina = (() => {
     for (let i = 0; i < 2; i++) px(c, '#ffd34d', tr.tx + 6, tr.top - 1 - i, 3, 1);
     // ---- the Red Corsairs: two arm-wrestling across the table on barrels, a third on his feet cheering ----
     const c0 = lk('corsairs', 0), c1 = lk('corsairs', 1), c2 = lk('corsairs', 2);
-    if (!arguing) stander(c, co.tx - 2, co.top + 1, Math.floor(t / 2) % 2 ? 1 : -1, c0, t, 'cheer', 2);
-    seat(c, 118, co.feet, 1, 'barrel'); sitter(c, 118, co.feet, 1, c1, t, 'rest', 3);
-    seat(c, 144, co.feet, -1, 'barrel'); sitter(c, 144, co.feet, -1, c2, t, 'rest', 4);
+    seat(c, 118, co.feet, 1, 'barrel'); sitter(c, 118, co.feet, 1, c1, t, 'grip', 3);
+    seat(c, 144, co.feet, -1, 'barrel'); sitter(c, 144, co.feet, -1, c2, t, 'grip', 4);
     table(c, co.tx, co.top, 22, co.feet, '#4a2a1a', '#6a4028');
     // the locked hands, swaying one way and the other
     const sw = Math.round(Math.sin(t * 1.3) * 3 + Math.sin(t * 4.1)), hx = co.tx + sw;
-    px(c, c1.coat, 123, co.top - 7, hx - 123, 1); px(c, c2.coat, hx + 2, co.top - 7, 142 - hx - 2, 1);
-    px(c, c1.coat, hx - 1, co.top - 10, 1, 4); px(c, c2.coat, hx + 2, co.top - 10, 1, 4);
-    px(c, c1.skin, hx - 1, co.top - 12, 2, 2); px(c, c2.skin, hx + 1, co.top - 12, 2, 2);
+    if (!arguing) stander(c, 150, 138, -1, c0, t, 'cheer', 2); // the third stands at the end of the table, cheering them on
+    const T = co.top;
+    px(c, c1.coat, 121, T - 2, hx - 3 - 121, 1); px(c, c1.coat, hx - 3, T - 2, 1, 2); px(c, c1.skin, hx - 2, T - 3, 1, 1); px(c, c1.skin, hx - 1, T - 4, 1, 2); // upper arm, elbow on the table, forearm up
+    px(c, c2.coat, hx + 5, T - 2, 143 - hx - 4, 1); px(c, c2.coat, hx + 4, T - 2, 1, 2); px(c, c2.skin, hx + 3, T - 3, 1, 1); px(c, c2.skin, hx + 2, T - 4, 1, 2);
+    px(c, c1.skin, hx, T - 6, 2, 2); px(c, c2.skin, hx + 1, T - 6, 2, 2); px(c, 'k', hx + 1, T - 6, 1, 1);                       // the locked hands
+    if (Math.floor(t * 5) % 3 === 0) { px(c, '#9ff4ff', 121, T - 15, 1, 1); px(c, '#9ff4ff', 141, T - 14, 1, 1); }                 // sweat
     px(c, '#c8d8e8', co.tx + 8, co.top - 6, 1, 5); px(c, '#5a3a1a', co.tx + 8, co.top - 8, 1, 2); // a knife stuck in the table
     px(c, '#2a6a2a', co.tx - 9, co.top - 5, 2, 4); px(c, '#2a6a2a', co.tx - 9, co.top - 7, 1, 2); // a bottle
     // ---- the fight in the middle of the floor ----
     if (arguing) {
-      const step = Math.min(1, cyc / 1.2), fy = 142;
-      const ax = Math.round(tr.tx + (64 - tr.tx) * step), cx = Math.round(co.tx + (92 - co.tx) * step), ay = Math.round(tr.top + 1 + (fy - tr.top - 1) * step), cy = Math.round(co.top + 1 + (fy - co.top - 1) * step);
-      stander(c, ax, ay, 1, t2, t, step < 1 ? 'idle' : 'shout', 1);
-      stander(c, cx, cy, -1, c0, t, step < 1 ? 'idle' : 'shout', 2);
-      if (step >= 1) { const who = Math.floor((cyc - 1.2) / 1.2) % 2; if (who === 0) bubble(c, lines[0], ax + 2, fy - 24, pad, '#8a6a10'); else bubble(c, lines[1], cx + 2, fy - 24, pad, '#e2453c'); }
+      if (fa.y > 131) stander(c, fa.x, fa.y, fa.f, t2, t, shouting ? 'shout' : 'walk', 1);
+      stander(c, fc.x, fc.y, fc.f, c0, t, shouting ? 'shout' : 'walk', 2);
+      if (shouting) { const who = Math.floor((cyc - OUT) / 1.2) % 2; if (who === 0) bubble(c, lines[0], fa.x + 2, 118, pad, '#8a6a10'); else bubble(c, lines[1], fc.x + 2, 118, pad, '#e2453c'); }
     } else if (cyc > 10 && cyc < 12.5) bubble(c, ['HMPH.', 'SAY THAT AGAIN.', 'NEXT ROUND!', 'BEST OF THREE!'][round % 4], co.tx, co.top - 34, pad, '#e2453c');
     // ---- the Salvage Guild: on crates round a cable drum, one welding a part, one reading plans, one asleep ----
     const g0 = lk('guild', 0), g1 = lk('guild', 1), g2 = lk('guild', 2);
@@ -206,15 +245,15 @@ const Cantina = (() => {
     for (let y = gu.top + 2; y < gu.feet - 1; y += 2) px(c, '#3a4a52', gu.tx - 9, y, 18, 1);
     px(c, '#8a93a8', gu.tx - 8, gu.top - 3, 5, 3); px(c, '#5a5a66', gu.tx - 7, gu.top - 4, 3, 1); // the engine part being welded
     px(c, '#ffd34d', gu.tx + 4, gu.top - 3, 2, 3); px(c, '#ffffff', gu.tx + 4, gu.top - 3, 2, 1);  // a mug
-    if (arguing && cyc > 4.2) bubble(c, 'TAKE IT OUTSIDE', 92, 145, pad, '#1a5a66');
+    if (shouting && cyc > 3.6) bubble(c, 'TAKE IT OUTSIDE', 92, 145, pad, '#1a5a66');
     // ---- high tables in the front corners: drifters with no colours, cheering whenever there is a fight ----
     for (const [htx, side] of [[20, 0], [140, 1]]) {
-      px(c, 'k', htx - 6, 181, 13, 3); px(c, '#5a3420', htx - 5, 182, 11, 1); px(c, 'k', htx, 184, 1, 12); px(c, 'k', htx - 3, 195, 7, 1);
+      px(c, 'k', htx - 6, 173, 13, 3); px(c, '#5a3420', htx - 5, 174, 11, 1); px(c, 'k', htx, 176, 1, 12); px(c, 'k', htx - 3, 187, 7, 1);
       for (const [dx, f, i] of [[-12, 1, 0], [7, -1, 1]]) {
         const k = side * 2 + i, L = { coat: ['#4a4a56', '#3a5a3a', '#5a4a6a', '#6a5a3a'][k], trim: ['#8a93a8', '#c8a050', '#c86ad8', '#8a93a8'][k], hat: ['none', 'brim', 'none', 'cap'][k], skin: SKIN[(k * 2 + 3) % 6], hair: HAIR[(k + 4) % 6] };
-        stander(c, htx + dx, 196, f, L, t, arguing && cyc > 2 ? 'cheer' : 'idle', k + 20);
+        stander(c, htx + dx, 188, f, L, t, shouting ? 'cheer' : 'idle', k + 20);
       }
-      px(c, '#c8a050', htx - 3, 179, 2, 2); px(c, '#e2453c', htx + 2, 179, 2, 2);
+      px(c, '#c8a050', htx - 3, 171, 2, 2); px(c, '#e2453c', htx + 2, 171, 2, 2);
     }
     // the picked table: its name and your rank with them, just under it
     if (sel && AREA[sel]) {
