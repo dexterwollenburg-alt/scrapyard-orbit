@@ -8,7 +8,7 @@
 // Drawn in the scene's world coordinates (160 x 200, plus `pad` on each side when the screen is wider).
 const RouteMap = (() => {
   const W = 160, H = 200, CX = 80, CY = 100;
-  const V = { yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10, z: 1, ox: 0, oy: 0, pinch: null };
+  const V = { T: [0, 0, 0], yaw: 0.7, pitch: 0.62, vel: 0, drag: null, last: 0, idle: -10, z: 1, ox: 0, oy: 0, pinch: null };
   const hash = n => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
   const nameOf = i => (typeof planetName === 'function' ? planetName(i) : E.D.planets[i].n).toUpperCase();
   const seen = (S, i) => i < S.reached || !!E.colony(S, i);
@@ -20,7 +20,7 @@ const RouteMap = (() => {
   let sc = 0.85;
   // world point -> screen point, with a depth (bigger is nearer) and a size factor for perspective
   function proj(p) {
-    const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), x = p[0] * cy - p[1] * sy, y = p[0] * sy + p[1] * cy, z = p[2];
+    const px0 = p[0] - V.T[0], py0 = p[1] - V.T[1], cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), x = px0 * cy - py0 * sy, y = px0 * sy + py0 * cy, z = p[2] - V.T[2];
     const sp = Math.sin(V.pitch), cp = Math.cos(V.pitch), d = y * cp + z * sp, k = 1 / (1 - d / 320);
     return { x: CX + V.ox + x * sc * k * V.z, y: CY + V.oy + (y * sp - z * cp) * sc * k * V.z, d, k };
   }
@@ -29,12 +29,13 @@ const RouteMap = (() => {
     const A = P3(a), B = P3(b), lift = 6 + Math.hypot(A[0] - B[0], A[1] - B[1]) * 0.18, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2 + lift];
     return Array.from({ length: n + 1 }, (_, i) => { const u = i / n, v = 1 - u; return proj([v * v * A[0] + 2 * v * u * M[0] + u * u * B[0], v * v * A[1] + 2 * v * u * M[1] + u * u * B[1], v * v * A[2] + 2 * v * u * M[2] + u * u * B[2]]); });
   }
+  let dashK = 0; // counts along a whole dotted lane, so the dots stay evenly spaced from one piece of the arc to the next
   function line(c, x0, y0, x1, y1, col, dash) {
     x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
-    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy, k = 0;
-    for (;;) { if (!dash || (k++ >> 1) % 2 === 0) px(c, col, x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+    for (;;) { if (!dash || dashK++ % 4 === 0) px(c, col, x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
   }
-  function path(c, pts, col, dash, a = 1, thick = 0, side = null) { c.globalAlpha = a; for (let i = 1; i < pts.length; i++) { if (side && !side((pts[i - 1].d + pts[i].d) / 2)) continue; line(c, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, col, dash); if (thick) line(c, pts[i - 1].x, pts[i - 1].y + 1, pts[i].x, pts[i].y + 1, thick, dash); } c.globalAlpha = 1; }
+  function path(c, pts, col, dash, a = 1, thick = 0, side = null) { c.globalAlpha = a; dashK = 0; for (let i = 1; i < pts.length; i++) { if (side && !side((pts[i - 1].d + pts[i].d) / 2)) continue; line(c, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, col, dash); if (thick) line(c, pts[i - 1].x, pts[i - 1].y + 1, pts[i].x, pts[i].y + 1, thick, dash); } c.globalAlpha = 1; }
   // the lanes where goods are wanted: a planet's own good sells for double at each known planet that wants it
   function wantLanes(S) {
     const N = E.D.planets.length, out = [];
@@ -47,7 +48,7 @@ const RouteMap = (() => {
 
   function draw(c, S, t, pad, cw, sel) {
     const N = E.D.planets.length, L = -pad, now = performance.now() / 1000;
-    sc = Math.min((cw / 2 - 6) / 96, 1.1);
+    sc = Math.min((cw / 2 - 6) / 96, 1.1); settle();
     // left alone it turns slowly; a flick keeps it spinning for a moment
     if (!V.drag) { if (Math.abs(V.vel) > 0.0005) { V.yaw += V.vel; V.vel *= 0.94; } else if (now - V.idle > 2.5 && V.z < 1.05) V.yaw += 0.0007; }
     // deep space and stars
@@ -62,14 +63,14 @@ const RouteMap = (() => {
     shown = [];
     // everything is drawn twice over: first what lies behind the sun, then the sun, then what lies in front of it
     for (const front of [false, true]) {
-      const side = d => (d >= 0) === front;
+      const side = d => (d >= sun.d) === front;
       for (const { o, q } of dust) { if (!side(q.d)) continue; c.globalAlpha = 0.35 + 0.35 * Math.min(1, Math.max(0, (q.d + 90) / 180)); px(c, o.c, Math.round(q.x), Math.round(q.y), q.k > 1.15 ? 2 : 1, 1); }
       for (const { i, q } of orbits) { if (!side(q.d)) continue; c.globalAlpha = sel === i ? 0.45 : 0.14; px(c, sel === i ? '#ffffff' : '#8a93c8', Math.round(q.x), Math.round(q.y), 1, 1); }
       c.globalAlpha = 1;
       // the lanes: goods wanted (dotted), then your routes on top
       for (const { l, pts } of laneArcs) {
         const on = pick && (l.p === sel || l.q === sel), col = !pick ? '#5fd35f' : l.p === sel ? '#5fd35f' : '#4fd6e8';
-        path(c, pts, col, true, on ? 0.9 : pick ? 0.08 : 0.28, 0, side);
+        path(c, pts, col, true, on ? 0.95 : pick ? 0.1 : 0.55, 0, side);
       }
       routeArcs.forEach(({ r, pts }, i) => {
         const on = !pick || r.p === sel || r.q === sel;
@@ -132,10 +133,22 @@ const RouteMap = (() => {
   // dragging spins it (sideways) and tips it (up and down); a press that hardly moved is a tap
   // zoom: z from 1 (whole galaxy) to ZMAX, around a point on screen; (ox, oy) shifts the picture so that point stays put
   const ZMAX = 4;
-  function clampPan() { const m = (V.z - 1) * 95; V.ox = Math.max(-m, Math.min(m, V.ox)); V.oy = Math.max(-m * 1.05, Math.min(m * 1.05, V.oy)); }
+  // the pivot (what it all turns round) is V.T, a spot in the disk, drawn at the middle of the picture plus (ox, oy).
+  // Zooming moves the pivot to the spot under your finger or mouse, so spinning turns round what you zoomed into;
+  // then that spot glides to the middle of the picture. Zoomed right out, the pivot goes back to the sun.
+  function pivotTo(mx, my) {
+    const s = sc * V.z, a = (mx - CX - V.ox) / s, b = (my - CY - V.oy) / s, sp = Math.sin(V.pitch), cp = Math.cos(V.pitch);
+    const Y = b / (sp + b * cp / 320), k = 1 / (1 - Y * cp / 320), X = a / k, cy = Math.cos(V.yaw), sy = Math.sin(V.yaw);
+    let tx = V.T[0] + X * cy + Y * sy, ty = V.T[1] - X * sy + Y * cy; const r = Math.hypot(tx, ty); if (r > 100) { tx *= 100 / r; ty *= 100 / r; }
+    V.T = [tx, ty, 0]; V.ox = mx - CX; V.oy = my - CY;
+  }
+  function settle() { // each frame: the pivot glides to the middle; zoomed right out it slides back to the sun
+    if (V.pinch) return;
+    V.ox *= 0.9; V.oy *= 0.9; if (Math.abs(V.ox) < 0.05) V.ox = 0; if (Math.abs(V.oy) < 0.05) V.oy = 0;
+    if (V.z < 1.05) { V.T = V.T.map(v => v * 0.88); }
+  }
   function zoomAt(mx, my, z) {
-    z = Math.max(1, Math.min(ZMAX, z)); const f = z / V.z;
-    V.ox = (mx - CX) - (mx - CX - V.ox) * f; V.oy = (my - CY) - (my - CY - V.oy) * f; V.z = z; clampPan(); V.idle = performance.now() / 1000;
+    z = Math.max(1, Math.min(ZMAX, z)); pivotTo(mx, my); V.z = z; V.idle = performance.now() / 1000;
   }
   // one finger (or the mouse) drags to spin it round and tip it; two fingers pinch to zoom and slide to move about;
   // a press that hardly moved is a tap
@@ -148,7 +161,7 @@ const RouteMap = (() => {
   }
   function move(x, y, id = 0) {
     const f = fingers.get(id); if (!f) return; f.x = x; f.y = y;
-    if (V.pinch && fingers.size >= 2) { const m = mid(); zoomAt(m.x, m.y, V.pinch.z0 * m.d / V.pinch.d0); V.ox += m.x - V.pinch.x; V.oy += m.y - V.pinch.y; clampPan(); V.pinch.x = m.x; V.pinch.y = m.y; return; }
+    if (V.pinch && fingers.size >= 2) { const m = mid(); zoomAt(m.x, m.y, V.pinch.z0 * m.d / V.pinch.d0); V.ox += m.x - V.pinch.x; V.oy += m.y - V.pinch.y; V.pinch.x = m.x; V.pinch.y = m.y; return; }
     const g = V.drag; if (!g) return;
     if (!g.moved && Math.abs(x - g.x0) + Math.abs(y - g.y0) > 3) g.moved = true;
     if (g.moved) { const dyaw = (x - g.x) * 0.03 / Math.sqrt(V.z); V.yaw += dyaw; V.vel = dyaw; V.pitch = Math.max(0.12, Math.min(1.45, V.pitch + (y - g.y) * 0.015 / Math.sqrt(V.z))); g.x = x; g.y = y; V.idle = performance.now() / 1000; }
