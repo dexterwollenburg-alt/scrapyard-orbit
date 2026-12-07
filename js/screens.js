@@ -570,16 +570,12 @@ function liveContracts() {
   document.querySelectorAll('#view [data-claim]').forEach(el => { const c = S.contracts.find(x => x.id === +el.dataset.claim); ok(el, c && E.contractReady(S, c)); });
   const nx = document.querySelector('#view [data-next-contract]'); if (nx) nx.textContent = S.contracts.length < E.contractSlots(S) ? `Next job in ${dur((S.contractAt - now) / 1000)}.` : '';
 }
-function drawDaily() {
+function drawDaily() { // kept short so it fits a phone without scrolling: the board up top shows the bounties themselves
   const dl = S.daily, pay = E.dailyPay(S), K = E.D.dailyCfg, st = dl.streak || 0, now = Math.min(K.streakMax, st) * K.streakBonus, done = dl.goals.filter(g => g.done).length;
-  return `<p class="note">Tap a finished bounty on the board to claim it.</p>
-    <h3>Today · ${done} of ${dl.goals.length} claimed</h3>
-    <div class="row">${iconImg('spr:credits')}<span><b>Each bounty pays</b><small><b>${fmt(pay.credits)} credits</b> and <b>${pay.parts} rare parts</b>. Only what you do today counts.</small></span></div>
-    <div class="row">${iconImg('spr:crate')}<span><b>Clear all three</b><small>A <b>relic crate</b>, and your streak goes up a day.</small></span></div>
-    <div class="row">${iconImg('spr:calendar')}<span><b>New bounties</b><small>Three new ones every midnight, in <b><span data-day-left></span></b>.</small></span></div>
-    <h3>Streak · ${st} day${st === 1 ? '' : 's'}</h3>
-    <div class="row">${iconImg('spr:star')}<span><b>All drones +${pct(now)}</b><small>${bar(Math.min(1, st / K.streakMax))} ${Math.min(st, K.streakMax)} / ${K.streakMax} days</small><small>Each day in a row adds <b>+${pct(K.streakBonus)}</b> to every drone, up to ${K.streakMax} days (+${pct(K.streakMax * K.streakBonus)}).${st < K.streakMax ? ` Tomorrow: +${pct(Math.min(K.streakMax, st + 1) * K.streakBonus)}.` : ''}</small></span></div>
-    <div class="row">${iconImg('spr:skull')}<span><b>Miss a day</b><small>Skip clearing all three for a day and the streak drops back to 0, with its bonus.</small></span></div>`;
+  return `<h3>Today · ${done} of ${dl.goals.length} claimed · new in <span data-day-left></span></h3>
+    <div class="row">${iconImg('spr:crate')}<span><b>Each bounty: ${fmt(pay.credits)} credits + ${pay.parts} rare parts</b><small>Clear all three for a <b>relic crate</b> and a streak day. Tap a finished one on the board.</small></span></div>
+    <h3>Streak · ${st} day${st === 1 ? '' : 's'} · all drones +${pct(now)}</h3>
+    <div class="row">${iconImg('spr:star')}<span><small>${bar(Math.min(1, st / K.streakMax))} ${Math.min(st, K.streakMax)} / ${K.streakMax} days</small><small><b>+${pct(K.streakBonus)}</b> a day, up to +${pct(K.streakMax * K.streakBonus)}. Miss a day and it drops back to 0.</small></span></div>`;
 }
 function liveDaily() {
   document.querySelectorAll('#view [data-dg]').forEach(el => { const g = S.daily.goals[+el.dataset.dg]; const p = E.dailyProgress(S, g); el.textContent = `${fmt(p)} / ${g.a}`; const b = el.parentNode.querySelector('.bar i'); if (b) b.style.width = Math.round(p / g.a * 100) + '%'; });
