@@ -801,6 +801,11 @@ $('view').addEventListener('click', e => {
   else if (d.gtown !== undefined) { S.colView = +d.gtown; Scene.select(null); goColony(true); }
   else if (d.tradego || d.gomarket) show('trade', 'market');
   else if (d.mk) { const [k, side, f] = d.mk.split(':'); marketTrade(k, side, +f); }
+  else if (d.mkq) { const [k, s] = d.mkq.split(':'); mkQty[k] = Math.max(0, mkQtyIdx(k) + +s); Sfx.play('blip'); liveMarket(); }
+  else if (d.mkbuy) { const k = d.mkbuy, q = qtyOf(mkQtyIdx(k)), cost = q * E.price(S, k, true);
+    if (S.credits < cost) { Sfx.play('no'); toast('Not enough credits for that many.'); }
+    else modal(`<h2>Buy ${fmt(q)} ${RES[k]}?</h2><p>You pay <b>${fmt(cost)}</b> credits (${fmt(E.price(S, k, true))} each, the ${Math.round(E.fee(S) * 100)}% fee included).</p><p class="note">You have ${fmt(S.credits)} credits. Prices move, so the cost is checked again when you confirm.</p>`, 'Confirm purchase', () => {
+      const before = S.credits; if (E.trade(S, k, q, true)) { Sfx.play('buy'); toast(`Bought ${fmt(q)} ${RES[k]} for ${fmt(before - S.credits)} credits.`, 'spr:graph'); } else { Sfx.play('no'); toast('Not enough credits any more: the price moved.'); } dirty = true; }, 'Cancel'); }
   else if (b.id === 'warpBtn') doWarp();
   else if (b.id === 'bSave') { Save.store(S); toast('Saved.'); }
   else if (b.id === 'bUpdate') checkUpdate(b);
