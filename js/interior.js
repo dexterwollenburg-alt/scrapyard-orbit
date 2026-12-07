@@ -678,8 +678,10 @@ const Interior = (() => {
     if (juke !== null) for (let i = 0; i < 5; i++) px(c, ['r', 'y', 'L', 'c', 'p'][(i + Math.floor(t * 4)) % 5], juke + 1 + i * 2, 169, 2, 1);
     if (juke !== null) { const nq = (t * 1.3) % 3; c.globalAlpha = 1 - nq / 3; px(c, 'y', juke + 9 + nq * 2, 164 - nq * 4); px(c, 'y', juke + 10 + nq * 2, 162 - nq * 4, 1, 3); c.globalAlpha = 1; }
     if (at.some(([sp]) => sp.k === 'cards')) { const q = (t % 2.4) / 2.4, from = Math.floor(t / 2.4) % 2 ? cardX + 10 : cardX - 10; px(c, 'W', Math.round(from + (cardX - 1 - from) * Math.min(1, q * 2)), 178, 2, 1); px(c, 'W', cardX + 2, 178, 2, 1); px(c, 'r', cardX - 4, 178, 2, 1); }
-    const shot = Math.floor(t / 4), roll = Math.min(1, (t % 4) / 1.5);
-    for (let i = 0; i < 7; i++) { const h0 = hash(shot * 13 + i), h1 = hash((shot + 1) * 13 + i), bx = 54 + (h0 % 50), by = 146 + (h0 >> 8) % 10, ex = 54 + (h1 % 50), ey = 146 + (h1 >> 8) % 10;
+    // the pool balls roll only while someone is playing, else they sit where the last game left them; they stay on the
+    // felt (x 54-103, y 146-155: a 2-pixel ball never reaches the rail). >>> keeps the hash unsigned, so y never goes up
+    const playing = at.some(([sp]) => sp.k === 'pool'), shot = playing ? Math.floor(t / 4) : 0, roll = playing ? Math.min(1, (t % 4) / 1.5) : 0;
+    for (let i = 0; i < 7; i++) { const h0 = hash(shot * 13 + i), h1 = hash((shot + 1) * 13 + i), bx = 54 + (h0 % 50), by = 146 + (h0 >>> 8) % 10, ex = 54 + (h1 % 50), ey = 146 + (h1 >>> 8) % 10;
       px(c, ['W', 'r', 'y', 'b', 'p', 'k', 'o'][i], Math.round(bx + (ex - bx) * roll), Math.round(by + (ey - by) * roll), 2, 2); }
     c.globalAlpha = .08; px(c, '#ffe8b0', 52, 144, 56, 14); c.globalAlpha = 1; // light on the felt
     // the hologram over the holo-table: a little planet turning

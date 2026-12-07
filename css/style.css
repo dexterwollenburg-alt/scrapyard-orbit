@@ -486,3 +486,20 @@ body[data-tab=home] #scene { height: min(140vw, 56dvh); }
 
 .btns.yardedit { align-items: center; margin-bottom: 8px; }
 .btns.yardedit .paint { flex: 1; text-align: center; font-size: 12px; }
+
+/* ---- one look for buttons everywhere (a pass for consistency) ----
+   action buttons: dark plate, thin border, a chunky pixel shadow that presses in; rows of them fill the width;
+   the picked one in any set is orange; the big "go there" button is the same size as the rest, just orange */
+.btns button, .bulk button, .hseg button, .row .r button, .gear .r button, #mNo { box-shadow: 0 3px 0 var(--ink); }
+.btns button:not(:disabled):active, .bulk button:not(:disabled):active, .hseg button:not(:disabled):active,
+.row .r button:not(:disabled):active, .gear .r button:not(:disabled):active, .big:not(:disabled):active, #mOk:not(:disabled):active, #mNo:active {
+  transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btns button { flex: 1 1 auto; font-size: 14px; }
+.goal .btns button, .dstat .btns button { flex: none; }
+.btns button:disabled, .bulk button:disabled, .row .r button:disabled, .gear .r button:disabled { opacity: .45; cursor: default; }
+.row .r button, .gear .r button { box-shadow: 0 2px 0 var(--ink); }
+.big { padding: 10px 12px; font-size: 14px; box-shadow: 0 3px 0 var(--ink); margin: 6px 0 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.big img.ico { width: 24px; height: 24px; }
+#mOk { font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
+#mNo { font-size: 14px; border-color: var(--line); }
+.hseg button.on { background: var(--orange); color: var(--ink); border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
