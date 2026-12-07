@@ -104,10 +104,10 @@ const RouteMap = (() => {
         const rot = t * 0.45;
         for (let k = 0; k < 26; k++) {
           const h = hash(k * 13 + 3), lat = ((h % 1000) / 1000 - 0.5) * 2.2, lon = ((h >>> 10) % 628) / 100 + rot, cz = Math.cos(lon) * Math.cos(lat); if (cz < 0.15) continue;
-          const x = Math.round(sx + Math.sin(lon) * Math.cos(lat) * (SR - 1)), y = Math.round(sy + Math.sin(lat) * (SR - 1) * 0.95), kind = k % 3, big = cz > 0.55 ? 2 : 1;
-          if (kind === 0) { px(c, '#b84010', x, y, big, big); if (big > 1) px(c, '#8a2a08', x, y, 1, 1); } // a sunspot
-          else if (kind === 1) px(c, '#fff0a0', x, y, big, 1); // a hot cell
-          else { c.globalAlpha = 0.7; px(c, '#ff7a20', x - big, y, big * 3, 1); c.globalAlpha = 1; } // a streak of flare
+          const x = Math.round(sx + Math.sin(lon) * Math.cos(lat) * (SR - 1)), y = Math.round(sy + Math.sin(lat) * (SR - 1) * 0.95), kind = k % 3;
+          if (kind === 0) px(c, cz > 0.55 ? '#a03808' : '#c85818', x, y, 1, 1); // a sunspot
+          else if (kind === 1) px(c, '#fff0a0', x, y, 1, 1); // a hot cell
+          else { c.globalAlpha = 0.6; px(c, '#ff7a20', x, y, cz > 0.55 ? 2 : 1, 1); c.globalAlpha = 1; } // a streak of flare
         }
         // little flames licking off the rim
         for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + rot * 0.6, f = (Math.sin(t * 3 + k * 1.7) + 1) * 1.2; px(c, '#ffb040', Math.round(sx + Math.cos(a) * (SR + f)), Math.round(sy + Math.sin(a) * (SR + f)), 1, 1); }
