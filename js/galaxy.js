@@ -664,7 +664,7 @@ const Galaxy = (() => {
   //   2. through the big window (clipped to the glass): a gutted freighter in clamps, crews in suits cutting it up with torches,
   //      a crane swinging a cut plate clear, a tug hauling a section away, floodlights, drifting scrap;
   //   3. the window frame, bars and glare (cached), over whatever is outside;
-  //   4. the shop at work: hanging lamps, his apprentice hauling crates, a cleaning drone, the OPEN sign, a sleeping cat, the TV;
+  //   4. the shop at work: hanging lamps, a cleaning drone, the OPEN sign, a sleeping cat, the TV;
   //   5. Rusk, then the counter in front of him with the till and his steaming mug.
   let insideBg = null, insideWin = null, insideTop = null, insideKey = '';
   const WY = 20, WH = 74; // the window's top and height (its sides follow the picture's width)
@@ -688,9 +688,9 @@ const Galaxy = (() => {
     P('#0b0d1a', 4, 136, 18, 14); P('#4a5262', 5, 137, 16, 12); for (let k = 0; k < 4; k++) P('#2a2f40', 6 + k * 4, 138, 2, 10); P('#e2453c', 7, 140, 3, 2); // an old thruster on the floor
     for (let k = 0; k < 3; k++) { P('#0b0d1a', 26 + k * 6, 138, 5, 12); P(k === 1 ? '#ffd34d' : '#e2453c', 27 + k * 6, 139, 3, 11); P('#ffffff', 27 + k * 6, 140, 1, 3); } // gas canisters
     // the price board and the TV, left of Rusk
-    const bx = mid - 76, by = 104;
-    P('#0b0d1a', bx, by, 26, 22); P('#1e3a2a', bx + 1, by + 1, 24, 20);
-    for (let k = 0; k < 5; k++) { P('#c9d1e0', bx + 3, by + 3 + k * 4, 8 + (k * 5) % 9, 1); P('#ffd34d', bx + 17, by + 3 + k * 4, 5, 1); }
+    const bx = mid + 30, by = 104, bw = cw - 46 - 2 - bx; // to the right of his head, up to the racks
+    P('#5e3a26', bx, by, bw, 22); P('#0b0d1a', bx + 1, by + 1, bw - 2, 20); P('#1e3a2a', bx + 2, by + 2, bw - 4, 18); P('#2a2f40', bx + Math.round(bw / 2), by - 4, 1, 4); // on a nail
+    for (let k = 0; k < 4; k++) { P('#c9d1e0', bx + 4, by + 4 + k * 4, 3 + (k * 5) % (bw - 14), 1); P('#ffd34d', bx + bw - 8, by + 4 + k * 4, 4, 1); }
     // right wall: racks and bins, a barrel, a hanging coil
     const rx = cw - 46;
     shelf(rx, 110, 42); shelf(rx, 126, 42);
@@ -731,13 +731,13 @@ const Galaxy = (() => {
     const sg = "BREAKER'S YARD", sw = textWidth(sg) + 8, sx = Math.round(cw / 2 - sw / 2); R3('#0b0d1a', sx - 1, 5, sw + 2, 11); R3('#3a2a20', sx, 6, sw, 9); drawText(g3, sg, sx + 4, 8, '#ffd34d');
     for (const lx of [sx - 4, sx + sw + 2]) { R3('#2a2f40', lx, 0, 1, 6); }
     // ---- 5. the counter (drawn over Rusk) ----
-    P('#0b0d1a', 0, 150, cw, 2); P('#5e3a26', 0, 152, cw, 8); P('#8a5a3a', 0, 152, cw, 2); P('#3a2a20', 0, 160, cw, H - 160);
+    P('#2a1a12', 0, 151, cw, 1); P('#5e3a26', 0, 152, cw, 8); P('#8a5a3a', 0, 152, cw, 2); P('#3a2a20', 0, 160, cw, H - 160);
     for (let x = 6; x < cw; x += 16) P('#2a1a12', x, 162, 1, H - 162);
     P('#6b7387', 0, 160, cw, 1); for (let x = 3; x < cw; x += 10) P('#8a93a8', x, 160, 1, 1); // a steel trim along the front, riveted
     // its front: panels with rivets, a kick plate, stickers from all sorts of crews, a plaque
     for (let x = 4; x < cw - 8; x += 32) { P('#2a1a12', x, 165, 28, 24); P('#4a2e1e', x + 1, 166, 26, 22); P('#5a3824', x + 1, 166, 26, 1); for (const [rx, ry] of [[2, 2], [24, 2], [2, 20], [24, 20]]) P('#8a93a8', x + rx, 166 + ry, 1, 1); }
     P('#0b0d1a', 0, 191, cw, 1); P('#4a5262', 0, 192, cw, 8); for (let x = 0; x < cw; x += 6) P('#3a3f52', x, 193, 3, 6); // the kick plate
-    const pl = 'NO REFUNDS', plw = textWidth(pl) + 6, plx = Math.round(cw / 2 - plw / 2); P('#0b0d1a', plx - 1, 171, plw + 2, 11); P('#c08a20', plx, 172, plw, 9); P('#ffd34d', plx, 172, plw, 1); drawText(g, pl, plx + 3, 174, '#3a2a20');
+    const pl = 'NO REFUNDS', plw = textWidth(pl) + 6, plx = Math.round(cw / 2 - plw / 2); P('#c08a20', plx - 2, 170, plw + 4, 13); P('#ffd34d', plx - 2, 170, plw + 4, 1); P('#1a1420', plx, 172, plw, 9); for (const [bx2, by2] of [[-1, 171], [plw, 171], [-1, 181], [plw, 181]]) P('#ffd34d', plx + bx2, by2, 1, 1); drawText(g, pl, plx + 3, 174, '#ffd34d');
     const stick = (x, y, col, mark) => { P('#0b0d1a', x - 1, y - 1, 10, 9); P(col, x, y, 8, 7); P(mark, x + 3, y + 1, 2, 5); P(mark, x + 1, y + 3, 6, 1); };
     stick(14, 170, '#2a6a3a', '#ffd34d'); stick(cw - 28, 168, '#6a1a1a', '#e8e8e8'); stick(cw - 46, 176, '#1a3a6a', '#4fd6e8'); stick(30, 178, '#3a2a5a', '#ff6ad0');
     P('#2a1a12', 50, 183, 9, 2); P('#2a1a12', cw - 62, 170, 2, 8); // scuffs
@@ -746,13 +746,13 @@ const Galaxy = (() => {
     R3('#0b0d1a', mid + 34, 144, 8, 8); R3('#e2453c', mid + 35, 145, 6, 7); R3('#ffffff', mid + 36, 146, 4, 1); R3('#e2453c', mid + 41, 147, 2, 3); // his mug
     R3('#0b0d1a', mid + 46, 142, 12, 10); R3('#c9d1e0', mid + 47, 143, 10, 9); R3('#4fd6e8', mid + 49, 145, 6, 4); R3('#ffffff', mid + 50, 145, 2, 1); // a helmet for sale
     R3('#ffd34d', mid + 48, 152, 6, 3); R3('#0b0d1a', mid + 49, 153, 4, 1); // its price tag
-    for (let k = 0; k < 7; k++) R3(k % 2 ? '#8a93a8' : '#6b7387', mid - 24 + ((k * 13) % 19), 150 + (k % 2), 2, 1); // loose bolts
+    for (let k = 0; k < 7; k++) R3(k % 2 ? '#8a93a8' : '#6b7387', mid - 24 + ((k * 13) % 19), 153 + (k % 2), 2, 1); // loose bolts on the counter top
     insideBg = B; insideWin = Wn; insideTop = T;
   }
   function drawInside(c, S, t, pad, cw) {
     const key = pad + ':' + cw; if (insideKey !== key) { insideArt(cw); insideKey = key; }
     const L = -pad, wx = 8 + L, ww = cw - 16, mid = Math.round(cw / 2) + L;
-    c.drawImage(insideBg, 0, 0, cw, 150, L, 0, cw, 150);
+    c.drawImage(insideBg, 0, 0, cw, 151, L, 0, cw, 151);
     // ---- the view, clipped to the glass ----
     c.save(); c.beginPath(); c.rect(wx, WY, ww, WH); c.clip();
     c.drawImage(insideWin, L, 0);
@@ -793,17 +793,12 @@ const Galaxy = (() => {
     for (const [lx, ph] of [[mid - 40, 0], [mid + 40, 1.4]]) { const s3 = Math.round(Math.sin(t * 0.8 + ph) * 1.5); px(c, '#2a2f40', lx, 0, 1, 24); px(c, '#0b0d1a', lx - 4 + s3, 24, 9, 4); px(c, '#3a3f52', lx - 3 + s3, 24, 7, 3); px(c, '#ffd890', lx - 2 + s3, 27, 5, 1);
       c.globalAlpha = 0.06; for (let y = 0; y < 18; y++) px(c, '#ffd890', lx - 2 - Math.round(y * 0.5) + s3, 28 + y, 5 + y, 1); c.globalAlpha = 1; }
     // the TV on the wall showing the scrap price, a line scrolling past
-    const vx = mid - 46, vy = 104; px(c, '#0b0d1a', vx, vy, 20, 15); px(c, '#10202a', vx + 1, vy + 1, 18, 13);
+    const vx = mid - 46, vy = 106; px(c, '#4a5262', vx + 9, 101, 2, 5); px(c, '#3a3f52', vx + 6, 104, 8, 2); px(c, '#2a2f40', vx - 2, vy + 15, 24, 2); px(c, '#2a2f40', vx, vy + 17, 1, 3); px(c, '#2a2f40', vx + 19, vy + 17, 1, 3); px(c, '#0b0d1a', vx, vy, 20, 15); px(c, '#10202a', vx + 1, vy + 1, 18, 13);
     for (let k = 0; k < 16; k++) { const v = Math.sin((k + t * 3) * 0.6) * 3 + Math.sin((k + t * 3) * 0.23) * 2; px(c, '#a6f06a', vx + 2 + k, vy + 7 - Math.round(v), 1, 1); }
     if (blink(t, 0.7)) px(c, '#e2453c', vx + 16, vy + 2, 1, 1);
     // OPEN, in flickering neon
     const nx = Math.round(cw - 46) + L, on = !(Math.sin(t * 9) > 0.97 || (t % 7) < 0.15);
     Interior.neon(c, 'OPEN', nx + 10, 88 - 0, '#ff6ad0', on);
-    // the apprentice hauls crates between the shelf and the back, behind the counter
-    const ap = (t / 9) % 1, going = ap < 0.5, u = going ? ap * 2 : (1 - ap) * 2, ax = Math.round(L + 10 + u * 42), ay = 124, step = Math.floor(t * 6) % 2;
-    px(c, '#0b0d1a', ax - 1, ay - 1, 9, 27); px(c, '#6a4a2a', ax, ay, 7, 3); px(c, '#d8a070', ax + 1, ay + 3, 5, 5); px(c, '#0b0d1a', ax + (going ? 4 : 2), ay + 5, 1, 1);
-    px(c, '#4a6aa0', ax, ay + 8, 7, 9); px(c, '#2a3a60', ax, ay + 17, 3, 8 - step); px(c, '#2a3a60', ax + 4, ay + 17, 3, 7 + step);
-    if (going) { px(c, '#0b0d1a', ax - 2, ay + 8, 11, 8); px(c, '#7a5a34', ax - 1, ay + 9, 9, 6); px(c, '#a06a44', ax - 1, ay + 9, 9, 1); } // carrying a crate out
     // a little cleaning drone humming about the racks
     const dx = Math.round(cw - 26 + L + Math.sin(t * 0.5) * 14), dy = 118 + Math.round(Math.sin(t * 1.7) * 3);
     px(c, '#0b0d1a', dx - 1, dy - 1, 8, 5); px(c, '#8a93a8', dx, dy, 6, 3); px(c, '#4fd6e8', dx + 2, dy + 1, 2, 1); px(c, '#3a3f52', dx - 2, dy - 2, 10, 1);
@@ -813,8 +808,8 @@ const Galaxy = (() => {
     px(c, '#e8a050', kx + 8, ky - 2, 4, 3); px(c, '#e8a050', kx + 8, ky - 3, 1, 1); px(c, '#e8a050', kx + 11, ky - 3, 1, 1); px(c, '#0b0d1a', kx + 9, ky - 1, 2, 1);
     const tail = Math.sin(t * 3) > 0.6 ? -2 : 0; px(c, '#e8a050', kx - 3, ky + 2 + tail, 3, 1); px(c, '#e8a050', kx - 4, ky + 1 + tail, 1, 1);
     if ((t % 5) < 2.5) drawText(c, 'z', kx + 12, ky - 9 - Math.round((t % 2.5) * 2), '#8a93a8');
-    drawRusk(c, Math.round(W / 2) - 28, 104, t);
-    c.drawImage(insideBg, 0, 150, cw, H - 150, L, 150, cw, H - 150); // the counter in front of him, with what's on it
+    drawRusk(c, Math.round(W / 2) - 28, 106, t); // low enough that his overalls run on behind the counter top
+    c.drawImage(insideBg, 0, 151, cw, H - 151, L, 151, cw, H - 151); // the counter in front of him, with what's on it
     c.drawImage(insideTop, 0, 136, cw, H - 136, L, 136, cw, H - 136); // what sits on the counter
     // steam off his mug
     for (let k = 0; k < 3; k++) { const f = (t * 0.6 + k / 3) % 1; c.globalAlpha = 0.5 * (1 - f); px(c, '#c9d1e0', mid + 37 + Math.round(Math.sin(f * 6 + k) * 1.5), 143 - Math.round(f * 10), 1, 1); } c.globalAlpha = 1;
