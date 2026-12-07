@@ -80,10 +80,12 @@ const LabTree = (() => {
     const roots = E.D.research.filter(r => r.req && r.req[0] === 'h1').map(r => pos(r)[0]), h1 = E.R.h1, [hx] = pos(h1), busCol = rl(S, 'h1') ? '#8a6a20' : '#2a3150';
     line(c, busCol, sx(hx), sy(HUBY - HB - 1), sx(hx), sy(BUS)); line(c, busCol, sx(hx), sy(BUS), sx(Math.max(...roots)), sy(BUS));
     E.D.research.forEach(r => (r.req || []).forEach(id => edge(c, S, E.R[id], r)));
-    // Salvage Theory: the endless project at the far right, a dotted path to it from the foot of the Drones branch
-    const [dx, dy] = DEEP(), d5 = pos(E.R.d5), dOpen = E.deepOpen(S), dc = dOpen ? '#8a6a20' : '#2a3150';
-    for (let y = d5[1] + HB + 6; y <= LOW; y += 3) px(c, dc, sx(d5[0]), sy(y), 1, 2);
-    for (let x = d5[0]; x <= dx; x += 3) px(c, dc, sx(x), sy(LOW), 2, 1);
+    // Salvage Theory: the endless project at the far right. It opens on research levels from anywhere, so a dotted line drops
+    // from the foot of every section (TAP and each branch) into one path along the bottom that runs to it
+    const [dx, dy] = DEEP(), dOpen = E.deepOpen(S), dc = dOpen ? '#8a6a20' : '#2a3150';
+    const feet = [pos(E.R.h1)].concat(E.D.researchLanes.map(br => { const rs = E.D.research.filter(r => brKey(r) === br && r.id !== 'h1'), low = Math.max(...rs.map(r => r.row)), r = rs.filter(r => r.row === low).sort((a, b) => Math.abs(a.col) - Math.abs(b.col))[0]; return pos(r); }));
+    for (const [fx, fy] of feet) for (let y = fy + HB + 6; y <= LOW; y += 3) px(c, dc, sx(fx), sy(y), 1, 2);
+    for (let x = feet[0][0]; x <= dx; x += 3) px(c, dc, sx(x), sy(LOW), 2, 1);
     for (let y = LOW; y > dy + HB + 1; y -= 3) px(c, dc, sx(dx), sy(y) - 1, 1, 2);
     E.D.research.forEach(r => { const [x, y] = pos(r); node(c, S, r, x, y, t, sel === r.id); });
     { const X = sx(dx) - HB, Y = sy(dy) - HB, can = dOpen && S.parts >= E.deepCost(S);
