@@ -44,6 +44,7 @@ const RouteMap = (() => {
   }
   // a filled pixel circle
   function disc(c, cx, cy, r, col) { for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy) + 0.25 * r)); px(c, col, cx - w, cy + dy, w * 2 + 1, 1); } }
+  const SUNPAL = ['#8a2a08', '#b84010', '#e0601a', '#ff8a28', '#ffaa38', '#ffcc50', '#ffe890', '#fff8d8'];
   let shown = []; // the planets as drawn this frame, for taps
 
   function draw(c, S, t, pad, cw, sel) {
@@ -100,7 +101,16 @@ const RouteMap = (() => {
         const sx = Math.round(sun.x), sy = Math.round(sun.y), fl = Math.sin(t * 2) * 0.04;
         for (let g = 3; g >= 1; g--) { c.globalAlpha = 0.07 + fl + (3 - g) * 0.04; disc(c, sx, sy, SR + g * 4, '#ff9a30'); }
         c.globalAlpha = 1;
-        disc(c, sx, sy, SR, '#e86a18'); disc(c, sx - 1, sy - 1, SR - 2, '#ffa030'); disc(c, sx - 2, sy - 2, Math.round(SR * 0.62), '#ffd050'); disc(c, sx - Math.round(SR * 0.3), sy - Math.round(SR * 0.3), Math.round(SR * 0.3), '#fff4c0');
+        // the ball itself: every pixel is a spot on a turning sphere, coloured by swirling, slowly boiling plasma,
+        // darker towards the rim and lit a little from the top left; an ordered dither keeps the shading pixel-art
+        const ro = t * 0.45, SH = SUNPAL.length - 1;
+        for (let dy = -SR; dy <= SR; dy++) for (let dx = -SR; dx <= SR; dx++) {
+          if (dx * dx + dy * dy > SR * SR + 0.25 * SR) continue;
+          const nx = dx / (SR + 0.5), ny = dy / (SR + 0.5), nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), lon = Math.atan2(nx, nz) + ro, lat = Math.asin(Math.max(-1, Math.min(1, ny)));
+          const n = Math.sin(lon * 3 + Math.sin(lat * 4 + t * 0.3) * 1.6) * 0.5 + Math.sin(lat * 7 - lon * 2 + t * 0.5) * 0.3 + Math.sin(lon * 9 + lat * 5 - t * 0.8) * 0.2;
+          const v = 0.2 + nz * 0.55 + n * 0.3 + (-nx - ny) * 0.12 + ((dx & 1) * 2 + (dy & 1) * 3 & 3) / 4 * 0.12 - 0.06;
+          px(c, SUNPAL[Math.max(0, Math.min(SH, Math.floor(v * (SH + 1))))], sx + dx, sy + dy, 1, 1);
+        }
         // its surface turns: sunspots, hot cells and flare bands ride round the ball and slip out of sight over the edge
         const rot = t * 0.45;
         for (let k = 0; k < 26; k++) {
