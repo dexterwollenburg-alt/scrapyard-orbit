@@ -278,7 +278,8 @@ Scene.init($('scene'), {
   baySel: () => baySel,
   onOps: h => opTap(h.x, h.y),
   onWeekly: h => wkTap(h.x, h.y),
-  onBoard: h => { const id = h && h.id !== undefined ? h.id : null; if (id === null && conSel === null) return; conSel = id === conSel ? null : id; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
+  onBoard: h => { if (!h) return; if (h.daily !== undefined) { const g = S.daily.goals[h.daily]; if (!g) return; if (g.done) { Sfx.play('no'); toast('Already claimed today. New bounties at midnight.', 'spr:calendar'); } else if (E.dailyProgress(S, g) >= g.a) claimDailyGoal(h.daily); else { Sfx.play('no'); toast(`Not done yet: <b>${fmt(E.dailyProgress(S, g))} / ${fmt(g.a)}</b>. ${esc(E.dailyText(g))}.`, 'spr:calendar'); } return; }
+    const id = h && h.id !== undefined ? h.id : null; if (id === null && conSel === null) return; conSel = id === conSel ? null : id; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = ''; },
   onDocks: h => { // a ship tapped in the Shipyard docks opens it below; tapping it again (or empty space) goes back to the list
     const id = h && h.ship !== undefined ? h.ship : null; yardSel = id === yardSel ? null : id; yardSlot = null; Sfx.play('blip'); $('panel').scrollTop = 0; dirty = true; structKey = '';
   },
@@ -456,6 +457,8 @@ function opStages(list) {
   if (list.length) dirty = true;
 }
 // tapping the derelict in the big picture
+// claiming one of the day's bounties (from the board or the panel)
+function claimDailyGoal(i) { const r = E.claimDaily(S, i); if (!r) return; Sfx.play('chime'); toast(`Bounty paid: +${fmt(r.credits)} credits and ${r.parts} rare parts.`, 'spr:calendar'); if (r.crate) { toast(`All three done! Streak: <b>${r.streak}</b> day${r.streak > 1 ? 's' : ''}.`, 'spr:star'); relicToast(r.crate, 'Daily crate'); } dirty = true; structKey = ''; }
 function opTap(x, y) {
   if (!E.opLive(S.op)) return;
   const n = E.tapWork(S);
@@ -523,7 +526,7 @@ function show(t, s, keep) {
 const PLACE = {
   home: 'out',
   yard: { drones: 'bays', ups: 'refit', research: 'lab', workshop: 'shop' }, fleet: { exps: 'exps', yard: 'docks', op: 'ops', weekly: 'weekly' },
-  trade: { contracts: 'board' },
+  trade: { contracts: 'board', daily: 'board' },
   station: { outside: 'exterior', style: 'showcase', inside: 'station', crew: 'rec', pet: 'rec', defense: 'defense' },
   colony: { galaxy: 'galaxy', map: 'galaxy', town: 'colony', trade: 'colony' },
 };
@@ -627,7 +630,7 @@ function refresh() {
     rh = `<span class="where">${esc(planetName(gp))}</span>` + (g ? `<span><b>${fmt(g.sps)}</b> scrap/s</span><span><b>${fmt(g.credits)}</b> cr/s</span>${g.alloy > 0 ? `<span><b>${fmt(g.alloy)}</b> alloy/s</span>` : ''}` : '<span>not reached yet</span>') + (col ? `<span><b>${fmt(E.minePerHour(col))}</b> ${esc(own.n)}/h</span>` : '');
   } else
   rh = `<span class="where">${esc(planetName())}</span><span><b>${fmt(f.sps)}</b> scrap/s${other > 0 ? ` <i>+${fmt(other)} elsewhere</i>` : ''}</span><span>tap <b>${fmt(E.tapPower(S))}</b></span>${E.autoCutRate(S) ? `<span>cutter <b>${fmt(E.autoCutRate(S))}</b>/s</span>` : ''}`;
-  $('rate').hidden = tab === 'fleet'; // the Fleet screens have no use for the station's scrap line
+  $('rate').hidden = tab === 'fleet' || (tab === 'trade' && sub.trade !== 'market'); // the Fleet and Trade screens have no use for the station's scrap line (the Market keeps it)
   if ($('rate').dataset.h !== rh) { $('rate').dataset.h = rh; $('rate').innerHTML = `<div class="rin">${rh}</div>`; }
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';
@@ -777,7 +780,7 @@ $('view').addEventListener('click', e => {
   else if (d.collect) collectExp(+d.collect);
   else if (d.consel !== undefined) { conSel = d.consel === '' ? null : +d.consel; $('panel').scrollTop = 0; dirty = true; structKey = ''; }
   else if (d.claim) { const r = E.claimContract(S, +d.claim); if (r) { toast(`Contract done: +${fmt(r.credits)} credits${r.parts ? ` and ${r.parts} rare parts` : ''}.${r.f ? ` ${esc(E.FAC[r.f].n)} +${r.rep}` + (r.rival ? `, ${esc(E.FAC[r.rival].n)} -${E.D.facCfg.rivalLoss}` : '') + '.' : ''}`, 'spr:paper'); relicToast(r.relic, 'Contract bonus'); repToasts(r.change); repToasts(r.rivalChange); dirty = true; } }
-  else if (d.daily) { const r = E.claimDaily(S, +d.daily); if (r) { toast(`Daily goal: +${fmt(r.credits)} credits and ${r.parts} rare parts.`, 'spr:calendar'); if (r.crate) { toast(`All three done! Streak: <b>${r.streak}</b> day${r.streak > 1 ? 's' : ''}.`, 'spr:star'); relicToast(r.crate, 'Daily crate'); } dirty = true; } }
+  else if (d.daily) claimDailyGoal(+d.daily);
   else if (d.tsell) { const [w, g] = d.tsell.split(':'), n = w === 'hold' ? (S.hold || {})[g] : (E.goodsOf(E.colony(S, +w))[g] || 0), got = w === 'hold' ? E.sellHold(S, g, n) : E.sellTown(S, +w, g, n); if (got) { Sfx.play('buy'); toast(`Sold ${n} ${esc(E.G[g].n)} at ${esc(planetName(w === 'hold' ? S.at : +w))} for <b>${fmt(got)}</b> credits.`, 'spr:credits'); } dirty = true; }
   else if (d.rnew !== undefined) { routePick = { p: +d.rnew, g: null }; dirty = true; }
   else if (d.rg) { if (routePick) routePick.g = d.rg; dirty = true; }
