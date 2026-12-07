@@ -3,7 +3,7 @@
 // bottom and runs sideways: drag left and right (or use the mouse wheel) to look along it, tap a project to see in the list below what it does and how it adds up with the others. Drawn in the scene's world
 // coordinates (160 x 200, plus `pad` on each side when the screen is wider); the tree itself is wider and taller than that.
 const LabTree = (() => {
-  const H = 200, TOP = 16, LANE = 72, COLW = 23, X0 = 76, ROW0 = 32, ROWH = 38, BUS = 13, HUBX = 24, HUBY = 92, DEEPY = 172, BOX = 21, HB = 10;
+  const H = 200, TOP = 16, LANE = 72, COLW = 23, X0 = 92, ROW0 = 32, ROWH = 38, BUS = 13, HUBX = 28, HUBY = 89, DEEPY = 89, LOW = 172, SIDE = 48, BOX = 21, HB = 10;
   const NAMES = { e: 'EXPEDITIONS', f: 'FLEET', c: 'CUTTING', d: 'DRONES', r: 'CREW', t: 'TRADE', s: 'SHIELDING' };
   const COL = { e: '#4fd6e8', f: '#a6f06a', c: '#f08a24', d: '#ffd34d', r: '#e98ad8', t: '#7fb0ff', s: '#c9d1e0', h: '#ffffff' };
   let cam = null, hits = [], padNow = 0, cwNow = 160;
@@ -12,13 +12,14 @@ const LabTree = (() => {
   // ---- where everything sits in the tree ----
   const laneOf = br => E.D.researchLanes.indexOf(br);
   const laneX = i => X0 + i * LANE;
-  const TW = X0 + (E.D.researchLanes.length - 1) * LANE + 44, TH = H - TOP; // exactly as tall as the picture: it only scrolls sideways
+  const DEEPX = X0 + (E.D.researchLanes.length - 1) * LANE + 34 + 4 + SIDE / 2; // Salvage Theory: its own section at the far right
+  const TW = DEEPX + SIDE / 2 + 4, TH = H - TOP; // exactly as tall as the picture: it only scrolls sideways
   const brKey = r => r.id[0];
   function pos(r) {
     if (r.id === 'h1') return [HUBX, HUBY]; // Grip Servos: at the far left, feeding the bus along the top
     return [laneX(laneOf(brKey(r))) + r.col * COLW, ROW0 + r.row * ROWH];
   }
-  const DEEP = () => [laneX(laneOf('d')), DEEPY];
+  const DEEP = () => [DEEPX, DEEPY];
 
   // ---- the camera: which part of the tree is in the picture ----
   function clampCam() {
@@ -70,22 +71,26 @@ const LabTree = (() => {
     c.save(); c.beginPath(); c.rect(-pad, TOP, cw, H - TOP); c.clip();
     // the branches: a dark strip each, with its name at the top
     E.D.researchLanes.forEach((br, i) => {
-      const x = laneX(i); px(c, '#0e1226', sx(x - 34), sy(BUS + 4), 68, (br === 'd' ? DEEPY + HB + 3 : ROW0 + 3 * ROWH + HB + 8) - BUS - 4); // the drones' strip runs on down to Salvage Theory
+      const x = laneX(i); px(c, '#0e1226', sx(x - 34), sy(BUS + 4), 68, ROW0 + 3 * ROWH + HB + 8 - BUS - 4);
       const nm = NAMES[br], w = textWidth(nm); drawText(c, nm, sx(x) - Math.floor(w / 2), sy(3), COL[br]);
     });
+    // the two end sections: TAP (Grip Servos) on the left, ENDLESS (Salvage Theory) on the right
+    for (const [x, nm, col] of [[HUBX, 'TAP', COL.h], [DEEPX, 'ENDLESS', '#e98ad8']]) { px(c, '#0e1226', sx(x - SIDE / 2), sy(BUS + 4), SIDE, ROW0 + 3 * ROWH + HB + 8 - BUS - 4); drawText(c, nm, sx(x) - Math.floor(textWidth(nm) / 2), sy(3), col); }
     // the bus from Grip Servos to the branch tops
     const roots = E.D.research.filter(r => r.req && r.req[0] === 'h1').map(r => pos(r)[0]), h1 = E.R.h1, [hx] = pos(h1), busCol = rl(S, 'h1') ? '#8a6a20' : '#2a3150';
     line(c, busCol, sx(hx), sy(HUBY - HB - 1), sx(hx), sy(BUS)); line(c, busCol, sx(hx), sy(BUS), sx(Math.max(...roots)), sy(BUS));
     E.D.research.forEach(r => (r.req || []).forEach(id => edge(c, S, E.R[id], r)));
-    // Salvage Theory: the endless project under the drones
-    const [dx, dy] = DEEP(), d5 = pos(E.R.d5), dOpen = E.deepOpen(S);
-    for (let y = d5[1] + HB + 6; y < dy - HB - 1; y += 3) px(c, dOpen ? '#8a6a20' : '#2a3150', sx(dx), sy(y), 1, 2);
+    // Salvage Theory: the endless project at the far right, a dotted path to it from the foot of the Drones branch
+    const [dx, dy] = DEEP(), d5 = pos(E.R.d5), dOpen = E.deepOpen(S), dc = dOpen ? '#8a6a20' : '#2a3150';
+    for (let y = d5[1] + HB + 6; y <= LOW; y += 3) px(c, dc, sx(d5[0]), sy(y), 1, 2);
+    for (let x = d5[0]; x <= dx; x += 3) px(c, dc, sx(x), sy(LOW), 2, 1);
+    for (let y = LOW; y > dy + HB + 1; y -= 3) px(c, dc, sx(dx), sy(y) - 1, 1, 2);
     E.D.research.forEach(r => { const [x, y] = pos(r); node(c, S, r, x, y, t, sel === r.id); });
     { const X = sx(dx) - HB, Y = sy(dy) - HB, can = dOpen && S.parts >= E.deepCost(S);
       if (sel === 'deep') { px(c, '#ffffff', X - 3, Y - 3, BOX + 6, BOX + 6); px(c, '#070816', X - 2, Y - 2, BOX + 4, BOX + 4); }
       px(c, 'k', X - 1, Y - 1, BOX + 2, BOX + 2); px(c, can ? (blink(t, 2) ? '#ffd34d' : '#f08a24') : dOpen ? '#e98ad8' : '#2a3150', X, Y, BOX, BOX); px(c, '#161a2e', X + 1, Y + 1, BOX - 2, BOX - 2);
       pic(c, 'chart', X, Y, dOpen ? 1 : 0.35);
-      const lab = dOpen ? 'LV ' + S.deep : '24 LV'; drawText(c, lab, sx(dx) + HB + 4, Y + 7, dOpen ? '#e98ad8' : '#5a6380');
+      const lab = dOpen ? 'LV ' + S.deep : '24 LV'; drawText(c, lab, sx(dx) - Math.floor(textWidth(lab) / 2), Y - 9, dOpen ? '#e98ad8' : '#5a6380');
       hits.push({ box: [X - 3, Y - 3, BOX + 6, BOX + 7], h: 'deep' }); }
     c.restore();
     // which way there is more tree: little arrows at the edges
