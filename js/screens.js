@@ -956,17 +956,62 @@ function liveYard() {
 
 // ---- factions ----
 const facTag = id => { const f = E.FAC[id]; return f ? `<i class="fac" style="color:${f.col}">■</i> ${esc(f.n)}` : ''; };
+let facSel = null; // the faction picked in the cantina (the panel tells its story), or null for the overview
+// the story of each faction: who they are, where they came from, what they want, and how they see you
+const FACLORE = {
+  traders: {
+    motto: 'A debt paid is a lane kept open.',
+    who: 'A union of independent haulers, shopkeepers and freighter families. No single captain owns the Free Traders: the Ledger Council, seven old skippers who still fly their own ships, settles every argument by vote.',
+    past: 'When the Concord fleets pulled out of the Reach and left it full of wrecks, the shipping lanes went dark and lawless. Lone haulers started flying in convoys for safety, then sharing fuel, then sharing books. A generation later the convoys had become a nation without a planet.',
+    want: 'Lanes that stay open, beacons that stay lit and prices everyone can see. The price feeds on your exchange come from their ledgers, and the bounties on the Daily board are half theirs.',
+    you: 'To them you are a supplier with a very big pair of scissors. Steady deliveries of alloy and scrap, and pods brought in on time, are what earn their trust.',
+    rumour: 'Every Trader ship carries a sealed copy of the Ledger. They say if the last copy is ever lost, every debt in the Reach is forgiven, which is why the Corsairs keep trying.',
+  },
+  corsairs: {
+    motto: 'Take the cargo, spare the crew, split it even.',
+    who: 'Raiders, smugglers and toll-takers who fly under red sails. They call themselves a navy, and in a way they are one: every ship answers to the Admiral, and every crew lives by the Red Code.',
+    past: 'They began as the crews of the Concord\'s last war fleet, who refused to stand down when the order came to scrap their ships. They kept the ships, painted out the old marks and went into business. Three wars later, nobody remembers which side they were on.',
+    want: 'Tolls from anyone who uses "their" lanes, prizes worth taking and a reputation that makes the Traders pay up without a fight. They respect speed and nerve above everything.',
+    you: 'Cut big ships fast and they notice. Tear through wrecks with quick hands and they start buying your drinks. Bring a Corsair-owned unique wreck to scrap, though, and expect a cold welcome.',
+    rumour: 'Nobody has seen the Admiral in person for eleven years. Some say the orders come from an old warship\'s computer that never got the message the war was over.',
+  },
+  guild: {
+    motto: 'Every rivet remembers.',
+    who: 'The oldest shipbreakers in the Reach. Guild cutters train for years as apprentices before they are trusted with a torch, and they keep the Wreck Registry: every hull that ever drifted in, who built it and what is left inside.',
+    past: 'The Guild was cutting ships long before the Concord came and was still cutting them after it left. It has outlasted three empires by staying out of their wars and selling spare parts to all of them.',
+    want: 'Wrecks taken apart properly, section by section, with nothing wasted. Rare parts are the closest thing they have to money, and a clean cut is worth more to them than a fast one.',
+    you: 'They think you are loud and rushed, but they cannot argue with the tonnage. Strip ships section by section and bring in good scrap and they slowly warm up. They are on good terms with everyone, so no one minds who you drink with.',
+    rumour: 'Rusk at the Breaker\'s Yard learned the trade at a Guild bench. Neither Rusk nor the Guild will say why he left, and both change the subject fast.',
+  },
+};
 function drawFactions() {
   const F = E.D.facCfg;
-  return `<p class="note">Every contract is posted by a faction. Finishing it earns <b>+${F.gain}</b> standing with them, and costs ${F.rivalLoss} with their rival. Each rank gives a bonus everywhere, for good.</p>` +
-    E.D.factions.map(f => {
-      const r = E.repOf(S, f.id), k = E.rankOf(S, f.id), nx = E.nextRank(S, f.id), lo = F.ranks[k];
-      const gifts = ['', '', 'a salvage crate', 'a relic', `the ${f.n} paint for your station and drones`, '+1 contract slot'];
-      const next = nx === null ? 'Top rank reached.' : `Next: <b>${F.names[k + 1]}</b> at ${nx} (${gifts[k + 1] ? 'gift: ' + gifts[k + 1] + ', ' : ''}${BONUS_N[f.key] || f.key} +${pct(f.per)}).`;
-      return `<div class="row fac" style="border-left:6px solid ${f.col}">${iconImg('spr:paper')}<span><b>${esc(f.n)} · ${F.names[k]}</b><small>${esc(f.d)}</small>
-        <small>${bar(nx === null ? 1 : (r - lo) / (nx - lo))} ${r} standing</small><small>Now: ${k ? `${BONUS_N[f.key] || f.key} <b>+${pct(f.per * k)}</b>` : 'no bonus yet'}. ${next}</small>
-        <small>${f.rival ? `Rival: ${facTag(f.rival)}.` : 'No rival.'} Owns ${Object.values(E.OWNER).filter(o => o === f.id).length} of the unique wrecks: scrapping one upsets them.</small></span></div>`;
-    }).join('');
+  if (facSel && !E.FAC[facSel]) facSel = null;
+  if (facSel) { // one faction: where you stand, then its story
+    const f = E.FAC[facSel], L = FACLORE[f.id], r = E.repOf(S, f.id), k = E.rankOf(S, f.id), nx = E.nextRank(S, f.id), lo = F.ranks[k];
+    const gifts = ['', '', 'a salvage crate', 'a relic', `the ${f.n} paint for your station and drones`, '+1 contract slot'];
+    const next = nx === null ? 'Top rank reached.' : `Next: <b>${F.names[k + 1]}</b> at ${nx} (${gifts[k + 1] ? 'gift: ' + gifts[k + 1] + ', ' : ''}${BONUS_N[f.key] || f.key} +${pct(f.per)}).`;
+    const owns = Object.values(E.OWNER).filter(o => o === f.id).length;
+    return `<h3 style="color:${f.col}">${esc(f.n)} · tap another table up top</h3>
+      <div class="row fac" style="border-left:6px solid ${f.col}">${iconImg('spr:paper')}<span><b>${F.names[k]} · ${r} standing</b>
+        <small>${bar(nx === null ? 1 : (r - lo) / (nx - lo))}</small><small>Now: ${k ? `${BONUS_N[f.key] || f.key} <b>+${pct(f.per * k)}</b> everywhere` : 'no bonus yet'}. ${next}</small>
+        <small>${f.rival ? `Rival: ${facTag(f.rival)}.` : 'No rival: they get on with everyone.'} Owns ${owns} of the unique wrecks.</small></span></div>
+      <div class="row">${iconImg('spr:star')}<span><b>"${esc(L.motto)}"</b><small>${esc(f.d)}</small></span></div>
+      <h3>Their story</h3>
+      ${card('spr:person', 'Who they are', esc(L.who))}
+      ${card('spr:calendar', 'Where they came from', esc(L.past))}
+      ${card('spr:graph', 'What they want', esc(L.want))}
+      ${card('spr:medal', 'What they think of you', esc(L.you))}
+      ${card('spr:skull', 'What people whisper', esc(L.rumour))}`;
+  }
+  // nobody picked: the three of them in short, and how standing works
+  return '<h3>The Rusty Anchor · tap a table up top</h3>' + E.D.factions.map(f => {
+    const k = E.rankOf(S, f.id);
+    return `<button class="row fac" data-facsel="${f.id}" style="border-left:6px solid ${f.col}">${iconImg('spr:paper')}<span><b>${esc(f.n)} · ${F.names[k]}</b><small>"${esc(FACLORE[f.id].motto)}"</small><small>${esc(f.d)}</small></span><span class="r">Read</span></button>`;
+  }).join('') + `<h3>How standing works</h3>
+    ${card('spr:paper', 'Jobs earn standing', `Every contract is posted by a faction. Finishing it earns <b>+${F.gain}</b> standing with them, and costs ${F.rivalLoss} with their rival.`)}
+    ${card('spr:medal', 'Ranks pay for good', `${F.names.slice(1).join(', ')}. Each rank gives that faction's bonus everywhere, and some come with a gift.`)}
+    ${card('spr:skull', 'Unique wrecks have owners', `Each named wreck belongs to a faction. Scrapping one costs ${-F.uniqueOwner} with its owner and earns ${F.uniqueRival} with their rival.`)}`;
 }
 
 // ---- salvage operations: a giant hulk you take apart over a day ----
