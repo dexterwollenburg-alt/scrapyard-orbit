@@ -887,16 +887,42 @@ function drawGalaxy() {
   h += planetCard(galSel === null ? S.at : galSel, true);
   return h;
 }
-// Trade, Routes: every trade route, and new ones (each Freight Port level runs one)
+// Trade, Routes: the 3D map up top shows every lane. Nothing picked: your routes, the planets they touch, how routes work.
+// A planet picked (on the map or here): what it ships out, what comes in, and who wants its good.
+let routeSel = null;
+function routeCard(x) { return card('col:hub', `${E.G[x.g].n}: ${E.town(x.p).town} to ${planetName(x.q)}`, `<span data-rt="${x.id}"></span>`, `<button data-rstop="${x.id}" class="warn">Stop</button>`); }
 function drawRoutes() {
-  let h = '';
   if (routePick) return routePicker();
-  const rs = E.routes(S), free = E.colonyList(S).filter(p => rs.filter(r => r.p === p).length < E.routeSlots(S, p));
-  h += `<h3>Trade routes · ${rs.length}</h3>` + (rs.length ? rs.map(x => card('col:hub', `${E.G[x.g].n}: ${E.town(x.p).town} to ${planetName(x.q)}`, `<span data-rt="${x.id}"></span>`, `<button data-rstop="${x.id}" class="warn">Stop</button>`)).join('')
-    : `<p class="note">No routes yet. Each level of a <b>Freight Port</b> in a town runs one route: it ships that town's goods to the planet you pick and sells them there, even while you are away.</p>`);
-  h += free.map(p => `<button class="big" data-rnew="${p}">+ New route from ${esc(E.town(p).town)}</button>`).join('');
-  if (!E.colonyList(S).some(p => E.routeSlots(S, p))) h += `<p class="note">Build a Freight Port in one of your towns (Planets, Town) to run routes.</p>`;
-  return h + `<div class="btns"><button data-gomarket="1">Sell goods (Market)</button></div>`;
+  const N = E.D.planets.length, TR = E.D.trade, rs = E.routes(S), seen = q => q < S.reached || !!E.colony(S, q);
+  const free = E.colonyList(S).filter(p => rs.filter(r => r.p === p).length < E.routeSlots(S, p));
+  const newBtn = p => `<button class="big" data-rnew="${p}">+ New route from ${esc(E.town(p).town)}</button>`;
+  const pRow = (q, sub) => rowHtml(`data-routesel="${q}"`, 'planet:' + q, planetName(q), sub, 'Look');
+  if (routeSel !== null && (routeSel < 0 || routeSel >= N)) routeSel = null;
+  if (routeSel !== null) { // one planet: everything connected to it
+    const p = routeSel, nm = esc(planetName(p)), out = rs.filter(r => r.p === p), inn = rs.filter(r => r.q === p);
+    let h = `<h3>${nm}${E.colony(S, p) ? ' · ' + esc(E.town(p).town) : ''}</h3><div class="btns"><button data-routesel="">All planets</button></div>`;
+    if (!seen(p)) return h + card('planet:' + p, 'Not reached yet', 'Fly further out to find this planet and what it trades.');
+    const g = E.ownGood(p), want = Array.from({ length: N }, (_, q) => q).filter(q => q !== p && seen(q) && E.wantsAt(q).includes(g));
+    const sells = Array.from({ length: N }, (_, q) => q).filter(q => q !== p && seen(q) && E.wantsAt(p).includes(E.ownGood(q)));
+    h += `<h3>Your routes from here · ${out.length}</h3>` + (out.length ? out.map(routeCard).join('') : card('col:hub', 'None', E.colony(S, p) ? (E.routeSlots(S, p) ? 'This town has a free Freight Port level: start one below.' : 'Build a Freight Port in this town to ship its goods out.') : 'Only your own towns ship goods out.'));
+    if (free.includes(p)) h += newBtn(p);
+    h += `<h3>Your routes coming in · ${inn.length}</h3>` + (inn.length ? inn.map(routeCard).join('') : card('col:hub', 'None', `None of your towns sell here yet.`));
+    h += `<h3>Want its ${goodName(g)} · ${want.length}</h3>` + (want.length ? want.map(q => pRow(q, `pays about x${TR.want} for ${goodName(g)}`)).join('') : card(goodIcon(g), 'Nobody you know', 'No planet you have reached pays extra for it yet.'));
+    h += `<h3>Its own wants · ${sells.length}</h3>` + (sells.length ? sells.map(q => pRow(q, `makes ${goodName(E.ownGood(q))}, which ${nm} pays well for`)).join('') : card('planet:' + p, 'Nobody you know', `It pays well for ${E.wantsAt(p).map(goodName).join(', ')}, but you haven't found who makes them.`));
+    return h;
+  }
+  let h = `<h3>Trade routes · ${rs.length}</h3>` + rs.map(routeCard).join('') + free.map(newBtn).join('');
+  const touched = Array.from({ length: N }, (_, q) => q).filter(q => rs.some(r => r.p === q || r.q === q));
+  const list = touched.length ? touched : Array.from({ length: N }, (_, q) => q).filter(seen);
+  h += `<h3>${touched.length ? 'Planets with trade routes' : 'Planets'} · tap one</h3>` + list.map(q => {
+    const o = rs.filter(r => r.p === q).length, i = rs.filter(r => r.q === q).length;
+    return pRow(q, touched.length ? [o ? `${o} going out` : '', i ? `${i} coming in` : ''].filter(Boolean).join(' · ') : `makes ${goodName(E.ownGood(q))}`);
+  }).join('');
+  return h + `<h3>How trade routes work</h3>
+    ${card('col:hub', 'Freight Ports run them', 'Build a Freight Port in one of your towns (Planets, Town). Each level of it runs one route.')}
+    ${card('spr:rocket', 'They sell while you are away', "A route ships a good from its town's warehouse to the planet you pick and sells it there, again and again.")}
+    ${card('spr:graph', 'Follow the green lanes', `Every planet digs up one good. The dotted lanes show who wants it: they pay about x${TR.want} for it, while the planet that makes it pays only x${TR.own}.`)}
+    ${card('spr:credits', 'Freight costs a little', `Each crate pays a fee of ${pct(TR.fee)}, plus ${pct(TR.feePerJump)} for each planet between the two.`)}`;
 }
 const liveGalaxy = () => liveTrade();
 
