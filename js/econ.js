@@ -473,7 +473,7 @@
   const galOk = (s, r) => !r.gal || (s.galaxy || 0) >= r.gal;
   const researchReady = (s, r) => galOk(s, r) && (rl(s, r.id) > 0 || (r.req || []).every(id => rl(s, id) > 0));
   // the highest level: some projects go one level deeper in every galaxy after the first
-  const rMax = (s, r) => r.max + (r.gx ? r.gx * Math.min(D.researchDeep.most, s.galaxy || 0) : 0);
+  const rMax = (s, r) => r.max + (r.gx ? r.gx * Math.min(D.researchDeep.most, s.galaxy || 0) : 0) + (r.gal ? Math.max(0, (s.galaxy || 0) - D.researchDeep.endlessFrom + 1) : 0);
   const researchOpen = (s, r) => rl(s, r.id) < rMax(s, r) && researchReady(s, r);
   const researchCost = (s, r) => { const l = rl(s, r.id), b = Math.min(l, r.max); return Math.round(r.cost * (r.grow || D.researchGrow) ** b * D.researchDeep.grow ** (l - b)); };
   const researchLevels = s => Object.values(s.research).reduce((t, v) => t + (+v || 0), 0);

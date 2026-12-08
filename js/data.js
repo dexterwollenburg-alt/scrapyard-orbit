@@ -311,15 +311,21 @@
       ['Drone Overclock', 'All drones x1.5 per level.', 3, { cost: 1000, gal: 2 }], ['Nano Foundry', 'Drones cost 10% less per level.', 3, { cost: 3000, gal: 3 }],
       ['Salvage Lenses', 'Ship sections pay x1.5 per level.', 3, { cost: 1e4, gal: 4 }], ['Swarm Singularity', 'All drones x2 per level.', 3, { cost: 3e4, gal: 5 }],
       ['Star Forge', 'Taps and all drones x1.5 per level.', 3, { cost: 1e5, gal: 6 }]]],
+    // Frontier Tech: carries on where Galaxy Tech stops, one project in each of galaxies 8 to 13; after that every Galaxy and
+    // Frontier project goes one level deeper in each new galaxy, with no end (econ.rMax), so there is always something new to raise
+    ['x', 'Frontier Tech', [['Overdrive Coils', 'Overdrive builds up 50% faster per level.', 3, { cost: 3e5, gal: 7 }],
+      ['Frontier Charter', 'Drones on the last four planets cost 25% less per level.', 3, { cost: 1e6, gal: 8 }], ['Chart Lens', '+10% star charts per level when you warp.', 3, { cost: 3e6, gal: 9 }],
+      ['Hyper Swarm', 'All drones x2 per level.', 3, { cost: 1e7, gal: 10 }], ['Rift Engineers', 'Rift parts cost 25% less per level.', 3, { cost: 3e7, gal: 11 }],
+      ['World Engine', 'Taps and all drones x2 per level.', 3, { cost: 1e8, gal: 12 }]]],
   ].flatMap(([p, br, list]) => list.map(([n, d, max, o], i) => ({ id: p + (i + 1), br, n, d, max, cost: (o && o.cost) || rc[i], grow: o && o.grow, gal: o && o.gal })));
   // deeper research: these projects can go one level higher in every galaxy after the first (up to +10), so a rebuilt tree is stronger each time
   ['c1', 'c3', 'c5', 'd1', 'd3', 'd4', 'd5'].forEach(id => { research.find(r => r.id === id).gx = 1; });
-  const researchDeep = { most: 10, grow: 2.5 }; // extra levels: at most this many, and each costs x2.5 the one before
+  const researchDeep = { most: 10, grow: 2.5, endlessFrom: 13 }; // extra levels: at most this many, and each costs x2.5 the one before
   const researchGrow = 4;
   // the research tree (Yard, Research, drawn on the big picture): Grip Servos at the top feeds the branches; inside a branch the
   // path splits in two and joins again at the end. [column -1/0/1 in its branch, row, the projects it needs (one level each),
   // picture]. A project you already have a level of can always be raised, whatever it needs.
-  const researchLanes = ['e', 'f', 'c', 'd', 'r', 't', 's', 'g'];
+  const researchLanes = ['e', 'f', 'c', 'd', 'r', 't', 's', 'g', 'x'];
   const researchTree = {
     h1: [0, 0, [], 'glove'],
     c1: [0, 0, ['h1'], 'torch'], c2: [-1, 1, ['c1'], 'cutbot'], c3: [1, 1, ['c1'], 'radar'], c6: [-1, 2, ['c2'], 'chip'], c4: [1, 2, ['c3'], 'press'], c5: [0, 3, ['c6', 'c4'], 'lance'],
@@ -330,6 +336,7 @@
     e1: [0, 0, ['f1'], 'rocket'], e2: [-1, 1, ['e1'], 'plate'], e3: [1, 1, ['e1'], 'crate'], e5: [-1, 2, ['e2'], 'antenna'], e4: [1, 2, ['e3'], 'parts'], e6: [0, 3, ['e4', 'e5'], 'navy2'],
     s1: [0, 0, ['h1'], 'plate'], s2: [-1, 1, ['s1'], 'lance'], s3: [1, 1, ['s1'], 'net'],
     g1: [0, 0, ['h1'], 'torch'], g2: [-1, 1, ['g1'], 'bolt'], g3: [1, 1, ['g1'], 'forge'], g4: [-1, 2, ['g2'], 'radar'], g5: [1, 2, ['g3'], 'hive'], g6: [0, 3, ['g4', 'g5'], 'star'],
+    x1: [0, 0, ['h1'], 'bolt'], x2: [-1, 1, ['x1'], 'drone'], x3: [1, 1, ['x1'], 'chart'], x4: [-1, 2, ['x2'], 'hive'], x5: [1, 2, ['x3'], 'wrench'], x6: [0, 3, ['x4', 'x5'], 'star'],
   };
   research.forEach(r => { const t = researchTree[r.id]; r.col = t[0]; r.row = t[1]; r.req = t[2]; r.pic = t[3]; });
   // repeatable research for when the tree is done

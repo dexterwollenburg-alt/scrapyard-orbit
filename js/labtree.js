@@ -4,8 +4,8 @@
 // coordinates (160 x 200, plus `pad` on each side when the screen is wider); the tree itself is wider and taller than that.
 const LabTree = (() => {
   const H = 200, TOP = 16, LANE = 72, COLW = 23, X0 = 92, ROW0 = 32, ROWH = 38, BUS = 13, HUBX = 28, HUBY = 89, DEEPY = 89, LOW = 172, SIDE = 48, BOX = 21, HB = 10;
-  const NAMES = { e: 'EXPEDITIONS', f: 'FLEET', c: 'CUTTING', d: 'DRONES', r: 'CREW', t: 'TRADE', s: 'SHIELDING', g: 'GALAXY TECH' };
-  const COL = { e: '#4fd6e8', f: '#a6f06a', c: '#f08a24', d: '#ffd34d', r: '#e98ad8', t: '#7fb0ff', s: '#c9d1e0', g: '#b48cff', h: '#ffffff' };
+  const NAMES = { e: 'EXPEDITIONS', f: 'FLEET', c: 'CUTTING', d: 'DRONES', r: 'CREW', t: 'TRADE', s: 'SHIELDING', g: 'GALAXY TECH', x: 'FRONTIER' };
+  const COL = { e: '#4fd6e8', f: '#a6f06a', c: '#f08a24', d: '#ffd34d', r: '#e98ad8', t: '#7fb0ff', s: '#c9d1e0', g: '#b48cff', x: '#ff7a5c', h: '#ffffff' };
   let cam = null, hits = [], padNow = 0, cwNow = 160;
   const rl = (S, id) => E.rl(S, id);
 

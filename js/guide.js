@@ -269,6 +269,7 @@ function drawGuide() {
   sec('overdrive', 'spr:bolt', 'Overdrive', null, li([
     `From your second galaxy on, if your production stops climbing for ${Math.round(D.overdrive.grace / 60)} minutes of play, <b>Overdrive</b> kicks in: all drones double every ${Math.round(D.overdrive.double / 60)} minutes after that, up to x${fmt(D.overdrive.most)}. It shows as an orange chip under the picture.`,
     `It ends as soon as your production (without Overdrive) climbs x${D.overdrive.step} above its best, so it only helps you over a wall. Time away counts at ${Math.round(D.overdrive.offline * 100)}%.`,
+    'Overdrive Coils (Frontier Tech research) make it build up faster.',
   ])) +
 
   sec('offline', 'spr:star', 'Offline and saving', null, li([
