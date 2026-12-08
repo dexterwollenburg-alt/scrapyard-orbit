@@ -260,11 +260,16 @@ function drawGuide() {
   sec('warp', 'spr:chart', 'Warping, star charts and perks', null, `<p>On the last planet, a Jump Drive lets you <b>warp</b> to a new galaxy (Planets, Travel). It is a fresh start that makes you stronger.</p>` + li([
     'You lose everything else: every station, crew member, fighter, ship, pet, town, faction standing, piece of gear, cosmetic, research level, credit, alloy and rare part.',
     'You keep your star charts, perks, achievements, daily streak, <b>relics</b> and <b>Codex</b>, so their bonuses carry on into the new galaxy.',
-    `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. That mark goes up x${D.galaxyCost} in every new galaxy, just like the prices, so each warp pays about the same. The warp button shows how many you would get now.`,
+    `You gain <b>star charts</b>: ${D.jump.chartPerDecade} for every 10x scrap salvaged past 1e${D.jump.chartFrom} in that galaxy. That mark goes up with the prices in every new galaxy, so each warp pays about the same. The warp button shows how many you would get now.`,
     `Every star chart you earn multiplies all drones by x${1 + D.jump.chartBonus}, and they stack on each other: 20 charts make drones about x${Math.round((1 + D.jump.chartBonus) ** 20)}, 100 charts about x${Math.round((1 + D.jump.chartBonus) ** 100)}. Spending charts on perks below does not take the bonus away.`,
     'Rare parts come faster in every galaxy after the first, and bigger ships turn up sooner.',
-    `Drones and modules cost ${fmt(D.galaxyCost)}x more in each new galaxy, so your star charts and perks speed you up without skipping the trip.`,
+    `Drones and modules cost more in each new galaxy (x${fmt((D.galaxySteps || [D.galaxyCost])[0])} at first; the step gets smaller in later galaxies, once they stop opening new research and Warp upgrades), so your star charts and perks speed you up without skipping the trip.`,
   ]) + D.perks.map(p => it('spr:chart', p.n, `${p.cost} charts · ${esc(p.d)}`)).join('')) +
+
+  sec('overdrive', 'spr:bolt', 'Overdrive', null, li([
+    `From your second galaxy on, if your production stops climbing for ${Math.round(D.overdrive.grace / 60)} minutes of play, <b>Overdrive</b> kicks in: all drones double every ${Math.round(D.overdrive.double / 60)} minutes after that, up to x${fmt(D.overdrive.most)}. It shows as an orange chip under the picture.`,
+    `It ends as soon as your production (without Overdrive) climbs x${D.overdrive.step} above its best, so it only helps you over a wall. Time away counts at ${Math.round(D.overdrive.offline * 100)}%.`,
+  ])) +
 
   sec('offline', 'spr:star', 'Offline and saving', null, li([
     `While the game is closed, your drones keep salvaging at ${pc(D.start.offlineRate)} speed for up to ${D.start.offlineHours} hours (Night Shift perk: full speed, 12 hours; Cold Storage rooms add more hours).`,

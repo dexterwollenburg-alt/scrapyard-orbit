@@ -82,6 +82,8 @@
   // last and the game stalled around the sixth)
   // galaxyCost: every warp makes drones and modules this much dearer, so the kept bonuses do not make each new galaxy a walk
   const planetRate = 1e7, planetCost = 7e8, costKnee = 2, costLate = 5e7, galaxyCost = 300;
+  // galaxySteps: how much dearer each warp makes things; the early warps keep the full x300, later ones step less so a deep run does not hit a wall
+  const galaxySteps = [300, 300, 300, 300, 300, 150, 100, 70, 50, 40, 30, 25];
   // each planet's step up in drone prices from the one before (index = planet). The middle planets climb 4e7 a step;
   // from Galeheart on the steps are smaller, since by then the one-off boosts (yard upgrades and the like) have run out
   // and a steady step left a days-long wall there (tools/play.js: casual first warp ~day 12, idle ~day 20-25)
@@ -893,9 +895,15 @@
     satK: 30, satHalf: 900, rushMin: 20, rush: 2.2, want: 2, own: 0.5, minCr: 8,
     chance: { cargo: 0.12, other: 0.025 }, bossMult: 4 };
 
+  // Frontier grant (econ.travelNew): a new station's cheapest drone is made to cost at most sec seconds of credit income, but never
+  // cut more than to most of its price. most 1 = off: tried in the sims, any useful grant made galaxies run away
+  const frontier = { sec: 86400, most: 1 };
+  // Overdrive (econ.odMult): after grace seconds played with no real gain (production up x step), drones double every
+  // double seconds, up to x most; offline time counts at this share. Overdrive Coils research speeds it up by coil per level
+  const overdrive = { grace: 1200, double: 1200, most: 1000, step: 1.25, offline: 0.1, coil: 0.5 };
   const start = { creditsPerScrap: 0.5, sellShare: 0.5, tap: 1, wreckHp: 25, offlineHours: 8, offlineRate: 0.5, alloyPerScrap: 1 / 40 };
 
-  const DATA = { rift, researchDeep, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, costSteps, galaxyCost, unlocks, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
+  const DATA = { overdrive, frontier, rift, researchDeep, helpers, modules, moduleCostGrowth, upgrades, derelicts, planets, planetRate, planetCost, costKnee, costLate, costSteps, galaxyCost, galaxySteps, unlocks, galaxies, sections, ships, uniques, uniqueChance, uniquePay, uniqueLoot, bosses, boss, research, researchGrow, researchLanes, deep, jump, perks,
     rooms, interior, roles, firstNames, lastNames, crewCfg, gearSlots, recipes, quality, craft, dests, expCfg, shipRoles, dealer, secGuns, secSci, secRole, sigKinds, contractKinds, contractCfg, dailyPool, dailyCfg, market,
     relicSets, relics, relicLore, relicCfg, features, defense, start, deposits, depCfg, colonyTowns, colBuildings, colony, wright, factions, facCfg, hulks, ops, traits, storyCfg, stories, pets, petNames, petCfg, weekly, goods, wants, trade, codexSets, crate, events, hazard, style };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;

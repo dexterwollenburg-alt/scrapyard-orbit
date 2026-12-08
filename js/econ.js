@@ -159,8 +159,10 @@
   const touch = s => { s._dirty = true; };
 
   // ---- drones ----
-  const galCost = s => D.galaxyCost ** (s.galaxy || 0);
-  const costMult = (s, p) => pCost(p) * galCost(s) * 0.9 ** rl(s, 'd2') * 0.85 ** rl(s, 'd6') * 0.9 ** rl(s, 'g3');
+  // each warp's step up in prices (D.galaxySteps, the last one repeats): big while each galaxy still opens new research and
+  // Warp upgrades, smaller once those run out, so later galaxies are paced by the star charts alone
+  const galCost = s => { const g = s.galaxy || 0, st = D.galaxySteps; if (!st) return D.galaxyCost ** g; let c = 1; for (let i = 0; i < g; i++) c *= st[Math.min(i, st.length - 1)]; return c; };
+  const costMult = (s, p) => pCost(p) * galCost(s) * (P(s, p).grant || 1) * 0.9 ** rl(s, 'd2') * 0.85 ** rl(s, 'd6') * 0.9 ** rl(s, 'g3') * (p >= LAST - 3 ? 0.75 ** rl(s, 'x2') : 1);
   function helperCost(s, id, owned, n = 1, p = s.at) {
     const c = H[id].cost * costMult(s, p) * GROW ** owned;
     return c * (GROW ** n - 1) / (GROW - 1);
@@ -177,7 +179,7 @@
     return pRate(p) * pb(p, 'drones') * (1 + 0.25 * lv(s, 'solar', p)) * (1 + 0.1 * lv(s, 'scanner', p)) * 1.5 ** lv(s, 'beacon', p) * (1 + 0.1 * lv(s, 'drive', p))
       * chartMult(s) * (1 + 0.01 * Object.keys(s.ach).length) * buff(s, 'mult')
       * (1 + 0.25 * rl(s, 'd1')) * 1.25 ** rl(s, 'd3') * 1.3 ** rl(s, 'd4') * 1.5 ** rl(s, 'd5') * (1 + rl(s, 'f4') * Math.min(1, 0.01 * s.shipsEver))
-      * 1.12 ** s.deep * 1.5 ** rl(s, 'g2') * 2 ** rl(s, 'g5') * 1.5 ** rl(s, 'g6') * (1 + 0.15 * roomLv(s, 'reactor', p)) * (1 + engineers(s, p)) * (1 + bonus(s, 'drones'));
+      * 1.12 ** s.deep * 1.5 ** rl(s, 'g2') * 2 ** rl(s, 'g5') * 1.5 ** rl(s, 'g6') * 2 ** (rl(s, 'x4') + rl(s, 'x6')) * odMult(s) * (1 + 0.15 * roomLv(s, 'reactor', p)) * (1 + engineers(s, p)) * (1 + bonus(s, 'drones'));
   }
   const helperRate = (s, id, p = s.at) => H[id].rate * helperMult(s, id, p) * prodMult(s, p);
   const scrapPerSec = (s, p = s.at) => { const m = prodMult(s, p); return D.helpers.reduce((t, h) => t + own(s, h.id, p) * H[h.id].rate * helperMult(s, h.id, p) * m, 0); };
@@ -189,7 +191,7 @@
 
   function tapPower(s) {
     let flat = D.start.tap, pct = 0.02 * lv(s, 'hab');
-    let x = 1.5 ** (rl(s, 'g1') + rl(s, 'g6'));
+    let x = 1.5 ** (rl(s, 'g1') + rl(s, 'g6')) * 2 ** rl(s, 'x6');
     D.upgrades.forEach(u => { if (u.kind === 'tap' && s.ups[u.id]) { flat += u.flat; pct += u.pct; } if (u.kind === 'tapx' && s.ups[u.id]) x *= 1.5; });
     // the hand tools scale with the galaxy too, so a fresh galaxy can still afford its first drones
     return (flat * pRate(s.at) ** 0.5 * galCost(s) + pct * scrapPerSec(s)) * x * buff(s, 'tap') * (1 + bonus(s, 'tap'));
@@ -215,9 +217,19 @@
     s.planets.forEach((_, p) => { const sps = scrapPerSec(s, p); o.sps += sps; o.credits += sps * 0.5 * creditsPerScrap(s, p); o.alloy += sps * 0.5 * Math.max(0.04, foundryShare(s, p)) * alloyMult(s, p); });
     return o;
   }
+  // ---- Overdrive: when production stops climbing (a wall), the drones push harder and harder until it climbs again ----
+  // s.od = { peak: best production without Overdrive, t: seconds played since it last rose by D.overdrive.step }
+  const odSec = s => (s.galaxy ? Math.max(0, ((s.od && s.od.t) || 0) - D.overdrive.grace) : 0); // Overdrive opens after the first warp
+  const odMult = s => Math.min(D.overdrive.most, 2 ** (odSec(s) / D.overdrive.double * (1 + D.overdrive.coil * rl(s, 'x1'))));
+  function odAdd(s, sec) {
+    let tot = 0; s.planets.forEach((_, p) => { tot += scrapPerSec(s, p); });
+    const base = tot / odMult(s);
+    if (!s.od || base > s.od.peak * D.overdrive.step) s.od = { peak: base, t: 0 }; else s.od.t += sec;
+  }
   function tick(s, dt, now = Date.now()) {
     s.buffs = s.buffs.filter(b => b.until > now);
     s.planets.forEach((_, p) => gain(s, scrapPerSec(s, p) * dt, p));
+    odAdd(s, dt);
   }
 
   // ---- ships and sections ----
@@ -470,7 +482,15 @@
 
   // ---- travel and warp ----
   const canTravel = s => s.reached <= LAST && lv(s, 'drive', s.reached - 1) > 0;
-  function travelNew(s) { if (!canTravel(s)) return false; s.planets.push(newPlanet(s)); s.reached++; s.at = s.reached - 1; return true; }
+  function travelNew(s) {
+    if (!canTravel(s)) return false;
+    const inc = incomes(s).credits; s.planets.push(newPlanet(s)); s.reached++; s.at = s.reached - 1;
+    // frontier grant: if the new station's cheapest drone would cost more than D.frontier.sec of your credit income, its drone
+    // prices are cut for good so it does, by at most D.frontier.most, (a new planet never starts as a days-long wait with an empty station)
+    const cheap = Math.min(...D.helpers.map(h => helperCost(s, h.id, 0))), cap = inc * D.frontier.sec;
+    if (D.frontier.most < 1 && cap > 0 && cheap > cap) P(s, s.at).grant = Math.max(D.frontier.most, cap / cheap);
+    touch(s); return true;
+  }
   const canWarp = s => s.reached > LAST && lv(s, 'drive', LAST) > 0;
   // counted against the galaxy's own prices (every galaxy's numbers are bigger), so a warp pays about the same charts each time
   const chartsPotential = s => Math.max(0, Math.floor(D.jump.chartPerDecade * (Math.log10(s.galaxyScrap / galCost(s) + 1) - D.jump.chartFrom)));
@@ -588,7 +608,7 @@
   const E = { cn: (s, k) => s.cnt[k] || 0, D, H, M, U, R, RM, RC, RL, ACH, LAST, SLOTS, ROLE, ROLE_KEY, fresh, newPlanet, P, own, ownMax, lv, rs, pb, buff, pRate, pCost, count, touch,
     deckOf, colOf, powered, power, roomLv, roomAll, roomFx, roomCount, roomsHere, roomCost, deckCost,
     crewMult, crewMax, crewHere, beds, xpNeed, crewBonus, engineers, relicBonus, bonuses, bonus,
-    rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
+    rl, researchCost, researchLevels, helperCost, maxBuy, helperMult, helperRate, prodMult, odMult, odSec, odAdd, scrapPerSec, totalPerSec, creditsPerScrap, foundryShare, alloyMult, tapPower, gain, flows, incomes, tick,
     shipClass, newShip, MODEL, shipName, logCodex, CODEX_SETS, setHave, setDone, bossGap, spawnBoss, bossGone, sectionValue, partsMult, relicMult, cutDamage, autoCutRate, rollRelic, cut, openCrate, styleOf, styleCost, styleUse, styleOwned, styleItem, lootOf, decorSlots, ownKey, STYLE_LIST, eventTick, eventOn, hazardHere, hazardDmg, hazardTick, debrisHit, rockValue,
     moduleCost, moduleUnlocked, wallet, canPay, pay, upgradeOpen, researchOpen, researchReady, rMax, galOk, deepCost, deepOpen,
     canTravel, travelNew, canWarp, galCost, upgradeCost, shipsOpen, chartMult, chartBonus, chartsPotential, chartsFor, warp, podGap, podPay, galaxyName };

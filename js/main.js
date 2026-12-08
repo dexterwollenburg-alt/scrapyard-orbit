@@ -27,6 +27,7 @@ function away(sec) {
   const used = Math.min(sec, cap), before = { scrap: S.planets.reduce((t, p) => t + p.scrap, 0), credits: S.credits, alloy: S.alloy };
   S.buffs = [];
   if (E.totalPerSec(S)) S.planets.forEach((_, p) => E.gain(S, E.scrapPerSec(S, p) * used * rate, p));
+  E.odAdd(S, sec * E.D.overdrive.offline); // a little of the time away counts toward Overdrive
   const ups = E.crewTick(S, sec);
   const kept = S.planets.reduce((t, p) => t + p.scrap, 0) - before.scrap;
   const h = Math.floor(used / 3600), m = Math.floor(used / 60) % 60, home = S.exps.filter(e => Date.now() >= e.end).length;
@@ -446,7 +447,7 @@ function travel() {
   if (!E.canTravel(S)) return;
   const next = E.D.planets[S.reached];
   modal(`<h2>Fly to ${esc(next.n)}?</h2><p>${esc(next.d)}</p><p>You build a new station there from nothing. <b>${esc(planetName())}</b> keeps its station: its drones keep earning while you're away, and you can fly back any time.</p><p class="note">${esc(next.bt)}. Bigger ships drift in out there.</p>`,
-    'Fly!', () => { Sfx.play('warp'); E.travelNew(S); afterMove(); show('home'); Save.store(S); toast(`Welcome to <b>${esc(planetName())}</b>. Time to build a new station.`, 'planet:' + S.at); }, 'Not yet');
+    'Fly!', () => { Sfx.play('warp'); E.travelNew(S); afterMove(); show('home'); Save.store(S); const gr = E.P(S, S.at).grant; toast(`Welcome to <b>${esc(planetName())}</b>. Time to build a new station.` + (gr ? ` Frontier grant: drones here cost ${fmt(1 / gr)}x less.` : ''), 'planet:' + S.at); }, 'Not yet');
 }
 function doWarp() {
   const g = E.chartsFor(S); if (g < 1) return;
@@ -654,7 +655,8 @@ function refresh() {
   if ($('rate').dataset.h !== rh) { $('rate').dataset.h = rh; $('rate').innerHTML = `<div class="rin">${rh}</div>`; }
   $('sellTxt').textContent = `+${fmt(f.credits)} cr/s · keep ${fmt(f.kept)}/s`;
   const secs = u => Math.max(0, Math.ceil((u - Date.now()) / 1000)) + 's';
-  const bh = (sh && sh.boss !== undefined ? `<span class="buff boss">${esc(E.D.bosses[sh.boss].n)} <i>${secs(sh.until)}</i></span>` : '') + S.buffs.map(b => `<span class="buff">${esc(b.n)} <i>${secs(b.until)}</i></span>`).join('');
+  const bh = (sh && sh.boss !== undefined ? `<span class="buff boss">${esc(E.D.bosses[sh.boss].n)} <i>${secs(sh.until)}</i></span>` : '') + S.buffs.map(b => `<span class="buff">${esc(b.n)} <i>${secs(b.until)}</i></span>`).join('')
+    + (E.odMult(S) >= 1.1 ? `<span class="buff od">Overdrive <i>x${fmt(E.odMult(S) < 10 ? Math.round(E.odMult(S) * 10) / 10 : Math.round(E.odMult(S)))}</i></span>` : ''); // stuck: the drones push harder until production climbs again
   if ($('buffs').innerHTML !== bh) $('buffs').innerHTML = bh;
   $('buffs').hidden = !bh;
   // when the line wraps or event chips show, the bar's top edge moves up over the bottom of the picture by that much

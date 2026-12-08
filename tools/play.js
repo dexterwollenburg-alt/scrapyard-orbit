@@ -6,7 +6,7 @@
 // Run: node tools/play.js [profile: active|casual|idle] [days] [seed]   (add  --json  for a machine-readable summary)
 const E = require('../js/trade.js');
 const D = E.D;
-if (process.env.UPFLAT) E.upgradeCost = (s, u) => u.cost; if (process.env.UPSQ) E.upgradeCost = (s, u) => u.cost * Math.sqrt(E.galCost(s)); if (process.env.CB) D.jump.chartBonus = +process.env.CB; if (process.env.CBP) D.jump.chartBonusPerk = +process.env.CBP; if (process.env.CL) D.costLate = +process.env.CL; if (process.env.CS) D.costSteps = process.env.CS.split(",").map(Number); if (process.env.GC) D.galaxyCost = +process.env.GC; if (process.env.RF) D.relicCfg.find = +process.env.RF; if (process.env.XC) D.expCfg.credSec = +process.env.XC; if (process.env.XA) D.expCfg.alloySec = +process.env.XA; // try another late-planet price step
+if (process.env.UPFLAT) E.upgradeCost = (s, u) => u.cost; if (process.env.UPSQ) E.upgradeCost = (s, u) => u.cost * Math.sqrt(E.galCost(s)); if (process.env.CB) D.jump.chartBonus = +process.env.CB; if (process.env.CBP) D.jump.chartBonusPerk = +process.env.CBP; if (process.env.CL) D.costLate = +process.env.CL; if (process.env.CS) D.costSteps = process.env.CS.split(",").map(Number); if (process.env.GC) D.galaxyCost = +process.env.GC; if (process.env.OD) { const [g, d, m, o] = process.env.OD.split(',').map(Number); Object.assign(D.overdrive, { grace: g, double: d, most: m, offline: o }); } if (process.env.FS) D.frontier.sec = +process.env.FS; if (process.env.FM) D.frontier.most = +process.env.FM; if (process.env.GS) D.galaxySteps = process.env.GS.split(',').map(Number); if (process.env.RF) D.relicCfg.find = +process.env.RF; if (process.env.XC) D.expCfg.credSec = +process.env.XC; if (process.env.XA) D.expCfg.alloySec = +process.env.XA; // try another late-planet price step
 const profile = process.argv[2] || 'casual', days = +(process.argv[3] || 14), seed = +(process.argv[4] || 1), JSON_OUT = process.argv.includes('--json');
 const PROFILES = {
   // [hour of day the session starts, minutes long]; taps a second while playing
@@ -208,7 +208,7 @@ function weekly() {
 function away(sec) {
   const hours = (s.perks.offline ? 12 : D.start.offlineHours) + (E.roomFx ? E.roomFx(s, 'storage') : E.roomAll(s, 'storage')), used = Math.min(sec, hours * 3600), rate = s.perks.offline ? 1 : D.start.offlineRate;
   s.buffs = [];
-  track('offline', () => s.planets.forEach((_, p) => E.gain(s, E.scrapPerSec(s, p) * used * rate, p)));
+  track('offline', () => s.planets.forEach((_, p) => E.gain(s, E.scrapPerSec(s, p) * used * rate, p))); if (E.odAdd) E.odAdd(s, sec * D.overdrive.offline);
   E.crewTick(s, sec);
   // the events and the boss wait while you are away (the game moves their timers on)
   for (const k of ['eventAt', 'bossAt', 'hazAt', 'colHazAt']) if (s[k]) s[k] = Math.max(s[k] + sec * 1000, NOW + 60e3);
@@ -256,6 +256,7 @@ for (let day = 0; day < days; day++) {
     }
     s.last = NOW;
   }
+  if (process.env.DIAG2) { const inc = E.incomes(s), cheap = Math.min(...D.helpers.map(h => E.helperCost(s, h.id, E.own(s, h.id, s.at), 1, s.at))); console.log("DIAG2 d" + (day + 1), "g" + s.galaxy, "at" + s.at, "reached" + s.reached, "drones@at " + D.helpers.map(h => E.own(s, h.id, s.at)).join("/"), "cheap/cred " + (cheap / s.credits).toExponential(1), "cred/s " + inc.credits.toExponential(1), "sps@at " + E.scrapPerSec(s, s.at).toExponential(1), "tap " + E.tapPower(s).toExponential(1), "drive@" + (s.reached - 1) + " " + E.lv(s, "drive", s.reached - 1)); }
   if (process.env.DIAG) { const p = s.at, m = E.M.drive, l = E.lv(s, "drive", p), c = E.moduleCost(s, "drive", l, p), pl = E.P(s, p), inc = E.incomes(s); console.log("DIAG d" + (day + 1), "g" + s.galaxy, "p" + p, "drive" + l, "unl " + (pl.scrapAll / (m.unlock * E.pRate(p) * E.galCost(s))).toExponential(1), "scrap " + (pl.scrap / (c.scrap || 1)).toExponential(1), "cred " + (s.credits / (c.credits || 1)).toExponential(1), "alloy " + (s.alloy / (c.alloy || 1)).toExponential(1), "sps " + E.scrapPerSec(s, p).toExponential(1), "alloy/s " + (inc.alloy||0).toExponential(1), "share " + pl.sellShare); }
   if (day === nextSnap || day === days - 1) { snapshot('day ' + (day + 1)); nextSnap = day < 3 ? day + 1 : day + (day < 14 ? 3 : 7); }
 }
